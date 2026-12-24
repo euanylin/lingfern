@@ -1,14 +1,14 @@
 ---
-title: "Stanza による英語の係り受け解析"
-description: "英語の依存構造解析モデルと学習データの出典、ライセンスを確認します。"
+title: "Stanza の英語依存構造解析と学習データ"
+description: "EWT のタグ付け器、依存構造解析器、共有単語ベクトルの出典をたどり、UDPipe の役割と各データの利用条件を確認します。"
 ---
 
-このオプションパッケージは、Stanford NLPの英語チェックポイント([Stanford NLP's English checkpoints](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models))を使用しています。Stanzaリソースv1.15.0から取得しています。[モデルリポジトリ](https://huggingface.co/stanfordnlp/stanza-en)ではApache-2.0が宣言されています。 [Stanzaの注意事項](../../../public/licenses/stanza/LICENSE) · [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [ONNX Runtime Web 1.31.1](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE)
+この追加パッケージでは、Stanza v1.15.0 に収録された [Stanford NLP の英語モデルのチェックポイント](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models)を使います。[モデルのリポジトリ](https://huggingface.co/stanfordnlp/stanza-en)には Apache-2.0 と明記されています。[Stanza の告知事項](../../../public/licenses/stanza/LICENSE)、[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)、[ONNX Runtime Web 1.31.1](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) も参照してください。
 
-LingfernはEWTの文字なしLMタグガーおよびグラフパーサーをONNXに変換し、選択されたパラメータを量子化し、両セッション間に行量子化されたCoNLL 2017 英語ベクトルテーブルを共有する。別途[UDPipeパッケージ](../../../public/resources/tree-parser-v1/README.md)はトークン境界および品詞を提供する。ローカルのWorkerがアタッチメントをスコアリングし、編集者が元の文と比較して検証する前に単一ルートの依存木を選択する。リモートインフェレンスは不要。
+Lingfern は、文字単位の言語モデルを使わない EWT のタグ付け器とグラフベースの依存構造解析器を ONNX 形式に変換し、一部のパラメータを量子化します。両者は、行ごとに量子化した CoNLL 2017 の英語単語ベクトル表を共有します。別途インストールする [UDPipe パッケージ](../../../public/resources/tree-parser-v1/README.md)がトークンの境界と原形を提供します。ブラウザ内の Web Worker が係り受けの候補を採点して根が一つの依存構造木を選び、エディターが原文と照合します。外部サーバーでの推論は不要です。
 
 ## 単語ベクトルと非営利利用 {#word-vectors-and-noncommercial-use}
 
-Filip Ginter, Jan Hajič, Juhani Luotolahti, Milan Straka および Daniel Zeman (2017), [CoNLL 2017 Shared Task – Automatically Annotated Raw Texts and Word Embeddings](https://hdl.handle.net/11234/1-1989), LINDAT/CLARIN。[オリジナルレコード](https://lindat.mff.cuni.cz/repository/xmlui/handle/11234/1-1989) では、埋め込みを [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) と指定している。
+Filip Ginter, Jan Hajič, Juhani Luotolahti, Milan Straka, Daniel Zeman (2017). [CoNLL 2017 Shared Task – Automatically Annotated Raw Texts and Word Embeddings](https://hdl.handle.net/11234/1-1989). LINDAT/CLARIN. [原資料の記録](https://lindat.mff.cuni.cz/repository/xmlui/handle/11234/1-1989)によると、単語ベクトルのライセンスは [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) です。
 
-英語のサブセットは [Stanzaの事前学習リソース](https://stanfordnlp.github.io/stanza/word_vectors.html) から取得されています。Lingfernでは、語彙と100次元の行をメタデータとして保存し、各行に対して符号化された8ビットベクトルと行ごとのスケールを用います。適応された埋め込みベクトルは、CC BY-NC-SA 4.0 に基づいています。著作権表示を維持し、改変を記載し、非営利目的での使用に限定し、同等の条件で改変版を共有します。オプションのStanzaの構文パックもCoNLL 2017 英語ベクトルを使用しています。
+英語の単語ベクトルは [Stanza の事前学習用リソース](https://stanfordnlp.github.io/stanza/word_vectors.html)から取得しています。Lingfern は語彙表をメタデータとして保存し、100 次元の各ベクトルを符号付き 8 ビット整数と行ごとのスケール係数で表します。加工後も CC BY-NC-SA 4.0 が適用されます。出典と変更点を明記し、非営利目的でのみ利用してください。改変版を共有する場合も同じ条件が適用されます。Stanza の句構造解析用追加パッケージも CoNLL 2017 の英語単語ベクトルを使います。

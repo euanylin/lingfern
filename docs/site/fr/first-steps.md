@@ -1,6 +1,6 @@
 ---
-title: "Faire ses premiers pas avec Lingfern"
-description: "Réglage de la langue et des niveaux, envoi d’un exercice de lecture et consultation des réponses."
+title: "Premiers réglages et exercice de lecture dans Lingfern"
+description: "Choisissez la langue et vos préférences, faites un exercice de lecture depuis Aujourd’hui et retrouvez les réponses enregistrées dans votre profil local."
 ---
 
 1. Démarrez depuis la page de présentation. Gardez **Langue du navigateur** ou sélectionnez une langue. Vous pourrez la changer dans [Paramètres](https://lingfern.com/settings), sous **Langue**.
@@ -10,9 +10,11 @@ description: "Réglage de la langue et des niveaux, envoi d’un exercice de lec
 
 ![Dans Aujourd’hui, la lecture, l’écoute et l’entraînement combiné ont chacun un bouton de démarrage](/docs-media/fr/first-steps.webp)
 
-## Où sont enregistrées les réponses ? {#check}
+## Où retrouver vos réponses {#check}
 
 Vous pouvez travailler sans vous connecter. Vos réponses restent dans un profil de ce navigateur.
+
+Vous pouvez [régler séparément les niveaux de lecture et d’écoute](doc:levels) selon vos besoins.
 
 > [!TIP]
 > Les textes et les enregistrements restent en anglais, quelle que soit la langue de l’interface.

@@ -1,6 +1,6 @@
 ---
-title: "Compare similar English constructions"
-description: "Compare “used to” and “be used to” and choose the right form of the verb."
+title: "Used to do and be used to doing"
+description: "Contrast a past habit with something that feels familiar. Check examples in the English usage dictionary to choose the base verb or the -ing form."
 ---
 
 1. Open [English usage dictionary](https://lingfern.com/library/grammar) in [Library](https://lingfern.com/library). Search for `used to` or browse the alphabetical index.
@@ -10,9 +10,11 @@ description: "Compare “used to” and “be used to” and choose the right fo
 
 ![Searching for used to shows entries comparing it with be used to and would](/docs-media/en/usage.webp)
 
-## Check your sentences {#check}
+## Checking the verb form in a new example {#check}
 
 `I used to study here.` describes something I regularly did in the past. `I am used to studying here.` means studying here feels normal to me. In the second sentence, `to` is a preposition.
+
+The [guide to usage entries and sources](doc:usage-sources) explains how the examples were written.
 
 > [!TIP]
 > If a whole sentence gives no results, try just the key words. Explanations use the interface language where available. Patterns and examples stay in English.

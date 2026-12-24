@@ -1,6 +1,6 @@
 ---
-title: "Reconstruir os pacotes opcionais de análise neural"
-description: "Prepare os modelos de análise opcionais, volte a gerar os ficheiros para o navegador e verifique a reprodutibilidade."
+title: "Reconstrução dos pacotes de analisadores neurais"
+description: "Compare as dependências do Stanza e do Hol-CCG, identifique os arquivos de entrada e verifique se os pacotes do navegador podem ser reproduzidos."
 ---
 
 O [editor](../../../docs/structure-tree.md#选择英语离线分析器) seleciona os analisadores ingleses instalados por tipo de árvore. Os dois pacotes Stanza desempenham tarefas diferentes. Ambos exigem o pacote UDPipe, que também é necessário para o AJ-BERT. O Hol-CCG utiliza o seu próprio tokenizador. Os [dicionários morfológicos locais](../../../docs/tree-analyzers.md) são fornecidos separadamente desses modelos sintáticos.

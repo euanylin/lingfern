@@ -1,6 +1,6 @@
 ---
-title: "Bandingkan bunyi dua bahasa dengan IPA"
-description: "Dengarkan satu bunyi lalu cari persamaan dan perbedaan antara dua bahasa."
+title: "Membandingkan bunyi dua bahasa pada bagan IPA"
+description: "Kenali bunyi yang sama dan bunyi yang hanya ditandai dalam satu bahasa. Dengarkan /i/ dan /ɪ/ secara terpisah serta dalam contoh kata untuk membedakannya."
 ---
 
 1. Buka [Bagan bunyi IPA](https://lingfern.com/library/ipa). Dalam mode **Sederhana** pilih satu bahasa dan ketuk lambang untuk mendengarnya.
@@ -10,9 +10,11 @@ description: "Dengarkan satu bunyi lalu cari persamaan dan perbedaan antara dua 
 
 ![Bagan IPA sederhana memasangkan setiap vokal bahasa Inggris dengan satu contoh kata](/docs-media/id/ipa.webp)
 
-## Melatih bunyi yang berdekatan {#check}
+## Membedakan vokal yang mirip {#check}
 
 Putar `/i/` dan `/ɪ/` bergantian. Tirukan keduanya lalu dengarkan contoh kata. Tabel memakai model pelafalan tertentu sehingga aksen daerah bisa berbeda.
+
+Untuk memahami perbedaan daerah, lihat [ragam pelafalan yang menjadi acuan bagan](doc:ipa-classification).
 
 > [!TIP]
 > Jika contoh tidak berbunyi, pastikan kata tersebut memiliki rekaman dan sumber IPA di perangkat lengkap. Mengganti bahasa tidak menambahkan rekaman yang belum ada.

@@ -1,6 +1,6 @@
 ---
-title: "Identität, Synchronisierung und MCP einrichten"
-description: "Richte Anmeldung, Repository-Synchronisierung und MCP in einer separaten Umgebung ein und prüfe die Konfiguration."
+title: "Anmeldung, Repository-Synchronisierung und MCP einrichten"
+description: "Teste die GitHub-Anmeldung, den Abgleich mit einem privaten Repository und MCP-Verbindungen in einer isolierten Umgebung. Prüfe die Einstellungen für den Produktivbetrieb."
 ---
 
 Nutzen Sie die bestehenden Produktionsbindungen des GitHub-Apps und Workers für `https://lingfern.com`. [`wrangler.jsonc`](../../../wrangler.jsonc) enthält die Bindungen und die öffentlichen App-Identifikatoren. [Release und Wiederherstellung](../../../docs/release-runbook.md) definiert die Autorisierung und [echte-Provider-Prüfungen](../../../docs/release-runbook.md#acceptance-boundaries). Notieren Sie das Ergebnis separat für jede Bereitstellung.

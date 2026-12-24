@@ -1,6 +1,6 @@
 ---
-title: "Veröffentlichung und Wiederherstellung"
-description: "Prüfe Freigabe, Vorbereitung, Bereitstellungsnachweise, Quellcodeabgleich und Grenzen der Wiederherstellung."
+title: "Freigabeprüfung und Wiederherstellung von Lingfern"
+description: "Prüfe als zuständige Person die Freigabe und den Versionsstand, dokumentiere Bereitstellung und Quellcodeabgleich und bestimme den nötigen Wiederherstellungsumfang."
 ---
 
 Verwenden Sie diesen Vorgang für die autorisierte Publikation oder den Produktionswiederherstellung. Überprüfen Sie die aktuelle Quelle und den Bereitstellungsstatus. [Lokale Einrichtung und Prüfungen](../../../docs/development.md)

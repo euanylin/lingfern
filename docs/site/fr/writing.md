@@ -1,6 +1,6 @@
 ---
-title: "Espace de rédaction"
-description: "Apprenez à modifier et à enregistrer vos documents, à restaurer une révision, à les synchroniser et à utiliser les modèles, les compétences de rédaction et les outils externes."
+title: "Guide de l’espace de rédaction"
+description: "Retrouvez les commandes d’édition, le stockage local, la récupération des versions, les échanges de fichiers, les outils externes et les réglages des modèles."
 ---
 
 [Rédaction](https://lingfern.com/writing) enregistre les documents dans le profil actif du navigateur. Le panneau latéral rassemble brouillons, dossiers et corbeille. Les nouveaux documents, les brouillons Markdown et les fichiers Word compatibles s’ouvrent dans le même éditeur paginé. L’ouverture d’un brouillon ne modifie pas son contenu d’origine. L'édit enregistré premier stocke le package Word accompagné du texte Markdown. Si un fichier Word ne peut pas être édité de manière sécurisée, Rédaction conserve la version source et propose des options de récupération disponibles. Ouvrez l'Assistant lorsque vous souhaitez un retour ou une proposition d'édit. [Compatibilité avec Word](../../../docs/writing-docx.md)

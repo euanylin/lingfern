@@ -1,6 +1,6 @@
 ---
-title: "Sumber rekaman latihan menyimak"
-description: "Lihat rekaman dalam latihan menyimak dan temukan informasi kreditnya."
+title: "Sumber dan atribusi rekaman latihan menyimak"
+description: "Temukan rekaman asli, kontributor, lisensi, dan paket yang diperlukan untuk memutar materi simakan tanpa sambungan internet."
 ---
 
 [Lingfern](https://lingfern.com) menyediakan rekaman dari sumbernya sendiri dan mencantumkannya dalam paket sumber daya offline yang sesuai. Instal paket yang dibutuhkan sebelum mendengarkan secara offline. Halaman sumber eksternal hanya terbuka ketika dipilih.

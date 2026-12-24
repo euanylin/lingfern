@@ -1,6 +1,6 @@
 ---
-title: "Ajustar os níveis de leitura e escuta"
-description: "Se você lê o texto com facilidade, mas tem dificuldade para acompanhar o áudio, ajuste cada habilidade separadamente."
+title: "Níveis de leitura e compreensão oral"
+description: "Use as descrições para escolher um ponto de partida para cada habilidade, como B1 em leitura e A2 em escuta, sem perder seus objetivos e interesses."
 ---
 
 1. Em [Configurações](https://lingfern.com/settings), abra [Alterar pontos iniciais e interesses](https://lingfern.com/start). Para manter o objetivo e os interesses, selecione **Salvar e continuar** em cada tela. **Pular esta etapa** limpa a seleção da tela ignorada (objetivo, interesses ou níveis). Pular os níveis apaga tanto o de leitura quanto o de escuta.
@@ -10,9 +10,11 @@ description: "Se você lê o texto com facilidade, mas tem dificuldade para acom
 
 ![É possível deixar o nível de leitura em branco ou escolher pelas descrições de A1 a C2](/docs-media/pt/levels.webp)
 
-## Quando mudar o nível {#check}
+## Quando ajustar o nível {#check}
 
 Se você acha as evidências no texto, mas precisa repetir cada frase da gravação, ajuste apenas a escuta.
+
+Se a dificuldade está em um único tema, tente [mudar o material e os tipos de questão](doc:materials) primeiro.
 
 > [!TIP]
 > O ponto de partida ajuda a escolher materiais. Uma única pontuação não comprova um nível do CEFR.

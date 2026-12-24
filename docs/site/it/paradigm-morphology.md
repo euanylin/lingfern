@@ -1,6 +1,6 @@
 ---
-title: "Morfologia di tedesco, russo, polacco, ungherese e finlandese"
-description: "Scopri come le tabelle di flessione aiutano a riconoscere le forme delle parole in cinque lingue."
+title: "Analisi delle forme tramite paradigmi flessivi"
+description: "Trova le tabelle di flessione di tedesco, russo, polacco, ungherese e finlandese e verifica i limiti nella ricostruzione del tema di una parola."
 ---
 
 I dizionari adattati in `content/morphology-{de,ru,pl,hu,fi}.json`, i conteggi caratteri in `content/morphology-paradigm-profiles.json` e le entrate di test derivati dalla fonte sono condivisi secondo [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Il [testo completo](../../../public/ipa/CC-BY-SA-3.0.txt) è disponibile in modalità offline. Attribuisci i progetti e i contributi elencati e quelli di Lingfern, identifica le modifiche e mantiene i termini share-alike nelle adattazioni di questi dati.

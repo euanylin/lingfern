@@ -1,6 +1,6 @@
 ---
-title: "Einen externen Agenten verbinden"
-description: "Erstelle eine kurz gültige Einladung, vergleiche die Codes und teste die Verbindung mit unverfänglichem Text."
+title: "Externen Agenten koppeln und Verbindung prüfen"
+description: "Erstelle eine befristete Einladung, vergleiche den Verbindungscode im ursprünglichen Tab und teste den Austausch mit einem Beispiel ohne persönliche Daten."
 ---
 
 1. Öffne [KI-Assistent](https://lingfern.com/settings/assistant) → **MCP-Server** → **Externer Agent**. Wähle **Einrichtungsprompt kopieren** auf der Website oder in der lokalen Vorschau, die du verwenden willst.
@@ -10,13 +10,15 @@ description: "Erstelle eine kurz gültige Einladung, vergleiche die Codes und te
 
 Wenn du die Kopplung in der Seitenleiste des Assistenten startest, kehrst du nach der Modellregistrierung zu deinem Entwurf zurück. Du entscheidest, wann du ihn sendest. Ist das Ziel unklar, wähle den Agenten anhand des Verbindungscodes aus.
 
-## Einladung abgelaufen oder keine Aufgaben {#check}
+## Abgelaufene Einladungen und fehlende Aufgaben {#check}
 
 Kopiere bei abgelaufener Einladung eine neue. Wenn du eine neue Einladung kopierst, verfällt die bisherige ungenutzte Einladung in diesem Tab. Prüfe nach der Autorisierung, ob der Client mindestens ein verfügbares Modell registriert hat.
 
 Prüfe, ob der Client noch wartet und die angezeigte Adresse erreicht. Ein entfernter Client kann normalerweise keine lokale Vorschau auf deinem Computer öffnen.
 
 Enthält der kopierte Prompt kein Ticket, nutze einen Client mit nativer MCP-Unterstützung und OAuth. Die Vorlage im Handbuch enthält keine Einladung.
+
+Für den Zugriff auf gespeicherte Übungen prüfe [MCP-Berechtigungen und die Freigabe von Momentaufnahmen](doc:mcp-clients).
 
 > [!TIP]
 > Behandle die Einladung wie einen vorübergehenden Zugangsschlüssel. Die Verbindung dient den von dir gesendeten Aufgaben. Gespeicherte Übungsstände erfordern eine eigene Berechtigung und eine ausdrückliche Freigabe.

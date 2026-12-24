@@ -1,6 +1,6 @@
 ---
-title: "Englische Konstituentenanalyse mit Stanza"
-description: "Sieh dir das Konstituentenmodell und die Dateien an, die es für den lokalen Betrieb benötigt."
+title: "Stanza-Modelle für englische Konstituentenbäume"
+description: "Prüfe das PTB3-Modell, die Zeichenmodelle und Wortvektoren, die Umwandlung in ONNX und die zusätzlich benötigte UDPipe-Installation."
 ---
 
 Der optionale Browser-Engine verwendet den englischen PTB3-revisierten Character-LM-Checkpoint von Stanford NLP, beide 1-Billion-Character-Modelle, sowie die ConLL17-Wortvektoren des Checkpoints, begrenzt auf die konfigurierten 250,000 Einträge. Die [Stanford-Modell-Repository-Datei](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) gibt Apache-2.0 an. [Lizenz von Stanza](../../../public/licenses/stanza/LICENSE).

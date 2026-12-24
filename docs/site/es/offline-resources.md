@@ -1,6 +1,6 @@
 ---
-title: "Descargar recursos o importar un ZIP"
-description: "Guarda lo que vayas a utilizar pronto y comprueba que funcione sin conexión."
+title: "Descarga de materiales sin conexión e importación de ZIP"
+description: "Instala lecturas, grabaciones o diccionarios desde la Biblioteca o un ZIP compatible. Abre un texto y reproduce un audio sin conexión para comprobar la instalación."
 ---
 
 1. En [Biblioteca](https://lingfern.com/library), abre **Contenido sin conexión**. Explora lectura, escucha y referencias o busca `IPA`.
@@ -10,9 +10,11 @@ description: "Guarda lo que vayas a utilizar pronto y comprueba que funcione sin
 
 ![El recurso del AFI está seleccionado en la biblioteca y listo para descargar](/docs-media/es/offline-resources.webp)
 
-## Por qué no se importa un ZIP {#check}
+## Paquetes de recursos y copias del perfil {#check}
 
 Los perfiles y los recursos pueden ser archivos ZIP. Restaura los perfiles en la zona de copias de seguridad de los ajustes. AJ-BERT, los dos modelos Stanza y Hol-CCG requieren descarga directa.
+
+Si el ZIP contiene tu historial de estudio, sigue [los pasos para restaurar el perfil](doc:backup-sync).
 
 > [!TIP]
 > La opción de lectura sin conexión de la documentación guarda artículos e imágenes del idioma actual. Los materiales y los perfiles se administran por separado.

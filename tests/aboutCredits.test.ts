@@ -25,7 +25,8 @@ it('keeps About, the Library guides and search previews in step with the availab
     const lines = readFileSync(guide, 'utf8').split('\n');
     expect(lines.find(line => line.includes('](https://lingfern.com/library/trees)')), guide).toContain(String(count));
     expect(lines.find(line => line.includes('](https://lingfern.com/library/ipa)')), guide).toContain(String(ipaLanguages.length));
-    expect(seoCopy[locale].trees, locale).toContain(String(count));
+    expect(seoCopy[locale].descriptions.trees, locale).toContain(String(count));
+    expect(seoCopy[locale].descriptions.ipa, locale).toContain(String(ipaLanguages.length));
   }
 });
 

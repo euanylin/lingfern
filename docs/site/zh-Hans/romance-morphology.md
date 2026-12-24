@@ -1,6 +1,6 @@
 ---
-title: "意大利语、西班牙语和葡萄牙语的形态分析"
-description: "查看意大利语、西班牙语和葡萄牙语构词分析所依据的词汇资料。"
+title: "意大利语、西班牙语与葡萄牙语的构词数据"
+description: "对照三种语言的派生和屈折资料，说明词典如何处理拼写变化、不规则词形和附着代词。"
 ---
 
 Lingfern 按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 发布改编后的词典 `content/morphology-{it,es,pt}.json` 和 `content/morphology-profiles.json` 中的字符计数。[许可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可离线查阅。注明源项目、其贡献者、维基词典和维基百科贡献者以及 Lingfern 贡献者的出处，识别变更内容，并保留适用于改编数据的共享相同条款。

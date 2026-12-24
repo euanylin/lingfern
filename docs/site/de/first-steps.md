@@ -1,6 +1,6 @@
 ---
-title: "Erste Schritte mit Lingfern"
-description: "Sprache und Niveaus einstellen, eine Leseübung abgeben und die Antworten ansehen."
+title: "Erste Schritte und erste Leseübung in Lingfern"
+description: "Wähle deine Sprache und Lernziele, bearbeite unter „Heute“ eine Leseübung und rufe die Antworten aus deinem Browserprofil wieder auf."
 ---
 
 1. Starte auf der Einführungsseite. Lass **Browsersprache verwenden** ausgewählt oder wähle eine Sprache aus der Liste. Später kannst du das unter [Einstellungen](https://lingfern.com/settings) → **Sprache** ändern.
@@ -10,9 +10,11 @@ description: "Sprache und Niveaus einstellen, eine Leseübung abgeben und die An
 
 ![Auf der Seite Heute haben Lesen, Hören und kombiniertes Training jeweils eine eigene Startschaltfläche](/docs-media/de/first-steps.webp)
 
-## Wo deine Antworten gespeichert werden {#check}
+## Speicherort deiner Antworten {#check}
 
 Du kannst ohne Anmeldung üben. Deine Antworten liegen in einem Profil in diesem Browser.
+
+Bei unterschiedlichen Vorkenntnissen kannst du [das Niveau für Lesen und Hören getrennt einstellen](doc:levels).
 
 > [!TIP]
 > Texte und Aufnahmen bleiben auf Englisch, wenn du die Sprache der Oberfläche änderst.

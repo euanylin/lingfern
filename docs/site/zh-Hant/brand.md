@@ -1,6 +1,6 @@
 ---
-title: "Lingfern 名稱與圖形使用規範"
-description: "瞭解 Lingfern 名稱、標誌和美術作品的使用範圍。"
+title: "Lingfern 名稱、標誌與美術作品的使用範圍"
+description: "分別說明專案名稱的引用、衍生專案的標示和圖形作品的展示條件，方便核對姓名標示與授權範圍。"
 ---
 
 可以如實提及 Lingfern，並在署名時保留專案名和連結。介紹衍生專案時，不得暗示它獲得了 Lingfern 的背書、具有官方身份，或擁有 Lingfern 的所有權。

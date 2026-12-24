@@ -1,6 +1,6 @@
 ---
-title: "Adicionar o Lingfern à tela inicial"
-description: "Crie um atalho no celular ou computador e confira o acesso offline antes de sair."
+title: "Instalação do Lingfern no celular e no computador"
+description: "Adicione o Lingfern à tela inicial ou à área de trabalho pelo navegador e verifique quais materiais podem ser abertos sem internet."
 ---
 
 1. Com internet, abra [Hoje](https://lingfern.com/today) no navegador em que você costuma estudar. Aguarde as opções de prática.
@@ -8,9 +8,11 @@ description: "Crie um atalho no celular ou computador e confira o acesso offline
 3. Confirme nome e ícone. Abra o atalho e confira o perfil e [Histórico](https://lingfern.com/progress). Se faltarem registros, verifique o navegador original primeiro.
 4. Baixe o material em [Biblioteca](https://lingfern.com/library) → **Conteúdo offline**. Desconecte o aparelho por um momento, reabra o conteúdo e reproduza o áudio.
 
-## Não aparece a opção de instalar {#check}
+## Quando o navegador não oferece a opção de instalar {#check}
 
 Salve a página nos favoritos. Criar o atalho e baixar materiais são ações independentes.
+
+Antes de ficar offline, [baixe os materiais ou importe um pacote de recursos](doc:offline-resources).
 
 > [!TIP]
 > Se o atalho usar outro espaço de armazenamento, exporte o perfil do navegador original e importe na nova janela. Conserve os dados anteriores até verificar a cópia.

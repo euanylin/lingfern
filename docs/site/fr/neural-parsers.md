@@ -1,6 +1,6 @@
 ---
-title: "Reconstruire les packs d’analyse neuronale facultatifs"
-description: "Préparez les modèles d’analyse facultatifs, reconstruisez leurs fichiers pour le navigateur et vérifiez la reproductibilité."
+title: "Reconstruction des paquets d’analyseurs neuronaux"
+description: "Comparez les dépendances de Stanza et de Hol-CCG, réunissez les fichiers sources et vérifiez la reproductibilité des paquets destinés au navigateur."
 ---
 
 L’[éditeur](../../../docs/structure-tree.md#选择英语离线分析器) sélectionne les parseurs en anglais installés, en fonction du type de texte. Les deux paquets Stanza ont des fonctions différentes. Tous deux nécessitent le paquet UDPipe, tout comme AJ-BERT. Hol-CCG utilise son propre tokenizer. Les [dictionnaires de morphologie locaux](../../../docs/tree-analyzers.md) sont fournis séparément par rapport à ces modèles syntaxiques.

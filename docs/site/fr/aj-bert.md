@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT pour les arbres de constituants en anglais"
-description: "Consultez la provenance du modèle, sa conversion, les contrôles et les limites d’utilisation."
+title: "AJ-BERT pour l’analyse en constituants de l’anglais"
+description: "Découvrez dans quels cas le navigateur privilégie AJ-BERT, comment le modèle a été converti et vérifié et quelles limites s’appliquent à son exécution locale."
 ---
 
 Ce modèle s'exécute dans un worker CPU local. Avec le choix automatique, l'éditeur l'essaie en premier pour les arbres de constituants en anglais sur des plateformes prises en charge, lorsque les deux outils AJ-BERT et UDPipe sont disponibles. Le choix d'un autre parser conserve vos ressources installées et les diagrammes existants. [Sélection du parser](../../../public/tree-parser/README.md#aj-bert)

@@ -1,6 +1,6 @@
 ---
-title: "अतिरिक्त पठन सामग्री के स्रोत"
-description: "पूरक पाठ और उन्हें पठन पैक में शामिल करने की शर्तें देखें।"
+title: "अतिरिक्त पठन सामग्री के स्रोत और चयन के मानदंड"
+description: "संस्था के अनुसार प्रस्तावित पाठ खोजें और उपयोग का दायरा, विषय वर्गीकरण और पठन पैक में शामिल करने की शर्तें जाँचें।"
 ---
 
 [पाठ की सूची](../../../content/corpus/additional.json) · [विषय विशेष चित्र](../../../content/corpus/additional-topics.json) · [पानी का चक्र](../../../content/corpus/usgs-water-cycle.json) · [जर्नल समीक्षा](../../../content/corpus/reading-expansion-source-review.json)

@@ -1,6 +1,6 @@
 ---
-title: "Outils de recherche en linguistique appliquée pour la rédaction"
-description: "Consultez le champ d’application, les adaptations et les crédits des compétences de rédaction en linguistique appliquée."
+title: "Origine des outils de recherche en linguistique appliquée"
+description: "Retrouvez la version d’origine des compétences de recherche intégrées à Rédaction, leur adaptation au navigateur, les étapes de vérification et les crédits."
 ---
 
 Cette adaptation pour navigateur utilise le code de Euan [upstream commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Le code source original est conservé dans son état original. La licence Lingfern ne le renouvelle pas.

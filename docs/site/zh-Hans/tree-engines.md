@@ -1,6 +1,6 @@
 ---
-title: "Lingfern 结构树编辑器与英语分析器"
-description: "比较本地英语句法分析器，了解各自需要哪些资源，以及自动选择时的尝试顺序。"
+title: "本地英语句法分析器与模型依赖"
+description: "按成分树、依存树和 CCG 推导比较可用的分析器，列出各模型所需的资源、自动选择顺序和回退条件。"
 ---
 
 英文依存编辑器可以单独使用 UDPipe，或与 [Stanza 依存包](../../../public/resources/tree-dependency-v1/README.md) 一起使用。[Stanza 成分包](../../../public/resources/tree-stanza-v1/README.md) 以及 AJ-BERT 分析器也使用 UDPipe。在切换使用时，请保持共享包的安装。内置规则在不下载模型的情况下仍可使用。

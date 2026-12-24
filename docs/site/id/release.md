@@ -1,6 +1,6 @@
 ---
-title: "Rilis dan pemulihan"
-description: "Periksa izin dan persiapan rilis, bukti penerapan, sinkronisasi kode sumber, dan batas pemulihan."
+title: "Verifikasi rilis dan pemulihan Lingfern"
+description: "Panduan bagi pengelola untuk memeriksa otorisasi dan kandidat rilis, mencatat penerapan dan sinkronisasi kode, serta menentukan cakupan pemulihan."
 ---
 
 Gunakan prosedur ini untuk publikasi yang diizinkan atau pemulihan produksi. Verifikasi sumber live dan keadaan penerapan. [Pengaturan lokal dan pemeriksaan](../../../docs/development.md)

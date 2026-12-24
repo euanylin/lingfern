@@ -159,7 +159,10 @@ Unter **Theorie** kannst du eine Vorlage wählen, einzelne Annahmen anpassen und
 
 Unbenannte Entwürfe bleiben auf dem Gerät. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit. [Anleitung zu Strukturbäumen auf Chinesisch](structure-tree.md)
 
-Klicke unter **Exportieren** auf die Endung neben dem Dateinamen und wähle **LaTeX**. Speichere mit **Herunterladen** eine eigenständige `.tex`-Datei und kompiliere sie mit XeLaTeX. Um den Baum in eine Arbeit einzufügen, wähle **Präambel kopieren** und füge die Einstellungen vor `\begin{document}` ein. Wähle dann **LaTeX-Code kopieren** und füge den Baum in den Haupttext ein.
+Klicke unter **Exportieren** auf die Endung neben dem Dateinamen und wähle **LaTeX**.
+
+- **Baum in eine Arbeit einfügen** — Wähle **Präambel kopieren** und füge den Inhalt vor `\begin{document}` ein. Wähle dann **Baumcode kopieren** und füge den Code an der gewünschten Stelle im Text ein.
+- **Baum separat kompilieren** — Wähle **Ganzes Dokument kopieren** und füge den Inhalt in eine leere `.tex`-Datei ein. Mit **Herunterladen** erhältst du denselben Quelltext. Kompiliere die Datei mit XeLaTeX.
 
 Lange Dateinamen kürzt Lingfern im Vorschlag und ergänzt eine kurze Kennung. Du kannst den Namen vor dem Speichern ändern, ohne den Baum zu verändern.
 

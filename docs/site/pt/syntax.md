@@ -1,6 +1,6 @@
 ---
-title: "Desenhar a árvore sintática de uma frase"
-description: "Digite The birds sing. e confira a ordem das palavras, os grupos e a pontuação."
+title: "Construção e análise de árvores sintáticas em inglês"
+description: "Analise “The birds sing.” em árvores de constituintes e de dependências. Identifique os sintagmas nominal e verbal e a relação entre sujeito e verbo."
 ---
 
 1. Abra [Árvore de estrutura](https://lingfern.com/library/trees). Se o título mostrar **Árvore morfológica**, toque nele para mudar para **Árvore sintática**. Escolha uma árvore de constituintes.
@@ -10,9 +10,13 @@ description: "Digite The birds sing. e confira a ordem das palavras, os grupos e
 
 ![Árvore de constituintes de The birds sing. com The e birds no mesmo ramo](/docs-media/pt/syntax.webp)
 
-## Outra leitura da mesma frase {#check}
+## Constituintes e dependências {#check}
 
-Passe para a árvore de dependências e observe a ligação entre `birds` e `sing`. Os constituintes mostram quais palavras formam grupos. As dependências indicam qual palavra rege outra.
+Os ramos de `The` e `birds` se encontram no nó `NP`. Todo esse sintagma nominal exerce a função de sujeito. No mesmo nível, `VP` indica o sintagma verbal.
+
+Passe para a árvore de dependências. O rótulo `nsubj` indica que `birds` é o sujeito de `sing`. O rótulo `det` identifica `The` como determinante de `birds`.
+
+Para comparar resultados, [confira qual analisador foi usado](doc:parsers). Para incluir a árvore em um artigo, [edite os nós e exporte o código LaTeX](doc:edit-trees).
 
 > [!TIP]
 > O inglês pode ser analisado localmente. Quando o idioma ou tipo de árvore não tem analisador local, pressionar Enter pode enviar o texto ao assistente configurado. Leia o aviso antes.

@@ -1,6 +1,6 @@
 ---
-title: "Sources des enregistrements d’écoute"
-description: "Identifiez les enregistrements des exercices d’écoute et retrouvez leurs crédits."
+title: "Sources et crédits des enregistrements d’écoute"
+description: "Retrouvez les enregistrements originaux, leurs auteurs et leurs licences, ainsi que les ressources à installer pour une écoute sans connexion."
 ---
 
 [Lingfern](https://lingfern.com) fournit des enregistrements provenant de sa propre source et les intègre dans les paquets de ressources hors ligne correspondants. Installez le package requis avant d'écouter hors ligne. Les pages de sources externes s'ouvrent uniquement lorsqu'elles sont sélectionnées.

@@ -1,6 +1,6 @@
 ---
-title: "Copia y restauración del código fuente"
-description: "Crea y verifica una instantánea del código fuente, restáurala en un directorio nuevo y consulta las reglas de conservación."
+title: "Copia de seguridad y restauración del código fuente"
+description: "Crea y verifica una instantánea del proyecto, restáurala en un directorio nuevo y comprueba la cadena de copias, los límites de conservación y el espacio disponible."
 ---
 
 `npm run backup` devuelve un punto de recuperación. Verifique la capacidad con `npm run backup -- --status`. Mantenga la cadena padre intacta. [Perfiles de navegador](../../../README.md#readme-backup), secretos, evidencia privada y datos de producción necesitan planes de recuperación separados.

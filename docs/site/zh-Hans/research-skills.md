@@ -1,6 +1,6 @@
 ---
-title: "写作中的应用语言学研究技能包"
-description: "查阅应用语言学写作技能的用途、改编内容和署名信息。"
+title: "应用语言学研究技能包的来源与改编"
+description: "介绍写作工作区所用研究技能的上游版本、浏览器适配和验证方法，并保留原始项目的署名及许可说明。"
 ---
 
 此浏览器适配使用了Euan的[上游提交 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a)。上游材料保留其原始条款。Lingfern许可证并未重新授权该材料。

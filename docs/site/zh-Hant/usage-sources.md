@@ -1,6 +1,6 @@
 ---
-title: "Lingfern 英語用法詞典"
-description: "檢視詞條收錄範圍、編寫方式、參考資料及授權邊界。"
+title: "英語用法詞典的詞條與參考資料"
+description: "介紹詞典收錄的文法結構與易混淆的用法，說明例句與解說的編寫依據，以及參考資料的授權範圍。"
 ---
 
 [Lingfern](https://lingfern.com)

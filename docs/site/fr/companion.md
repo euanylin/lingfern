@@ -1,6 +1,6 @@
 ---
-title: "Personnaliser son compagnon du jour"
-description: "Choix du compagnon, aperçu des stades de croissance et réglage des couleurs, de la forme et du fond."
+title: "Personnalisation et aperçu du compagnon du jour"
+description: "Choisissez un compagnon, ses couleurs et son arrière-plan. L’aperçu des stades de croissance et les interactions visuelles laissent la progression inchangée."
 ---
 
 1. Dans [Paramètres](https://lingfern.com/settings) → [Compagnon du jour](https://lingfern.com/settings/growth), ouvrez **Galerie**. Recherchez **Érable** et sélectionnez la miniature.
@@ -10,9 +10,11 @@ description: "Choix du compagnon, aperçu des stades de croissance et réglage d
 
 ![Érable au stade Feuillage dense avec le bouton de lecture et le curseur sous l’aperçu](/docs-media/fr/companion.webp)
 
-## Comment grandit le compagnon ? {#check}
+## Activités prises en compte dans la croissance {#check}
 
 Les réponses aux exercices et les recherches dans le dictionnaire enregistrées dans votre profil comptent pour la croissance. Toucher le compagnon, lancer l’aperçu ou changer de compagnon ne modifie pas votre progression.
+
+Pour créer votre compagnon, consultez [le format des créations et les conditions d’importation](doc:growth).
 
 > [!TIP]
 > La réduction des animations ou une intensité nulle masque le bouton de lecture. Vous pouvez toujours choisir un stade manuellement.

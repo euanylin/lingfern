@@ -1,6 +1,6 @@
 ---
-title: "義大利語、西班牙語和葡萄牙語的形態分析"
-description: "檢視義大利語、西班牙語和葡萄牙語構詞分析所依據的詞彙資料。"
+title: "義大利語、西班牙語與葡萄牙語的構詞資料"
+description: "對照三種語言的派生與屈折資料，說明詞典如何處理拼字變化、不規則詞形及附著代名詞。"
 ---
 
 Lingfern 按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 釋出改編後的詞典 `content/morphology-{it,es,pt}.json` 和 `content/morphology-profiles.json` 中的字元計數。[許可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可離線查閱。註明源專案、其貢獻者、維基詞典和維基百科貢獻者以及 Lingfern 貢獻者的出處，識別變更內容，並保留適用於改編資料的共享相同條款。

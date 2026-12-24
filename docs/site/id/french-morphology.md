@@ -1,6 +1,6 @@
 ---
-title: "Morfologi bahasa Prancis"
-description: "Telusuri sumber leksikon bahasa Prancis dan perubahan yang diterapkan pada setiap entri."
+title: "Penyusunan dan evaluasi indeks morfologi bahasa Prancis"
+description: "Tinjau sumber MorphyNet untuk bahasa Prancis, penyaringan dan konversi entri, serta langkah untuk menyusun ulang dan mengevaluasi indeks lokal."
 ---
 
 ## Sumber dan ketentuan penggunaan {#sources-and-terms}

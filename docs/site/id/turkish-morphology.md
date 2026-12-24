@@ -1,6 +1,6 @@
 ---
-title: "Pembentukan kata bahasa Turki"
-description: "Kenali sumber data yang dipakai penganalisis bahasa Turki untuk mengenali akar kata dan sufiks."
+title: "Pangkal kata dan akhiran bahasa Turki"
+description: "Ketahui kelas pangkal, akar, dan perubahan bunyi dari TRmorph dan Turkish Morphology Lexicon serta cara menyusun ulang indeks lokal."
 ---
 
 Lingfern membangun indeks bahasa Turki lokal dari dua sumber kata.

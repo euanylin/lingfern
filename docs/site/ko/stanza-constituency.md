@@ -1,6 +1,6 @@
 ---
-title: "Stanza 영어 구 성분 분석기"
-description: "구 구성 성분 분석 모델과 기기에서 실행하는 데 필요한 파일을 확인합니다."
+title: "Stanza 영어 구 구조 분석 모델의 구성"
+description: "PTB3 모델, 문자 언어 모델, 단어 벡터의 출처와 ONNX 변환 과정, UDPipe를 별도로 설치해야 하는 이유를 안내합니다."
 ---
 
 옵션으로 제공되는 브라우저 엔진은 Stanford NLP의 영어 PTB3-revised 문자 기반 LM 체크포인트를 사용하며, 이는 10억 문자 모델 두 개를 포함하고, 체크포인트의 ConLL17 단어 벡터는 구성된 250,000 개 항목에 제한됩니다. [Stanford 모델 저장소](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models)는 Apache-2.0를 선언하며, [Stanza 라이선스](../../../public/licenses/stanza/LICENSE)를 따릅니다.

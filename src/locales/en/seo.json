@@ -1,19 +1,35 @@
 {
-  "description": "Practise English reading and listening with Lingfern. Download lessons for offline use, look up words, compare IPA sounds, draw syntax trees and edit Word files.",
-  "dictionary": "Look up English words and phrases, check definitions and examples, and bookmark individual meanings. Download Open English WordNet for offline use.",
-  "ipa": "Explore the IPA chart for 13 languages. Listen to sounds and example words, then compare two languages side by side in the detailed view.",
-  "grammar": "Search the English usage dictionary by keyword or browse A–Z. Compare similar expressions with sentence patterns, examples and notes on common mistakes.",
-  "trees": "Draw English syntax trees and explore word formation in 26 languages on your device. Compare readings and export trees as JSON, SVG, PDF or LaTeX.",
-  "writing": "Edit Word (DOCX) files and Markdown drafts in a paginated editor. Drafts autosave locally. Restore earlier versions or ask the AI assistant for feedback.",
-  "about": "Explore Lingfern’s learning and writing tools, offline storage, optional sync and AI, software credits, licences and contact details.",
-  "today": "Read the daily quote and choose topics, materials and question types for English reading, listening or combined practice.",
-  "start": "Choose a language, goals and interests, then set separate starting levels for English reading and listening.",
-  "progress": "Review past reading and listening sessions, check answers and feedback, or resume unfinished practice.",
-  "learn": "Read a passage or listen to a recording, answer the questions and submit your work for feedback.",
-  "library": "Open the dictionaries, IPA chart and structure tree editor. Download offline materials or import compatible ZIP packages.",
-  "saved": "Review bookmarked English words and definitions. Keep or remove each meaning separately.",
-  "history": "Revisit dictionary entries, usage notes and IPA symbols, or reopen a saved structure tree.",
-  "settings": "Adjust language, appearance and study preferences. Manage profiles, backups and optional GitHub sync.",
-  "api": "Use models via API or MCP and share exercises you choose.",
-  "growth": "Choose a companion for Today, customise its appearance or import your own artwork and preview its growth."
+  "titles": {
+    "introduction": "Lingfern – English reading and listening practice",
+    "library": "Language tools and offline resources",
+    "dictionary": "English dictionary with examples",
+    "ipa": "Interactive IPA pronunciation chart",
+    "grammar": "English usage and common mistakes",
+    "trees": "Syntax trees and word formation",
+    "writing": "Word and Markdown editor"
+  },
+  "descriptions": {
+    "introduction": "Choose separate levels for English reading and listening. Practise offline, look up words, listen to IPA sounds, draw syntax trees and edit Word documents.",
+    "library": "Find English definitions and usage notes, compare IPA sounds or draw a tree. Download lessons and reference tools for offline use or import a compatible ZIP.",
+    "dictionary": "Look up English words and phrases, compare definitions and examples, and bookmark a single meaning. Download Open English WordNet for offline access.",
+    "ipa": "Hear IPA sounds and example words from 13 languages. Compare two languages on one chart to see which sounds they share and where they differ.",
+    "grammar": "Browse English usage from A to Z or search by keyword. Compare similar expressions in example sentences and check common mistakes with verbs and prepositions.",
+    "trees": "Analyse English syntax in seven tree formats or explore word formation in 26 languages. Edit nodes and export JSON, SVG, PNG, PDF or LaTeX.",
+    "writing": "Open a DOCX file or import Markdown, edit in page view and save drafts automatically on your device. Restore a version or ask AI to review a passage.",
+    "about": "Learn how Lingfern stores your work, which features use sync or AI, and where the software, texts and recordings come from. Find licences and contact details.",
+    "today": "Start a reading, listening or combined session. Choose topics, materials and question types, then select practice or test mode.",
+    "start": "Set the interface language, pick interests and goals, and use the level descriptions to choose separate starting points for reading and listening.",
+    "progress": "Continue an unfinished exercise or open a past session to compare your original answers with the feedback you received after submission.",
+    "learn": "Read an English passage or play a recording, work through the questions and check the answer sheet. Submit to see explanations and feedback.",
+    "saved": "Review the specific meanings you bookmarked in the English dictionary and remove individual bookmarks when you no longer need them.",
+    "history": "Reopen English definitions, usage notes and IPA sounds from your lookup history, or keep editing a tree you saved under a name.",
+    "settings": "Change language, appearance and learning preferences. Manage local profiles, backups and optional GitHub sync, or open the documentation.",
+    "api": "Choose models for writing and grading, set up API access or pair an external agent. Manage MCP connections and the exercises you share.",
+    "growth": "Choose a companion for Today and preview its growth stages. Adjust its colours and shape or import artwork of your own."
+  },
+  "hints": {
+    "library": "Look up words, compare usage, listen to sounds or draw a tree. Download what you need before going offline.",
+    "dictionary": "Look up “bank” and find the meaning that fits “They sat on the bank of the river.” Select the star to save that definition.",
+    "writing": "Open a Word file or import Markdown. Drafts save automatically on this device."
+  }
 }

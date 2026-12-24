@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -80,7 +80,25 @@ async function mockClipboard(page: Page) {
   });
 }
 
-test('copy exports a snippet independently of file naming and download wraps it once', async ({ page }) => {
+async function expectAboveDownload(button: Locator) {
+  await expect.poll(() => button.evaluate(el => {
+    const actions = el.parentElement!;
+    const download = actions.querySelector('button[type=submit]')!.getBoundingClientRect();
+    const full = el.getBoundingClientRect();
+    return full.left <= download.left && full.right >= download.right &&
+      Math.abs(download.top - full.bottom - parseFloat(getComputedStyle(actions).rowGap)) < 1;
+  })).toBe(true);
+}
+
+async function copyFullLatex(page: Page) {
+  const button = page.getByRole('button', { name: '复制完整文档', exact: true });
+  await expectAboveDownload(button);
+  await button.click();
+  await expect(button.getByRole('status')).toHaveText('已复制');
+  return page.evaluate(() => sessionStorage.getItem('test-clipboard')!);
+}
+
+test('full LaTeX copy ignores the filename and matches the download with the snippet wrapped once', async ({ page }, info) => {
   await mockClipboard(page);
   await page.goto('/library/trees');
   const input = page.locator('#tree-source');
@@ -88,7 +106,7 @@ test('copy exports a snippet independently of file naming and download wraps it 
   await input.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'sleeps' })).toBeVisible();
   const dialog = await selectLatex(page);
-  const copy = dialog.getByRole('button', { name: '复制 LaTeX 代码' });
+  const copy = dialog.getByRole('button', { name: '复制树图代码' });
   await dialog.getByRole('textbox').fill('bad/name');
   await expect(dialog.locator('.tree-latex-hint')).toContainText('XeLaTeX');
   await dialog.getByRole('button', { name: '复制导言区' }).click();
@@ -98,6 +116,7 @@ test('copy exports a snippet independently of file naming and download wraps it 
   await expect(dialog.getByRole('status')).toHaveText('已复制');
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   expect(snippet).toMatch(/^\\ifdefined\\latexitbox\\else\n\\begin\{forest\}[\s\S]*Kim[\s\S]*sleeps[\s\S]*\\end\{forest\}\n\\fi$/);
+  const full = await copyFullLatex(page);
   const download = dialog.getByRole('button', { name: '下载' });
   await download.click();
   await expect(dialog.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
@@ -105,6 +124,9 @@ test('copy exports a snippet independently of file naming and download wraps it 
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
   expect(file.suggestedFilename()).toBe('Example.tex');
   const tex = await readFile(await file.path(), 'utf8');
+  expect(full).toBe(tex);
+  await writeFile(info.outputPath('copied.tex'), full);
+  if (process.env.LINGFERN_TEX_TEST === '1') await checkTex(info, 'copied', 'Kim');
   expect(tex).toContain(preamble + '\n\\begin{document}');
   expect(tex).toContain('\\begin{document}\n' + snippet + '\n\\end{document}');
   await expect(dialog).toHaveCount(0);
@@ -116,18 +138,19 @@ test('copy failure leaves export usable, and the legacy clipboard works inside t
   await page.goto('/library/trees');
   await expect(page.locator('#tree-source')).toBeEnabled();
   const dialog = await selectLatex(page);
-  const copy = dialog.getByRole('button', { name: '复制 LaTeX 代码' });
+  const copy = dialog.getByRole('button', { name: '复制完整文档' });
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw Error('denied'); } } });
   });
   await copy.click();
   await expect(dialog.getByRole('alert')).toHaveText('无法复制，请重试。');
+  await expectAboveDownload(copy);
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
     document.execCommand = command => {
       const field = document.activeElement;
       return command === 'copy' && field instanceof HTMLTextAreaElement && !!field.closest('dialog') &&
-        field.value.startsWith('\\ifdefined\\latexitbox\\else\n\\begin{forest}') && field.selectionEnd === field.value.length;
+        field.value.startsWith('% !TEX program = xelatex') && field.value.includes('\\end{document}') && field.selectionEnd === field.value.length;
     };
   });
   await copy.click();
@@ -156,18 +179,20 @@ test('built app copies and downloads dependency code while offline', async ({ br
     await expect(page.getByRole('treeitem', { name: '语言学' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: '移位箭头' })).toHaveCount(0);
     const dialog = await selectLatex(page);
+    const full = await copyFullLatex(page);
     await dialog.getByRole('button', { name: '复制导言区' }).click();
     // The CJK selection layer waits for offline font loading before copying.
-    await expect(dialog.getByRole('status')).toHaveText('已复制');
+    await expect(dialog.getByRole('button', { name: '复制导言区' }).getByRole('status')).toHaveText('已复制');
     const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
     expect(preamble).toContain('\\usepackage{CJKutf8}');
     expect(preamble).not.toMatch(/documentclass|\\begin\{document\}|语言学/);
-    await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+    await dialog.getByRole('button', { name: '复制树图代码' }).click();
     const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
     expect(snippet).toContain('\\depedge{2}{3}{obj}');
     const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '下载' }).click()]);
     await file.saveAs(info.outputPath('dependency.tex'));
     const doc = await readFile(await file.path(), 'utf8');
+    expect(full).toBe(doc);
     expect(doc).toMatch(/^% !TEX program = xelatex\n% !TEX encoding = UTF-8\n/);
     expect(doc).toContain(preamble + '\n\\begin{document}\n' + snippet);
     expect(doc).toContain('\\usepackage{xeCJK}');
@@ -204,6 +229,9 @@ test('all languages fit the LaTeX actions at touch width and copy morphology', a
       await expect(toggle).toHaveCount(0);
       const dialog = await selectLatex(page);
       const copy = dialog.getByRole('button', { name: pack.treeDiagram.copyLatex, exact: true });
+      const full = dialog.getByRole('button', { name: pack.treeDiagram.copyFullLatex, exact: true });
+      await expect(full).toBeVisible();
+      await expectAboveDownload(full);
       await expect(copy).toBeVisible();
       await expect(dialog.getByRole('button', { name: pack.treeDiagram.copyPreamble, exact: true })).toBeVisible();
       expect(pack.treeDiagram.latexHint).toContain('XeLaTeX');
@@ -223,6 +251,9 @@ test('all languages fit the LaTeX actions at touch width and copy morphology', a
           });
       }), locale).toBe(true);
       if (['zh-Hans', 'ar', 'de', 'en'].includes(locale)) await dialog.screenshot({ path: info.outputPath(locale + '.png') });
+      await full.tap();
+      await expect(full.getByRole('status')).toHaveText(pack.treeDiagram.latexCopied);
+      expect(await page.evaluate(() => sessionStorage.getItem('test-clipboard'))).toContain('\\end{document}');
       await copy.tap();
       await expect(dialog.getByRole('status')).toHaveText(pack.treeDiagram.latexCopied);
       expect(await page.evaluate(() => sessionStorage.getItem('test-clipboard'))).toMatch(/^\\ifdefined\\latexitbox\\else\n\\begin\{forest\}[\s\S]*ungrammatically\\\\/);
@@ -258,7 +289,7 @@ test('built exports preserve visible movement chains and mixed scripts in both t
   await toggle.uncheck();
   await expect(page.locator('.tree-board .tree-movement-line')).toHaveCount(0);
   const hidden = await selectLatex(page);
-  await hidden.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+  await hidden.getByRole('button', { name: '复制树图代码' }).click();
   const plain = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   expect(plain).toContain('DP\\textsubscript{1}');
   expect(plain).not.toContain('\\draw');
@@ -267,15 +298,17 @@ test('built exports preserve visible movement chains and mixed scripts in both t
   await toggle.check();
   await expect(page.locator('.tree-board .tree-movement-line')).toHaveCount(2);
   const dialog = await selectLatex(page);
-  await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+  await dialog.getByRole('button', { name: '复制树图代码' }).click();
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   expect(snippet?.match(/\\draw\[->/g)).toHaveLength(2);
   expect(snippet).toContain('\\begin{tikzpicture}');
   expect(snippet).not.toContain('lf-base');
   expect(snippet).not.toContain('documentclass');
+  const full = await copyFullLatex(page);
   const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '下载' }).click()]);
   await file.saveAs(info.outputPath('mixed.tex'));
   const doc = await readFile(await file.path(), 'utf8');
+  expect(full).toBe(doc);
   expect(doc).toContain('\\begin{document}\n' + snippet + '\n\\end{document}');
   for (const font of ['HaranoAjiMincho', 'UnBatang', 'FandolSong', 'Amiri', 'Shobhika', 'Libertinus']) expect(doc).toContain(font);
   expect(doc).not.toContain(tree.analysis.original);
@@ -305,7 +338,7 @@ test('all analysis languages share a portable preamble, even offline with mixed 
   expect(preamble).not.toContain('\\RequireTUTeX');
   expect(await page.evaluate(() => [...document.fonts].filter(face => face.family.includes('Fern Tree Export')
     && face.status === 'loaded').length)).toBe(7);
-  await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+  await dialog.getByRole('button', { name: '复制树图代码' }).click();
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '下载' }).click()]);
   await file.saveAs(info.outputPath('languages.tex'));
@@ -395,7 +428,7 @@ test('a deep projection downloads and copies the same non-recursive TikZ source'
   await input.press('Enter');
   await expect(page.locator('.tree-node')).toHaveCount(601);
   const dialog = await selectLatex(page);
-  await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+  await dialog.getByRole('button', { name: '复制树图代码' }).click();
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   expect(snippet).toContain('\\begin{tikzpicture}');
   expect(snippet?.match(/\{XP\}/g)).toHaveLength(600);

@@ -1,6 +1,6 @@
 ---
-title: "Símbolo do Lingfern"
-description: "Verifique as proporções, o espaçamento, as cores do tema e a apresentação offline do símbolo do feto."
+title: "Proporções e cores do símbolo da samambaia"
+description: "Confira as proporções do símbolo do Lingfern, o espaço livre ao redor, as cores de cada tema e a exibição offline."
 ---
 
 Mantenha o [complete fern](../../../public/icon.svg) nas suas proporções originais com espaço claro. O [brand policy](../../../BRAND.md) regula os direitos de uso.

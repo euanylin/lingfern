@@ -1,6 +1,6 @@
 ---
-title: "UDPipe 영어 구문 모델"
-description: "기기에서 품사 태깅과 의존 구문 분석에 쓰이는 영어 모델을 확인합니다."
+title: "UDPipe 영어 품사 태깅과 의존 구문 분석"
+description: "영어 UD 모델의 버전과 학습 말뭉치, 파일 검증 방법, 모델과 WebAssembly 실행 환경에 각각 적용되는 라이선스를 확인합니다."
 ---
 
 `english.udpipe`은 수정되지 않은 BNOSAC 영어 UD 2.1 모델 `english-ud-2.1-20180111.udpipe`이며, [bnosac/udpipe.models.ud](https://github.com/bnosac/udpipe.models.ud/tree/1fe8235746b37af642c906c2fb6080cf65013306)에서 제공됩니다. 이 모델의 특별한 라이센스는 [CC BY-SA 4.0](../../../public/resources/tree-parser-v1/LICENSE-model.txt)입니다. SHA-256: `20432a6f87b1f258927207b8fbd2dc21ebff9722b381b7a36cef34c8c9a380dc`

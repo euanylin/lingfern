@@ -159,7 +159,10 @@ Open **Theory** to choose a preset, compare the two trees and adjust individual 
 
 Unnamed drafts stay on this device. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
 
-In **Export**, click the extension next to the file name and select **LaTeX**. Choose **Download** to save a standalone `.tex` file and compile it with XeLaTeX. To insert the tree in a paper, use **Copy preamble** and paste the settings before `\begin{document}`. Then use **Copy LaTeX code** and paste the tree in the body of the paper.
+In **Export**, click the extension next to the file name and select **LaTeX**.
+
+- **Insert the tree in a paper** — Choose **Copy preamble** and paste before `\begin{document}`. Then choose **Copy tree code** and paste where the tree should appear in the text.
+- **Compile the tree on its own** — Choose **Copy full document** and paste into an empty `.tex` file, or choose **Download** to save the same source. Compile with XeLaTeX.
 
 If the suggested filename is long, Lingfern shortens it and adds a short identifier. You can change the name before saving without changing the tree.
 

@@ -1,6 +1,6 @@
 ---
-title: "영어 Wikiquote 인용문"
-description: "‘오늘’의 인용문 출처와 선정 방식, 원문을 찾는 방법을 확인합니다."
+title: "오늘 화면의 영어 인용문과 출처"
+description: "영어 위키인용집에서 문구를 선정하고 원본 자료를 검증하는 과정과 인용문별 원본 페이지를 찾는 방법을 소개합니다."
 ---
 
 [Lingfern](https://lingfern.com)

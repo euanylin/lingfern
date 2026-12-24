@@ -1,6 +1,6 @@
 ---
-title: "Nom et créations graphiques de Lingfern"
-description: "Découvrez les conditions d’utilisation du nom, du symbole et des illustrations de Lingfern."
+title: "Utilisation du nom, du logo et des illustrations de Lingfern"
+description: "Consultez les conditions de mention du projet, de présentation des créations dérivées, d’affichage des illustrations et d’attribution aux auteurs."
 ---
 
 Vous pouvez mentionner Lingfern de manière honnête et conserver son nom et son lien de projet dans les mentions. Ne suggérez pas de soutien, de statut officiel ou de propriété de Lingfern lors de la description d'un projet dérivé.

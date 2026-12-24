@@ -1,6 +1,6 @@
 ---
-title: "Compagno del giorno"
-description: "Prova i modelli inclusi e controlla la crescita del tuo compagno. Creane o importane uno personalizzato, verifica i file e salva una copia dei materiali."
+title: "Crescita del compagno e creazioni personalizzate"
+description: "Scopri come le attività salvate influiscono sulla crescita e come creare, importare, gestire e salvare copie delle illustrazioni del compagno del giorno."
 ---
 
 Scegli un compagno in **Impostazioni → Preferenze → [Compagno del giorno](https://lingfern.com/settings/growth)**. All’inizio troverai una felce di Boston. Premi **Salva e applica** per aggiornare [Oggi](https://lingfern.com/today). Se torni indietro o annulli, perdi le modifiche non salvate.

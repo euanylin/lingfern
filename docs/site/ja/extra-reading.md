@@ -1,6 +1,6 @@
 ---
-title: "追加の読解素材の出典"
-description: "補足の読解資料と、読解パックに収録するための条件を確認します。"
+title: "補足読解教材の出典と採用条件"
+description: "候補の文章を提供機関別に調べ、利用可能な範囲、話題の分類、読解教材に含めるための条件を確認します。"
 ---
 
 [読み取りインデックス](../../../content/corpus/additional.json) · [トピックマップ](../../../content/corpus/additional-topics.json) · [水の循環](../../../content/corpus/usgs-water-cycle.json) · [ジャーナルレビュー](../../../content/corpus/reading-expansion-source-review.json)

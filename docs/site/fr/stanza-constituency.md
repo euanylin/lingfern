@@ -1,6 +1,6 @@
 ---
-title: "Analyse en constituants de l’anglais avec Stanza"
-description: "Découvrez le modèle d’analyse en constituants et les fichiers nécessaires à son exécution locale."
+title: "Modèles Stanza pour les arbres de constituants en anglais"
+description: "Identifiez le modèle PTB3, les modèles de caractères et les vecteurs de mots, puis vérifiez la conversion en ONNX et la dépendance à UDPipe."
 ---
 
 L'engine de navigateur facultatif utilise le checkpoint de modèle English PTB3-revised de Stanford NLP, composé de deux modèles de 1 milliard de caractères, ainsi que les vecteurs de mots du checkpoint ConLL17 limités à 250,000 entrées configurées. Le [répertoire de modèles de Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) indique Apache-2.0. [Licence Stanza](../../../public/licenses/stanza/LICENSE).

@@ -1,6 +1,6 @@
 ---
-title: "Tabel IPA dan rekaman pelafalan"
-description: "Pelajari cara membaca daftar fonem, bandingkan model pelafalan, dan cari contoh yang memiliki rekaman."
+title: "Fonem, bunyi, dan variasi pelafalan daerah dalam bagan IPA"
+description: "Pelajari inventaris bunyi 13 bahasa, perbedaan fonem dan realisasi fonetisnya, serta ragam pelafalan yang dipakai sebagai acuan perbandingan."
 ---
 
 Buka [Bagan bunyi IPA](https://lingfern.com/library/ipa) di **Pustaka → Referensi**. Di sana terdapat 13 inventori bahasa di sepanjang 14 bahasa antarmuka. Kedua antarmuka Cina menggunakan inventori Mandarin yang sama.

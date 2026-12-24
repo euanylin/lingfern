@@ -1,6 +1,6 @@
 ---
-title: "Charniak 영어 구 성분 분석기"
-description: "Charniak 분석기와 변환된 매개변수의 출처 및 이용 조건을 확인합니다."
+title: "Charniak 분석기와 영어 WSJ 모델"
+description: "BLLIP의 1단계 구문 분석기와 함께 제공되는 영어 모델의 출처, 브라우저용으로 옮긴 구성 요소와 매개변수, 이용 조건을 확인합니다."
 ---
 
 Lingfern은 첫 번째 단계 Charniak 파서와 영어 WSJ 모델을 사용하며, 이 모델은 [Apache-2.0 BLLIP 배포판](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08)에 포함되어 있습니다. `first-stage/DATA/EN` 폴더 내의 모델 파일은 [브라우저 포트](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c)에 있는 파일과 바이트 단위로 일치합니다. [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) 및 [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt) 참조. 이 패키지는 블라인드 모델을 포함하고, 리랭커 및 별도로 발표된 모델을 제외합니다.

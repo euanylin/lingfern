@@ -126,33 +126,35 @@ function loadLatexFonts(body: string) {
   return document.fonts.load(latexFont, body).catch(() => undefined);
 }
 
-function CopyLatex({ locale, code }: { locale: Locale; code: () => string }) {
+type LatexPart = 'document' | 'preamble' | 'body';
+
+function CopyLatex({ locale, code }: { locale: Locale; code: (part: LatexPart) => string | Promise<string> }) {
   const t = labels[locale];
-  const [result, setResult] = useState<'preamble' | 'body' | 'failed'>();
+  const [result, setResult] = useState<LatexPart | 'failed'>();
+  const request = useRef(0);
   useEffect(() => {
     if (!result || result === 'failed') return;
     const timer = setTimeout(() => setResult(undefined), 1800);
     return () => clearTimeout(timer);
   }, [result]);
-  async function copy(button: HTMLButtonElement, part: 'preamble' | 'body') {
+  async function copy(button: HTMLButtonElement, part: LatexPart) {
+    const id = ++request.current;
     try {
-      const body = code();
-      const fonts = part === 'preamble' && loadLatexFonts(body);
-      if (fonts) await fonts;
+      const value = code(part);
+      const text = typeof value === 'string' ? value : await value;
       const dialog = button.closest('dialog');
-      if (!dialog?.open || !button.isConnected) return;
-      await writeTreeText(part === 'preamble' ? treeLatexPreamble(body) : treeLatexSnippet(body), dialog);
-      setResult(part);
-    } catch { setResult('failed'); }
+      if (id !== request.current || !dialog?.open || dialog.dataset.closing || !button.isConnected) return;
+      await writeTreeText(text, dialog);
+      if (id === request.current) setResult(part);
+    } catch { if (id === request.current) setResult('failed'); }
   }
   return <>
-    {(['preamble', 'body'] as const).map(part => {
-      const label = part === 'preamble' ? t.copyPreamble : t.copyLatex;
+    {result === 'failed' && <p className="error" role="alert">{t.copyFailed}</p>}
+    {([['preamble', t.copyPreamble], ['body', t.copyLatex], ['document', t.copyFullLatex]] as const).map(([part, label]) => {
       return <button key={part} className="button tree-copy-latex" type="button" aria-label={label} onClick={event => void copy(event.currentTarget, part)}>
         <span role={result === part ? 'status' : undefined}>{result === part ? t.latexCopied : label}</span>
       </button>;
     })}
-    {result === 'failed' && <p className="error" role="alert">{t.copyFailed}</p>}
   </>;
 }
 
@@ -1632,6 +1634,13 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const chooseFormat = (value: ExportFormat) => { setExportError(undefined); setFormat(value); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); };
   const closeName = () => closeModal(nameDialog.current, () => { setNaming(undefined); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
   const latex = naming === 'export' && format === 'tex';
+  const latexCode = (part: LatexPart) => {
+    const body = treeLatex(diagram, latexOptions);
+    if (part === 'body') return treeLatexSnippet(body);
+    const render = () => part === 'document' ? treeLatexDocument(body, { serviceLayout: layout }) : treeLatexPreamble(body);
+    const fonts = loadLatexFonts(body);
+    return fonts ? fonts.then(render) : render();
+  };
   const confirmName = async () => {
     const dialog = nameDialog.current;
     if (!naming || !dialog?.open || dialog.dataset.closing || dialog.getAttribute('aria-busy') === 'true') return;
@@ -1649,10 +1658,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         if (stillOpen()) { metadataDirty.current = true; setWork(value => ({ ...value, title: filename, snapshotId })); }
       } else if (format === 'json') downloadTextFile(filename + '.json', JSON.stringify(board,null,2), 'application/json');
       else if (format === 'tex') {
-        const body = treeLatex(diagram, latexOptions);
-        const fonts = loadLatexFonts(body);
-        if (fonts) await fonts;
-        if (stillOpen()) downloadTextFile(filename + '.tex', treeLatexDocument(body, { serviceLayout: layout }), 'application/x-tex;charset=utf-8');
+        const text = await latexCode('document');
+        if (stillOpen()) downloadTextFile(filename + '.tex', text, 'application/x-tex;charset=utf-8');
       }
       else await saveTreeExport(layout, filename, format, stillOpen);
       if (!stillOpen()) return;
@@ -2079,7 +2086,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         {exportError && <p className="error" id="tree-export-error" role="alert">{nameInvalid ? backupLabels[locale].invalidName : naming === 'save' ? historyCopy[locale].saveFailed : t.exportFailed}</p>}
         {latex && <p className="tree-latex-hint">{t.latexHint}</p>}
         <div className="offline-remove-dialog-actions" data-latex={latex || undefined}>
-          {latex && <CopyLatex locale={locale} code={() => treeLatex(diagram, latexOptions)}/>}
+          {latex && <CopyLatex locale={locale} code={latexCode}/>}
           <button className="button" ref={nameCancel} type="button" onClick={closeName}>{backupLabels[locale].cancel}</button>
           <button className="primary" type="submit">{latex ? t.downloadTex : backupLabels[locale].save}</button>
         </div>

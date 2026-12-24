@@ -12,10 +12,15 @@ export type Topic = keyof Text['groups'];
 export type Item = {
   slug: string; group: Topic; kind: 'tutorial' | 'reference'; updated: string; related: string[];
   app?: string; source?: string; original?: Language; digest?: string; title?: string; description?: string;
+  translationsUpdated?: Partial<Record<Language, string>>;
 };
+export const articleDate = (item: Item, locale: Language) => item.translationsUpdated?.[locale] ?? item.updated;
 export type Article = Item & { title: string; description: string; path: string; markdown: string; sourceLink?: string };
 export type Chapter = { id: string; heading: string; depth: number };
-export type Publication = Article & { html: string; minutes: number; headings: Chapter[]; sections: SearchEntry['sections']; images: string[] };
+export type Publication = Article & {
+  html: string; minutes: number; headings: Chapter[]; sections: SearchEntry['sections']; images: string[];
+  cover?: { src: string; alt: string; width: number; height: number };
+};
 export const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const read = (file: string) => readFileSync(file, 'utf8');
 const base = 'docs/site';
@@ -30,6 +35,7 @@ export function catalogue(): Item[] {
   for (const item of rows) {
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(item.slug) || item.slug === 'index'
       || !/^\d{4}-\d\d-\d\d$/.test(item.updated) || !['tutorial', 'reference'].includes(item.kind)
+      || Object.keys(item.translationsUpdated ?? {}).some(l => !languages.includes(l as Language))
       || item.related.some(s => !slugs.has(s) || item.slug === s)) throw Error('Invalid document metadata: ' + item.slug);
     if (item.source) {
       if (!/^(?:(?:docs|public|scripts|worker|content)\/[\w./-]+|[\w-]+)\.md$/.test(item.source)
@@ -97,6 +103,7 @@ function notices(t: Text) {
 }
 
 export function article(item: Item, locale: Language, t: Text): Article {
+  item = { ...item, updated: articleDate(item, locale) };
   if (!Object.hasOwn(t.groups, item.group)) throw Error('Unknown document group: ' + item.group);
   if (item.slug === 'guide') return { ...item, title: t.guide, description: t.guideIntro, path: guide(locale), markdown: localizedGuide(locale), sourceLink: sourceLink(guide(locale)) };
   if (item.slug === 'credits') return { ...item, title: t.credits, description: t.creditsIntro, path: 'README.md', markdown: notices(t) };

@@ -1,6 +1,6 @@
 ---
-title: "Membangun ulang paket pengurai neural opsional"
-description: "Siapkan model pengurai opsional, buat ulang berkas perambannya, dan periksa apakah hasilnya dapat direproduksi."
+title: "Membangun ulang paket pengurai berbasis jaringan saraf"
+description: "Bandingkan dependensi Stanza dan Hol-CCG, tentukan berkas masukan, dan periksa apakah paket untuk peramban dapat dihasilkan kembali secara konsisten."
 ---
 
 [Editor](../../../docs/structure-tree.md#选择英语离线分析器) memilih pengurai bahasa Inggris yang terpasang menurut jenis pohon. Dua paket Stanza memiliki tugas berbeda. Keduanya memerlukan UDPipe, demikian pula AJ-BERT. Hol-CCG memakai tokenizer sendiri. [Kamus morfologi lokal](../../../docs/tree-analyzers.md) didistribusikan terpisah dari model sintaksis ini.

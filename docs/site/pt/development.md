@@ -1,6 +1,6 @@
 ---
-title: "Desenvolvimento local"
-description: "Configure a pré-visualização local, execute as verificações e investigue as alterações no site compilado."
+title: "Desenvolvimento local e verificação do Lingfern"
+description: "Inicie uma prévia local, verifique o site compilado e investigue falhas de carregamento ou conversão de documentos no ambiente de desenvolvimento."
 ---
 
 ## Prévia local {#local-preview}

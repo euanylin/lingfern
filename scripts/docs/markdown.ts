@@ -38,9 +38,22 @@ function maths(displayMode: boolean): TokenizerAndRendererExtension {
   };
 }
 
+// The reader screenshots are lossless WebP. Keep their full dimensions in
+// sharing metadata and cap the inline preview without changing its aspect ratio.
+function screenshotSize(url: string) {
+  const data = readFileSync('public' + url);
+  if (data.toString('ascii', 12, 16) !== 'VP8L' || data[20] !== 0x2f) return;
+  const bits = data.readUInt32LE(21);
+  const width = 1 + (bits & 0x3fff), height = 1 + ((bits >>> 14) & 0x3fff);
+  const previewHeight = Math.min(height, 570);
+  const previewWidth = Math.max(1, Math.round(previewHeight * width / height));
+  return { width, height, attributes: ` width="${previewWidth}" height="${previewHeight}"` };
+}
+
 export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>): Publication {
   const headings: Chapter[] = [];
   const images: string[] = [];
+  let cover: Publication['cover'];
   const used = new Set(['main', 'top']);
   const notes = new Map<string, string>();
   const aliases = new Map<string, string>();
@@ -102,18 +115,18 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
   renderer.image = ({ href, text }) => {
     const { url } = resolve(doc, href);
     if (!/^\/docs-media\/[\w/-]+\.(?:webp|png|jpg)$/.test(url) || !text.trim()) throw Error('Invalid documentation image: ' + doc.path);
-    // Reserve the screenshot's space before lazy loading, including visits to a deep link.
-    const data = readFileSync('public' + url);
-    const bits = data.toString('ascii', 12, 16) === 'VP8L' && data[20] === 0x2f ? data.readUInt32LE(21) : null;
-    const size = bits === null ? '' : ` width="${1 + (bits & 0x3fff)}" height="${1 + ((bits >>> 14) & 0x3fff)}"`;
+    const first = images.length === 0;
+    const size = screenshotSize(url);
+    if (first && size) cover = { src: url, alt: text, width: size.width, height: size.height };
     images.push(url);
     const dark = url.replace(/(\.\w+)$/, '-dark$1');
     let source = '';
     if (existsSync('public' + dark)) {
       images.push(dark);
-      source = `<source media="(prefers-color-scheme: dark)" srcset="${dark}">`;
+      source = `<source media="(prefers-color-scheme: dark)" srcset="${dark}"${screenshotSize(dark)?.attributes ?? ''}>`;
     }
-    return `<a class="screenshot" href="${url}" aria-label="${escape(t.enlarge + ' · ' + text)}"><picture>${source}<img loading="lazy" decoding="async"${size} src="${url}" alt="${escape(text)}"></picture></a>`;
+    const loading = first ? 'fetchpriority="high"' : 'loading="lazy"';
+    return `<a class="screenshot" href="${url}" aria-label="${escape(t.enlarge + ' · ' + text)}"><picture>${source}<img ${loading} decoding="async"${size?.attributes ?? ''} src="${url}" alt="${escape(text)}"></picture></a>`;
   };
   renderer.code = ({ text, lang }) => {
     const language = lang?.split(/\s/)[0].toLowerCase().replace(/[^\w+-]/g, '') ?? '';
@@ -163,5 +176,5 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
   const fragments = html.replace(/<pre\b[\s\S]*?<\/pre>|<button\b[\s\S]*?<\/button>/g, ' ').split(/<h[2-6] [^>]+>[\s\S]*?<\/h[2-6]>/);
   const sections = fragments.map((s, i) => ({ id: headings[i - 1]?.id ?? '', heading: headings[i - 1]?.heading ?? '', text: plain(s) }));
   const words = plain(html).replace(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/gu, ' $& ').match(/[\p{L}\p{M}\p{N}]+/gu);
-  return { ...doc, html, headings, sections, images, minutes: Math.max(1, Math.ceil((words?.length ?? 0) / 235)) };
+  return { ...doc, html, headings, sections, images, cover, minutes: Math.max(1, Math.ceil((words?.length ?? 0) / 235)) };
 }

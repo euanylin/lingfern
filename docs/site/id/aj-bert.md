@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT untuk pohon konstituen bahasa Inggris"
-description: "Periksa asal model, proses konversi, verifikasi, dan batas penggunaannya."
+title: "AJ-BERT untuk analisis konstituen bahasa Inggris"
+description: "Ketahui kapan peramban mengutamakan AJ-BERT, asal model dan cara konversinya, serta prosedur verifikasi dan batas penggunaan pada perangkat."
 ---
 
 Model ini berjalan di Worker CPU lokal. Dengan pilihan otomatis, editor akan mencoba terlebih dahulu parser untuk pohon konstituen bahasa Inggris pada perangkat yang didukung ketika AJ-BERT dan UDPipe sudah siap. Pemilihan parser lainnya mempertahankan sumber daya yang sudah terinstal dan diagram yang ada sebelumnya. [Pemilihan parser](../../../public/tree-parser/README.md#aj-bert)

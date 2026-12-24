@@ -1,6 +1,6 @@
 ---
-title: "Colab CLI로 읽기 자료와 Wikiquote 인용문 준비하기"
-description: "읽기 지문과 인용문을 차례로 준비하고 내보낸 출처 기록을 확인합니다."
+title: "Colab CLI로 읽기 지문과 위키인용집 인용문 준비하기"
+description: "지문과 인용문을 따로 처리하고 공개 자료의 표본 범위를 제한한 뒤 결과를 통합하기 전에 출처 기록을 확인합니다."
 ---
 
 개인정보, 하드웨어, 샘플링 및 수용에 대한 제약은 [corpus constraints](../../../content/corpus/README.md#review-scope)을 따르세요. [Community content](../../../community-content.md)은 로컬 패키징을 소유합니다. Wikiquote 획득 명세서, 원본 해시 및 제외 결정은 `private/wikiquote/`에 보관하세요.

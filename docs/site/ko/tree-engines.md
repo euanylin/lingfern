@@ -1,6 +1,6 @@
 ---
-title: "Lingfern 구조 트리 편집기와 영어 구문 분석기"
-description: "기기에서 실행되는 영어 구문 분석기를 비교하고 필요한 리소스와 자동 선택 순서를 확인합니다."
+title: "기기에서 실행하는 영어 구문 분석기 비교"
+description: "구 구조, 의존 관계, CCG 도출에 쓰이는 분석기별로 필요한 파일, 자동 선택 순서, 실행할 수 없을 때의 대체 방법을 정리합니다."
 ---
 
 영문 의존성 편집기에서는 UDPipe를 자체적으로 사용하거나 [Stanza 의존성 패키지](../../../public/resources/tree-dependency-v1/README.md)와 함께 사용할 수 있습니다. [Stanza 구성성 패키지](../../../public/resources/tree-stanza-v1/README.md) 및 AJ-BERT 파서도 UDPipe를 사용합니다. 이들 사이를 전환할 때 공유 패키지를 설치해 두어야 합니다. 내장된 규칙은 모델 다운로드 없이도 사용 가능합니다.

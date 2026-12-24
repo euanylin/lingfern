@@ -1,6 +1,48 @@
 import { expect, test } from '@playwright/test';
+import { docsPath } from '../../src/shared/docs';
+import { languages } from '../../src/shared/languages';
 
 test.use({ baseURL: 'http://127.0.0.1:8787', serviceWorkers: 'block', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
+test.describe('static documentation', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 700 } });
+
+  test('all languages offer a readable summary and linked example before scripts run', async ({ page }) => {
+    for (const locale of languages) {
+      await page.goto(docsPath(locale));
+      await expect(page.locator('.home > .docs-intro')).toBeVisible();
+      await page.locator(`.featured a[href="${docsPath(locale, 'syntax')}"]`).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await expect(page.locator('h1')).toBeVisible();
+      const intro = page.locator('.article-head .docs-intro');
+      await expect(intro).toBeVisible();
+      await expect(intro).toHaveText((await page.locator('meta[name=description]').getAttribute('content'))!);
+      await expect(page.locator('#steps')).toContainText('The birds sing.');
+      await expect(page.locator('.try-link')).toHaveAttribute('href', '/library/trees');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await page.locator(`.prose a[href="${docsPath(locale, 'edit-trees')}"]`).click();
+      await expect(page.locator('.prose')).toContainText('LaTeX');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    }
+  });
+});
+
+test('the syntax example produces the illustrated phrases and dependencies', async ({ page }) => {
+  await page.goto('/docs/zh-hans/syntax');
+  const example = await page.locator('#steps code').first().innerText();
+  expect(example).toBe('The birds sing.');
+  await page.locator('.try-link').click();
+  const input = page.locator('#tree-source');
+  await input.fill(example);
+  await input.press('Enter');
+  for (const name of ['birds', 'sing', 'The', 'NP', 'VP']) {
+    await expect(page.getByRole('treeitem', { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: '类型: 成分树' }).click();
+  await page.getByRole('option', { name: '依存树', exact: true }).click();
+  await expect(page.getByText('nsubj', { exact: true })).toBeVisible();
+  await expect(page.getByText('det', { exact: true })).toBeVisible();
+});
 
 test('narrow articles keep translated controls and labelled table rows in view', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });

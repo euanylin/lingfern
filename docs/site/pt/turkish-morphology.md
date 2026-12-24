@@ -1,6 +1,6 @@
 ---
-title: "Formação de palavras em turco"
-description: "Conheça as fontes usadas pelo analisador de turco para identificar raízes e sufixos."
+title: "Radicais e sufixos do turco"
+description: "Saiba quais radicais, classes e alternâncias sonoras vêm do TRmorph e do Turkish Morphology Lexicon e como reconstruir o índice local."
 ---
 
 O Lingfern constrói o índice turco local a partir de dois recursos léxicos.

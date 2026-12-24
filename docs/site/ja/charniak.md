@@ -1,6 +1,6 @@
 ---
-title: "英語の句構造解析器 Charniak"
-description: "Charniak 解析器と変換済みパラメータの出所と利用条件を調べます。"
+title: "Charniak 解析器と英語 WSJ モデル"
+description: "BLLIP の第 1 段階の解析器と同梱モデルを特定し、ブラウザー移植時の変更点、パラメーター、利用条件を確認します。"
 ---
 
 Lingfernは、最初段階のCharniak解析器および[Apache-2.0 BLLIP配布版](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08)に含まれる英語WSJモデルを使用しています。`first-stage/DATA/EN`にあるモデルファイルは、[ブラウザ用ポート](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c)のファイルとバイト-for-バイト一致しています。[Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt)および[NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt)を参照してください。このパッケージはバンドルされたモデルを含み、リーランカーおよび別途公開されたモデルを省略しています。

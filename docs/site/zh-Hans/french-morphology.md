@@ -1,6 +1,6 @@
 ---
-title: "法语形态分析"
-description: "查阅法语词库的来源，以及词条在导入时经过哪些转换。"
+title: "法语形态词典的编制与评估"
+description: "说明法语 MorphyNet 等词汇资料如何转换为本地索引，列出数据许可、构建步骤与评估方法。"
 ---
 
 ## 来源与使用条款 {#sources-and-terms}

@@ -1,6 +1,6 @@
 ---
-title: "Morfologia do alemão, russo, polonês, húngaro e finlandês"
-description: "Saiba como as tabelas de flexão ajudam a analisar as palavras de cinco línguas."
+title: "Análise de formas com paradigmas flexionais"
+description: "Consulte as tabelas de flexão do alemão, russo, polonês, húngaro e finlandês e os limites da identificação do radical de uma forma flexionada."
 ---
 
 Os dicionários adaptados em `content/morphology-{de,ru,pl,hu,fi}.json`, os contadores de caracteres em `content/morphology-paradigm-profiles.json` e as entradas de teste derivadas da fonte são compartilhados sob [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). O [texto completo](../../../public/ipa/CC-BY-SA-3.0.txt) está disponível offline. Atribua os projetos e contribuidores abaixo e os contribuidores do Lingfern, identifique as modificações e mantenha os termos share-alike nas adaptações desses dados.

@@ -1,6 +1,6 @@
 ---
-title: "Crear y editar un documento de Word"
-description: "Prueba el editor paginado, los estilos de título y el guardado con dos líneas de texto."
+title: "Creación y formato de un documento de Word"
+description: "Crea un documento paginado en Escritura, aplica estilos distintos al título y al cuerpo y vuelve a abrir el archivo para comprobar que se guardó en el dispositivo."
 ---
 
 1. Abre [Escritura](https://lingfern.com/writing), selecciona **Nuevo documento** y ponle nombre. Para un archivo existente, elige **Archivos** → **Abrir**.
@@ -10,9 +10,11 @@ description: "Prueba el editor paginado, los estilos de título y el guardado co
 
 ![La barra de formato sobre la página titulada A walk by the river](/docs-media/es/word.webp)
 
-## Revisar la distribución de la página {#check}
+## Revisión de páginas y estilos de párrafo {#check}
 
 Comprueba que el título y el texto ocupan párrafos distintos. Revisa márgenes, saltos de línea y fuente. En pantallas estrechas se pueden desplazar horizontalmente por separado las filas de comandos y de formato.
+
+Antes de compartir el texto, [elige un formato y revisa el resultado de la conversión](doc:files).
 
 > [!TIP]
 > Si falta una fuente, el dispositivo puede mostrar otra. Antes de entregar, abre el DOCX exportado en el equipo de destino y comprueba los gráficos, las tablas y los saltos de página.

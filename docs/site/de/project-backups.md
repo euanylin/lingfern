@@ -1,6 +1,6 @@
 ---
-title: "Quellcode sichern und wiederherstellen"
-description: "Erstelle und prüfe eine Momentaufnahme des Quellcodes, stelle sie in einem neuen Ordner wieder her und lerne die Aufbewahrungsregeln kennen."
+title: "Projektquellcode sichern und wiederherstellen"
+description: "Erstelle und prüfe einen Sicherungsstand, stelle ihn in einem neuen Verzeichnis wieder her und kontrolliere die Sicherungskette und die verbleibende Kapazität."
 ---
 
 `npm run backup` liefert einen Wiederherstellungspunkt. Prüfen Sie die Kapazität mit `npm run backup -- --status`. Halten Sie die Elternkette intakt. [Browser-Profilien](../../../README.md#readme-backup), Geheime, private Hinweise und Produktionsdaten benötigen getrennte Wiederherstellungspläne.

@@ -1,6 +1,6 @@
 ---
-title: "Pencadangan dan pemulihan kode sumber"
-description: "Buat dan periksa salinan kode sumber, pulihkan ke direktori baru, dan pelajari aturan penyimpanannya."
+title: "Pencadangan dan pemulihan kode sumber proyek"
+description: "Buat dan verifikasi salinan kode sumber, pulihkan ke direktori baru, lalu periksa rantai cadangan, batas penyimpanan, dan kapasitas tersisa."
 ---
 
 `npm run backup` mengembalikan titik pemulihan. Periksa kapasitas dengan `npm run backup -- --status`. Jaga rantai induk tetap utuh. [Profil browser](../../../README.md#readme-backup), rahasia, bukti pribadi, dan data produksi membutuhkan rencana pemulihan yang terpisah.

@@ -159,7 +159,10 @@ Buka **Teori** untuk memilih prasetel, menyesuaikan asumsi dan membandingkan ked
 
 Draf tanpa nama tetap di perangkat ini. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi. [Panduan pohon struktur dalam bahasa Mandarin](structure-tree.md)
 
-Di **Ekspor**, klik ekstensi di samping nama berkas dan pilih **LaTeX**. Pilih **Unduh** untuk menyimpan berkas `.tex` mandiri, lalu kompilasi dengan XeLaTeX. Untuk menyisipkan pohon ke dalam makalah, pilih **Salin preambel** dan tempelkan pengaturan sebelum `\begin{document}`. Lalu pilih **Salin kode LaTeX** dan tempelkan pohon di bagian isi makalah.
+Di **Ekspor**, klik ekstensi di samping nama berkas dan pilih **LaTeX**.
+
+- **Menyisipkan pohon ke dalam makalah** — Pilih **Salin preambel** dan tempelkan isinya sebelum `\begin{document}`. Lalu pilih **Salin kode pohon** dan tempelkan kode di tempat pohon akan ditampilkan.
+- **Mengompilasi pohon secara terpisah** — Pilih **Salin dokumen lengkap** dan tempelkan isinya ke berkas `.tex` kosong, atau pilih **Unduh** untuk menyimpan kode sumber yang sama. Kompilasi berkas dengan XeLaTeX.
 
 Jika nama berkas yang disarankan terlalu panjang, Lingfern memendekkannya dan menambahkan kode singkat. Anda dapat mengganti nama sebelum menyimpan tanpa mengubah pohon.
 

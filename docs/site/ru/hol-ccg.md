@@ -1,6 +1,6 @@
 ---
-title: "Анализатор английского языка Hol-CCG"
-description: "Посмотрите, какие компоненты используются для локального вывода CCG и как указаны их авторы."
+title: "Синтаксические выводы CCG с помощью Hol-CCG"
+description: "Изучите происхождение кодировщика RoBERTa и классификаторов категорий, реализацию в браузере и сведения об авторах компонентов."
 ---
 
 Контрольная точка дополнительного браузерного модуля · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [Исходный код · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [Лицензия](../../../public/licenses/hol-ccg/LICENSE).

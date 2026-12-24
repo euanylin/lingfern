@@ -1,6 +1,6 @@
 ---
-title: "Licenças e reutilização do Lingfern"
-description: "Consulte as condições aplicáveis ao código, aos conteúdos originais, aos modelos, às gravações e a outros materiais de terceiros."
+title: "Licenças do código, da documentação e dos materiais do Lingfern"
+description: "Identifique as condições aplicáveis às criações originais e aos recursos de terceiros e as atribuições necessárias para reutilizar modelos, textos, imagens e gravações."
 ---
 
 O código, a documentação, os materiais de aprendizagem e a arte do Lingfern não compartilham uma mesma licença. Os termos seguintes aplicam-se apenas aos direitos controlados pelos respectivos contribuidores do Lingfern. A presença de um ficheiro neste repositório não estabelece propriedade nem substitui uma notificação mais específica.

@@ -1,6 +1,6 @@
 ---
-title: "英語形態分析"
-description: "瞭解分析器如何根據英語詞彙資料識別詞根、詞綴和屈折變化。"
+title: "英語字根、詞綴與屈折變化的辨識"
+description: "說明英語分析器如何沿著詞族關係找出可能的構詞過程，依詞類及詞形變化篩選結果，再為候選分析排序。"
 ---
 
 [法語](../../../public/licenses/french-morphology/README.md)，[義大利語、西班牙語和葡萄牙語](../../../public/licenses/romance-morphology/README.md) 以及 [德語、俄語、波蘭語、匈牙利語和芬蘭語](../../../public/licenses/paradigm-morphology/README.md) 的分析器使用相同的圖遍歷。每個關聯的說明文件記錄了資料、過濾、許可證和重建步驟。

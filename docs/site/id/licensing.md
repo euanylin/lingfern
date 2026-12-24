@@ -1,6 +1,6 @@
 ---
-title: "Lisensi dan penggunaan ulang Lingfern"
-description: "Temukan ketentuan yang berlaku untuk kode, konten asli, model, rekaman, dan materi pihak ketiga lainnya."
+title: "Lisensi kode, dokumentasi, dan bahan belajar Lingfern"
+description: "Bedakan ketentuan karya asli dan sumber pihak ketiga, termasuk atribusi yang diperlukan untuk memakai kembali model, teks, gambar, dan rekaman."
 ---
 
 Kode, dokumentasi, bahan belajar, dan karya seni dari Lingfern tidak semua menggunakan satu lisensi. Ketentuan berikut hanya berlaku terhadap hak yang dikendalikan oleh kontributor Lingfern yang relevan. Kehadiran suatu file dalam repositori ini tidak menjamin kepemilikan hak atau menggantikan peringatan yang lebih spesifik.

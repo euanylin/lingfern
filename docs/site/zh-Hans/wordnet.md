@@ -1,6 +1,6 @@
 ---
-title: "Open English WordNet 英语词典"
-description: "了解本地英语词典收录了哪些内容、释义如何整理，以及引用时怎样署名。"
+title: "英英词典的数据来源与释义整理"
+description: "本地英英词典采用 Open English WordNet 2025 版。本文列出原始数据、词义与例句的处理方式和署名要求。"
 ---
 
 词典来源为 <https://en-word.net/downloads>，使用 `2025-edition` 中的 `english-wordnet-2025-json.zip`。

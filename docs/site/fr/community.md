@@ -1,6 +1,6 @@
 ---
-title: "Packs de corpus et diffusion hors ligne"
-description: "Suivez l’examen d’une source proposée, sa mise en paquet, l’attribution des crédits et sa mise à disposition hors connexion."
+title: "Création et diffusion de cours communautaires en ZIP"
+description: "Vérifiez les sources, les licences et les crédits, préparez un cours importable et contrôlez les textes et les enregistrements hors ligne pour chaque thème."
 ---
 
 ## Installer un fichier ZIP {#installing-a-zip}

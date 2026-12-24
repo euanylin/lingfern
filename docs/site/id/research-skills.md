@@ -1,6 +1,6 @@
 ---
-title: "Paket keterampilan riset linguistik terapan untuk menulis"
-description: "Periksa cakupan, adaptasi, dan atribusi keterampilan menulis untuk linguistik terapan."
+title: "Sumber keterampilan riset linguistik terapan"
+description: "Temukan versi asal keterampilan riset di ruang Menulis, penyesuaiannya untuk peramban, langkah verifikasi, dan atribusi kepada proyek asal."
 ---
 
 Ada adaptasi ini untuk browser, yang menggunakan kode yang dikembangkan oleh Euan [upstream commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Materi yang berasal dari upstream tersebut tetap mempertahankan isi aslinya. Lisensi Lingfern tidak mengizinkan penggunaan ulang materi tersebut.

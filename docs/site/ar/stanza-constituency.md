@@ -1,6 +1,6 @@
 ---
-title: "تحليل المكوّنات الإنجليزية باستخدام Stanza"
-description: "اطّلع على نموذج تحليل المكوّنات والملفات اللازمة لتشغيله على جهازك."
+title: "نماذج Stanza لأشجار المكوّنات الإنجليزية"
+description: "راجع نموذج PTB3 ونماذج المحارف ومتجهات الكلمات، وطريقة التحويل إلى ONNX والحاجة إلى تثبيت UDPipe على نحو مستقل."
 ---
 
 يستخدم محرّك المتصفح الاختياري نموذج Stanford NLP الإنجليزي PTB3-revised character-LM ونموذجي الحروف 1billion ومتجهات CoNLL17 المقصورة على 250,000 مدخل وفق الإعدادات. يذكر [مستودع نماذج Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) ترخيص Apache-2.0. [ترخيص Stanza](../../../public/licenses/stanza/LICENSE).

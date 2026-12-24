@@ -1005,8 +1005,9 @@
     "clear": "Clear",
     "copy": "Copy text",
     "copyPreamble": "Copy preamble",
-    "latexHint": "Compile the .tex file with XeLaTeX. To include the tree in a paper, copy the preamble and the tree code separately.",
-    "copyLatex": "Copy LaTeX code",
+    "latexHint": "To insert the tree, copy the preamble and tree code. Compile the full document with XeLaTeX.",
+    "copyFullLatex": "Copy full document",
+    "copyLatex": "Copy tree code",
     "latexCopied": "Copied",
     "downloadTex": "Download",
     "copyFailed": "Could not copy. Please retry.",
@@ -1749,7 +1750,7 @@
     "skipped": "Skipped · not scored"
   },
   "onboarding": {
-    "subToday": "Read the daily quote, then pick a topic to practise reading, listening or both.",
+    "subToday": "Read the daily quote, then choose a topic to practise reading or listening in English.",
     "subLibrary": "Look up words, hear IPA sounds, draw structure trees and download materials for offline use.",
     "writingPrompt": "Start a new document or import a Word or Markdown file.",
     "subWriting": "Drafts autosave on this device. Restore an earlier version or ask AI for feedback.",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "Page not found",
-    "description": "This page may have moved, or the address is wrong."
+    "description": "Check the web address or return to Today to find the page you need."
   },
   "structure": {
     "resources": "Parsers and resources",

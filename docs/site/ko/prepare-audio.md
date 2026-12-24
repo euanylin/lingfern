@@ -1,6 +1,6 @@
 ---
-title: "Colab으로 듣기 자료 준비하기"
-description: "격리된 노트북 환경에서 듣기 자료를 준비하고 결과를 검증합니다."
+title: "Colab에서 영어 듣기 자료 준비하기"
+description: "녹음 출처에 따라 처리 방법을 고르고 전용 런타임에서 음성을 준비합니다. FLEURS 등 데이터의 이용 범위와 수록 조건을 확인합니다."
 ---
 
 구성된 Colab CLI 및 권한을 가진 작업 소유 러닝을 사용합니다. 공개 입력, 개인정보, 하드웨어 및 수용 기준에 따라 [corpus constraints](../../../content/corpus/README.md#review-scope)을 준수합니다. [Community content](../../../community-content.md)은 로컬 패키징을 소유합니다. 준비 기록을 해석할 때 매파스트와 코드 해시를 확인합니다.

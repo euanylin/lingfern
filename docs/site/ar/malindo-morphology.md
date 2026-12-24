@@ -1,6 +1,6 @@
 ---
-title: "التحليل الصرفي للملايوية والإندونيسية"
-description: "راجع البيانات المشتركة بين الملايوية والإندونيسية وحدود التحليل الخاصة بكل لغة."
+title: "القواميس الصرفية للملايوية والإندونيسية"
+description: "راجع طريقة دمج MALINDO Morph وWordnet Bahasa وحدود تحليل اللواصق والتكرار والصيغ الملتبسة في اللغتين."
 ---
 
 أضاف مساهمو Lingfern القاموس المشترك في `content/morphology-malindo.json` من المصادر التالية. تُقدَّم البيانات المُعدة في [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) مع [الشروط الكاملة](../../../public/licenses/lingfern/CC-BY-4.0.txt) وملف ترخيص وموافقة Wordnet Bahasa المرفق. احتفظ بهذه الاعتمادات، وحدد التعديلات، وضف الإشعارات المناسبة عند التوزيع.
@@ -14,6 +14,6 @@ description: "راجع البيانات المشتركة بين الملايوي
 
 ## إعادة البناء دون اتصال {#offline-rebuild}
 
-استخدم إصدار Node الخاص بالمشروع. احفظ الأحرف المحددة بدقة لـ `malindo_dic_2024.tsv`، `wn-data-ind.tab` و`wn-data-zsm.tab` من الروابط المُثبتة في `scripts/morphology-malindo-sources.json` بأسس تلك الأسماء. ابدأ بتشغيل `node scripts/morphology-malindo.mjs /path/to/files --check` عند الجذع للتحقق من الأوزان وتحقيق الأحرف المحفوظة. يُمكن تجاهل `--check` لإعادة تكوين الحزمة. لا يستخدم أي شبكة خلال التجميع أو التحليل.
+استخدم إصدار Node.js المحدد للمشروع. نزّل الملفات `malindo_dic_2024.tsv` و`wn-data-ind.tab` و`wn-data-zsm.tab` من العناوين الواردة في `scripts/morphology-malindo-sources.json`. احفظها في مجلد واحد من دون تغيير الأسماء أو المحتوى. من المجلد الجذر للمستودع، نفّذ الأمر `node scripts/morphology-malindo.mjs /path/to/files --check` بعد استبدال المسار بمسار ذلك المجلد. يتحقق الأمر من قيم التجزئة ويقارن ناتج البناء بنسخة المستودع بايتًا ببايت. احذف `--check` لإعادة إنشاء الحزمة. لا يتطلب البناء أو التحليل اتصالًا بالشبكة.
 
 بيانات مشروحة للتقييم الخارجي الاختياري · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. لا تُستخدم هذه البيانات في البناء ولا تدخل في القاموس الموزع.

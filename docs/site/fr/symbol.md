@@ -1,6 +1,6 @@
 ---
-title: "Symbole de Lingfern"
-description: "Vérifiez les proportions de la fougère, les marges, les couleurs du thème et l’affichage hors connexion."
+title: "Mise en page et couleurs du logo en forme de fougère"
+description: "Vérifiez les proportions du symbole de Lingfern, les marges à préserver, les couleurs selon le thème et le rendu hors ligne."
 ---
 
 Conservez la [complete fern](../../../public/icon.svg) dans ses proportions originales avec un espace clair. La [policy de marque](../../../BRAND.md) régule les autorisations.

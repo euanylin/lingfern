@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT für die Offline-Konstituentenanalyse erstellen"
-description: "Erstelle das komprimierte Modell neu, prüfe die Dateien und teste die lokale Ausführung auf unterstützten Geräten."
+title: "AJ-BERT erstellen und Offline-Inferenz prüfen"
+description: "Erzeuge die komprimierten Modelldateien, vergleiche die numerischen Ergebnisse und teste die englische Konstituentenanalyse offline auf einem geeigneten Gerät."
 ---
 
 Auf unterstützten Geräten wird die [automatische Auswahl](../../../public/tree-parser/README.md#aj-bert) bei Verfügbarkeit sowohl des Modells als auch von UDPipe durch AJ-BERT durchgeführt. Für eine isolierte Vergleichsauswertung kann der Parser explizit im Editor ausgewählt werden, und anschließend kann das aktivierte Engine auf dem generierten Baum bestätigt werden.

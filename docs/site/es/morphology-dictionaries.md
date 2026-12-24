@@ -1,6 +1,6 @@
 ---
-title: "Diccionarios morfológicos locales"
-description: "Consulta los idiomas, los diccionarios y los límites del análisis morfológico local."
+title: "Fuentes y cobertura de los diccionarios morfológicos"
+description: "Revisa los datos de 13 idiomas, entre ellos el japonés y el árabe estándar moderno, los criterios de selección, los límites del análisis y la reconstrucción de índices."
 ---
 
 Lingfern distribuye los datos compilados de estos trece idiomas bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). El [texto de la licencia](../../../public/ipa/CC-BY-SA-4.0.txt) está disponible sin conexión. Cada componente citado a continuación conserva sus condiciones originales. Los paquetes se distribuyen por separado del código y del material de evaluación.

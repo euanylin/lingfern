@@ -1,6 +1,6 @@
 ---
-title: "Menyiapkan korpus dari bahan autentik"
-description: "Ikuti proses penyiapan materi autentik dari verifikasi sumber hingga menjadi latihan di perangkat."
+title: "Pemilihan dan verifikasi korpus bacaan dan simakan"
+description: "Telusuri sumber teks dan rekaman serta tinjau syarat penerimaan dan bukti yang dipakai untuk menghasilkan latihan di perangkat."
 ---
 
 [Keputusan persiapan](../../../content/corpus/runtime-audit.json) · [Tujuan pembelajaran](../../../docs/teaching-coverage-matrix.md) · [Paket yang dapat diinstal](../../../public/resources/catalogue.json)

@@ -118,6 +118,14 @@ test('all language guides retain the same public destinations and isolate local 
     assert(guide.includes('lingfern-agent.en.md)') && guide.includes(labels.writing.agentPrompt), file);
     assert(guide.includes([labels.treeDiagram.appearance.title, labels.treeDiagram.movementArrows].join(arrow)), file);
     assert(guide.includes([labels.structure.theory, labels.structure.language].join(arrow)), file);
+    const treeGuide = locale === 'zh-Hans' ? 'docs/structure-tree.md' : `docs/site/${locale}/structure-tree.md`;
+    for (const path of [file, treeGuide, `docs/site/${locale}/edit-trees.md`]) {
+      const instructions = read(path);
+      for (const key of ['copyPreamble', 'copyLatex', 'copyFullLatex', 'downloadTex']) {
+        const label = labels.treeDiagram[key];
+        assert(instructions.includes(`**${label}**`), `${path} → ${label}`);
+      }
+    }
     const { engine } = labels.offlineInstall;
     for (const label of [labels.structure.auto, engine.algorithm, engine.aj, engine.rules, engine.current, engine.reparse]) {
       assert(guide.includes(`**${label}**`), `${file} → ${label}`);

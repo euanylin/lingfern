@@ -1,6 +1,6 @@
 ---
-title: "用 Colab 準備聽力材料"
-description: "在獨立的筆記本環境中準備聽力材料，核驗處理結果。"
+title: "使用 Colab 處理英語聽力語料"
+description: "依錄音來源選擇處理流程，在獨立執行環境中準備音訊，確認 FLEURS 等資料集的使用範圍與收錄條件。"
 ---
 
 使用配置的 Colab CLI 和授權的任務專屬執行時。遵循[語料庫限制](../../../content/corpus/README.md#review-scope)中的公共輸入、隱私、硬體和接受性要求。[社群內容](../../../community-content.md)擁有本地打包權。在解析準備記錄時，需驗證清單和程式碼雜湊值。

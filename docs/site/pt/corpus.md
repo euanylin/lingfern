@@ -1,6 +1,6 @@
 ---
-title: "Preparação de um corpus de materiais autênticos"
-description: "Acompanhe a preparação de um material autêntico, da verificação da fonte à criação do exercício no dispositivo."
+title: "Seleção e verificação dos corpora de leitura e escuta"
+description: "Rastreie textos e gravações até as fontes e examine os critérios de inclusão e as evidências usadas para gerar exercícios no dispositivo."
 ---
 
 [Decisões de preparação](../../../content/corpus/runtime-audit.json) · [Objetivos de ensino](../../../docs/teaching-coverage-matrix.md) · [Pacotes instaláveis](../../../public/resources/catalogue.json)

@@ -213,7 +213,7 @@ registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin ==
   headers.set('X-Robots-Tag', seo.robots);
   headers.set('Content-Language', locale);
   headers.append('Vary', 'Accept-Language');
-  headers.set('Cache-Control', confirmed || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
+  headers.set('Cache-Control', confirmed || url.search || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
   const html = renderPageHtml(await shell.text(), url.pathname, url.search, locale);
   // Some browsers omit the outgoing client id for navigation. The new page
   // can still match the exact shell to the receipt in its own tab.

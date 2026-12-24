@@ -1,6 +1,6 @@
 ---
-title: "Анализ английских составляющих в Charniak"
-description: "Узнайте происхождение анализатора Charniak и преобразованных параметров и ознакомьтесь с условиями использования."
+title: "Анализатор Charniak и английская модель WSJ"
+description: "Проверьте происхождение анализатора первого этапа BLLIP, набор параметров, изменения для браузера и условия использования."
 ---
 
 Lingfern использует первый этап парсера Charniak и модель на английском языке WSJ, включённую в [распределение BLLIP под лицензией Apache-2.0](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08). Файлы модели, расположенные в `first-stage/DATA/EN`, совпадают по байтам с теми, что в [браузерной версии](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c). См. [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) и [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt). Этот пакет содержит встроенный модель и не включает ререйнер и отдельно опубликованные модели.

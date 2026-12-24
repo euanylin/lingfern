@@ -1,6 +1,6 @@
 ---
-title: "Lokale Baumanalyse einbinden"
-description: "Registriere einen Parser und prüfe Baumstrukturen und Sprachen. Erfahre, wie das Laden, die Ergebnisprüfung und der Offline-Ersatz funktionieren."
+title: "Lokale Syntax- und Morphologieanalysatoren einbinden"
+description: "Registriere einen Analysator nach Sprache und Baumtyp, validiere Ressourcen und Ausgabe und teste das Verhalten bei fehlender Verbindung oder ungültigen Ergebnissen."
 ---
 
 [Adapter für Englisch](../../../src/data/treeAnalyzers/english.ts) bietet syntaktische und morphologische Analyse, [Adapter für Französisch](../../../src/data/treeAnalyzers/french.ts), [Adapter für Italienisch, Spanisch, Portugiesisch](../../../src/data/treeAnalyzers/romance.ts), [Adapter für Deutsch, Russisch, Polnisch, Ungarisch, Finnisch](../../../src/data/treeAnalyzers/paradigms.ts), [Adapter für Indonesisch, Malayisch](../../../src/data/treeAnalyzers/malindo.ts), [Adapter für Türkisch](../../../src/data/treeAnalyzers/turkish.ts) sowie [zusätzlich 13 Dictionary-Adapters](../../../src/data/treeAnalyzers/dictionaries.ts) bieten ausschließlich morphologische Analyse. Beim Hinzufügen einer neuen Sprache wird `TreeAnalyzers` innerhalb desselben Verzeichnisses ausgeführt und ein Eintrag in `analyzers` der Registrierung ([Registry](../../../src/data/treeAnalyzers.ts)) hinzugefügt. Der Editor fügt die registrierte Sprache dem Menü für manuelle Eingaben hinzu. [Automatischer Erkennung](../../../src/shared/tree-language.ts) ist unabhängig von der Benutzeroberflächen- und lokalen Algorithmen. Die Registrierung von regionalen Varianten führt nicht dazu, dass der Erkennungsalgorithmus automatisch eine regionale Variante erkennt.

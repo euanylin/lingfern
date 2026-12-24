@@ -1,6 +1,6 @@
 ---
-title: "Das Wörterbuch Open English WordNet"
-description: "Erfahre, was das lokale Englischwörterbuch enthält, wie die Definitionen aufbereitet werden und wie du die Quelle angibst."
+title: "Wörterbuchdaten aus Open English WordNet"
+description: "Verfolge, wie Definitionen und Beispiele der Ausgabe 2025 für die Offline-Suche aufbereitet werden und welche Quellenangaben erforderlich sind."
 ---
 
 Quelle: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

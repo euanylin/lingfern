@@ -1,6 +1,6 @@
 ---
-title: "Aufnahmen der IPA-Laute und Beispielwörter"
-description: "Finde Quellen und Urheberangaben für die Aufnahmen einzelner Laute und Beispielwörter."
+title: "Herkunft der IPA-Aufnahmen und Beispielwörter"
+description: "Finde Originalaufnahme, Urheber und Lizenz für jeden Laut und jedes Beispielwort. Prüfe die Abspielreihenfolge, wenn zwei Sprachen ein Symbol teilen."
 ---
 
 [Lingfern](https://lingfern.com)

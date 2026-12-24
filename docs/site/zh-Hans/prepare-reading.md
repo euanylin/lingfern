@@ -1,6 +1,6 @@
 ---
-title: "用 Colab CLI 准备阅读材料与维基语录摘引"
-description: "依次处理阅读段落和引文，再检查导出的出处记录。"
+title: "使用 Colab CLI 整理阅读语料与维基语录"
+description: "分别处理阅读段落和英文引文，限定公开数据的取样范围，取回结果后核对出处并整合可用内容。"
 ---
 
 遵循[语料库限制](../../../content/corpus/README.md#review-scope)中的隐私、硬件、采样和接受性要求。[社区内容](../../../community-content.md)拥有本地打包权。将Wikiquote获取清单、源文件哈希和排除决策保存在`private/wikiquote/`中。

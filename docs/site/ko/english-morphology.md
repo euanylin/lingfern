@@ -1,6 +1,6 @@
 ---
-title: "영어 형태 분석"
-description: "영어 단어의 어근과 접사, 굴절 변화를 구별하는 데 쓰는 자료를 살펴봅니다."
+title: "영어 어근, 접사 및 굴절형 분석"
+description: "분석기가 같은 어근을 공유하는 단어들의 관계를 따라 가능한 단어 형성 과정을 찾고 품사와 철자 변화에 따라 분석 후보의 순위를 매기는 방식을 설명합니다."
 ---
 
 [프랑스어](../../../public/licenses/french-morphology/README.md), [이탈리아, 스페인 및 포르투갈](../../../public/licenses/romance-morphology/README.md) 및 [독일, 러시아, 폴란드, 흐르니안 및 페인](../../../public/licenses/paradigm-morphology/README.md) 분석기들은 동일한 그래프 탐색을 사용합니다. 각 연결된 공지에서는 데이터, 필터링, 라이선스 및 재구성 절차에 대한 정보가 제공됩니다.

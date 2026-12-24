@@ -1,6 +1,6 @@
 ---
-title: "로컬 구조 트리 분석기 추가"
-description: "분석기를 등록하고 트리 구조와 지원 언어를 확인합니다. 로딩, 결과 검증과 오프라인 대체 동작도 살펴봅니다."
+title: "로컬 구문 및 형태소 분석기 연동"
+description: "언어와 트리 유형별로 분석기를 등록하고 리소스 로딩과 출력 구조를 검증합니다. 오프라인이나 분석 실패 시 대체 동작도 확인합니다."
 ---
 
 [영어 어댑터](../../../src/data/treeAnalyzers/english.ts)는 문법 및 형태 분석을 제공하며, [프랑스 어댑터](../../../src/data/treeAnalyzers/french.ts)、[이탈리아, 스페인, 포르투갈어 어댑터](../../../src/data/treeAnalyzers/romance.ts)、[독일, 러시아, 폴란드, 흐르르, 페인어 어댑터](../../../src/data/treeAnalyzers/paradigms.ts)、[인도네시아어, 말레이어 어댑터](../../../src/data/treeAnalyzers/malindo.ts)、[터키어 어댑터](../../../src/data/treeAnalyzers/turkish.ts) 및 [다른 13개 사전 어댑터](../../../src/data/treeAnalyzers/dictionaries.ts)는 형태 분석만 제공합니다. 새로운 언어를 추가할 때 `TreeAnalyzers`에서 동일한 디렉터리에 구현한 후, [등록표](../../../src/data/treeAnalyzers.ts)의 `analyzers`에 항목을 추가합니다. 편집기는 등록된 언어를 수동 메뉴에 포함시킵니다. [자동 인식](../../../src/shared/tree-language.ts)은 인터페이스 언어와 로컬 알고리즘과 별도로 작동합니다. 지역 변형을 등록해도 인식기에서 지역을 자동으로 추론하지 않습니다.

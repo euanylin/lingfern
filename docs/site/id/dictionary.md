@@ -1,6 +1,6 @@
 ---
-title: "Cari kata dan tandai satu makna"
-description: "Dari beberapa arti sebuah kata, simpan makna yang sesuai dengan kalimat untuk dipelajari lagi."
+title: "Mencari dan menyimpan makna kata dalam kamus Inggris"
+description: "Gunakan frasa “bank of the river” untuk menemukan definisi bank yang berarti tepi sungai. Simpan makna itu saja sebagai markah untuk dipelajari kembali."
 ---
 
 1. Buka [Kamus](https://lingfern.com/library/dictionary) di [Pustaka](https://lingfern.com/library) dan ketik `bank`. Dalam latihan membaca, Anda juga dapat langsung memilih kata dalam teks.
@@ -12,5 +12,7 @@ description: "Dari beberapa arti sebuah kata, simpan makna yang sesuai dengan ka
 
 Riwayat membantu menemukan kata yang pernah dicari. Markah menyimpan makna pilihan Anda.
 
+Untuk mencari kata tanpa internet, [unduh kamus ke perangkat](doc:offline-resources) terlebih dahulu.
+
 > [!TIP]
-> Tautan kamus eksternal membuka situs masing-masing. Unduh kamus lokal di perpustakaan sebelum mencari kata secara luring.
+> Pencarian di kamus yang sudah diunduh berlangsung di perangkat. Situs kamus lain tetap memerlukan koneksi internet.

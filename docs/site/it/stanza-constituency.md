@@ -1,6 +1,6 @@
 ---
-title: "Analisi dei costituenti inglesi con Stanza"
-description: "Esamina il modello di analisi in costituenti e i file necessari per eseguirlo in locale."
+title: "Modelli Stanza per gli alberi dei costituenti in inglese"
+description: "Esamina il modello PTB3, i modelli a caratteri, i vettori di parole e la conversione in ONNX. Verifica la necessità di installare UDPipe separatamente."
 ---
 
 Il motore del browser opzionale utilizza il checkpoint “Character-LM” modificato da Stanford NLP, basato su 1 miliardo di modelli di caratteri. Inoltre, il motore utilizza anche i vettori di parole ConLL17, limitati alle 250,000 entrate configurate. Il [repositorio dei modelli di Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) è distribuito sotto la licenza Apache-2.0. La licenza utilizzata è [Stanza](../../../public/licenses/stanza/LICENSE).

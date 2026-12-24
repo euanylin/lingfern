@@ -1,6 +1,6 @@
 ---
-title: "Sumber bacaan tambahan"
-description: "Tinjau teks tambahan dan syarat untuk memasukkannya ke dalam paket bacaan."
+title: "Sumber dan kriteria bacaan tambahan"
+description: "Temukan calon bacaan menurut lembaga, lalu periksa ruang lingkup penggunaan, pengelompokan topik, dan persyaratan untuk masuk ke paket bacaan."
 ---
 
 [Indeks membaca](../../../content/corpus/additional.json) · [Peta topik](../../../content/corpus/additional-topics.json) · [Siklus air](../../../content/corpus/usgs-water-cycle.json) · [Ulasan jurnal](../../../content/corpus/reading-expansion-source-review.json)

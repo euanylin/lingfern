@@ -1,6 +1,6 @@
 ---
-title: "실제 언어 자료로 말뭉치 준비하기"
-description: "실제 언어 자료의 출처 확인부터 기기에서 연습 문제를 만들기까지의 과정을 살펴봅니다."
+title: "읽기와 듣기 말뭉치 선정 및 검증"
+description: "지문과 녹음의 출처를 추적하고 자료 팩에 포함하기 위한 심사 조건과 기기에서 연습 문제를 만들 때 쓰는 근거를 확인합니다."
 ---
 
 [준비 결정](../../../content/corpus/runtime-audit.json) · [교육 목표](../../../docs/teaching-coverage-matrix.md) · [설치 가능한 패키지](../../../public/resources/catalogue.json)

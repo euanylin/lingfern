@@ -1,6 +1,6 @@
 ---
-title: "Ruang menulis"
-description: "Pelajari editor, penyimpanan berkas, riwayat revisi, sinkronisasi, model, keterampilan menulis, dan alat eksternal."
+title: "Panduan ruang kerja Menulis"
+description: "Temukan perintah penyuntingan, penyimpanan lokal, pemulihan versi, pertukaran berkas, pengaturan model, keterampilan menulis, dan alat eksternal."
 ---
 
 [Menulis](https://lingfern.com/writing) menyimpan dokumen di profil browser yang aktif. Sistem rail dokumen mengelola naskah, folder, dan sampah. Dokumen baru, naskah Markdown, dan file Word yang didukung berbagi satu editor berhalaman. Membuka naskah yang sudah ada akan mempertahankan sumber aslinya. Sunting pertama yang disimpan menyimpan paket Word bersama teks Markdown. Jika file Word tidak dapat disunting secara aman, fitur Menulis mempertahankan sumber asli dan menawarkan pilihan pemulihan yang tersedia. Buka Assistant saat ingin mendapatkan umpan balik atau perubahan yang direkomendasikan. [Kemampuan kompatibilitas Word](../../../docs/writing-docx.md)

@@ -1,6 +1,6 @@
 ---
-title: "Lesetexte und Wikiquote-Zitate mit Colab CLI vorbereiten"
-description: "Führe die Aufbereitung von Lesetexten und Zitaten aus und prüfe anschließend die exportierten Quellenbelege."
+title: "Lesetexte und Wikiquote-Auszüge mit der Colab CLI"
+description: "Verarbeite Passagen und Zitate getrennt, begrenze die Stichprobe öffentlicher Daten und kontrolliere die Quellenangaben vor der Übernahme."
 ---
 
 Folgen Sie den [Korpusbeschränkungen](../../../content/corpus/README.md#review-scope) hinsichtlich Privatsphäre, Hardware, Stichproben und Akzeptanz. [Community-Inhalte](../../../community-content.md) verfügen über die lokale Verpackung. Speichern Sie die Akquisitionsmetadaten von Wikiquote, Quellhashes und Ausschlussentscheidungen unter `private/wikiquote/`.

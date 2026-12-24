@@ -1,6 +1,6 @@
 ---
-title: "Morfologi bahasa Jerman, Rusia, Polandia, Hongaria, dan Finlandia"
-description: "Pelajari peran tabel infleksi dalam analisis kata untuk lima bahasa."
+title: "Analisis bentuk kata dengan paradigma infleksi"
+description: "Temukan tabel infleksi bahasa Jerman, Rusia, Polandia, Hungaria, dan Finlandia serta batas identifikasi pangkal dari bentuk berinfleksi."
 ---
 
 Kamus adaptasi dalam `content/morphology-{de,ru,pl,hu,fi}.json`, hitungan karakter dalam `content/morphology-paradigm-profiles.json` dan entri pengujian dari sumber dibagikan dengan lisensi [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). [Teks lengkap](../../../public/ipa/CC-BY-SA-3.0.txt) tersedia secara luring. Hargai proyek dan kontributor di bawah ini serta kontributor Lingfern, identifikasi modifikasi dan pertahankan ketentuan share-alike pada adaptasi data ini.

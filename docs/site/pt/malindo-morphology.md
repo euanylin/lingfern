@@ -1,6 +1,6 @@
 ---
-title: "Morfologia do malaio e do indonésio"
-description: "Consulte os dados comuns ao malaio e ao indonésio e as limitações próprias de cada língua."
+title: "Dicionários morfológicos de malaio e indonésio"
+description: "Consulte a integração do MALINDO Morph com o Wordnet Bahasa e as limitações na análise de afixos, reduplicações e formas ambíguas."
 ---
 
 Os contribuidores do Lingfern adaptaram o dicionário compartilhado em `content/morphology-malindo.json` a partir das fontes abaixo. Os dados adaptados estão disponíveis em [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) com os [termos completos](../../../public/licenses/lingfern/CC-BY-4.0.txt) e a notificação de direitos autorais e permissão do Wordnet Bahasa. Preserve estas credenciais, identifique as modificações e inclua as notificações aplicáveis ao redistribuir.
@@ -14,6 +14,6 @@ Os contribuidores do Lingfern adaptaram o dicionário compartilhado em `content/
 
 ## Recompilação offline {#offline-rebuild}
 
-Use a versão Node do projeto. Salve os bytes exatos de `malindo_dic_2024.tsv`, `wn-data-ind.tab` e `wn-data-zsm.tab` dos URLs fixados em `scripts/morphology-malindo-sources.json` com esses nomes de arquivo. Execute `node scripts/morphology-malindo.mjs /path/to/files --check` na raiz do repositório para verificar os hashes e reproduzir os bytes armazenados. Omita `--check` para gerar novamente o pacote. Nenhum rede é usado durante a compilação ou análise.
+Use a versão do Node.js definida pelo projeto. Baixe `malindo_dic_2024.tsv`, `wn-data-ind.tab` e `wn-data-zsm.tab` pelos endereços indicados em `scripts/morphology-malindo-sources.json`. Salve os três arquivos na mesma pasta sem alterar os nomes nem o conteúdo. Na raiz do repositório, execute `node scripts/morphology-malindo.mjs /path/to/files --check` com o caminho dessa pasta para verificar os hashes e comparar o resultado byte a byte com a versão do repositório. Omita `--check` para gerar o pacote novamente. A compilação e a análise não precisam de conexão.
 
 Dados anotados para avaliação externa opcional · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. Os dados não entram na compilação nem no dicionário distribuído.

@@ -1,6 +1,6 @@
 ---
-title: "Personalizzare il compagno del giorno"
-description: "Scelta del compagno, anteprima delle fasi di crescita e impostazioni di colore, forma e sfondo."
+title: "Aspetto e anteprima della crescita del compagno del giorno"
+description: "Scegli un compagno e personalizza colori e sfondo. Puoi visualizzare le fasi di crescita e toccare il compagno senza modificare i progressi."
 ---
 
 1. In [Impostazioni](https://lingfern.com/settings) → [Compagno del giorno](https://lingfern.com/settings/growth) apri **Galleria**. Cerca **Acero** e seleziona la miniatura.
@@ -10,9 +10,11 @@ description: "Scelta del compagno, anteprima delle fasi di crescita e impostazio
 
 ![Acero nella fase Chioma folta con il pulsante di riproduzione e il cursore sotto l’anteprima](/docs-media/it/companion.webp)
 
-## Come cresce il compagno {#check}
+## Attività che contribuiscono alla crescita {#check}
 
 Le risposte agli esercizi e le ricerche nel dizionario salvate nel profilo contribuiscono alla crescita. Toccare il compagno, riprodurre l’anteprima o cambiare compagno non modifica i progressi.
+
+Per realizzare un compagno personalizzato consulta [il formato e i requisiti di importazione](doc:growth).
 
 > [!TIP]
 > Se riduci il movimento o imposti a zero l’intensità delle animazioni, il pulsante di riproduzione scompare. Puoi comunque scegliere le fasi manualmente.

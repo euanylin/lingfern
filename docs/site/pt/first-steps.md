@@ -1,6 +1,6 @@
 ---
-title: "Primeiros passos no Lingfern"
-description: "Configuração do idioma e dos níveis, envio de um exercício de leitura e consulta das respostas."
+title: "Primeiros passos e prática de leitura no Lingfern"
+description: "Escolha o idioma e as preferências de estudo, faça um exercício de leitura em Hoje e consulte as respostas salvas no perfil do navegador."
 ---
 
 1. Comece na página de apresentação. Mantenha **Usar o idioma do navegador** ou escolha um idioma na lista. Para mudar depois, abra [Configurações](https://lingfern.com/settings) → **Língua**.
@@ -10,9 +10,11 @@ description: "Configuração do idioma e dos níveis, envio de um exercício de 
 
 ![Em Hoje, leitura, compreensão oral e treino combinado têm botões de início separados](/docs-media/pt/first-steps.webp)
 
-## Onde ficam as respostas {#check}
+## Onde encontrar suas respostas {#check}
 
 Você pode estudar sem fazer login. As respostas ficam em um perfil neste navegador.
+
+Se o domínio de cada habilidade for diferente, [ajuste os níveis de leitura e escuta separadamente](doc:levels).
 
 > [!TIP]
 > Os textos e as gravações continuam em inglês quando você muda o idioma da interface.

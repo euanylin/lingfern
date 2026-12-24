@@ -1,6 +1,6 @@
 ---
-title: "مصادر إضافية للقراءة"
-description: "راجع النصوص الإضافية وشروط إدراجها في حزم القراءة."
+title: "مصادر نصوص القراءة الإضافية وشروط اختيارها"
+description: "ابحث عن النصوص بحسب المؤسسة وتحقّق من نطاق استخدامها وتصنيفها الموضوعي وشروط إدراجها في حزم القراءة."
 ---
 
 [مؤشر القراءة](../../../content/corpus/additional.json) · [خريطة الموضوع](../../../content/corpus/additional-topics.json) · [دورة الماء](../../../content/corpus/usgs-water-cycle.json) · [مراجعة المجلة](../../../content/corpus/reading-expansion-source-review.json)

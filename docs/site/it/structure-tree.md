@@ -1,6 +1,6 @@
 ---
-title: "Albero strutturale"
-description: "Crea alberi da frasi, notazioni tra parentesi o parole. Confronta teorie e interpretazioni, modifica i nodi e salva o esporta l’analisi."
+title: "Manuale dell’editor di alberi"
+description: "Genera alberi da frasi, espressioni tra parentesi o parole. Confronta analisi sintattiche e morfologiche, modifica i nodi e scegli il formato di esportazione."
 ---
 
 Apri la Biblioteca [Albero strutturale](https://lingfern.com/library/trees). Clicca il titolo della pagina «Albero sintattico» o «Albero morfologico» per passare al modo desiderato. **Lingua di analisi** è impostato predefinito a **Automatico**. Ogni volta che viene generato, l'editor rileva il linguaggio combinando il sistema di testo, [ELD](https://github.com/nitotm/efficient-language-detector-js) e il dizionario locale. Gli alberi con parentesi valutano il termine ai nodi foglia. Cambiare il linguaggio dell'interfaccia non influisce sull'analisi linguistica.
@@ -360,8 +360,9 @@ Un singolo selettore di modello è condiviso tra le due fonti. Viene visualizzat
 - Usa **Salva** per nominare ogni analisi; riapri dallo storico. Per candidati diversi usa nomi diversi. I nomi dei snapshot vengono sincronizzati con la cronologia delle query e sono inclusi nel file ZIP. I dialoghi salvati sono sincronizzati con il record di apprendimento. Apri lo stesso snapshot su un altro dispositivo e poi fai clic su **Cronologia chat** per selezionare il dialogo da continuare. La sincronizzazione conserva solo il testo del dialogo e il riassunto delle modifiche, non può riprodurre le operazioni di modifica originali. Quando l'antico albero sintattico manca di campi di analisi, ne legge i dati dall'albero sintattico in inglese, conservando la struttura e i nodi.
 - **Copia testo** copia solamente il testo dell'albero. Gli alberi di dipendenza usano testo riga per riga, gli altri alberi usano parentesi quadre etichettate. Gli nodi con lo stesso nome utilizzati per la formattazione vengono automaticamente numerati e non vengono inclusi nel testo. Quando vengono mostrati gli archi di spostamento, i pedici necessari per lo spostamento di un'unità vengono conservati, anche se sono nascosti sul canvas. Al momento dell'ingresso, incolla direttamente un albero senza righe di commento. Utilizzare JSON quando è necessario conservare le impostazioni di albero, teoria e visualizzazione.
 - I nomi di file lunghi vengono abbreviati e completati con un breve codice. Puoi cambiare il nome prima di salvare senza modificare l’albero.
-- In **Esporta**, fai clic sull’estensione accanto al nome del file e scegli **LaTeX**. Seleziona **Scarica** per salvare un file `.tex` autonomo e compilalo con XeLaTeX.
-- Per inserire l’albero in un articolo, seleziona **Copia preambolo** e incolla le impostazioni prima di `\begin{document}`. Poi seleziona **Copia codice LaTeX** e incolla l’albero nel corpo dell’articolo.
+- In **Esporta**, fai clic sull’estensione accanto al nome del file e scegli **LaTeX**.
+- **Inserire l’albero in un articolo** — Scegli **Copia preambolo** e incolla il contenuto prima di `\begin{document}`. Poi scegli **Copia codice dell’albero** e incolla il codice dove vuoi che appaia l’albero.
+- **Compilare solo l’albero** — Scegli **Copia documento intero** e incolla il contenuto in un file `.tex` vuoto oppure scegli **Scarica** per salvare lo stesso codice sorgente. Compila il file con XeLaTeX.
 - Con un’installazione completa di TeX Live puoi compilare alberi in tutte le 26 lingue di analisi. Consigliamo XeLaTeX o LuaLaTeX. Per pdfLaTeX il browser include nel preambolo alcuni glifi e il testo per la ricerca. Dopo aver modificato le etichette, scarica di nuovo il file o ricopia entrambe le parti. Se il browser blocca la lettura del canvas, usa XeLaTeX o LuaLaTeX.
 
   | Ambiente copiato | Sezione introduzione del paper |

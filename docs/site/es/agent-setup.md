@@ -1,6 +1,6 @@
 ---
-title: "Vincular un cliente externo"
-description: "Consulta qué incluye una invitación de vinculación y cómo un cliente externo recibe una tarea y devuelve su respuesta."
+title: "Vinculación y gestión de tareas en el cliente externo"
+description: "Sigue el proceso desde la invitación y el registro de modelos hasta la recepción de tareas y el envío de respuestas. La plantilla no incluye una invitación activa."
 ---
 
 > Para vincular un cliente, usa las instrucciones que acabas de generar en los [ajustes del asistente de IA](https://lingfern.com/settings/assistant). Esta guía no contiene ninguna invitación. Mantén la tuya en privado.

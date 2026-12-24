@@ -1,6 +1,6 @@
 ---
-title: "Dictionnaires morphologiques locaux"
-description: "Découvrez les langues et dictionnaires utilisés pour l’analyse morphologique locale, ainsi que ses limites."
+title: "Sources et couverture des dictionnaires morphologiques"
+description: "Vérifiez les données lexicales de 13 langues, dont le japonais et l’arabe standard moderne, les critères de sélection, les limites et les étapes de reconstruction."
 ---
 
 Lingfern distribue les données compilées des treize langues sous [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Le [texte de la licence](../../../public/ipa/CC-BY-SA-4.0.txt) est disponible hors ligne. Chaque composant cité ci-dessous conserve ses conditions d’origine. Les packs sont distincts du code de l’application et des ressources d’évaluation.

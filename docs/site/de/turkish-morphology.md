@@ -1,6 +1,6 @@
 ---
-title: "Türkische Wortbildung"
-description: "Erfahre, auf welcher Grundlage das Analyseprogramm türkische Wurzeln und Suffixe erkennt."
+title: "Türkische Wortstämme und Suffixe"
+description: "Erfahre, welche Stammklassen, Wurzeln und Lautwechsel TRmorph und Turkish Morphology Lexicon liefern und wie sich der lokale Index neu erstellen lässt."
 ---
 
 Lingfern erstellt den lokalen türkischen Index aus zwei lexikalischen Ressourcen.

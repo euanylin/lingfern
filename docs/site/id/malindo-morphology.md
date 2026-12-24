@@ -1,6 +1,6 @@
 ---
-title: "Morfologi bahasa Melayu dan Indonesia"
-description: "Pelajari data yang digunakan bersama untuk bahasa Melayu dan Indonesia serta keterbatasan analisis tiap bahasa."
+title: "Kamus morfologi bahasa Melayu dan Indonesia"
+description: "Pelajari cara menggabungkan MALINDO Morph dan Wordnet Bahasa serta keterbatasan analisis imbuhan, reduplikasi, dan bentuk ambigu dalam kedua bahasa."
 ---
 
 Kontributor Lingfern menyesuaikan kamus bersama di `content/morphology-malindo.json` dari sumber-sumber berikut. Data yang disesuaikan diberikan di [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) dengan [syarat lengkap](../../../public/licenses/lingfern/CC-BY-4.0.txt) serta notifikasi hak cipta dan izin Wordnet Bahasa. Simpan hak cipta ini, identifikasi perubahan, dan sertakan peringatan yang relevan saat mendistribusikan kembali.
@@ -14,6 +14,6 @@ Kontributor Lingfern menyesuaikan kamus bersama di `content/morphology-malindo.j
 
 ## Build ulang secara luring {#offline-rebuild}
 
-Gunakan versi Node dari proyek ini. Simpan tepatnya bytes dari `malindo_dic_2024.tsv`, `wn-data-ind.tab`, dan `wn-data-zsm.tab` dari URL yang di-tie dalam `scripts/morphology-malindo-sources.json` dengan nama file tersebut. Jalankan `node scripts/morphology-malindo.mjs /path/to/files --check` di akar repositori untuk memverifikasi hash dan menghasilkan kembali bytes yang disimpan. Hapus `--check` untuk menghasilkan kembali paket. Tidak ada jaringan yang digunakan selama kompilasi atau analisis.
+Gunakan versi Node.js yang ditentukan proyek. Unduh `malindo_dic_2024.tsv`, `wn-data-ind.tab`, dan `wn-data-zsm.tab` dari URL yang tercantum dalam `scripts/morphology-malindo-sources.json`. Simpan ketiganya di satu folder tanpa mengubah nama atau isinya. Dari direktori utama repositori, jalankan `node scripts/morphology-malindo.mjs /path/to/files --check` dengan jalur ke folder tersebut untuk memverifikasi hash dan membandingkan hasil kompilasi dengan versi di repositori per bita. Hilangkan `--check` untuk membuat ulang paket. Kompilasi dan analisis berlangsung tanpa koneksi jaringan.
 
 Data beranotasi untuk evaluasi eksternal opsional · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. Data ini tidak digunakan dalam proses build atau disertakan dalam kamus yang didistribusikan.

@@ -67,6 +67,8 @@ h3 { font-size: 1.125rem; }
 .page-heading { flex-wrap: wrap; }
 .page-heading h1,.all-title { min-width: 0; flex: 1 1 min-content; overflow-wrap: break-word; }
 .page-heading .picker { margin-inline-start: auto; }
+.docs-intro { margin-block-start: 10px; color: var(--secondary-ink); line-height: 1.7; text-wrap: pretty; }
+.home > .docs-intro { max-width: 78ch; font-size: .9375rem; }
 .picker { position: relative; min-width: 0; font-size: .875rem; }
 .picker summary { padding: 8px 14px; color: var(--secondary-ink); font-weight: 600; background: var(--button-surface); list-style: none; }
 summary { list-style: none; }
@@ -139,6 +141,8 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 .highlights section,.topic,.more { border-radius: var(--corner-radius); background: var(--card); padding: var(--inset); }
 .highlights section { padding-bottom: calc(var(--inset) - 8px); display: flex; flex-direction: column; height: 100%; }
 .highlights h2 { margin-bottom: 6px; }
+.highlights .featured a { flex-direction: column; align-items: start; justify-content: center; gap: 3px; }
+.featured small { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
 .highlights a {
   display: flex;
   flex: 1;
@@ -299,7 +303,8 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 .footnotes { border-top: 1px solid var(--rule); margin-top: 3em; padding-top: 1.3em; font-size: .875em; }
 .prose sup { line-height: 0; }
 .prose .screenshot { width: fit-content; max-width: 100%; display: block; margin: 2em auto; border: 1px solid var(--rule); border-radius: var(--corner-radius); overflow: hidden; cursor: zoom-in; }
-.screenshot img { display: block; width: auto; max-width: 100%; height: auto; max-height: 570px; object-fit: contain; }
+.screenshot img { display: block; max-width: 100%; height: auto; }
+.screenshot img:not([width]) { max-height: 570px; }
 .table-wrap { overflow: auto; border: 1px solid var(--rule); border-radius: var(--corner-radius); scrollbar-width: thin; }
 .prose table { border-collapse: collapse; width: 100%; font-size: .92em; line-height: 1.68; }
 .prose table :is(td,th) { min-width: min(9em, 40vw); padding: 12px 14px; text-align: start; vertical-align: top; }

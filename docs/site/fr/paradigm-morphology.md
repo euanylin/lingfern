@@ -1,6 +1,6 @@
 ---
-title: "Morphologie de l’allemand, du russe, du polonais, du hongrois et du finnois"
-description: "Découvrez comment les tableaux de flexion servent à analyser les mots de cinq langues."
+title: "Analyse des formes fléchies à partir de paradigmes"
+description: "Retrouvez les tables de flexion de l’allemand, du russe, du polonais, du hongrois et du finnois et les limites de l’identification des radicaux."
 ---
 
 Les dictionnaires adaptés dans `content/morphology-{de,ru,pl,hu,fi}.json`, les compteurs de caractères dans `content/morphology-paradigm-profiles.json` et les entrées de tests dérivées de la source sont partagés sous [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Le [texte complet](../../../public/ipa/CC-BY-SA-3.0.txt) est disponible en mode hors ligne. Creditez les projets et contributeurs ci-dessous ainsi que les contributeurs Lingfern, identifiez les modifications et conservez les conditions de partage équitable dans les adaptations de ces données.

@@ -1,6 +1,6 @@
 ---
-title: "Enregistrements de mots anglais de niveau A1"
-description: "Retrouvez les sources et les autorisations des premiers enregistrements de mots anglais."
+title: "Prononciation des mots anglais de niveau A1"
+description: "Associez chaque mot à l’enregistrement Ogg de Dvortygirl sur Wikimedia Commons et à sa copie MP3, avec les conditions d’attribution correspondantes."
 ---
 
 [Lingfern](https://lingfern.com)

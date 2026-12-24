@@ -1,6 +1,6 @@
 ---
-title: "Schreibbereich"
-description: "Lerne den Editor kennen, speichere Dokumente und stelle frühere Fassungen wieder her. Erfahre mehr über Synchronisierung, Modelle, Schreibfertigkeiten und externe Werkzeuge."
+title: "Funktionsübersicht für den Schreibbereich"
+description: "Finde Befehle zur Bearbeitung, lokalen Speicherung, Wiederherstellung und zum Dateiaustausch sowie Einstellungen für Modelle, Schreibhilfen und externe Werkzeuge."
 ---
 
 [Schreiben](https://lingfern.com/writing) speichert Dokumente im aktiven Browserprofil. In der Seitenleiste verwaltest du Entwürfe, Ordner und den Papierkorb. Neue Dokumente, Markdown-Entwürfe und unterstützte Word-Dateien öffnen sich im selben Editor mit Seitenansicht. Beim Öffnen bleibt der ursprüngliche Entwurf unverändert. Der erste gespeicherte Bearbeitungsvorgang speichert das Word-Dokument zusammen mit dem Markdown-Text. Wenn eine Bearbeitung eines Word-Dateis sicher nicht durchgeführt werden kann, bietet Schreiben die Quelle zurück und führt verfügbare Wiederherstellungsoptionen an. Öffnen Sie den Assistenten, wenn Sie Feedback oder einen vorgeschlagenen Bearbeitungsvorgang benötigen. [Word-Kompatibilität](../../../docs/writing-docx.md)

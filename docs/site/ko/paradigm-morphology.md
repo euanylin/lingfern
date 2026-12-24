@@ -1,6 +1,6 @@
 ---
-title: "독일어·러시아어·폴란드어·헝가리어·핀란드어 형태 분석"
-description: "다섯 언어의 단어를 분석할 때 굴절표를 어떻게 활용하는지 알아봅니다."
+title: "굴절 패러다임을 활용한 다국어 어형 분석"
+description: "독일어, 러시아어, 폴란드어, 헝가리어, 핀란드어의 굴절표 출처와 어형을 바탕으로 어간을 추정할 때의 한계를 설명합니다."
 ---
 
 `content/morphology-{de,ru,pl,hu,fi}.json`에 있는 수정된 사전, `content/morphology-paradigm-profiles.json`에 있는 문자 수, 그리고 원본 기반 테스트 항목은 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/)에 따라 공유됩니다. [전체 텍스트](../../../public/ipa/CC-BY-SA-3.0.txt)는 오프라인에서 사용 가능합니다. 아래 프로젝트와 기여자들을 인용하고, Lingfern 기여자들을 인용하며, 이 데이터의 변형에 대한 수정 사항을 명시하고, 공유 조건을 유지합니다.

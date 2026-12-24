@@ -1,19 +1,35 @@
 {
-  "description": "Travaillez la compréhension écrite et orale en anglais avec Lingfern. Téléchargez des supports, consultez les dictionnaires, comparez les sons et éditez vos fichiers Word.",
-  "dictionary": "Recherchez des mots et expressions en anglais, lisez les exemples et ajoutez un sens aux favoris. Téléchargez Open English WordNet pour un accès hors ligne.",
-  "ipa": "Explorez les sons de 13 langues dans le tableau phonétique IPA. Écoutez les sons et les mots enregistrés, puis comparez deux langues en vue détaillée.",
-  "grammar": "Recherchez un mot dans le dictionnaire d’usage anglais ou parcourez l’index. Comparez des expressions proches à l’aide de structures, d’exemples et de pièges à éviter.",
-  "trees": "Analysez sur votre appareil la syntaxe anglaise et la formation des mots dans 26 langues. Comparez et exportez vos arbres en JSON, SVG, PDF ou LaTeX.",
-  "writing": "Modifiez des fichiers Word (DOCX) et des brouillons Markdown en mode page. Retrouvez les versions enregistrées sur cet appareil ou demandez conseil à l’IA.",
-  "about": "Découvrez en anglais les outils de Lingfern, le stockage hors ligne, la synchronisation et l’IA en option, les sources, les licences et les coordonnées.",
-  "today": "Lisez la citation du jour et choisissez les thèmes, les supports et les questions pour travailler la compréhension écrite, orale ou les deux.",
-  "start": "Choisissez la langue de l’interface, vos objectifs et vos centres d’intérêt. Réglez séparément les niveaux de départ à l’écrit et à l’oral.",
-  "progress": "Consultez vos réponses et les commentaires des séances de lecture et d’écoute ou reprenez un exercice en cours.",
-  "learn": "Lisez un texte ou écoutez un enregistrement, répondez aux questions et envoyez vos réponses pour obtenir un retour.",
-  "library": "Ouvrez les dictionnaires, le tableau phonétique et l’éditeur d’arbres. Téléchargez des ressources hors ligne ou importez une archive ZIP compatible.",
-  "saved": "Retrouvez les mots anglais et les définitions que vous avez enregistrés, et gérez vos favoris sens par sens.",
-  "history": "Retrouvez vos recherches dans les dictionnaires et le tableau phonétique et rouvrez vos arbres enregistrés sous un nom.",
-  "settings": "Réglez la langue, l’apparence et les préférences d’étude. Gérez les profils, les sauvegardes et la synchronisation facultative avec GitHub.",
-  "api": "Utilisez des modèles via API ou MCP et partagez les exercices de votre choix.",
-  "growth": "Choisissez votre compagnon du jour, personnalisez son apparence ou importez votre propre dessin et prévisualisez sa croissance."
+  "titles": {
+    "introduction": "Lingfern, lecture et compréhension orale en anglais",
+    "library": "Outils de langue et ressources hors ligne",
+    "dictionary": "Dictionnaire anglais avec exemples",
+    "ipa": "Tableau sonore de l’alphabet phonétique international",
+    "grammar": "Usages de l’anglais et erreurs fréquentes",
+    "trees": "Arbres syntaxiques et formation des mots",
+    "writing": "Éditeur de documents Word et Markdown"
+  },
+  "descriptions": {
+    "introduction": "Choisissez un niveau d’anglais pour la lecture et un autre pour l’écoute. Travaillez hors ligne, consultez le dictionnaire, écoutez les sons ou créez des arbres syntaxiques.",
+    "library": "Consultez les dictionnaires, comparez les sons et tracez des arbres syntaxiques. Pour étudier hors ligne, téléchargez les ressources ou importez un fichier ZIP.",
+    "dictionary": "Cherchez un mot ou une expression en anglais. Comparez les définitions et exemples, gardez un sens en favori et téléchargez Open English WordNet pour le consulter hors ligne.",
+    "ipa": "Écoutez les sons et les mots d’exemple de 13 langues sur le tableau phonétique. La vue détaillée permet de comparer les sons communs à deux langues et leurs différences.",
+    "grammar": "Recherchez un usage anglais par mot-clé ou par initiale. Comparez les tournures en contexte et vérifiez le choix d’une préposition ou la forme d’un verbe.",
+    "trees": "Analysez une phrase anglaise avec sept types d’arbres ou la formation des mots dans 26 langues. Modifiez les nœuds et exportez en JSON, SVG, PNG, PDF ou LaTeX.",
+    "writing": "Ouvrez un DOCX ou importez du Markdown pour écrire en mode page. Retrouvez une version enregistrée sur cet appareil ou demandez à l’IA de relire un passage.",
+    "about": "Découvrez en anglais les outils de Lingfern, le stockage local, la synchronisation et l’IA en option. Retrouvez les sources, les licences et les coordonnées du projet.",
+    "today": "Dans Aujourd’hui, choisissez la lecture, l’écoute ou les deux. Sélectionnez les thèmes, les supports et les questions avant de lancer un exercice ou un test.",
+    "start": "Choisissez la langue de l’interface, vos objectifs et vos centres d’intérêt. Les descriptifs vous aident à fixer un niveau pour la lecture et un autre pour l’écoute.",
+    "progress": "Reprenez un exercice en cours ou retrouvez les réponses que vous avez envoyées et les commentaires reçus après un exercice de lecture ou d’écoute.",
+    "learn": "Lisez le texte anglais ou écoutez l’enregistrement, répondez aux questions et vérifiez la feuille de réponses avant de consulter la correction.",
+    "saved": "Révisez les sens précis que vous avez ajoutés aux favoris du dictionnaire anglais et retirez ceux que vous ne souhaitez plus conserver.",
+    "history": "Retrouvez une définition, une note d’usage ou un son dans l’historique. Rouvrez aussi les arbres que vous avez nommés et enregistrés pour poursuivre leur modification.",
+    "settings": "Réglez la langue, l’affichage et les préférences d’apprentissage. Gérez les profils, les sauvegardes et la synchronisation GitHub, ou consultez la documentation.",
+    "api": "Choisissez les modèles pour la rédaction et la correction. Configurez une API ou associez un agent externe, puis gérez les connexions MCP et les exercices partagés.",
+    "growth": "Choisissez le compagnon de la page Aujourd’hui. Prévisualisez sa croissance, personnalisez ses couleurs et sa forme ou importez votre propre dessin."
+  },
+  "hints": {
+    "library": "Cherchez un mot, comparez les usages, écoutez les sons ou tracez un arbre. Téléchargez vos ressources avant de passer hors ligne.",
+    "dictionary": "Essayez bank. Comparez les sens « banque » et « rive », puis cliquez sur l’étoile du sens qui convient.",
+    "writing": "Ouvrez un document Word ou importez du Markdown. Les brouillons sont enregistrés automatiquement sur cet appareil."
+  }
 }

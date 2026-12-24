@@ -1,6 +1,6 @@
 ---
-title: "Hol-CCG 영어 구문 분석기"
-description: "기기에서 CCG 유도에 쓰는 구성 요소와 출처 표시를 확인합니다."
+title: "Hol-CCG를 활용한 영어 CCG 도출"
+description: "영어 구문 도출에 쓰이는 RoBERTa 모델과 범주 분류기의 출처, 브라우저 구현 방식, 각 구성 요소의 기여자를 소개합니다."
 ---
 
 선택적 브라우저 엔진에 쓰이는 체크포인트 · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [소스 코드 · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [라이선스](../../../public/licenses/hol-ccg/LICENSE).

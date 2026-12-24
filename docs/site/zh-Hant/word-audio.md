@@ -1,6 +1,6 @@
 ---
-title: "A1 英語單詞錄音"
-description: "查詢首批英語單詞錄音的來源和使用許可。"
+title: "A1 英語單字發音的原始錄音與授權"
+description: "逐字對照 Dvortygirl 在維基共享資源發布的 Ogg 原檔與供播放的 MP3 副本，查閱錄音的姓名標示及授權條款。"
 ---
 
 [Lingfern](https://lingfern.com)

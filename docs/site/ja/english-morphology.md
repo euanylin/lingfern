@@ -1,6 +1,6 @@
 ---
-title: "英語の形態解析"
-description: "英語の語根、接辞、屈折変化を識別するための資料を確認します。"
+title: "英語の語根・接辞・屈折形の分析"
+description: "英語の解析器が同じ語族に属する語をたどり、品詞や綴りの変化を手掛かりに語形成の候補を順位付けする仕組みを解説します。"
 ---
 
 [フランス語](../../../public/licenses/french-morphology/README.md)、[イタリア語、スペイン語およびポルトガル語](../../../public/licenses/romance-morphology/README.md) および [ドイツ語、ロシア語、ポーランド語、ハンガリー語およびフィンランド語](../../../public/licenses/paradigm-morphology/README.md) のアナライザーは同じグラフトラバースを用いる。各リンクされたノートは、データ、フィルタリング、ライセンスおよび再構築手順を記載している。

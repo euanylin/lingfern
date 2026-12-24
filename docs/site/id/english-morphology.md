@@ -1,6 +1,6 @@
 ---
-title: "Morfologi bahasa Inggris"
-description: "Pelajari data untuk mengenali akar kata, afiks, dan infleksi dalam kata bahasa Inggris."
+title: "Akar kata, afiks, dan infleksi bahasa Inggris"
+description: "Pelajari cara penelusuran keluarga kata dan pemeringkatan kemungkinan struktur berdasarkan kelas kata serta perubahan ejaan."
 ---
 
 Analisis [Prancis](../../../public/licenses/french-morphology/README.md), [Bahasa Italia, Spanyol dan Portugis](../../../public/licenses/romance-morphology/README.md) dan [Jerman, Rusia, Polandia, Magyar dan Finlandia](../../../public/licenses/paradigm-morphology/README.md) menggunakan perjalanan graf yang sama. Setiap catatan terkait menjelaskan data, penyaringan, lisensi dan langkah pembangunan ulang.

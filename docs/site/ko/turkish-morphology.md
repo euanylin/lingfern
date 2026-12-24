@@ -1,6 +1,6 @@
 ---
-title: "튀르키예어 단어 형성"
-description: "튀르키예어 분석기가 어근과 접미사를 식별하는 데 사용하는 자료를 확인합니다."
+title: "튀르키예어 어간과 접미사 분석"
+description: "TRmorph와 Turkish Morphology Lexicon에서 제공하는 어간, 품사, 음운 교체 정보와 기기용 색인을 다시 만드는 방법을 안내합니다."
 ---
 
 Lingfern은 두 언어 자료를 기반으로 지역 터키어 인덱스를 구축한다.

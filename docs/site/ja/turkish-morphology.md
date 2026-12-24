@@ -1,6 +1,6 @@
 ---
-title: "トルコ語の語形成"
-description: "トルコ語の語根と接尾辞を識別するための資料を確認します。"
+title: "トルコ語の語幹と接尾辞の分析"
+description: "TRmorph と Turkish Morphology Lexicon が提供する語幹、品詞、音韻交替の情報と、索引の再構築方法を説明します。"
 ---
 
 Lingfernは、2つの語彙リソースからローカルなトルコ語インデックスを構築する。

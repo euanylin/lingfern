@@ -1,6 +1,6 @@
 ---
-title: "連線 MCP 客戶端"
-description: "連線 MCP 客戶端並核對授權範圍，瞭解網站配對任務與共享練習快照的區別。"
+title: "MCP 用戶端連線、授權與分享範圍"
+description: "區分網頁主動傳送的配對任務和另外分享的練習快照，依用戶端核對連線方式、工具權限及可存取的內容。"
 ---
 
 - **在 Lingfern 裡使用 Agent 的模型。** 在 [AI 助手設定](https://lingfern.com/settings/assistant)複製配對邀請。客戶端應具備哪些能力，請參閱[響應網站任務](#answer-website-tasks)。學習者的裝置無需安裝額外軟體。

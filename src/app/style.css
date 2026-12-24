@@ -429,6 +429,11 @@ button:not([role=option]):focus-visible,a.button:focus-visible,a.settings-card:f
 @media(min-width:768px){.today-hero{display:flex;flex-direction:column;align-self:start;align-items:center;padding-top:88px;gap:20px}.today-hero .eyebrow{font-size:13px;color:var(--muted);margin:0}.today-hero .fern-space{margin:0;height:160px}}
 @media(max-width:767px){.today-hero .eyebrow{font-size:13px;color:var(--muted);margin:0 0 12px}.today-hero .fern-space{height:96px;margin:0 auto 32px}.practice-section-heading{margin-top:0}}
 
+/* Keep the search row and the following cards stable while the offline catalogue loads. */
+@media (scripting:enabled){.library-page>.offline-install[aria-busy=true]:has(.catalogue-pending){min-height:100svh}}
+.catalogue-pending,.library-hint,.dictionary-hint{font-size:.9375rem;line-height:1.6;color:var(--muted);text-wrap:pretty}
+.library-hint{margin:0 0 4px;grid-column:1/-1}
+.dictionary-hint{max-width:55ch;margin:20px 0}
 /* Reuse resource controls and installation actions in Library rows. */
 .library-page:has(>.library-page-heading){max-width:880px;margin-inline:auto;display:flex;flex-direction:column;gap:16px;padding-bottom:0}
 .library-page-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.library-page-heading h1{font-size:28px;min-height:44px;display:flex;align-items:center;margin:0}.library-history-entry{margin:0}
@@ -917,7 +922,7 @@ details.animated-details[data-expanded=true]>summary::after,details.animated-det
 .tree-format-menu[data-open=true]{pointer-events:auto}
 .tree-format-options{display:flex;flex-direction:column;margin-top:16px;padding:6px;border-radius:var(--corner-radius);background:var(--button-surface)}
 .backup-export-dialog .tree-format-menu [role=option]{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;background:none;color:var(--ink);font-weight:600;text-align:start;transform:none}.backup-export-dialog .tree-format-menu [role=option]:is(:hover,:focus-visible,:active,[data-touch-active]){background:var(--button-hover);transform:none}.backup-export-dialog .tree-format-menu [role=option][aria-selected=true]{color:var(--accent)}
-.backup-export-dialog .tree-latex-hint{margin:-8px 0 0;color:var(--muted);font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
+.backup-export-dialog .tree-latex-hint{white-space:pre-line;margin:-8px 0 0;color:var(--muted);font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
 .backup-export-dialog .offline-remove-dialog-actions[data-latex] button{flex:1 1 0;min-width:min-content;padding-inline:6px;overflow-wrap:normal}
 .backup-export-dialog .offline-remove-dialog-actions[data-latex] :is(button.tree-copy-latex,.error){flex-basis:100%}
 .tree-source-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}

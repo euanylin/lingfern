@@ -1,5 +1,6 @@
 import { SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
+import { seoCopy } from '../locales/seo';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { liveQuery } from 'dexie';
 import { normaliseTerm, rankDictionarySuggestions, suggestDictionary } from '../shared/dictionary';
@@ -159,8 +160,9 @@ export function Dictionary({ locale, online, profileId, initialQuery = '', disab
       return <li key={word} id={`dictionary-suggestion-${index}`} role="option" aria-label={word} aria-selected={index === activeSuggestion} onPointerDown={event => event.preventDefault()} onClick={() => void searchTerm(word)}><span lang="en" dir="ltr">{match ? <><strong>{word.slice(0, prefix.length)}</strong>{word.slice(prefix.length)}</> : word}</span></li>;
     })}</ul></div></form>
     <OnlineLookup query={query} locale={locale} online={online} onOpen={() => { if (!disabled && normaliseTerm(query)) void remember(query); }}/>
+    {!query && !resultReady && !error && <p className="dictionary-hint">{seoCopy[locale].hints.dictionary}</p>}
     {error && <p role="alert" className="error">{error}</p>}
-    {resultReady && <div className="dictionary-results" data-requested={animateResult.current || undefined} aria-live="polite"><h3 lang="en">{result.term}</h3>{result.matched !== result.term && <p>{t.lemma}: <span lang="en">{result.matched}</span></p>}
+    {resultReady && <div className="dictionary-results" data-nosnippet="" data-requested={animateResult.current || undefined} aria-live="polite"><h3 lang="en">{result.term}</h3>{result.matched !== result.term && <p>{t.lemma}: <span lang="en">{result.matched}</span></p>}
       {!result.course.length && !result.community.length && !result.senses.length && <p>{t.missing}</p>}
       {result.course.map(entry => <article key={entry.term + entry.definition}><p className="eyebrow">{t.course}</p><p lang="en">{entry.definition}</p><p className="muted" lang="en">{entry.example}</p></article>)}
       {result.community.map((entry, index) => <article key={`${entry.sourceId}:${entry.term}:${index}`}><p className="eyebrow">{t.community} · {entry.source}</p><p lang="en">{entry.definition}</p><p className="muted" lang="en">{entry.example}</p></article>)}

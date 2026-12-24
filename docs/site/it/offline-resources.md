@@ -1,6 +1,6 @@
 ---
-title: "Scaricare risorse offline o importare uno ZIP"
-description: "Scegli i materiali per le prossime sessioni e controlla che funzionino senza rete."
+title: "Download di risorse offline e importazione di file ZIP"
+description: "Installa testi, registrazioni e dizionari dalla Biblioteca o da un archivio ZIP compatibile. Apri un testo e riproduci una registrazione senza connessione."
 ---
 
 1. In [Biblioteca](https://lingfern.com/library) apri **Contenuti offline**. Esplora lettura, ascolto e riferimenti o cerca `IPA`.
@@ -10,9 +10,11 @@ description: "Scegli i materiali per le prossime sessioni e controlla che funzio
 
 ![La risorsa IPA è selezionata nella biblioteca ed è pronta per il download](/docs-media/it/offline-resources.webp)
 
-## Perché non riesco a importare lo ZIP? {#check}
+## Pacchetti di risorse e backup del profilo {#check}
 
 Sia i profili sia le risorse possono essere file ZIP. Ripristina un profilo dall’area di backup nelle impostazioni. AJ-BERT, i due modelli Stanza e Hol-CCG richiedono un download diretto.
+
+Se l’archivio contiene i tuoi dati di studio, segui la [procedura di ripristino del profilo](doc:backup-sync).
 
 > [!TIP]
 > La lettura offline della documentazione salva articoli e immagini nella lingua corrente. I materiali e i profili si gestiscono separatamente.

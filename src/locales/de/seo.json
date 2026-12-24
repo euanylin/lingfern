@@ -1,19 +1,35 @@
 {
-  "description": "Übe mit Lingfern englisches Lese- und Hörverstehen, nach dem Download auch offline. Schlage Wörter nach, vergleiche Laute, zeichne Syntaxbäume und bearbeite Word-Dateien.",
-  "dictionary": "Schlage englische Wörter und Wendungen nach, lies Beispiele und speichere einzelne Bedeutungen. Lade Open English WordNet für die Offline-Nutzung herunter.",
-  "ipa": "Erkunde die IPA-Lauttabelle für 13 Sprachen. Höre dir Laute und Beispielwörter an und vergleiche in der Detailansicht zwei Sprachen miteinander.",
-  "grammar": "Durchsuche das Wörterbuch zum englischen Sprachgebrauch nach Stichworten oder Anfangsbuchstaben. Vergleiche Satzmuster, Beispiele und typische Fehler.",
-  "trees": "Erstelle englische Syntaxbäume und untersuche Wortbildung in 26 Sprachen. Vergleiche Lesarten und exportiere Bäume als JSON, SVG, PDF oder LaTeX.",
-  "writing": "Bearbeite Word-Dateien (DOCX) und Markdown-Entwürfe in der Seitenansicht. Stelle lokal gespeicherte Versionen wieder her oder bitte die KI um Feedback.",
-  "about": "Informationen auf Englisch zu Lingferns Lern- und Schreibwerkzeugen, Offline-Speicher, optionaler Synchronisierung und KI, Quellen, Lizenzen und Kontakt.",
-  "today": "Lies das Tageszitat und wähle Themen, Materialien und Aufgabentypen für Leseübungen, Hörübungen oder beides.",
-  "start": "Wähle Sprache, Lernziele und Interessen und lege die Ausgangsniveaus für Lesen und Hören getrennt fest.",
-  "progress": "Sieh dir Antworten und Rückmeldungen zu früheren Lese- und Hörübungen an oder setze eine angefangene Übung fort.",
-  "learn": "Lies den Text oder hör dir die Aufnahme an. Beantworte die Fragen und gib deine Antworten ab, um Rückmeldung zu erhalten.",
-  "library": "Öffne Wörterbücher, IPA-Lauttabelle und Baumeditor. Lade Material für die Offline-Nutzung herunter oder importiere passende ZIP-Dateien.",
-  "saved": "Wiederhole englische Wörter und einzelne Bedeutungen aus deinen Lesezeichen und verwalte deine Auswahl.",
-  "history": "Rufe frühere Wörterbuch- und IPA-Abfragen auf und öffne die Strukturbäume, die du unter einem Namen gespeichert hast.",
-  "settings": "Passe Sprache, Darstellung und Lernoptionen an. Verwalte Profile, Sicherungskopien und die optionale Synchronisierung mit GitHub.",
-  "api": "Nutze Modelle per API oder MCP und teile ausgewählte Übungen.",
-  "growth": "Wähle deinen Begleiter des Tages, passe ihn an oder importiere ein eigenes Bild und sieh dir die Wachstumsphasen an."
+  "titles": {
+    "introduction": "Lingfern – Englisch lesen und Hörverstehen üben",
+    "library": "Sprachwerkzeuge und Offline-Material",
+    "dictionary": "Englisches Wörterbuch mit Beispielen",
+    "ipa": "Interaktive IPA-Lauttabelle",
+    "grammar": "Englischer Sprachgebrauch und häufige Fehler",
+    "trees": "Syntaxbäume und Wortbildung",
+    "writing": "Editor für Word und Markdown"
+  },
+  "descriptions": {
+    "introduction": "Wähle für englische Lesetexte und Hörübungen getrennte Niveaus. Übe offline, schlage Wörter nach, höre IPA-Laute und zeichne Syntaxbäume.",
+    "library": "In der Bibliothek findest du Wörterbücher, die IPA-Tabelle und den Baumeditor. Lade Material für unterwegs herunter oder importiere ein passendes ZIP-Archiv.",
+    "dictionary": "Suche englische Wörter und Wendungen, vergleiche Definitionen und Beispiele und merke dir einzelne Bedeutungen. Mit Open English WordNet geht das auch offline.",
+    "ipa": "Höre Laute und Beispielwörter aus 13 Sprachen. Vergleiche in der Detailansicht der IPA-Tabelle, welche Laute zwei Sprachen gemeinsam haben und welche sich unterscheiden.",
+    "grammar": "Suche nach Stichwort oder Anfangsbuchstabe. Vergleiche ähnliche englische Wendungen in Beispielsätzen und prüfe typische Fehler bei Präpositionen und Verbformen.",
+    "trees": "Analysiere englische Sätze in sieben Baumformaten oder untersuche die Wortbildung in 26 Sprachen. Bearbeite Knoten und exportiere JSON, SVG, PNG, PDF oder LaTeX.",
+    "writing": "Öffne DOCX-Dateien oder importiere Markdown. Bearbeite Texte in der Seitenansicht, stelle lokal gespeicherte Versionen wieder her oder lass die KI einen Abschnitt prüfen.",
+    "about": "Lies auf Englisch, wie Lingfern Daten lokal speichert und welche Funktionen Synchronisierung oder KI nutzen. Hier findest du Quellen, Lizenzen und Kontaktangaben.",
+    "today": "Wähle unter Heute eine Leseübung, eine Hörübung oder beides. Lege Themen, Material und Aufgabentypen fest und starte eine Übung oder einen Test.",
+    "start": "Wähle Sprache, Lernziele und Interessen. Anhand der Beschreibungen kannst du dein Einstiegsniveau für Lesen und Hören getrennt festlegen.",
+    "progress": "Setze eine offene Übung fort oder vergleiche deine abgegebenen Antworten aus früheren Lese- und Hörübungen mit den Rückmeldungen.",
+    "learn": "Lies den englischen Text oder höre die Aufnahme. Beantworte die Fragen und prüfe den Antwortbogen, bevor du ihn abgibst und die Erklärungen liest.",
+    "saved": "Wiederhole einzelne Bedeutungen, die du im englischen Wörterbuch markiert hast, und entferne nicht mehr benötigte Lesezeichen gezielt.",
+    "history": "Rufe Definitionen, Hinweise zum Sprachgebrauch und IPA-Laute erneut auf oder öffne einen unter einem Namen gespeicherten Baum zum Weiterbearbeiten.",
+    "settings": "Passe Sprache, Aussehen und Lernoptionen an. Verwalte Profile, Sicherungen und die optionale GitHub-Synchronisierung oder öffne die Dokumentation.",
+    "api": "Wähle Modelle zum Schreiben und Bewerten, richte den API-Zugang ein oder kopple einen externen Agenten. Verwalte MCP-Verbindungen und freigegebene Übungen.",
+    "growth": "Wähle einen Begleiter für Heute und sieh dir seine Wachstumsstufen an. Passe Farben und Form an oder importiere eine eigene Zeichnung."
+  },
+  "hints": {
+    "library": "Schlage Wörter nach, höre Laute oder zeichne einen Baum. Lade vorab herunter, was du offline brauchst.",
+    "dictionary": "Suche nach bank. Vergleiche „Bank“ und „Ufer“ und markiere die passende Bedeutung mit dem Stern.",
+    "writing": "Öffne eine Word-Datei oder importiere Markdown. Entwürfe werden automatisch auf diesem Gerät gespeichert."
+  }
 }

@@ -1,6 +1,6 @@
 ---
-title: "Unduh bahan luring atau impor ZIP"
-description: "Pilih bahan yang akan segera dipakai dan pastikan semuanya berfungsi tanpa internet."
+title: "Mengunduh bahan luring dan mengimpor berkas ZIP"
+description: "Pasang teks, rekaman, atau kamus dari Pustaka atau berkas ZIP yang sesuai. Putuskan sambungan internet, lalu buka teks dan putar rekaman untuk memeriksa hasilnya."
 ---
 
 1. Di [Pustaka](https://lingfern.com/library) buka **Konten luring**. Jelajahi bahan membaca, menyimak dan rujukan, atau cari `IPA`.
@@ -10,9 +10,11 @@ description: "Pilih bahan yang akan segera dipakai dan pastikan semuanya berfung
 
 ![Sumber IPA di pustaka sudah dipilih dan siap diunduh](/docs-media/id/offline-resources.webp)
 
-## Mengapa ZIP tidak bisa diimpor? {#check}
+## Paket sumber daya dan cadangan profil {#check}
 
 Profil dan bahan belajar sama-sama dapat berupa ZIP. Pulihkan profil di bagian cadangan dalam pengaturan. AJ-BERT, kedua model Stanza dan Hol-CCG memerlukan unduhan langsung.
+
+Jika ZIP berisi riwayat belajar, ikuti [petunjuk pemulihan profil](doc:backup-sync).
 
 > [!TIP]
 > Pilihan luring pada dokumentasi menyimpan artikel dan gambar bahasa saat ini. Bahan latihan dan profil dikelola secara terpisah.

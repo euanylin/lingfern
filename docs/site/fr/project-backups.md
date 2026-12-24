@@ -1,6 +1,6 @@
 ---
 title: "Sauvegarde et restauration du code source"
-description: "Créez et vérifiez un instantané des sources, restaurez-le dans un nouveau dossier et consultez les règles de conservation."
+description: "Créez et vérifiez un instantané du projet, restaurez-le dans un nouveau dossier et contrôlez la chaîne de sauvegardes et la capacité restante."
 ---
 
 `npm run backup` retourne un point de récupération. Vérifiez la capacité avec `npm run backup -- --status`. Garantissez l'intégrité de la chaîne parente. [Profil de navigateur](../../../README.md#readme-backup), secrets, preuves privées et données de production nécessitent des plans de récupération séparés.

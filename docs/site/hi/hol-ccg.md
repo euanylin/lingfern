@@ -1,6 +1,6 @@
 ---
-title: "अंग्रेज़ी विश्लेषक Hol-CCG"
-description: "डिवाइस पर CCG व्युत्पत्ति के लिए इस्तेमाल होने वाले घटक और उनका श्रेय देखें।"
+title: "Hol-CCG से अंग्रेज़ी वाक्यों की व्युत्पत्ति"
+description: "CCG विश्लेषण में इस्तेमाल होने वाले RoBERTa एनकोडर और श्रेणी वर्गीकारक के स्रोत, ब्राउज़र में कार्यान्वयन और योगदानकर्ताओं की जानकारी देखें।"
 ---
 
 वैकल्पिक ब्राउज़र इंजन का मॉडल चेकपॉइंट · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [सोर्स कोड · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [लाइसेंस](../../../public/licenses/hol-ccg/LICENSE).

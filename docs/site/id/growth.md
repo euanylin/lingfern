@@ -1,6 +1,6 @@
 ---
-title: "Teman hari ini"
-description: "Coba desain bawaan dan lihat catatan pertumbuhan pendamping. Buat atau impor pendamping sendiri, periksa berkas, dan cadangkan karya Anda."
+title: "Pertumbuhan teman dan desain buatan sendiri"
+description: "Pelajari pengaruh kegiatan belajar yang tersimpan terhadap pertumbuhan serta cara membuat, mengimpor, mengelola, dan mencadangkan desain teman."
 ---
 
 Pilih teman di **Pengaturan → Preferensi → [Teman hari ini](https://lingfern.com/settings/growth)**. Teman awal Anda adalah pakis Boston. Tekan **Simpan dan terapkan** untuk memperbarui [Hari Ini](https://lingfern.com/today). Kembali atau membatalkan akan membuang perubahan yang belum disimpan.

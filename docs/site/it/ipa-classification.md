@@ -1,6 +1,6 @@
 ---
-title: "Tabella IPA e registrazioni"
-description: "Impara a leggere gli inventari fonemici, confronta i modelli di pronuncia e trova gli esempi con audio."
+title: "Fonemi, foni e varietà regionali nella tabella IPA"
+description: "Esamina gli inventari sonori di 13 lingue, la distinzione tra fonemi e realizzazioni fonetiche e le varietà di riferimento usate per il confronto."
 ---
 
 Apri [Tabella dei suoni IPA](https://lingfern.com/library/ipa) in **Biblioteca → Riferimento**. Contiene 13 inventari linguistici distribuiti in 14 lingue di interfaccia. Entrambe le interfacce cinesi utilizzano lo stesso inventario mandarino.

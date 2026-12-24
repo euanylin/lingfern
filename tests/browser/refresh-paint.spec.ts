@@ -123,7 +123,7 @@ test('document search keeps keyboard focus through first load and clears the que
     });
     await page.goto('/docs/en');
     const query = page.getByRole('searchbox');
-    await expect(page.locator('.home > .page-heading + .inline-search')).toBeVisible();
+    await expect(page.locator('.home > .page-heading + .docs-intro + .inline-search')).toBeVisible();
     await page.keyboard.press('Control+k');
     await expect(query).toBeFocused();
     await expect(page.locator('.inline-search .find')).toHaveCSS('outline-style', 'none');
@@ -158,7 +158,8 @@ for (const engine of ['chromium', 'webkit']) test(`document tools handle rapid d
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('ol#steps')).toBeInViewport();
     await expect(page.locator('#check')).toHaveCount(1);
-    await expect(page.locator('.article-head p,.inline-toc,.toc')).toHaveCount(0);
+    await expect(page.locator('.article-head .docs-intro')).toHaveText((await page.locator('meta[name=description]').getAttribute('content'))!);
+    await expect(page.locator('.article-head p:not(.docs-intro),.inline-toc,.toc')).toHaveCount(0);
     await expect(page.locator('#steps a').first()).toHaveCSS('text-decoration-line', 'none');
     const trigger = page.locator('[data-drawer]');
     const drawer = page.locator('#drawer');

@@ -1,6 +1,6 @@
 ---
-title: "法語形態分析"
-description: "查閱法語詞庫的來源，以及詞條在匯入時經過哪些轉換。"
+title: "法語形態詞典的編製與評估"
+description: "說明如何將法語 MorphyNet 等詞彙資料轉成本機索引，並列出資料授權、建置步驟與評估方式。"
 ---
 
 ## 來源與使用條款 {#sources-and-terms}

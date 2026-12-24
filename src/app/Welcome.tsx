@@ -5,6 +5,7 @@ import { WheelGestures } from 'wheel-gestures';
 import { NavIcon } from './NavIcon';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { messages } from '../locales';
+import { seoCopy } from '../locales/seo';
 import { formatCalendarDay } from '../core/dailyQuoteFormat';
 import { type Locale } from '../shared/content';
 import { DailyQuote } from './DailyQuote';
@@ -28,7 +29,7 @@ type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'd
 const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateLabel, onDayChange, onContinue, active }: TodayPreviewProps) {
   const app = messages('app')[locale], first = firstRunCopy[locale], training = messages('app_training')[locale];
   return <div className="today-home">
-    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><IntroFern locale={locale} active={active}/><h1 className="sr-only" aria-hidden="true">{app.today}</h1>
+    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><IntroFern locale={locale} active={active}/>
       <DailyQuote locale={locale} onDayChange={onDayChange}/>
     </section>
       <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{app.progress}</a></header><div className="task-grid today-grid">
@@ -42,8 +43,8 @@ const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateL
 const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online }: { locale: Locale; profileId: string; online: boolean }) {
   const app = messages('app')[locale];
   return <div className="library-page">
-    <div className="library-page-heading"><h1>{app.library}</h1><div className="library-history-entry"><a className="button records-link" href="/library/history">{messages('lookupHistory_lookupHistoryCopy')[locale].entry}</a></div></div>
-    <section className="library-references"><h2>{app.references}</h2>
+    <div className="library-page-heading"><div className="preview-title">{app.library}</div><div className="library-history-entry"><a className="button records-link" href="/library/history">{messages('lookupHistory_lookupHistoryCopy')[locale].entry}</a></div></div>
+    <section className="library-references"><h2>{app.references}</h2><p className="library-hint">{seoCopy[locale].hints.library}</p>
       {(['dictionary', 'grammar', 'ipa', 'trees'] as const).map(name => <a className="library-reference-tile" href={`/library/${name}`} key={name}>{name === 'dictionary' ? app.dictionaryEntry : app[name]}</a>)}
     </section>
     <OfflineInstall locale={locale} profileId={profileId} online={online} onReady={() => {}} preview/><InstalledResources locale={locale} profileId={profileId}/><CommunityImport locale={locale} profileId={profileId} onInstalled={() => {}}/>
@@ -465,7 +466,13 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
           </div>
         </div>)}
     </div>
-    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active}><h1>{titles[name]}</h1><p>{subtitles[name]}</p></div>)}</div>
+    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => {
+      const Heading = index === active ? 'h1' : 'h2';
+      return <div key={name} className="welcome-caption-slide" aria-hidden={index !== active}>
+        <Heading>{name === 'today' && <><bdi>Lingfern</bdi> · </>}{titles[name]}</Heading>
+        <p>{subtitles[name]}</p>
+      </div>;
+    })}</div>
       <div className="welcome-controls">
         <div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
       <button type="button" className="primary welcome-start" onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>

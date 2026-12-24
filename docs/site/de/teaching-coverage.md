@@ -1,6 +1,6 @@
 ---
-title: "Lernziele für das Lesen und Hören"
-description: "Prüfe Lernziele, Belege für Antworten und Bewertung beim Lesen und Hören. Erfahre, welche Fragen die Zahl der Aufgaben offenlässt."
+title: "Lernziele und Bewertung für Lesen und Hörverstehen"
+description: "Ordne den Lerneinheiten geeignete Materialien, Textbelege und Bewertungskriterien zu und erfahre, welche Aussagen die Zahlen zur Abdeckung zulassen."
 ---
 
 Mit `node scripts/teaching-coverage.mjs` listest du die 36 Gruppen von Lese- und Hörzielen nach Stufe auf. Suche in den [Belegen je Zelle](../../../docs/teaching-coverage-matrix.json) nach der Einheitennummer mit `-R` oder `-L`, um Quelle, Bewertungsbedingungen und Belege für die Anwendung auf ein anderes Werk zu finden. Materialien und Zahlen richten sich nach den erfassten Eingaben.

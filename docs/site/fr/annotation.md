@@ -1,6 +1,6 @@
 ---
-title: "Annotation linguistique locale du corpus"
-description: "Préparez les annotations linguistiques en local et vérifiez les ressources utilisées à chaque étape."
+title: "Segmentation et annotation linguistique du corpus local"
+description: "Identifiez les modèles puis contrôlez en contexte les limites de phrases, les catégories grammaticales et les dépendances avant d’intégrer les passages retenus."
 ---
 
 Vérifiez les limites des phrases, les catégories de mots (POS) et les dépendances dans un contexte. Un étiquetage seul ne peut pas établir un distrateur valide ou un niveau de maîtrise du learner.

@@ -1,6 +1,6 @@
 ---
-title: "Créer et modifier un document Word"
-description: "Essayez l’éditeur paginé, les styles de titre et l’enregistrement avec deux lignes de texte."
+title: "Création et mise en page d’un document Word"
+description: "Créez un document dans Rédaction, appliquez des styles au titre et au corps du texte, vérifiez les pages et rouvrez la copie enregistrée sur l’appareil."
 ---
 
 1. Ouvrez [Rédaction](https://lingfern.com/writing), choisissez **Nouveau document** et donnez un nom au document. Pour un fichier existant, choisissez **Fichiers** → **Ouvrir**.
@@ -10,9 +10,11 @@ description: "Essayez l’éditeur paginé, les styles de titre et l’enregistr
 
 ![La barre de mise en forme au-dessus du texte A walk by the river dans l’éditeur paginé](/docs-media/fr/word.webp)
 
-## Vérifier la mise en page {#check}
+## Vérifier les pages et les styles de paragraphe {#check}
 
 Vérifiez que le titre et le corps occupent deux paragraphes distincts. Examinez les marges, les retours à la ligne et la police. Sur écran étroit, les deux rangées d’outils défilent horizontalement de façon indépendante.
+
+Avant de transmettre le document, [choisissez un format et contrôlez le résultat de la conversion](doc:files).
 
 > [!TIP]
 > Si une police manque, l’appareil peut en afficher une autre. Avant de remettre le document, ouvrez le DOCX exporté sur l’appareil prévu et vérifiez les figures, les tableaux et la pagination.

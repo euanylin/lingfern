@@ -1,6 +1,6 @@
 ---
-title: "Morfologia del francese"
-description: "Consulta le fonti dei lessici francesi e le trasformazioni applicate alle voci."
+title: "Creazione e valutazione dell’indice morfologico francese"
+description: "Esamina le fonti francesi di MorphyNet, i filtri applicati alle voci e la procedura per riprodurre e valutare l’indice locale."
 ---
 
 ## Fonti e condizioni d’uso {#sources-and-terms}

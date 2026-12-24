@@ -1,6 +1,6 @@
 ---
-title: "Árbol de estructura"
-description: "Crea árboles a partir de oraciones, notación entre corchetes o palabras. Compara teorías y lecturas, edita nodos y guarda o exporta el análisis."
+title: "Manual del editor de árboles"
+description: "Genera árboles a partir de oraciones, expresiones entre corchetes o palabras. Compara análisis, modifica nodos y estilos y elige el formato de salida."
 ---
 
 Abre la biblioteca [Árbol de estructura](https://lingfern.com/library/trees). Haz clic en el título de la página «Árbol sintáctico» o «Árbol morfológico» para cambiar el modo. **Idioma analizado** está predeterminado a **Automático**. Cada vez que se genera, el editor identifica el lenguaje combinando el sistema de texto, [ELD](https://github.com/nitotm/efficient-language-detector-js) y el diccionario local. Los árboles en paréntesis se determinan según el término en el nodo hoja. Cambiar el idioma de la interfaz no afecta el lenguaje de análisis.
@@ -360,8 +360,9 @@ El selector de modelo se comparte entre dos fuentes. Muestra un deslizador cuand
 - Usa **Guardar** para nombrar cada análisis; abre nuevamente desde el historial. Para candidatos diferentes, utiliza nombres distintos. Los nombres de los instantáneos se sincronizan con el historial de búsquedas y también se incluyen en el archivo ZIP. Los diálogos guardados se sincronizan con el historial de aprendizaje. Abre el mismo instantáneo en otro dispositivo y haz clic en **Historial de chats** para seleccionar el diálogo que deseas continuar. Sincronización solo conserva el texto de la conversación y el resumen de cambios, y no permite rehacer las operaciones de edición originales. Cuando el árbol sintáctico antiguo carece de campos de análisis, los lee del árbol sintáctico en inglés, conservando la estructura y los nodos.
 - **Copiar texto** solo copia el cuerpo del árbol. Los árboles de dependencia usan texto línea por línea, mientras que los demás árboles usan corchetes etiquetados. Los nodos con el mismo nombre utilizados en la presentación se numeran automáticamente y no se incluyen en el texto. Al mostrar flechas de desplazamiento, los subíndices necesarios para el desplazamiento de frases se conservan, incluso si estos subíndices están ocultos en el lienzo. Al introducirse, se pegará directamente un árbol sin líneas explicativas. Use JSON cuando se necesiten conservar las configuraciones de árboles, teoría y visualización.
 - Si el nombre de archivo sugerido es largo, se abrevia y se le añade un código. Puedes cambiarlo antes de guardar sin modificar el árbol.
-- En **Exportar**, haz clic en la extensión junto al nombre del archivo y elige **LaTeX**. Pulsa **Descargar** para guardar un archivo `.tex` independiente y compílalo con XeLaTeX.
-- Para insertar el árbol en un artículo, pulsa **Copiar preámbulo** y pega los ajustes antes de `\begin{document}`. Después pulsa **Copiar código LaTeX** y pega el árbol en el cuerpo del artículo.
+- En **Exportar**, haz clic en la extensión junto al nombre del archivo y elige **LaTeX**.
+- **Insertar el árbol en un artículo** — Pulsa **Copiar preámbulo** y pega el contenido antes de `\begin{document}`. Después pulsa **Copiar código del árbol** y pega el código donde quieras que aparezca el árbol.
+- **Compilar el árbol por separado** — Pulsa **Copiar documento completo** y pega el contenido en un archivo `.tex` vacío o pulsa **Descargar** para guardar el mismo código fuente. Compila el archivo con XeLaTeX.
 - Una instalación completa de TeX Live permite compilar árboles en los 26 idiomas de análisis. Recomendamos XeLaTeX o LuaLaTeX. Para pdfLaTeX, el navegador incluye en el preámbulo algunos glifos y el texto que permite buscarlos. Al cambiar las etiquetas, descargue de nuevo el archivo o vuelva a copiar ambas partes. Si el navegador bloquea la lectura del lienzo, use XeLaTeX o LuaLaTeX.
 
   | entorno copiado | sección de introducción del artículo |

@@ -1,6 +1,6 @@
 ---
-title: "Licences et réutilisation de Lingfern"
-description: "Retrouvez les conditions applicables au code, aux contenus originaux, aux modèles, aux enregistrements et aux autres ressources tierces."
+title: "Licences du code, des guides et des supports de cours"
+description: "Vérifiez les conditions des créations de Lingfern et des ressources externes, dont les crédits à conserver pour les textes, modèles et enregistrements."
 ---
 
 Le code, la documentation, les supports pédagogiques et les œuvres graphiques de Lingfern ne sont pas soumis à une même licence. Les termes suivants s'appliquent uniquement aux droits contrôlés par les contributeurs concernés de Lingfern. La présence d'un fichier dans ce dépôt ne prouve pas la propriété ni ne remplace une notice plus précise.

@@ -1,6 +1,6 @@
 ---
-title: "Menyiapkan bacaan dan kutipan Wikiquote dengan Colab CLI"
-description: "Siapkan teks bacaan dan kutipan, lalu periksa bukti sumber yang diekspor."
+title: "Bacaan dan kutipan Wikiquote dengan Colab CLI"
+description: "Olah petikan bacaan dan kutipan secara terpisah, batasi sampel data publik, dan periksa catatan sumber sebelum menggabungkan hasilnya."
 ---
 
 Ikuti [kendala korpus](../../../content/corpus/README.md#review-scope) terkait privasi, perangkat keras, pengambilan sampel, dan penerimaan. [Isi komunitas](../../../community-content.md) memiliki pengemasan lokal. Simpan manifest pengambilan data dari Wikiquote, hash sumber, dan keputusan pengecualian di bawah `private/wikiquote/`.

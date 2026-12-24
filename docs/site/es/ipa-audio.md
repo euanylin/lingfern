@@ -1,6 +1,6 @@
 ---
-title: "Grabaciones de sonidos y ejemplos del AFI"
-description: "Localiza el origen y los créditos de las grabaciones de sonidos aislados y palabras de ejemplo."
+title: "Procedencia de las grabaciones de la tabla fonética"
+description: "Localiza el audio original, el autor y la licencia de cada sonido o palabra de ejemplo. Consulta el orden de reproducción si dos idiomas comparten un símbolo."
 ---
 
 [Lingfern](https://lingfern.com)

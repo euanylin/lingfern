@@ -1,6 +1,6 @@
 ---
-title: "真实语料的整理与核验"
-description: "从原始出处到本机生成的练习，了解真实语料的整理过程。"
+title: "阅读与听力语料的筛选与核验"
+description: "沿来源记录追溯原文与录音，了解候选材料进入资源包前的审查条件，以及本机生成练习时保留的依据。"
 ---
 
 [准备决策](../../../content/corpus/runtime-audit.json) · [教学目标](../../../docs/teaching-coverage-matrix.md) · [可安装包](../../../public/resources/catalogue.json)

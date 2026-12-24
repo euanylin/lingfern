@@ -1,6 +1,6 @@
 ---
-title: "Morfologia di italiano, spagnolo e portoghese"
-description: "Verifica i dati usati per analizzare le parole in italiano, spagnolo e portoghese."
+title: "Morfologia dell’italiano, dello spagnolo e del portoghese"
+description: "Confronta i dati di derivazione e flessione delle tre lingue e il trattamento di variazioni ortografiche, forme irregolari e pronomi clitici."
 ---
 
 Lingfern distribuisce i dizionari adattati `content/morphology-{it,es,pt}.json` e i conteggi dei caratteri in `content/morphology-profiles.json` secondo [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Il [full licence](../../../public/ipa/CC-BY-SA-3.0.txt) è disponibile in modalità offline. Attribuisci i progetti di origine, i loro contributi, i contributi di Wiktionary e Wikipedia e quelli di Lingfern, identifica le modifiche e mantiene i termini di condivisione obbligatori per i dati adattati.

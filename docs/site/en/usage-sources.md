@@ -1,6 +1,6 @@
 ---
-title: "Lingfern English usage dictionary"
-description: "See which entries the usage dictionary covers, how they are written, the references consulted and what their licences allow."
+title: "Sources for the English usage dictionary"
+description: "Review the grammar patterns and commonly confused expressions covered by the dictionary, how entries and examples are written and which sources informed them."
 ---
 
 [Lingfern](https://lingfern.com)

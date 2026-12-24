@@ -1,6 +1,6 @@
 ---
-title: "Kamus penggunaan bahasa Inggris Lingfern"
-description: "Lihat cakupan entri kamus penggunaan, cara penulisannya, sumber rujukan, dan batas izin penggunaan."
+title: "Cakupan dan sumber kamus penggunaan bahasa Inggris"
+description: "Telusuri pola tata bahasa dan ungkapan yang sering tertukar, cara penyusunan entri dan contoh, serta rujukan dan ketentuan penggunaannya."
 ---
 
 [Lingfern](https://lingfern.com)

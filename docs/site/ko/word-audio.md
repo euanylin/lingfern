@@ -1,6 +1,6 @@
 ---
-title: "A1 영어 단어 녹음"
-description: "처음 수록된 영어 단어 녹음의 출처와 이용 허가 정보를 확인합니다."
+title: "A1 영어 단어 발음 원본과 라이선스"
+description: "위키미디어 공용에 Dvortygirl이 올린 단어별 Ogg 원본을 재생용 MP3와 대조하고 저작자 표시 조건을 확인합니다."
 ---
 
 [Lingfern](https://lingfern.com)

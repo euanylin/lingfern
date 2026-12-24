@@ -1,6 +1,6 @@
 ---
-title: "Impostare livelli diversi per lettura e ascolto"
-description: "Se leggi un testo con facilità ma fai fatica a seguire la registrazione, regola le due abilità separatamente."
+title: "Livelli di partenza per lettura e ascolto"
+description: "Usa le descrizioni delle competenze per scegliere, ad esempio, B1 per la lettura e A2 per l’ascolto, mantenendo i tuoi obiettivi e interessi."
 ---
 
 1. In [Impostazioni](https://lingfern.com/settings) apri [Cambia punti di partenza e interessi](https://lingfern.com/start). Per mantenere obiettivo e interessi, scegli **Salva e continua** in ciascuna schermata. **Salta questo passaggio** cancella le scelte della schermata saltata (obiettivo, interessi o livelli). Saltando i livelli si azzerano sia la lettura sia l’ascolto.
@@ -10,9 +10,11 @@ description: "Se leggi un testo con facilità ma fai fatica a seguire la registr
 
 ![Si può lasciare vuoto il livello di lettura o sceglierlo fra le descrizioni da A1 a C2](/docs-media/it/levels.webp)
 
-## Quando cambiare livello {#check}
+## Quando modificare il livello {#check}
 
 Se nel testo trovi facilmente le prove ma riascolti ogni frase, regola solo l’ascolto.
+
+Se hai difficoltà con un solo argomento, prova prima a [cambiare i materiali e i tipi di domanda](doc:materials).
 
 > [!TIP]
 > Il livello iniziale orienta la scelta dei materiali. Il punteggio di un esercizio non certifica un livello del QCER.

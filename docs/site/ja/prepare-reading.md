@@ -1,6 +1,6 @@
 ---
-title: "Colab CLI で読解素材と Wikiquote の引用を準備する"
-description: "読解用の文章と引用文の準備手順を実行し、書き出された出典記録を確認します。"
+title: "Colab CLI を使った読解教材とウィキクォートの処理"
+description: "文章と引用文を別々に処理し、公開データの抽出範囲を限定して、取得した結果の出典記録を確認します。"
 ---
 
 プライバシー、ハードウェア、サンプリング、および承認に関しては、[コーパスの制約](../../../content/corpus/README.md#review-scope)を遵守してください。[コミュニティコンテンツ](../../../community-content.md)はローカルパッケージの所有権を有します。Wikiquoteの取得マニフェスト、ソースハッシュ、および除外決定は`private/wikiquote/`に保管してください。

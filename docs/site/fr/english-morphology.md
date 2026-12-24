@@ -1,6 +1,6 @@
 ---
-title: "Morphologie de l’anglais"
-description: "Découvrez les données qui permettent de reconnaître les racines, les affixes et les flexions des mots anglais."
+title: "Racines, affixes et flexion en anglais"
+description: "Suivez le parcours des familles de mots et le classement des analyses possibles à partir de la catégorie grammaticale et des variations orthographiques."
 ---
 
 Les analyseurs [Français](../../../public/licenses/french-morphology/README.md), [italien, espagnol et portugais](../../../public/licenses/romance-morphology/README.md) et [allemand, russe, polonais, hongrois et finlandais](../../../public/licenses/paradigm-morphology/README.md) utilisent le même parcours de graphe. Chaque notice liée décrit les données, les filtres, les licences et les étapes de reconstruction.

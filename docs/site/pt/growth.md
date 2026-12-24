@@ -1,6 +1,6 @@
 ---
-title: "Companheiro do dia"
-description: "Experimente os desenhos incluídos e acompanhe o crescimento do seu companheiro. Crie ou importe um companheiro, verifique os ficheiros e faça uma cópia de segurança dos materiais."
+title: "Crescimento do companheiro e criações personalizadas"
+description: "Veja como as atividades salvas influenciam o crescimento e como criar, importar, gerenciar e fazer backup de ilustrações do companheiro do dia."
 ---
 
 Escolha um companheiro em **Configurações → Preferências → [Companheiro do dia](https://lingfern.com/settings/growth)**. Você começa com uma samambaia-de-boston. Selecione **Salvar e aplicar** para atualizar [Hoje](https://lingfern.com/today). Voltar ou cancelar descarta as alterações não salvas.

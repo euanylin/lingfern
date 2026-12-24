@@ -1,6 +1,6 @@
 ---
-title: "英語解析器 Hol-CCG"
-description: "端末で CCG の導出に使う構成要素とクレジットを確認します。"
+title: "Hol-CCG による英語の CCG 導出"
+description: "導出に使う RoBERTa モデルと範疇分類器の出典、ブラウザーでの実装、各コンポーネントの著作者を確認できます。"
 ---
 
 ブラウザーの追加エンジンで使うチェックポイント · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [ソースコード · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [ライセンス](../../../public/licenses/hol-ccg/LICENSE).

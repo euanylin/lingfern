@@ -1,6 +1,6 @@
 ---
-title: "Dictionnaire d’usage de l’anglais de Lingfern"
-description: "Découvrez les entrées du dictionnaire d’usage, les choix de rédaction, les références et les limites des autorisations."
+title: "Contenu et sources du dictionnaire d’usage anglais"
+description: "Identifiez les points de grammaire et les expressions proches traités dans le dictionnaire, les principes de rédaction des exemples et les références utilisées."
 ---
 
 [Lingfern](https://lingfern.com)

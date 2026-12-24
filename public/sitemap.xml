@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://lingfern.com/introduction</loc></url>
-  <url><loc>https://lingfern.com/library</loc></url>
-  <url><loc>https://lingfern.com/library/dictionary</loc></url>
-  <url><loc>https://lingfern.com/library/ipa</loc></url>
-  <url><loc>https://lingfern.com/library/grammar</loc></url>
-  <url><loc>https://lingfern.com/library/trees</loc></url>
-  <url><loc>https://lingfern.com/writing</loc></url>
-  <url><loc>https://lingfern.com/settings/about</loc></url>
+  <url><loc>https://lingfern.com/introduction</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/library</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/library/dictionary</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/library/ipa</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/library/grammar</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/library/trees</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/writing</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://lingfern.com/settings/about</loc><lastmod>2026-12-24</lastmod></url>
 </urlset>

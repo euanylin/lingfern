@@ -1,6 +1,6 @@
 ---
-title: "Kutipan Wikiquote bahasa Inggris"
-description: "Ketahui asal kutipan di Hari Ini, cara pemilihannya, dan cara menemukan sumber aslinya."
+title: "Pemilihan kutipan bahasa Inggris untuk Hari Ini"
+description: "Pelajari cara memilih kutipan dari Wikiquote bahasa Inggris, memverifikasi arsip, dan menemukan halaman sumber untuk setiap kutipan."
 ---
 
 [Lingfern](https://lingfern.com)

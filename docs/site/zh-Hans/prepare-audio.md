@@ -1,6 +1,6 @@
 ---
-title: "用 Colab 准备听力材料"
-description: "在独立的笔记本环境中准备听力材料，核验处理结果。"
+title: "使用 Colab 处理英语听力语料"
+description: "按录音来源选择处理流程，在独立运行环境中准备音频，核对 FLEURS 等数据集的使用范围与入库条件。"
 ---
 
 使用配置的 Colab CLI 和授权的任务专属运行时。遵循[语料库限制](../../../content/corpus/README.md#review-scope)中的公共输入、隐私、硬件和接受性要求。[社区内容](../../../community-content.md)拥有本地打包权。在解析准备记录时，需验证清单和代码哈希值。

@@ -1,6 +1,6 @@
 ---
-title: "Pacotes de corpus e distribuição offline"
-description: "Veja como uma fonte proposta é avaliada, empacotada, creditada e disponibilizada offline."
+title: "Criação de cursos comunitários em ZIP para uso offline"
+description: "Confira as fontes, licenças e atribuições, monte um curso para importação e verifique os textos e as gravações de cada tema sem conexão."
 ---
 
 ## Instalar um arquivo ZIP {#installing-a-zip}

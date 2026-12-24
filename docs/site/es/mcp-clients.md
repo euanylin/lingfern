@@ -1,6 +1,6 @@
 ---
-title: "Conectar clientes MCP"
-description: "Conecta un cliente MCP, revisa los permisos y distingue las tareas vinculadas al sitio de las instantáneas de prácticas compartidas."
+title: "Conexión, permisos y uso compartido con clientes MCP"
+description: "Distingue entre las tareas enviadas desde la pestaña vinculada y las instantáneas de ejercicios compartidas de forma expresa. Revisa las herramientas disponibles."
 ---
 
 - **Utiliza los modelos de un agente en Lingfern.** Copia la invitación en [Configuración de asistente de inteligencia artificial](https://lingfern.com/settings/assistant). Sigue [Tareas del sitio web de respuesta](#answer-website-tasks) para los requisitos del cliente. No es necesario instalar nada en el dispositivo del alumno.

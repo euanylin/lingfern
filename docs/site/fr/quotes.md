@@ -1,6 +1,6 @@
 ---
-title: "Citations de Wikiquote en anglais"
-description: "Découvrez l’origine et le mode de sélection des citations du jour et retrouvez les textes d’origine."
+title: "Sélection des citations anglaises dans Aujourd’hui"
+description: "Suivez le choix des extraits de Wikiquote en anglais, les vérifications de l’archive et la recherche de la page source de chaque citation."
 ---
 
 [Lingfern](https://lingfern.com)

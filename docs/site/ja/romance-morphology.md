@@ -1,6 +1,6 @@
 ---
-title: "イタリア語・スペイン語・ポルトガル語の形態解析"
-description: "イタリア語、スペイン語、ポルトガル語の形態分析に使う語彙資料を確認します。"
+title: "イタリア語・スペイン語・ポルトガル語の形態データ"
+description: "3 言語の派生・屈折データの出典を比較し、綴りの変化、不規則形、接語を辞書で処理する方法を紹介します。"
 ---
 
 Lingfernは、変換された辞書`content/morphology-{it,es,pt}.json`や、`content/morphology-profiles.json`に記載されている文字数情報を、[CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/)のライセンスの下で提供しています。[完全なライセンス詳細](../../../public/ipa/CC-BY-SA-3.0.txt)は、オフラインでも入手可能です。ソースプロジェクト、その貢献者、Wiktionaryおよびウィキペディアの貢献者、およびLingfernの貢献者を明記し、変更点を確認し、変更されたデータに対して適切な「同種共有」条件を保持する。

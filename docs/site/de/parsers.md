@@ -1,6 +1,6 @@
 ---
-title: "Theorie und lokalen Parser wählen"
-description: "Unterscheide die theoretischen Annahmen für den Baum von dem Werkzeug, das den Satz analysiert."
+title: "Baumtyp, Theorie und Parser auswählen"
+description: "Wähle einen theoretischen Rahmen und ein lokales Modell, starte die Analyse erneut und prüfe am aktuellen Baum, welcher Parser das Ergebnis erzeugt hat."
 ---
 
 1. Gib in der Syntaxansicht von [Strukturbaum](https://lingfern.com/library/trees) einen kurzen englischen Satz ein. Wähle einen Baumtyp und vergleiche die Strukturen mit verschiedenen Voreinstellungen unter **Theorie**.
@@ -8,9 +8,11 @@ description: "Unterscheide die theoretischen Annahmen für den Baum von dem Werk
 3. Öffne im Editor **Parser**. Lass die automatische Auswahl aktiv oder bestimme ein installiertes Modell. Mit **Integrierte Regeln** überspringst du die Modelle.
 4. Wähle bei einem automatisch erzeugten und noch unbearbeiteten Baum **Erneut analysieren** und prüfe **Aktueller Baum**. Bis zur erneuten Analyse bleibt der bisherige Baum erhalten.
 
-## Warum kam ein anderer Parser zum Einsatz? {#check}
+## Automatische Auswahl und Ausweichregeln {#check}
 
 Auf kompatiblen Geräten versucht die automatische Auswahl für englische Konstituenten zunächst AJ-BERT, dann Stanza und Charniak, sofern verfügbar. Für Dependenzen folgen Stanza und UDPipe. CCG nutzt Hol-CCG. Bei knappen Ressourcen oder fehlgeschlagener Prüfung können Regeln einspringen.
+
+Die benötigten Dateien stehen im [Vergleich der englischen Parser](doc:tree-engines).
 
 > [!TIP]
 > AJ-BERT und beide Stanza-Pakete brauchen UDPipe. Die Wahl wird lokal je Profil und Baumtyp gespeichert. Sichere manuelle Änderungen vor einem Vergleich separat.

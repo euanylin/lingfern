@@ -1,6 +1,6 @@
 ---
-title: "Modello sintattico inglese UDPipe"
-description: "Individua il modello di inglese usato in locale per l’etichettatura grammaticale e l’analisi delle dipendenze."
+title: "Etichettatura e analisi delle dipendenze con UDPipe"
+description: "Verifica la versione del modello UD inglese, i dati di addestramento e le licenze distinte del modello e dell’ambiente WebAssembly."
 ---
 
 `english.udpipe` è il modello BNOSAC inglese UD 2.1 senza modifiche `english-ud-2.1-20180111.udpipe` da [bnosac/udpipe.models.ud](https://github.com/bnosac/udpipe.models.ud/tree/1fe8235746b37af642c906c2fb6080cf65013306). Il licenziamento specifico del modello è [CC BY-SA 4.0](../../../public/resources/tree-parser-v1/LICENSE-model.txt). SHA-256: `20432a6f87b1f258927207b8fbd2dc21ebff9722b381b7a36cef34c8c9a380dc`.

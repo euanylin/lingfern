@@ -1,6 +1,6 @@
 ---
-title: "Hol-CCG-Parser für Englisch"
-description: "Prüfe die Komponenten für lokale CCG-Ableitungen und die zugehörigen Urheberangaben."
+title: "Englische CCG-Ableitungen mit Hol-CCG"
+description: "Informiere dich über den RoBERTa-Encoder, die Klassifikatoren für Kategorien, die Umsetzung im Browser und die Urheber der Komponenten."
 ---
 
 Modell-Checkpoint der optionalen Browser-Engine · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [Quellcode · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [Lizenz](../../../public/licenses/hol-ccg/LICENSE).

@@ -1,6 +1,6 @@
 ---
-title: "Collegare un agente esterno"
-description: "Avvia un abbinamento temporaneo, verifica i codici e prova il collegamento senza dati sensibili."
+title: "Associazione e verifica di un agente esterno"
+description: "Crea un invito temporaneo, confronta il codice nella scheda originale e invia un esempio privo di dati personali per verificare lo scambio di attività e risposte."
 ---
 
 1. Apri [Assistente IA](https://lingfern.com/settings/assistant) → **Server MCP** → **Agente esterno**. Usa **Copia il prompt di configurazione** sul sito o nell’anteprima locale che intendi usare.
@@ -10,13 +10,15 @@ description: "Avvia un abbinamento temporaneo, verifica i codici e prova il coll
 
 Se avvii l’abbinamento nella barra laterale dell’assistente, torni alla bozza quando il client registra i modelli. Decidi tu quando inviarla. Se il destinatario non è chiaro, scegli l’agente in base al codice di connessione.
 
-## Invito scaduto o attività non ricevute {#check}
+## Inviti scaduti e attività non ricevute {#check}
 
 Se l’invito è scaduto, copiane uno nuovo. Copiare un nuovo invito invalida quello ancora inutilizzato in questa scheda. Dopo l’autorizzazione verifica che il client abbia registrato almeno un modello disponibile.
 
 Verifica che il client sia ancora in attesa e possa raggiungere l’indirizzo mostrato. Un client remoto di norma non raggiunge un’anteprima sul tuo computer.
 
 Se le istruzioni copiate non includono un ticket, usa un client con supporto nativo per MCP e OAuth. Il modello di riferimento non contiene un invito.
+
+Per dare accesso agli esercizi salvati, consulta [le autorizzazioni MCP e la condivisione di istantanee](doc:mcp-clients).
 
 > [!TIP]
 > Tratta l’invito come una credenziale temporanea. L’abbinamento riguarda le attività che invii. Leggere le istantanee degli esercizi salvati richiede un’autorizzazione separata e la condivisione esplicita.

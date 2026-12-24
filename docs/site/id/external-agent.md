@@ -1,6 +1,6 @@
 ---
-title: "Hubungkan agen eksternal"
-description: "Mulai pemasangan sementara, cocokkan kode dan uji dengan teks tanpa informasi sensitif."
+title: "Memasangkan agen eksternal dan memeriksa koneksi"
+description: "Buat undangan sementara, cocokkan kode koneksi di tab asal, lalu kirim contoh tanpa data pribadi untuk memeriksa penerimaan tugas dan balasan."
 ---
 
 1. Buka [Asisten AI](https://lingfern.com/settings/assistant) → **Server MCP** → **Agen eksternal**. Pilih **Salin instruksi penyiapan** di situs atau pratinjau lokal yang akan dipakai.
@@ -10,13 +10,15 @@ description: "Mulai pemasangan sementara, cocokkan kode dan uji dengan teks tanp
 
 Jika Anda memulai pemasangan dari bilah samping asisten, Anda akan kembali ke draf setelah klien mendaftarkan modelnya. Anda menentukan kapan draf dikirim. Jika penerima belum jelas, pilih agen berdasarkan kode koneksi.
 
-## Undangan kedaluwarsa atau tugas tidak masuk {#check}
+## Undangan kedaluwarsa dan tugas yang tidak diterima {#check}
 
 Jika undangan kedaluwarsa, salin undangan baru. Menyalin undangan baru membatalkan undangan yang belum digunakan di tab ini. Setelah memberikan izin, pastikan klien telah mendaftarkan setidaknya satu model yang tersedia.
 
 Periksa apakah klien masih menunggu tugas dan dapat mengakses alamat yang tertera. Klien jarak jauh biasanya tidak dapat membuka pratinjau lokal di komputer Anda.
 
 Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth. Templat referensi tidak memuat undangan.
+
+Untuk memberikan akses ke latihan tersimpan, tinjau [izin MCP dan berbagi rekaman latihan](doc:mcp-clients).
 
 > [!TIP]
 > Rahasiakan undangan seperti kredensial sementara. Pemasangan berlaku untuk tugas yang Anda kirim. Akses ke cuplikan latihan tersimpan memerlukan izin terpisah dan tindakan berbagi secara eksplisit.

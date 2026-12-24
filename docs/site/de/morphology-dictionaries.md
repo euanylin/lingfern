@@ -1,6 +1,6 @@
 ---
-title: "Lokale Morphologiewörterbücher"
-description: "Erfahre, welche Sprachen und Wörterbücher die lokale Wortanalyse unterstützt und wo ihre Grenzen liegen."
+title: "Quellen und Umfang der Morphologiewörterbücher"
+description: "Prüfe die Wortschatzdaten für 13 Sprachen, darunter Japanisch und modernes Hocharabisch, die Filterkriterien, Analysegrenzen und Schritte zum Neuaufbau."
 ---
 
 Lingfern stellt die kompilierten Daten der dreizehn Sprachen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) bereit. Der [Lizenztext](../../../public/ipa/CC-BY-SA-4.0.txt) ist offline verfügbar. Für die unten genannten Komponenten gelten die jeweiligen Originalbedingungen. Datenpakete, Anwendungscode und Evaluationsmaterialien sind getrennt.

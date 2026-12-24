@@ -1,6 +1,6 @@
 ---
-title: "補充閱讀材料來源"
-description: "查閱補充閱讀文字，瞭解它們被收入閱讀資源包的條件。"
+title: "補充閱讀教材的來源與選用條件"
+description: "依機構查找候選文章的出處，核對使用範圍、主題分類和收入閱讀資源包的條件。"
 ---
 
 [閱讀索引](../../../content/corpus/additional.json) · [主題地圖](../../../content/corpus/additional-topics.json) · [水迴圈](../../../content/corpus/usgs-water-cycle.json) · [期刊評論](../../../content/corpus/reading-expansion-source-review.json)

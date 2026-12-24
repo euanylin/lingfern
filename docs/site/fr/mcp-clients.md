@@ -1,6 +1,6 @@
 ---
-title: "Connecter des clients MCP"
-description: "Connectez un client MCP, vérifiez ses droits et distinguez les tâches du site associé des instantanés d’exercices partagés."
+title: "Connexions, autorisations et partage avec les clients MCP"
+description: "Distinguez les tâches envoyées depuis un onglet associé et les instantanés d’exercices partagés explicitement. Vérifiez les outils accessibles à chaque client."
 ---
 
 - **Utilisez les modèles d'un agent dans Lingfern.** Copiez l'invitation dans [Paramètres de l'assistant IA](https://lingfern.com/settings/assistant). Suivez [Réponse aux tâches du site web](#answer-website-tasks) pour les exigences du client. Aucune installation sur le dispositif du apprenant n'est nécessaire.

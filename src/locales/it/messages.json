@@ -1005,8 +1005,9 @@
     "clear": "Svuota",
     "copy": "Copia testo",
     "copyPreamble": "Copia preambolo",
-    "latexHint": "Compila il file .tex con XeLaTeX. Per un articolo, copia separatamente il preambolo e il codice dell’albero.",
-    "copyLatex": "Copia codice LaTeX",
+    "latexHint": "Per inserire l’albero, copia il preambolo e il codice dell’albero. Compila il documento intero con XeLaTeX.",
+    "copyFullLatex": "Copia documento intero",
+    "copyLatex": "Copia codice dell’albero",
     "latexCopied": "Codice copiato",
     "downloadTex": "Scarica",
     "copyFailed": "Impossibile copiare. Riprova.",
@@ -1749,7 +1750,7 @@
     "skipped": "Saltata · senza punteggio"
   },
   "onboarding": {
-    "subToday": "Leggi la citazione del giorno e scegli un tema per esercitarti nella lettura, nell’ascolto o in entrambi.",
+    "subToday": "Leggi la citazione del giorno e scegli un tema per esercitarti nella lettura o nell’ascolto in inglese.",
     "subLibrary": "Consulta i dizionari, ascolta i suoni IPA, disegna alberi strutturali e scarica materiali per lo studio offline.",
     "writingPrompt": "Crea un documento o importa un file Word o Markdown.",
     "subWriting": "Le bozze si salvano sul dispositivo. Ripristina una versione precedente o chiedi suggerimenti all’IA.",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "Pagina non trovata",
-    "description": "Questa pagina potrebbe essere stata spostata, oppure l’indirizzo non è corretto."
+    "description": "Controlla l’indirizzo o torna a Oggi per cercare la pagina che ti serve."
   },
   "structure": {
     "resources": "Analizzatori e risorse",

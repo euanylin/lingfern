@@ -1,19 +1,35 @@
 {
-  "description": "Pratique leitura e compreensão oral em inglês com o Lingfern. Baixe materiais para estudar offline, consulte dicionários, compare sons e edite documentos do Word.",
-  "dictionary": "Consulte definições e exemplos de palavras e expressões em inglês e salve acepções nos favoritos. Baixe o Open English WordNet para usar offline.",
-  "ipa": "Explore os sons de 13 idiomas na tabela do alfabeto fonético internacional. Ouça sons e palavras de exemplo e compare dois idiomas na visualização detalhada.",
-  "grammar": "Pesquise por palavra-chave ou letra no dicionário de uso do inglês. Compare expressões parecidas com estruturas, exemplos e dicas sobre erros comuns.",
-  "trees": "Analise a sintaxe inglesa e a formação de palavras em 26 idiomas no dispositivo. Compare leituras e exporte árvores em JSON, SVG, PDF ou LaTeX.",
-  "writing": "Edite documentos do Word (DOCX) e rascunhos em Markdown na visualização por páginas. Restaure versões salvas no dispositivo ou peça sugestões à IA.",
-  "about": "Conheça em inglês as ferramentas do Lingfern, o armazenamento offline, a sincronização e a IA opcionais, as fontes, as licenças e os contactos.",
-  "today": "Leia a citação do dia e escolha temas, materiais e tipos de questão para praticar leitura, compreensão oral ou ambas.",
-  "start": "Escolha o idioma, seus objetivos e interesses. Defina separadamente os níveis iniciais de leitura e compreensão oral.",
-  "progress": "Reveja respostas e comentários das atividades de leitura e compreensão oral ou retome uma atividade em andamento.",
-  "learn": "Leia o texto ou ouça a gravação, responda às perguntas e envie suas respostas para receber comentários.",
-  "library": "Abra os dicionários, a tabela fonética e o editor de árvores. Baixe materiais para estudar offline ou importe arquivos ZIP compatíveis.",
-  "saved": "Revise as palavras em inglês e as acepções que você salvou e organize seus favoritos.",
-  "history": "Reveja suas consultas de palavras, usos e símbolos fonéticos e abra as árvores que você salvou com um nome.",
-  "settings": "Ajuste o idioma, a aparência e as preferências de estudo. Gerencie perfis, backups e a sincronização opcional com o GitHub.",
-  "api": "Use modelos via API ou MCP e compartilhe exercícios selecionados.",
-  "growth": "Escolha o companheiro do dia, personalize sua aparência ou importe seu próprio desenho e veja as etapas de crescimento."
+  "titles": {
+    "introduction": "Lingfern – leitura e compreensão oral em inglês",
+    "library": "Ferramentas de idiomas e recursos offline",
+    "dictionary": "Dicionário de inglês com exemplos",
+    "ipa": "Tabela sonora do alfabeto fonético internacional",
+    "grammar": "Uso do inglês e erros frequentes",
+    "trees": "Árvores sintáticas e formação de palavras",
+    "writing": "Editor de Word e Markdown"
+  },
+  "descriptions": {
+    "introduction": "Escolha níveis diferentes para leitura e compreensão oral em inglês. Baixe atividades para estudar offline, consulte palavras, ouça sons e desenhe árvores sintáticas.",
+    "library": "Na Biblioteca, consulte dicionários, compare sons e crie árvores. Baixe os materiais que quer usar offline ou importe um arquivo ZIP compatível.",
+    "dictionary": "Pesquise palavras e expressões em inglês, compare definições e exemplos e salve um significado específico. Baixe o Open English WordNet para consultar offline.",
+    "ipa": "Ouça sons e palavras de exemplo em 13 idiomas na tabela do AFI. Na visualização detalhada, compare dois idiomas e identifique os sons que têm em comum.",
+    "grammar": "Busque por palavra-chave ou letra inicial. Compare expressões em inglês em frases de exemplo e confira erros comuns no uso de preposições e formas verbais.",
+    "trees": "Analise frases em inglês em sete formatos de árvore ou explore a formação de palavras em 26 idiomas. Edite nós e exporte em JSON, SVG, PNG, PDF ou LaTeX.",
+    "writing": "Abra um DOCX ou importe Markdown para editar por páginas. Os rascunhos são salvos no dispositivo. Restaure versões ou peça à IA que revise um trecho.",
+    "about": "Leia em inglês como o Lingfern armazena seus dados e quais recursos usam sincronização ou IA. Consulte fontes, licenças e informações de contato.",
+    "today": "Em Hoje, escolha leitura, compreensão oral ou as duas juntas. Defina temas, materiais e tipos de questão antes de iniciar uma prática ou um teste.",
+    "start": "Escolha o idioma da interface, seus objetivos e interesses. Use as descrições para definir níveis iniciais distintos para leitura e compreensão oral.",
+    "progress": "Retome uma atividade em andamento ou abra uma sessão anterior para comparar suas respostas originais com os comentários recebidos após o envio.",
+    "learn": "Leia o texto em inglês ou ouça a gravação, responda às questões e confira a folha de respostas. Envie para ver as explicações e a avaliação.",
+    "saved": "Revise os significados que você marcou no dicionário de inglês e remova individualmente os favoritos que não precisa mais guardar.",
+    "history": "Volte a consultar definições, notas de uso e sons do AFI no histórico ou abra uma árvore salva com nome para continuar a edição.",
+    "settings": "Ajuste o idioma, a aparência e as preferências de estudo. Gerencie perfis, backups e a sincronização opcional com o GitHub ou abra a documentação.",
+    "api": "Escolha modelos para escrita e correção, configure uma API ou vincule um agente externo. Gerencie conexões MCP e os exercícios que compartilha.",
+    "growth": "Escolha um companheiro para Hoje e veja as etapas de crescimento. Personalize cores e formas ou importe uma ilustração sua."
+  },
+  "hints": {
+    "library": "Consulte palavras e usos, ouça sons ou desenhe uma árvore. Baixe antes o material que vai usar offline.",
+    "dictionary": "Pesquise bank e compare os sentidos de “banco” e “margem”. Marque com a estrela o que se encaixa na sua frase.",
+    "writing": "Abra um documento do Word ou importe Markdown. Os rascunhos são salvos automaticamente neste dispositivo."
+  }
 }

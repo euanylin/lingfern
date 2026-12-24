@@ -1,6 +1,6 @@
 ---
 title: "Morfologi bahasa Italia, Spanyol, dan Portugis"
-description: "Periksa sumber data untuk analisis kata bahasa Italia, Spanyol, dan Portugis."
+description: "Bandingkan data derivasi dan infleksi dalam ketiga bahasa serta penanganan perubahan ejaan, bentuk tak beraturan, dan klitik."
 ---
 
 Lingfern mendistribusikan kamus adaptasi `content/morphology-{it,es,pt}.json` dan hitungan karakter dalam `content/morphology-profiles.json` dengan lisensi [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). [Teks lengkapnya](../../../public/ipa/CC-BY-SA-3.0.txt) tersedia secara luring. Hargai proyek sumber, kontributor mereka, kontributor Wiktionary dan Wikipedia, serta kontributor Lingfern, identifikasi perubahan, dan pertahankan ketentuan share-alike yang relevan untuk data yang disesuaikan.

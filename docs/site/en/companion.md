@@ -1,6 +1,6 @@
 ---
-title: "Personalise your Today companion"
-description: "Choose a companion, preview growth stages and change the colours, shape or background."
+title: "Customising the Today companion"
+description: "Choose a companion, change its colours and background and preview growth stages. Previewing or tapping a companion leaves its progress unchanged."
 ---
 
 1. In [Settings](https://lingfern.com/settings) → [Today’s companion](https://lingfern.com/settings/growth), open **Gallery**. Search for **Maple** and select its thumbnail.
@@ -10,9 +10,11 @@ description: "Choose a companion, preview growth stages and change the colours, 
 
 ![Maple at the Canopy stage with the play button and stage slider below the preview](/docs-media/en/companion.webp)
 
-## How your companion grows {#check}
+## Study records that count towards growth {#check}
 
 Saved exercise answers and dictionary lookups count towards growth. Tapping the companion, playing the preview and switching companions have no effect on progress.
+
+To design a new companion, check [the artwork format and import requirements](doc:growth).
 
 > [!TIP]
 > Reduced motion or zero animation strength hides the play button. You can still select stages manually.

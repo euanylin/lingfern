@@ -1,6 +1,6 @@
 ---
-title: "Lokale linguistische Korpusannotation"
-description: "Bereite linguistische Annotationen lokal vor und prüfe die Ressourcen der einzelnen Arbeitsschritte."
+title: "Satzsegmentierung und Annotation lokaler Korpora"
+description: "Ermittle die Modelle für die einzelnen Schritte und prüfe Satzgrenzen, Wortarten und Abhängigkeiten im Kontext, bevor du die ausgewählten Passagen zusammenführst."
 ---
 
 Überprüfen Sie Satzgrenzen, Part-of-Speech-Labels und Abhängigkeiten im Kontext. Ein einzelner Tag kann allein keinen gültigen Störfaktor oder ein Lernniveau festlegen.

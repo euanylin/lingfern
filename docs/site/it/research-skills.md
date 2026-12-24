@@ -1,6 +1,6 @@
 ---
-title: "Strumenti per la ricerca in linguistica applicata"
-description: "Consulta l’ambito, gli adattamenti e i crediti delle competenze di scrittura per la linguistica applicata."
+title: "Origine degli strumenti di ricerca in linguistica applicata"
+description: "Identifica la versione originale delle competenze di ricerca incluse in Scrittura, gli adattamenti per il browser, le verifiche e i crediti."
 ---
 
 Questa versione adattata per il browser utilizza il codice scritto da Euan [upstream commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Il materiale originale rimane nella sua forma originale. La licenza Lingfern non permette la riutilizzazione di tale materiale.

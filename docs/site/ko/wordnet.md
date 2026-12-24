@@ -1,6 +1,6 @@
 ---
-title: "영어 사전 Open English WordNet"
-description: "기기에서 쓰는 영어 사전의 수록 범위와 뜻풀이를 정리한 방식, 출처를 밝히는 방법을 알아봅니다."
+title: "영영사전의 원본 데이터와 뜻풀이 구성"
+description: "Open English WordNet 2025년판에서 뜻풀이와 예문을 가져와 오프라인 검색용으로 정리한 과정과 출처 표기 방법을 안내합니다."
 ---
 
 소스: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

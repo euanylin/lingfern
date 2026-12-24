@@ -1,6 +1,6 @@
 ---
-title: "Registrazioni di parole inglesi di livello A1"
-description: "Trova le fonti e i permessi delle prime registrazioni di parole inglesi."
+title: "Registrazioni del lessico inglese di livello A1"
+description: "Abbina ogni parola alla registrazione Ogg originale di Dvortygirl su Wikimedia Commons e alla copia MP3, con le rispettive condizioni di attribuzione."
 ---
 
 [Lingfern](https://lingfern.com)

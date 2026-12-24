@@ -1,6 +1,6 @@
 ---
-title: "Associare un client esterno"
-description: "Scopri cosa contiene un invito all’abbinamento e come un client esterno riceve un’attività e invia la risposta."
+title: "Associazione e gestione delle attività nel client esterno"
+description: "Segui la procedura dall’invito e dalla registrazione dei modelli alla ricezione delle attività e all’invio delle risposte. L’esempio è privo di inviti attivi."
 ---
 
 > Per associare un client, usa le istruzioni appena generate nelle [impostazioni dell’assistente IA](https://lingfern.com/settings/assistant). Questa pagina non contiene un invito. Mantieni riservato il tuo invito.

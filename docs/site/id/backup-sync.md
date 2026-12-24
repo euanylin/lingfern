@@ -1,6 +1,6 @@
 ---
-title: "Buat cadangan, sinkronkan dan ganti perangkat"
-description: "Buat salinan lokal lalu periksa apa yang perlu dipindah di luar sinkronisasi GitHub."
+title: "Cadangan profil dan sinkronisasi GitHub"
+description: "Ekspor profil ke ZIP dan periksa data yang disinkronkan. Siapkan pohon tanpa nama, versi dokumen, dan sumber daya luring secara terpisah."
 ---
 
 1. Di perangkat lama buka [Pengaturan](https://lingfern.com/settings) → **Cadangan**. Periksa profil aktif dan pilih **Unduh cadangan**. Beri nama yang jelas dan simpan ZIP dengan aman karena tidak terenkripsi.
@@ -10,9 +10,11 @@ description: "Buat salinan lokal lalu periksa apa yang perlu dipindah di luar si
 
 ![Tombol mengunduh dan memulihkan cadangan di bawah profil aktif](/docs-media/id/backup-sync.webp)
 
-## Memeriksa hasil pemindahan {#check}
+## Memeriksa data setelah dipindahkan {#check}
 
 Bandingkan satu jawaban yang sudah dikirim, satu markah dan satu dokumen pada kedua perangkat. ZIP profil tidak memuat percakapan asisten atau draf pohon tanpa nama. Sinkronisasi otomatis juga melewatkan sebagian riwayat tulisan.
+
+Untuk memulihkan perubahan tertentu, [buka riwayat versi dokumen](doc:restore) di perangkat lama.
 
 > [!TIP]
 > Pertanyaan, jawaban asli, dokumen yang didukung dan percakapan yang disimpan dapat diunggah ke repositori privat. Simpan data lama dan cadangan hingga selesai memeriksa.

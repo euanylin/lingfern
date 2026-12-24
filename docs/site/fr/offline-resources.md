@@ -1,6 +1,6 @@
 ---
-title: "Télécharger des ressources ou importer un ZIP"
-description: "Choisissez les supports des prochaines séances et vérifiez-les sans connexion."
+title: "Ressources hors ligne et importation de fichiers ZIP"
+description: "Installez des textes, des enregistrements ou des dictionnaires depuis la bibliothèque ou une archive ZIP. Ouvrez un support et écoutez-le sans connexion."
 ---
 
 1. Dans [Bibliothèque](https://lingfern.com/library), ouvrez **Contenu hors ligne**. Parcourez la lecture, l’écoute et les références, ou cherchez `IPA`.
@@ -10,9 +10,11 @@ description: "Choisissez les supports des prochaines séances et vérifiez-les s
 
 ![La ressource de l’API est cochée dans la bibliothèque et prête à être téléchargée](/docs-media/fr/offline-resources.webp)
 
-## Pourquoi ce ZIP ne passe-t-il pas ? {#check}
+## Packs de ressources et sauvegardes de profil {#check}
 
 Les profils et les supports peuvent tous deux être des ZIP. Restaurez un profil dans les sauvegardes des réglages. AJ-BERT, les deux modèles Stanza et Hol-CCG se téléchargent directement.
+
+Si le fichier ZIP contient vos données d’apprentissage, suivez [la procédure de restauration du profil](doc:backup-sync).
 
 > [!TIP]
 > Le bouton de lecture hors ligne de la documentation conserve les articles et illustrations de la langue affichée. Les supports et les profils se gèrent séparément.

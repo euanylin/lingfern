@@ -1,6 +1,6 @@
 ---
-title: "Dessiner l’arbre syntaxique d’une phrase"
-description: "Entrez The birds sing. et vérifiez l’ordre des mots, les groupes et la ponctuation."
+title: "Construction et lecture d’un arbre syntaxique en anglais"
+description: "Analysez « The birds sing. » en constituants et en dépendances. Repérez le groupe nominal et le groupe verbal, puis la relation entre le sujet et le verbe."
 ---
 
 1. Ouvrez [Arbre de structure](https://lingfern.com/library/trees). Si le titre indique **Arbre morphologique**, sélectionnez-le pour passer à **Arbre syntaxique**. Choisissez un arbre de constituants.
@@ -10,9 +10,13 @@ description: "Entrez The birds sing. et vérifiez l’ordre des mots, les groupe
 
 ![Arbre de constituants de The birds sing. où The et birds sont réunis sous la même branche](/docs-media/fr/syntax.webp)
 
-## Lire la phrase autrement {#check}
+## Constituants et dépendances {#check}
 
-Passez à un arbre de dépendances et examinez le lien entre `birds` et `sing`. Les constituants montrent quels mots forment un groupe. Les dépendances indiquent quel mot en régit un autre.
+Les branches de `The` et de `birds` se rejoignent au nœud `NP`. Ce groupe nominal tout entier est le sujet de la phrase. Au même niveau, `VP` désigne le groupe verbal.
+
+Passez à l’arbre de dépendances. L’étiquette `nsubj` indique que `birds` est le sujet du verbe `sing`. L’étiquette `det` indique que `The` est le déterminant de `birds`.
+
+Pour comparer les résultats, [identifiez l’analyseur utilisé](doc:parsers). Pour une publication, [modifiez les nœuds et exportez le code LaTeX](doc:edit-trees).
 
 > [!TIP]
 > L’anglais peut être analysé sur l’appareil. Si la langue ou le type d’arbre ne dispose pas d’analyseur local, Entrée peut transmettre votre texte à l’assistant configuré. Vérifiez l’indication avant de valider.

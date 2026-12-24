@@ -159,7 +159,10 @@ Abre **Teoría** para elegir un ajuste predefinido, modificar hipótesis concret
 
 Los borradores sin nombre quedan en el dispositivo. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol. [Guía de árboles de estructura en chino](structure-tree.md)
 
-En **Exportar**, haz clic en la extensión junto al nombre del archivo y elige **LaTeX**. Pulsa **Descargar** para guardar un archivo `.tex` independiente y compílalo con XeLaTeX. Para insertar el árbol en un artículo, pulsa **Copiar preámbulo** y pega los ajustes antes de `\begin{document}`. Después pulsa **Copiar código LaTeX** y pega el árbol en el cuerpo del artículo.
+En **Exportar**, haz clic en la extensión junto al nombre del archivo y elige **LaTeX**.
+
+- **Insertar el árbol en un artículo** — Pulsa **Copiar preámbulo** y pega el contenido antes de `\begin{document}`. Después pulsa **Copiar código del árbol** y pega el código donde quieras que aparezca el árbol.
+- **Compilar el árbol por separado** — Pulsa **Copiar documento completo** y pega el contenido en un archivo `.tex` vacío o pulsa **Descargar** para guardar el mismo código fuente. Compila el archivo con XeLaTeX.
 
 Si el nombre de archivo sugerido es largo, Lingfern lo acorta y añade un identificador breve. Puedes cambiarlo antes de guardar sin modificar el árbol.
 

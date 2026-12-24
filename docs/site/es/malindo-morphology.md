@@ -1,6 +1,6 @@
 ---
-title: "Morfología del malayo y el indonesio"
-description: "Examina los datos que comparten el malayo y el indonesio y las limitaciones de cada idioma."
+title: "Diccionarios morfológicos del malayo y el indonesio"
+description: "Examina la integración de MALINDO Morph y Wordnet Bahasa y los límites del análisis de afijos, reduplicaciones y formas ambiguas en ambas lenguas."
 ---
 
 Los contribuyentes de Lingfern adaptaron el diccionario compartido en `content/morphology-malindo.json` a partir de las fuentes siguientes. Los datos adaptados se proporcionan en [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) junto con los [términos completos](../../../public/licenses/lingfern/CC-BY-4.0.txt) y la notificación de derechos de autor y permiso de Wordnet Bahasa. Mantenga estos créditos, identifique las modificaciones e incluya las notificaciones correspondientes al redistribuir.
@@ -14,6 +14,6 @@ Los contribuyentes de Lingfern adaptaron el diccionario compartido en `content/m
 
 ## Recompilación sin conexión {#offline-rebuild}
 
-Utiliza la versión de Node del proyecto. Guarda los bytes exactos de `malindo_dic_2024.tsv`, `wn-data-ind.tab` y `wn-data-zsm.tab` desde las URLs fijadas en `scripts/morphology-malindo-sources.json` bajo esos nombres de archivo. Ejecuta `node scripts/morphology-malindo.mjs /path/to/files --check` en la raíz del repositorio para verificar los hashes y reproducir los bytes guardados. Omitir `--check` para regenerar el paquete. No se utiliza red durante la compilación ni el análisis.
+Usa la versión de Node.js del proyecto. Descarga `malindo_dic_2024.tsv`, `wn-data-ind.tab` y `wn-data-zsm.tab` desde las URL indicadas en `scripts/morphology-malindo-sources.json`. Guarda los tres archivos en la misma carpeta sin cambiar sus nombres ni su contenido. En la raíz del repositorio, ejecuta `node scripts/morphology-malindo.mjs /path/to/files --check` con la ruta de esa carpeta para verificar las sumas de comprobación y comparar el resultado byte a byte con la versión del repositorio. Omite `--check` para volver a generar el paquete. La compilación y el análisis no requieren conexión.
 
 Datos anotados para la evaluación externa opcional · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. Estos datos no se usan en la compilación ni se incluyen en el diccionario distribuido.

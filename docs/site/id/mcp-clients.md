@@ -1,6 +1,6 @@
 ---
-title: "Menghubungkan klien MCP"
-description: "Hubungkan klien MCP, periksa cakupan izin, dan bedakan tugas dari situs yang dipasangkan dengan salinan latihan yang dibagikan."
+title: "Koneksi, izin, dan berbagi data dengan klien MCP"
+description: "Bedakan tugas dari tab yang dipasangkan dengan salinan latihan yang dibagikan secara khusus. Periksa metode koneksi dan alat yang tersedia bagi klien."
 ---
 
 - **Gunakan model-agent di Lingfern.** Salin undangan dari [Pengaturan asisten AI](https://lingfern.com/settings/assistant). Ikuti [Mengatasi tugas situs web](#answer-website-tasks) untuk kebutuhan klien. Tidak diperlukan instalasi di perangkat peserta.

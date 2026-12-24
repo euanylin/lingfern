@@ -1,6 +1,6 @@
 ---
-title: "Árvore de estrutura"
-description: "Crie árvores a partir de frases, notação com parênteses ou palavras. Compare teorias e leituras, edite nós e guarde ou exporte a análise."
+title: "Manual do editor de árvores"
+description: "Crie árvores a partir de frases, expressões entre colchetes ou palavras. Compare análises sintáticas e morfológicas, edite os nós e escolha o formato de saída."
 ---
 
 Abra a Biblioteca [Árvore de estrutura](https://lingfern.com/library/trees). Clique no título da página «Árvore sintática» ou «Árvore morfológica» para alternar o modo. **Idioma de análise** é padrão **Automático**. A cada geração, o editor identifica a língua combinando o sistema de texto, [ELD](https://github.com/nitotm/efficient-language-detector-js) e o dicionário local. As árvores em parênteses são avaliadas com base nos termos nos nós folha. Alterar a linguagem da interface não afeta a língua de análise.
@@ -360,8 +360,9 @@ Um modelo compartilhado por duas fontes. Exibe um deslizante quando a intensidad
 - Use **Salvar** para nomear cada análise; reabra no histórico. Para candidatos diferentes, use nomes distintos. Os nomes dos instantâneos são sincronizados com o histórico de consulta e estão incluídos no arquivo ZIP. Os diálogos salvos são sincronizados com o registro de aprendizagem. Ao abrir o mesmo instantâneo em outro dispositivo, clique em **Histórico de conversas** para selecionar o diálogo a continuar. A sincronização conserva apenas o texto da conversa e o resumo das alterações, não permitindo a reprodução das operações de modificação originais. Quando a árvore sintática antiga falta campos de análise, utiliza os dados da árvore sintática em inglês, mantendo a estrutura e os nós da árvore.
 - **Copiar texto** copia apenas o corpo da árvore. As árvores de dependência usam texto linha a linha, enquanto as demais usam colchetes com rótulos. Os nós com nomes iguais usados para formatação são automaticamente numerados, mas não são incluídos no texto. Quando são exibidos os setas de deslocamento, os índices comuns necessários para o deslocamento de frases serão mantidos, mesmo que os subíndices estejam ocultos na tela. Ao inserir, cole diretamente uma árvore, sem linhas explicativas. Use JSON quando é necessário manter as configurações de árvore, teoria e exibição.
 - Nomes de arquivo longos são abreviados na exportação e recebem um código curto. Você pode mudar o nome antes de salvar sem alterar a árvore.
-- Em **Exportar**, clique na extensão ao lado do nome do arquivo e escolha **LaTeX**. Selecione **Baixar** para salvar um arquivo `.tex` independente e compile-o com XeLaTeX.
-- Para inserir a árvore em um artigo, selecione **Copiar preâmbulo** e cole as configurações antes de `\begin{document}`. Depois selecione **Copiar código LaTeX** e cole a árvore no corpo do artigo.
+- Em **Exportar**, clique na extensão ao lado do nome do arquivo e escolha **LaTeX**.
+- **Inserir a árvore em um artigo** — Selecione **Copiar preâmbulo** e cole o conteúdo antes de `\begin{document}`. Depois selecione **Copiar código da árvore** e cole o código onde a árvore deve aparecer no texto.
+- **Compilar a árvore separadamente** — Selecione **Copiar documento completo** e cole o conteúdo em um arquivo `.tex` vazio ou selecione **Baixar** para salvar o mesmo código-fonte. Compile o arquivo com XeLaTeX.
 - A instalação completa do TeX Live permite compilar árvores nos 26 idiomas de análise. Recomendamos XeLaTeX ou LuaLaTeX. Para o pdfLaTeX, o navegador inclui no preâmbulo alguns glifos e o texto pesquisável correspondente. Após alterar os rótulos, baixe novamente o arquivo ou copie as duas partes de novo. Se o navegador bloquear a leitura da tela de desenho, use XeLaTeX ou LuaLaTeX.
 
   | ambiente copiado | seção introdução do artigo |

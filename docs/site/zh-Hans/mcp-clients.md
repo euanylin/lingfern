@@ -1,6 +1,6 @@
 ---
-title: "连接 MCP 客户端"
-description: "连接 MCP 客户端并核对授权范围，了解网站配对任务与共享练习快照的区别。"
+title: "MCP 客户端的连接、授权与分享范围"
+description: "区分网页主动发送的配对任务和单独分享的练习快照，按客户端核对连接方式、工具权限及可访问的内容。"
 ---
 
 - **在 Lingfern 里使用 Agent 的模型。** 在 [AI 助手设置](https://lingfern.com/settings/assistant)复制配对邀请。客户端应具备哪些能力，请参阅[响应网站任务](#answer-website-tasks)。学习者的设备无需安装额外软件。

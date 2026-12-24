@@ -1,6 +1,6 @@
 ---
 title: "Morfologia do italiano, do espanhol e do português"
-description: "Consulte as fontes da análise morfológica do italiano, do espanhol e do português."
+description: "Compare as fontes de derivação e flexão nas três línguas e o tratamento de mudanças ortográficas, formas irregulares e pronomes clíticos."
 ---
 
 O Lingfern distribui os dicionários adaptados `content/morphology-{it,es,pt}.json` e os contadores de caracteres `content/morphology-profiles.json` sob [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). O [licenciamento completo](../../../public/ipa/CC-BY-SA-3.0.txt) está disponível offline. Atribua os projetos de origem, seus contribuidores, os contribuidores do Wiktionary e do Wikipedia e os contribuidores do Lingfern, identifique as alterações e mantenha os termos de compartilhamento obrigatório aplicáveis aos dados adaptados.

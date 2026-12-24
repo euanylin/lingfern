@@ -1005,8 +1005,9 @@
     "clear": "Leeren",
     "copy": "Text kopieren",
     "copyPreamble": "Präambel kopieren",
-    "latexHint": "Kompiliere die .tex-Datei mit XeLaTeX. Kopiere für eine Arbeit die Präambel und den Baumcode getrennt.",
-    "copyLatex": "LaTeX-Code kopieren",
+    "latexHint": "Zum Einfügen Präambel und Baumcode kopieren. Das ganze Dokument mit XeLaTeX kompilieren.",
+    "copyFullLatex": "Ganzes Dokument kopieren",
+    "copyLatex": "Baumcode kopieren",
     "latexCopied": "Kopiert",
     "downloadTex": "Herunterladen",
     "copyFailed": "Kopieren fehlgeschlagen. Bitte erneut versuchen.",
@@ -1749,7 +1750,7 @@
     "skipped": "Übersprungen · unbewertet"
   },
   "onboarding": {
-    "subToday": "Nach dem Tageszitat ein Thema wählen und Lesen, Hören oder beides üben.",
+    "subToday": "Lies das Tageszitat und wähle ein Thema, um Englisch zu lesen oder dein Hörverstehen zu üben.",
     "subLibrary": "Wörter nachschlagen, IPA-Laute hören, Strukturbäume zeichnen und Lernmaterial herunterladen.",
     "writingPrompt": "Neues Dokument erstellen oder eine Word- oder Markdown-Datei importieren.",
     "subWriting": "Entwürfe werden lokal gespeichert. Frühere Versionen und KI-Feedback sind auf Wunsch verfügbar.",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "Seite nicht gefunden",
-    "description": "Die Seite wurde möglicherweise verschoben, oder die Adresse ist falsch."
+    "description": "Prüfe die Adresse oder gehe zu Heute zurück, um die gewünschte Seite zu finden."
   },
   "structure": {
     "resources": "Parser und Ressourcen",

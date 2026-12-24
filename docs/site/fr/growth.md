@@ -1,6 +1,6 @@
 ---
-title: "Compagnon du jour"
-description: "Essayez les modèles intégrés et consultez la croissance de votre compagnon. Créez ou importez un compagnon, vérifiez les fichiers et sauvegardez vos créations."
+title: "Croissance du compagnon et créations personnalisées"
+description: "Découvrez comment les activités enregistrées contribuent à la croissance et comment créer, importer, gérer et sauvegarder les illustrations du compagnon."
 ---
 
 Choisissez un compagnon dans **Paramètres → Préférences → [Compagnon du jour](https://lingfern.com/settings/growth)**. Au départ, vous avez une fougère de Boston. Sélectionnez **Enregistrer et appliquer** pour mettre à jour [Aujourd’hui](https://lingfern.com/today). Le retour en arrière ou l’annulation supprime les modifications non enregistrées.

@@ -159,7 +159,10 @@ Apri **Teoria** per scegliere una configurazione, regolare le singole ipotesi e 
 
 Le bozze senza nome restano sul dispositivo. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione. [Guida agli alberi di struttura in cinese](structure-tree.md)
 
-In **Esporta**, fai clic sull’estensione accanto al nome del file e scegli **LaTeX**. Seleziona **Scarica** per salvare un file `.tex` autonomo e compilalo con XeLaTeX. Per inserire l’albero in un articolo, seleziona **Copia preambolo** e incolla le impostazioni prima di `\begin{document}`. Poi seleziona **Copia codice LaTeX** e incolla l’albero nel corpo dell’articolo.
+In **Esporta**, fai clic sull’estensione accanto al nome del file e scegli **LaTeX**.
+
+- **Inserire l’albero in un articolo** — Scegli **Copia preambolo** e incolla il contenuto prima di `\begin{document}`. Poi scegli **Copia codice dell’albero** e incolla il codice dove vuoi che appaia l’albero.
+- **Compilare solo l’albero** — Scegli **Copia documento intero** e incolla il contenuto in un file `.tex` vuoto oppure scegli **Scarica** per salvare lo stesso codice sorgente. Compila il file con XeLaTeX.
 
 Se il nome del file proposto è lungo, Lingfern lo abbrevia e aggiunge un breve identificativo. Puoi cambiare il nome prima di salvare senza modificare l’albero.
 

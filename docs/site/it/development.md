@@ -1,6 +1,6 @@
 ---
-title: "Sviluppo locale"
-description: "Avvia l’anteprima locale, esegui i controlli e analizza le modifiche al sito compilato."
+title: "Sviluppo locale e controlli di compilazione di Lingfern"
+description: "Avvia un’anteprima locale, verifica il sito compilato e individua eventuali problemi di caricamento o conversione dei documenti nell’ambiente di sviluppo."
 ---
 
 ## Anteprima locale {#local-preview}

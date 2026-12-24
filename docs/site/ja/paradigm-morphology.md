@@ -1,6 +1,6 @@
 ---
-title: "ドイツ語・ロシア語・ポーランド語・ハンガリー語・フィンランド語の形態解析"
-description: "5 言語の語形分析に屈折表がどう使われるかを確認します。"
+title: "屈折パラダイムを用いた多言語の語形分析"
+description: "ドイツ語、ロシア語、ポーランド語、ハンガリー語、フィンランド語で使う語形変化表の出典と語幹の推定に伴う制約を示します。"
 ---
 
 `content/morphology-{de,ru,pl,hu,fi}.json` における修正された辞書、`content/morphology-paradigm-profiles.json` における文字数、および元データから導出されたテスト項目は、[CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) で共有されています。[全文](../../../public/ipa/CC-BY-SA-3.0.txt) はオフラインで利用可能です。以下のプロジェクトおよび貢献者に感謝し、Lingfernの貢献者にも感謝します。変更を記載し、これらのデータのアダプテーションにおいては「共有利用」の条件を維持してください。

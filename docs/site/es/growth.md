@@ -1,6 +1,6 @@
 ---
-title: "Compañero del día"
-description: "Prueba los diseños incluidos y consulta el crecimiento de tu compañero. Crea o importa uno propio, verifica los archivos y guarda una copia de tus diseños."
+title: "Crecimiento del compañero y diseños personalizados"
+description: "Consulta cómo influye la actividad guardada en el crecimiento y cómo crear, importar, gestionar y respaldar diseños del compañero del día."
 ---
 
 Elige un compañero en **Ajustes → Preferencias → [Compañero del día](https://lingfern.com/settings/growth)**. Al principio verás un helecho de Boston. Pulsa **Guardar y aplicar** para actualizar [Hoy](https://lingfern.com/today). Si vuelves atrás o cancelas, perderás los cambios sin guardar.

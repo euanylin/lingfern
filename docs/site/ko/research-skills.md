@@ -1,6 +1,6 @@
 ---
-title: "글쓰기용 응용언어학 연구 스킬 모음"
-description: "응용언어학 글쓰기 스킬의 사용 범위, 수정 내용과 출처를 확인합니다."
+title: "응용언어학 연구 스킬의 출처와 수정 사항"
+description: "글쓰기에서 사용하는 연구 스킬의 원본 버전과 브라우저용 변경 사항, 재현 절차, 원저작자와 이용 조건을 확인합니다."
 ---
 
 이 브라우저 어댑션은 Euan의 [업스트림 커밋 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a)을 사용합니다. 업스트림 자료는 원래의 약관을 유지합니다. Lingfern 라이센스는 이를 재라이센스하지 않습니다.

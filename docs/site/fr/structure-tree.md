@@ -1,6 +1,6 @@
 ---
-title: "Arbre de structure"
-description: "Créez un arbre à partir d’une phrase, d’une notation entre crochets ou d’un mot. Comparez les théories et les lectures, modifiez les nœuds et enregistrez ou exportez l’analyse."
+title: "Guide de l’éditeur d’arbres"
+description: "Créez un arbre à partir d’une phrase, d’une expression entre crochets ou d’un mot. Comparez les analyses, modifiez les nœuds et choisissez un format de sortie."
 ---
 
 Ouvrez la bibliothèque [Arbre de structure](https://lingfern.com/library/trees). Cliquez sur le titre de la page « Arbre syntaxique » ou « Arbre morphologique » pour basculer entre les modes. **Langue analysée** est par défaut **Automatique**. Chaque génération, l'éditeur détermine le langage en combinant le système de texte, [ELD](https://github.com/nitotm/efficient-language-detector-js) et le dictionnaire local. L'arbre des parenthèses est évalué selon les items des feuilles. Changer la langue de l'interface n'a pas d'effet sur le langage d'analyse.
@@ -360,8 +360,9 @@ Un même sélecteur de modèle est partagé entre les deux sources. Un curseur e
 - Utilisez **Enregistrer** pour nommer chaque analyse ; ouvrez-la dans l'historique. Pour les candidats différents, utilisez des noms distincts. Les noms de sauvegardes sont synchronisés avec l'historique de recherche et sont inclus dans le ZIP des archives. Les dialogues enregistrés sont synchronisés avec les enregistrements d'apprentissage. Ouvrez un nom de sauvegarde sur un autre appareil, puis cliquez sur **Historique des discussions** pour sélectionner le dialogue à reprendre. La synchronisation conserve uniquement le texte de la conversation et le résumé des modifications, sans pouvoir répéter les opérations de modification initiales. Lorsque les champs d'analyse sont manquants dans l'arbre syntaxique ancien, ils sont lus à partir de l'arbre syntaxique en anglais, en conservant la structure arborescente et les nœuds.
 - **Copier le texte** copie uniquement le corps de l'arbre. Les arbres de dépendance utilisent du texte ligne par ligne, les autres arbres utilisent des crochets étiquetés. Les nœuds homonymes utilisés pour la mise en page sont automatiquement numérotés, sans être inclus dans le texte. Lors de l'affichage des flèches de déplacement, les indices communs nécessaires au déplacement d'une phrase sont conservés, même s'ils sont masqués sur le canvas. L'arbre est collé directement sans ligne explicative. Utilisez JSON lorsque vous devez conserver les arbres, les théories et les paramètres d'affichage.
 - Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
-- Dans **Exporter**, cliquez sur l’extension à côté du nom de fichier et choisissez **LaTeX**. Cliquez sur **Télécharger** pour enregistrer un fichier `.tex` autonome, puis compilez-le avec XeLaTeX.
-- Pour insérer l’arbre dans un article, cliquez sur **Copier le préambule** et collez les réglages avant `\begin{document}`. Cliquez ensuite sur **Copier le code LaTeX** et collez l’arbre dans le corps de l’article.
+- Dans **Exporter**, cliquez sur l’extension à côté du nom de fichier et choisissez **LaTeX**.
+- **Insérer l’arbre dans un article** — Choisissez **Copier le préambule** et collez le contenu avant `\begin{document}`. Choisissez ensuite **Copier le code de l’arbre** et collez le code à l’endroit voulu dans le texte.
+- **Compiler l’arbre seul** — Choisissez **Copier le document entier** et collez le contenu dans un fichier `.tex` vide. Le bouton **Télécharger** fournit le même code source. Compilez le fichier avec XeLaTeX.
 - Une installation complète de TeX Live permet de compiler des arbres dans les 26 langues d’analyse. Nous recommandons XeLaTeX ou LuaLaTeX. Pour pdfLaTeX, le navigateur intègre certains glyphes au préambule avec le texte nécessaire à la recherche. Après toute modification des étiquettes, téléchargez à nouveau le fichier ou recopiez les deux parties. Si le navigateur bloque la lecture du canevas, utilisez XeLaTeX ou LuaLaTeX.
 
   | environnement copié | section introductive de l'article |

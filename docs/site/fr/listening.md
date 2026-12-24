@@ -1,6 +1,6 @@
 ---
-title: "Travailler un enregistrement en plusieurs écoutes"
-description: "Repérez l’idée générale, réécoutez un passage précis et vérifiez ce qui vous a échappé."
+title: "Compréhension orale en anglais et écoute ciblée"
+description: "Écoutez une première fois pour saisir l’essentiel, puis repérez les détails en fonction de la question. Un changement d’heure illustre une rectification à l’oral."
 ---
 
 1. Dans [Aujourd’hui](https://lingfern.com/today), sous **Écoute**, sélectionnez **Commencer** puis **Entraînement** dans l’aperçu. Pour travailler hors ligne, téléchargez au préalable le pack contenant l’audio.
@@ -11,6 +11,8 @@ description: "Repérez l’idée générale, réécoutez un passage précis et v
 ## Repérer une rectification {#check}
 
 Dans `Meet at six, no, at seven.`, notez les deux heures et déterminez laquelle a été corrigée. À la deuxième écoute, concentrez-vous sur la suite de `no`.
+
+Vous pouvez réécouter le passage et déplacer le curseur [en entraînement comme en test](doc:practice-or-test). Les indices sont réservés à l’entraînement.
 
 > [!TIP]
 > Si vous n’entendez rien, vérifiez que la lecture a démarré et que l’audio est présent sur l’appareil. Reconnectez-vous et suivez les indications pour réparer les ressources manquantes.

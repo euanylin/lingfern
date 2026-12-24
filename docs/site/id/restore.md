@@ -1,6 +1,6 @@
 ---
-title: "Pulihkan draf dari riwayat"
-description: "Batalkan ketikan terakhir atau buka draf lama sambil menyimpan salinan terkini."
+title: "Memulihkan draf dari riwayat versi"
+description: "Urungkan perubahan terbaru atau pulihkan versi yang sudah disimpan. Pertahankan salinan draf saat ini sebelum beralih ke versi terdahulu."
 ---
 
 1. Buka dokumen di [Menulis](https://lingfern.com/writing) dan tunggu **Tersimpan di perangkat ini**. Untuk membatalkan tindakan terakhir, coba `Ctrl+Z` atau `Command+Z`.
@@ -8,9 +8,11 @@ description: "Batalkan ketikan terakhir atau buka draf lama sambil menyimpan sal
 3. Buka **Riwayat versi** pada bilah alat. Temukan tanggal dan waktu yang diinginkan, lalu pilih waktu tersebut untuk memakai **Pulihkan**.
 4. Periksa isi, judul dan gambar. Tunggu penyimpanan selesai sebelum mengedit lagi. Jika salah memilih waktu, buka kembali salinan hasil ekspor.
 
-## Mengapa setiap ketikan tidak tercatat? {#check}
+## Pengelompokan perubahan dalam versi {#check}
 
 Satu titik penyimpanan dapat mencakup beberapa perubahan. Pemulihan bisa tidak tersedia saat menyimpan. Jika gagal, coba lagi atau simpan salinan melalui area pemulihan.
+
+Sebelum berganti perangkat, periksa [cakupan pencadangan dan sinkronisasi profil](doc:backup-sync).
 
 > [!TIP]
 > Sinkronisasi otomatis melewatkan sebagian riwayat lokal. Untuk membawanya ke perangkat lain, ekspor juga cadangan profil atau cadangan JSON ruang menulis.

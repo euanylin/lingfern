@@ -1,6 +1,6 @@
 ---
-title: "Anotación lingüística local del corpus"
-description: "Prepara las anotaciones lingüísticas en local y comprueba los recursos de cada etapa."
+title: "Segmentación y anotación lingüística del corpus local"
+description: "Identifica los modelos y comprueba en contexto los límites de oración, las categorías gramaticales y las dependencias antes de integrar los pasajes."
 ---
 
 Revise las fronteras de oración, los etiquetados de categoría gramatical (POS) y las dependencias en contexto. Un etiquetado solo no puede establecer un distractor válido ni un nivel de aprendizaje.

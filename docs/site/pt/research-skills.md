@@ -1,6 +1,6 @@
 ---
-title: "Pacote de habilidades de pesquisa em linguística aplicada"
-description: "Consulte o âmbito, as adaptações e os créditos das competências de escrita em linguística aplicada."
+title: "Origem das habilidades de pesquisa em linguística aplicada"
+description: "Consulte a versão original das habilidades usadas em Escrita, as adaptações para o navegador, o processo de verificação e os créditos do projeto."
 ---
 
 Esta adaptação do navegador utiliza o [commit upstream 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). O material upstream mantém seus termos originais. A licença Lingfern não o relicenseia.

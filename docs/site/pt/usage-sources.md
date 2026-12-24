@@ -1,6 +1,6 @@
 ---
-title: "Dicionário de uso do inglês do Lingfern"
-description: "Conheça o âmbito do dicionário de uso, os critérios de redação, as fontes e as condições de utilização."
+title: "Conteúdo e fontes do dicionário de uso do inglês"
+description: "Veja quais construções e expressões semelhantes fazem parte do dicionário, como os exemplos foram redigidos e quais referências orientaram os verbetes."
 ---
 
 [Lingfern](https://lingfern.com)

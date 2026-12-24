@@ -1,6 +1,6 @@
 ---
-title: "認証・同期・MCP の設定"
-description: "独立した環境で認証、リポジトリの同期、MCP を設定し、動作を確認します。"
+title: "認証・リポジトリ同期・MCP の環境設定"
+description: "隔離した環境で GitHub 認証、非公開リポジトリとの同期、MCP 接続を検証し、開発環境と本番環境の設定を区別します。"
 ---
 
 `https://lingfern.com` に対して既存のプロダクション GitHub アプリおよびワーカーのバインディングを再利用する。[`wrangler.jsonc`](../../../wrangler.jsonc) はバインディングと公開アプリ識別子をリストしている。[リリースおよび回復](../../../docs/release-runbook.md) は認可を定義し、[実際のプロバイダーのチェック](../../../docs/release-runbook.md#acceptance-boundaries) はその内容を定義している。各デプロイメントごとに結果を別々に記録する。

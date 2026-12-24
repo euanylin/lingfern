@@ -1,6 +1,6 @@
 ---
-title: "Menambahkan pengurai pohon lokal"
-description: "Daftarkan pengurai, periksa struktur pohon dan cakupan bahasa, lalu pelajari pemuatan, validasi hasil, dan alternatif saat luring."
+title: "Integrasi pengurai sintaksis dan morfologi lokal"
+description: "Daftarkan pengurai menurut bahasa dan jenis pohon, validasi sumber daya dan keluaran, lalu uji alternatif saat luring atau hasil tidak valid."
 ---
 
 [Adapter Bahasa Inggris](../../../src/data/treeAnalyzers/english.ts) menyediakan analisis sintaksis dan morfologi, [Adapter Bahasa Prancis](../../../src/data/treeAnalyzers/french.ts), [Adapter Bahasa Italia, Spanyol, Portugis](../../../src/data/treeAnalyzers/romance.ts), [Adapter Bahasa Jerman, Rusia, Polandia, Hungaria, Finlandia](../../../src/data/treeAnalyzers/paradigms.ts), [Adapter Bahasa Indonesia, Melayu](../../../src/data/treeAnalyzers/malindo.ts), [Adapter Bahasa Turki](../../../src/data/treeAnalyzers/turkish.ts) dan [13 adapter kamus lainnya](../../../src/data/treeAnalyzers/dictionaries.ts) hanya menyediakan analisis morfologi. Saat menambahkan bahasa baru, realisasi `TreeAnalyzers` dalam direktori yang sama, lalu tambahkan satu item di `analyzers` pada [Registry](../../../src/data/treeAnalyzers.ts). Editor akan menambahkan bahasa yang terdaftar ke menu manual. [Pengenalan otomatis](../../../src/shared/tree-language.ts) berjalan secara terpisah dari bahasa antarmuka dan algoritma lokal. Pendaftaran varian wilayah tidak akan memungkinkan pengenalan otomatis untuk menentukan wilayah.

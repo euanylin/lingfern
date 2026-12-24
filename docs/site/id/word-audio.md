@@ -1,6 +1,6 @@
 ---
-title: "Rekaman kosakata bahasa Inggris tingkat A1"
-description: "Temukan sumber dan izin penggunaan rekaman kata bahasa Inggris yang pertama."
+title: "Rekaman pelafalan kosakata bahasa Inggris tingkat A1"
+description: "Cocokkan setiap kata dengan rekaman Ogg asli Dvortygirl di Wikimedia Commons dan salinan MP3 untuk pemutaran. Periksa ketentuan atribusinya."
 ---
 
 [Lingfern](https://lingfern.com)

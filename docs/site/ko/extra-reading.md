@@ -1,6 +1,6 @@
 ---
-title: "추가 읽기 자료의 출처"
-description: "추가 읽기 자료와 읽기 팩에 수록할 수 있는 조건을 확인합니다."
+title: "추가 읽기 자료의 출처와 선정 조건"
+description: "기관별 후보 지문의 출처를 찾고 이용 범위와 주제 분류, 읽기 자료 팩에 포함하는 기준을 확인합니다."
 ---
 
 [읽기 인덱스](../../../content/corpus/additional.json) · [주제 맵](../../../content/corpus/additional-topics.json) · [물 순환](../../../content/corpus/usgs-water-cycle.json) · [저널 리뷰](../../../content/corpus/reading-expansion-source-review.json)

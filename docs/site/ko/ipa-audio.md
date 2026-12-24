@@ -1,6 +1,6 @@
 ---
-title: "IPA 기호와 예시 단어 녹음"
-description: "개별 소리와 예시 단어의 녹음 출처 및 저작자 표시를 확인합니다."
+title: "IPA 개별 발음과 예시 단어 녹음 출처"
+description: "발음 기호와 단어별로 녹음 원본, 기여자, 라이선스를 찾고 같은 기호에 여러 녹음이 있을 때의 재생 순서를 확인합니다."
 ---
 
 [Lingfern](https://lingfern.com)

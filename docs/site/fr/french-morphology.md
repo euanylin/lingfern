@@ -1,6 +1,6 @@
 ---
-title: "Morphologie du français"
-description: "Retrouvez les lexiques français utilisés et les transformations appliquées à leurs entrées."
+title: "Création et évaluation de l’index morphologique français"
+description: "Consultez les données françaises de MorphyNet, les filtres appliqués aux entrées et la méthode de reconstruction et d’évaluation de l’index local."
 ---
 
 ## Sources et conditions d’utilisation {#sources-and-terms}

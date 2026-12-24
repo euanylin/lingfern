@@ -1,6 +1,6 @@
 ---
-title: "Registrazioni dei suoni IPA e delle parole di esempio"
-description: "Trova le fonti e i crediti delle registrazioni di singoli suoni e parole di esempio."
+title: "Fonti delle registrazioni della tabella IPA"
+description: "Trova l’audio originale, l’autore e la licenza di ogni suono o parola di esempio e verifica l’ordine di riproduzione dei simboli condivisi da due lingue."
 ---
 
 [Lingfern](https://lingfern.com)

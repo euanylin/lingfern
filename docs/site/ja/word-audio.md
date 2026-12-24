@@ -1,6 +1,6 @@
 ---
-title: "A1 英単語の音声"
-description: "最初に収録した英単語の音声の出典と利用許諾を確認します。"
+title: "A1 英単語の発音音声とライセンス"
+description: "ウィキメディア・コモンズにある Dvortygirl の Ogg 原本と再生用 MP3 を単語別に照合し、出典と利用条件を確認できます。"
 ---
 
 [Lingfern](https://lingfern.com)

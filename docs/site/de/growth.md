@@ -1,6 +1,6 @@
 ---
-title: "Begleiter des Tages"
-description: "Probiere die integrierten Designs aus und verfolge das Wachstum deines Begleiters. Erstelle oder importiere einen eigenen Begleiter, prüfe die Dateien und sichere deine Entwürfe."
+title: "Wachstum und Gestaltung des Begleiters"
+description: "Erfahre, wie gespeicherte Lernaktivitäten zum Wachstum beitragen und wie du eigene Motive erstellst, importierst, verwaltest und sicherst."
 ---
 
 Wähle unter **Einstellungen → Präferenzen → [Begleiter des Tages](https://lingfern.com/settings/growth)** einen Begleiter aus. Zu Beginn siehst du einen Bostonfarn. Mit **Speichern und anwenden** aktualisierst du [Heute](https://lingfern.com/today). Zurück und Abbrechen verwerfen ungespeicherte Änderungen.

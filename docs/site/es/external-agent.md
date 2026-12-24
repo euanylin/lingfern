@@ -1,6 +1,6 @@
 ---
-title: "Conectar un agente externo"
-description: "Crea una invitación breve, comprueba los códigos y prueba la conexión sin datos sensibles."
+title: "Vinculación y comprobación de un agente externo"
+description: "Crea una invitación temporal, compara el código de conexión en la pestaña de origen y envía un ejemplo sin datos personales para comprobar la respuesta."
 ---
 
 1. Abre [Asistente de IA](https://lingfern.com/settings/assistant) → **Servidor MCP** → **Agente externo**. Pulsa **Copiar instrucciones de conexión** en el sitio o la vista previa local que vayas a usar.
@@ -10,13 +10,15 @@ description: "Crea una invitación breve, comprueba los códigos y prueba la con
 
 Si inicias la vinculación en la barra lateral del asistente, volverás al borrador cuando el cliente registre sus modelos. Tú decides cuándo enviarlo. Si el destinatario no está claro, elige el agente por su código de conexión.
 
-## Si caduca la invitación o no llegan tareas {#check}
+## Invitaciones caducadas y tareas que no llegan {#check}
 
 Si la invitación ha caducado, copia otra. Al copiar otra invitación se invalida la anterior sin usar de esta pestaña. Tras la autorización, comprueba que el cliente haya registrado al menos un modelo disponible.
 
 Comprueba que el cliente siga esperando tareas y tenga acceso a la dirección indicada. Un cliente remoto normalmente no puede acceder a una vista previa local de tu ordenador.
 
 Si las instrucciones copiadas no incluyen un ticket, usa un cliente con soporte nativo para MCP y OAuth. La plantilla de referencia no contiene una invitación.
+
+Para dar acceso a ejercicios guardados, consulta [los permisos de MCP y las instantáneas compartidas](doc:mcp-clients).
 
 > [!TIP]
 > Trata la invitación como una credencial temporal. La vinculación permite atender las tareas que envíes. Para leer capturas guardadas de ejercicios se requiere un permiso aparte y compartirlas expresamente.

@@ -1,6 +1,6 @@
 ---
-title: "Analizzatore dell’inglese Hol-CCG"
-description: "Consulta i componenti per le derivazioni CCG locali e i relativi crediti."
+title: "Derivazioni CCG dell’inglese con Hol-CCG"
+description: "Consulta le fonti del codificatore RoBERTa e dei classificatori di categorie, le modifiche per il browser e i crediti dei singoli componenti."
 ---
 
 Checkpoint del motore facoltativo del browser · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [Codice sorgente · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [Licenza](../../../public/licenses/hol-ccg/LICENSE).

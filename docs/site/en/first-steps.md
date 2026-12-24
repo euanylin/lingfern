@@ -1,6 +1,6 @@
 ---
-title: "Your first session in Lingfern"
-description: "Set your language and levels, submit a reading exercise and review your answers."
+title: "Getting started with reading practice in Lingfern"
+description: "Choose your language and learning preferences, complete a reading exercise on Today and find the answers saved in your browser profile."
 ---
 
 1. Start on the introduction page. Leave **Use browser language** selected or choose a language from the list. You can change it later under [Settings](https://lingfern.com/settings) → **Language**.
@@ -10,9 +10,11 @@ description: "Set your language and levels, submit a reading exercise and review
 
 ![Reading, Listening and Combined training each have their own Start button in Today](/docs-media/en/first-steps.webp)
 
-## Where answers are saved {#check}
+## Where to find your answers {#check}
 
 You can study without signing in. Your answers stay in a profile in this browser.
+
+If one skill needs more practice, [set separate reading and listening levels](doc:levels).
 
 > [!TIP]
 > Changing the interface language leaves the English passages and recordings in English.

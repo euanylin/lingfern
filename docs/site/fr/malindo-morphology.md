@@ -1,6 +1,6 @@
 ---
-title: "Morphologie du malais et de l’indonésien"
-description: "Examinez les données communes au malais et à l’indonésien et les limites propres à chaque langue."
+title: "Dictionnaires morphologiques du malais et de l’indonésien"
+description: "Examinez l’intégration de MALINDO Morph et de Wordnet Bahasa et les limites de l’analyse des affixes, des redoublements et des formes ambiguës."
 ---
 
 Les contributeurs de Lingfern ont adapté le dictionnaire partagé dans `content/morphology-malindo.json` à partir des sources ci-dessous. Les données adaptées sont fournies sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) avec les [termes complets](../../../public/licenses/lingfern/CC-BY-4.0.txt) et la notice de copyright et de permission de Wordnet Bahasa. Conserve ces crédits, identifiez les modifications et incluez les avis applicables lors de la redistribution.
@@ -14,6 +14,6 @@ Les contributeurs de Lingfern ont adapté le dictionnaire partagé dans `content
 
 ## Recompilation hors ligne {#offline-rebuild}
 
-Utilisez la version Node du projet. Enregistrez les octets exacts de `malindo_dic_2024.tsv`, `wn-data-ind.tab` et `wn-data-zsm.tab` depuis les URLs verrouillées dans `scripts/morphology-malindo-sources.json` sous ces noms de fichiers. Exécutez `node scripts/morphology-malindo.mjs /path/to/files --check` au niveau du répertoire racine pour vérifier les hachages et reproduire les octets enregistrés. Omettez `--check` pour régénérer le paquet. Aucil réseau n'est utilisé pendant la compilation ou l'analyse.
+Utilisez la version de Node.js prévue pour le projet. Téléchargez `malindo_dic_2024.tsv`, `wn-data-ind.tab` et `wn-data-zsm.tab` aux adresses indiquées dans `scripts/morphology-malindo-sources.json`. Conservez les trois fichiers dans un même dossier sans modifier leur nom ni leur contenu. À la racine du dépôt, exécutez `node scripts/morphology-malindo.mjs /path/to/files --check` en indiquant ce dossier pour vérifier les empreintes et comparer le résultat aux fichiers du dépôt, octet par octet. Omettez `--check` pour régénérer le module. La compilation et l’analyse se font hors ligne.
 
 Données annotées pour l’évaluation externe facultative · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. Ces données sont exclues de la compilation et du dictionnaire distribué.

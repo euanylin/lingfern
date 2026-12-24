@@ -1,6 +1,6 @@
 ---
-title: "补充阅读材料来源"
-description: "查阅补充阅读文本，了解它们被收入阅读资源包的条件。"
+title: "补充阅读材料的来源与选用条件"
+description: "按机构查找候选阅读文本的出处，核对文本的可用范围、主题归类及纳入阅读资源包的条件。"
 ---
 
 [阅读索引](../../../content/corpus/additional.json) · [主题地图](../../../content/corpus/additional-topics.json) · [水循环](../../../content/corpus/usgs-water-cycle.json) · [期刊评论](../../../content/corpus/reading-expansion-source-review.json)

@@ -6,7 +6,9 @@ import { languages, type Language } from '../../src/shared/languages.ts';
 import { requestLocale } from '../../src/shared/locale.ts';
 import { article, catalogue, digest, labels, links, type Item } from './content.ts';
 import { compile } from './markdown.ts';
-import { feed, render, sitemap, type Edition } from './render.ts';
+import { feed, render, type Edition } from './render.ts';
+import { docsSitemap, syncAppSitemap } from '../sitemaps.ts';
+import { documentRobots, unindexedDocument } from '../../src/shared/indexing.ts';
 
 export function edition(locale: Language, items: Item[], assets: Edition['assets']): Edition {
   const t = labels(locale);
@@ -61,6 +63,9 @@ export function documents(set: Edition, resources: DocFile[] = []) {
 export function documentation(): Plugin {
   return {
     name: 'lingfern-docs',
+    configResolved(config) {
+      if (config.mode !== 'test' && config.mode !== 'test-fixtures') syncAppSitemap();
+    },
     configureServer(server) {
       if (server.config.mode === 'test-fixtures') return;
       const cache = new Map<Language, Map<string, string>>();
@@ -72,7 +77,7 @@ export function documentation(): Plugin {
         const url = new URL(req.url, 'http://localhost');
         if (url.pathname === '/docs-sitemap.xml') {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-          return res.end(sitemap(catalogue()));
+          return res.end(docsSitemap(catalogue()));
         }
         if (!/^\/docs(?:\/|$)/.test(url.pathname)) return next();
         // The tree editor imports the agent prompt as a Vite module, not a reader page.
@@ -88,8 +93,12 @@ export function documentation(): Plugin {
           if (value) {
             res.setHeader('Content-Type', route.contentType + '; charset=utf-8');
             res.setHeader('Content-Language', route.locale);
-            res.setHeader('Cache-Control', 'no-cache');
-            return res.end(req.method === 'HEAD' ? undefined : value);
+            if (!route.fixed) res.setHeader('Vary', 'Accept-Language');
+            const robots = documentRobots(route.contentType, url.search);
+            res.setHeader('X-Robots-Tag', robots);
+            res.setHeader('Cache-Control', url.search ? 'private, no-store' : route.fixed ? 'no-cache' : 'private, no-cache');
+            const rewrite = route.contentType === 'text/html' && robots === 'noindex, follow';
+            return res.end(req.method === 'HEAD' ? undefined : rewrite ? unindexedDocument(value) : value);
           }
         }
         res.writeHead(404, { 'X-Robots-Tag': 'noindex' });
@@ -133,7 +142,7 @@ export function documentation(): Plugin {
           writeFileSync(path, data);
         }
       }
-      writeFileSync(join(directory, 'docs-sitemap.xml'), sitemap(items));
+      writeFileSync(join(directory, 'docs-sitemap.xml'), docsSitemap(items));
     },
   };
 }

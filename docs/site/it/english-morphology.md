@@ -1,6 +1,6 @@
 ---
-title: "Morfologia dell’inglese"
-description: "Esplora i dati usati per distinguere radici, affissi e flessioni nelle parole inglesi."
+title: "Radici, affissi e flessione in inglese"
+description: "Segui la ricerca nelle famiglie di parole e scopri come le categorie grammaticali e le variazioni ortografiche determinano l’ordine delle analisi proposte."
 ---
 
 I [Francese](../../../public/licenses/french-morphology/README.md), [Italiano, Spagnolo e Portoghese](../../../public/licenses/romance-morphology/README.md) e [Tedesco, Russo, Polacco, Ungherese e Finlandese](../../../public/licenses/paradigm-morphology/README.md) utilizzano lo stesso percorso di traverso del grafo. Ogni notizia collegata descrive i dati, il filtraggio, le licenze e i passi di ricostruzione.

@@ -1,6 +1,6 @@
 ---
-title: "Fontes dos áudios de compreensão oral"
-description: "Identifique as gravações dos exercícios de compreensão oral e consulte os respetivos créditos."
+title: "Fontes e créditos das gravações de compreensão oral"
+description: "Encontre os áudios originais, os colaboradores, as licenças e os pacotes necessários para reproduzir as gravações dos exercícios offline."
 ---
 
 [Lingfern](https://lingfern.com) fornece gravações a partir de sua própria origem e as inclui nos pacotes de recursos offline correspondentes. Instale o pacote necessário antes de ouvir offline. Páginas de fonte externa abrem apenas quando selecionadas.

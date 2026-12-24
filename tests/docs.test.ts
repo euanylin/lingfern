@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { documents, edition } from '../scripts/docs/build';
+import { docsSitemap } from '../scripts/sitemaps';
 import { article, catalogue, digest, labels, links, type Article } from '../scripts/docs/content';
 import { compile, plain } from '../scripts/docs/markdown';
 import { docsPath, docsRoute, type DocsManifest, type SearchEntry } from '../src/shared/docs';
@@ -50,23 +51,59 @@ it('negotiates only the public document, keeping headers and query terms out of 
   expect(fetchAsset).toHaveBeenCalledTimes(2);
 });
 
+it('keeps page and header indexing rules identical for tracking, private and mixed documentation links', async () => {
+  const html = '<head><meta name="robots" content="index, follow"></head><p>Article</p>';
+  const assets = { fetch: (request: Request) => {
+    expect(new URL(request.url).search).toBe('');
+    return new Response(html);
+  } } as unknown as Pick<Env['ASSETS'], 'fetch'>;
+  for (const [search, robots] of [['', 'index'], ['?utm_source=example&ref=news', 'index'], ['?q=synthetic', 'noindex'],
+    ['?unknown=synthetic', 'noindex'], ['?utm_source=example&%71=synthetic', 'noindex']]) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = (await serveDocs(new Request('https://lingfern.test/docs/fr/guide' + search, { method }), assets))!;
+      expect(response.headers.get('X-Robots-Tag')).toBe(robots + ', follow');
+      if (search) expect(response.headers.get('Cache-Control')).toContain('no-store');
+      expect(await response.text()).toBe(method === 'HEAD' ? '' : html.replace('index, follow', robots + ', follow'));
+    }
+  }
+});
+
+it('dates each translation and its index from editorial updates', () => {
+  const doc = { ...catalogue()[0], updated: '2026-08-01', translationsUpdated: { fr: '2026-08-03' } };
+  const xml = docsSitemap([doc], '2026-08-02');
+  expect(xml).toContain('/docs/fr</loc><lastmod>2026-08-03</lastmod>');
+  expect(xml).toContain('/docs/fr/first-steps</loc><lastmod>2026-08-03</lastmod>');
+  expect(xml).toContain('/docs/en</loc><lastmod>2026-08-02</lastmod>');
+  expect(xml).toContain('/docs/en/first-steps</loc><lastmod>2026-08-01</lastmod>');
+  expect(() => docsSitemap([{ ...doc, updated: '2026-02-30' }])).toThrow();
+});
+
 it('publishes matching Markdown tutorials with local screenshots, stable sections and real product links', () => {
-  const items = catalogue().filter(item => item.kind === 'tutorial');
+  const items = catalogue();
   expect(items.map(item => item.slug)).toEqual(expect.arrayContaining(['first-steps', 'syntax', 'listening', 'word', 'backup-sync']));
   for (const locale of languages) {
     const t = labels(locale);
     const rows = items.map(item => article(item, locale, t));
     const resolve = links(rows, locale);
-    for (const doc of rows) {
-      const { headings, html, images } = compile(doc, t, resolve);
+    expect(new Set(rows.map(d => d.title)).size).toBe(rows.length);
+    expect(new Set(rows.map(d => d.description)).size).toBe(rows.length);
+    for (const doc of rows.filter(d => d.kind === 'tutorial')) {
+      const { headings, html, images, cover } = compile(doc, t, resolve);
       expect(headings.map(h => h.id), doc.path).toEqual(['check']);
       expect(html, doc.path).toMatch(/^<ol id="steps">/);
+      expect(html, doc.path).toContain(`href="${docsPath(locale)}/`);
       expect(html, doc.path).toContain(`class="callout tip" aria-label="${t.tip}"><p>`);
       expect(html, doc.path).not.toMatch(/\*\*|\]\(|@\w+|<script/i);
       for (const [, url] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) {
         const base = `/docs-media/${locale.toLowerCase()}/${doc.slug}`;
         expect(url).toBe(base + '.webp');
-        expect(html).toContain(`<picture><source media="(prefers-color-scheme: dark)" srcset="${base}-dark.webp">`);
+        expect(html).toContain(`srcset="${base}-dark.webp"`);
+        const [, width, height] = html.match(/<img [^>]*width="(\d+)" height="(\d+)"/)!;
+        expect(cover?.src).toBe(url);
+        expect(cover?.alt.trim()).toBeTruthy();
+        expect(Number(height)).toBeLessThanOrEqual(570);
+        expect(Number(width)).toBe(Math.round(cover!.width * Number(height) / cover!.height));
+        expect(html).not.toContain('loading="lazy"');
         expect(images).toEqual([url, base + '-dark.webp']);
       }
     }

@@ -1,6 +1,6 @@
 ---
-title: "Fazer backup, sincronizar e trocar de aparelho"
-description: "Crie uma cópia local e confira o que precisa levar além da sincronização com o GitHub."
+title: "Backup do perfil e sincronização com o GitHub"
+description: "Exporte o perfil em ZIP e confira os dados sincronizados. Prepare separadamente as árvores sem nome, as versões dos documentos e os recursos offline."
 ---
 
 1. No aparelho antigo, abra [Configurações](https://lingfern.com/settings) → **Backup**. Confira o perfil e toque em **Baixar backup**. Dê um nome fácil de reconhecer ao ZIP e guarde-o em segurança. Ele não é criptografado.
@@ -10,9 +10,11 @@ description: "Crie uma cópia local e confira o que precisa levar além da sincr
 
 ![Opções para baixar ou restaurar um backup abaixo do perfil atual](/docs-media/pt/backup-sync.webp)
 
-## Conferir a transferência {#check}
+## Conferência dos dados transferidos {#check}
 
 Abra nos dois aparelhos uma resposta enviada, um favorito e um documento e compare. O ZIP não inclui conversas com o assistente nem rascunhos de árvores sem nome. A sincronização automática também deixa de fora parte do histórico de escrita.
+
+Para recuperar um trecho específico, [consulte o histórico de versões](doc:restore) no dispositivo anterior.
 
 > [!TIP]
 > Questões, respostas originais, documentos compatíveis e conversas salvas podem ser enviados ao repositório privado. Guarde os dados antigos e o backup até concluir a conferência.

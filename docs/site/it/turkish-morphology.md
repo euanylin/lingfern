@@ -1,6 +1,6 @@
 ---
-title: "Formazione delle parole in turco"
-description: "Scopri su quali dati si basa l’analizzatore del turco per identificare radici e suffissi."
+title: "Temi e suffissi del turco"
+description: "Esamina le classi dei temi e le alternanze fonetiche fornite da TRmorph e Turkish Morphology Lexicon e le istruzioni per ricostruire l’indice locale."
 ---
 
 Lingfern costruisce l'indice turco locale a partire da due risorse lessicali.

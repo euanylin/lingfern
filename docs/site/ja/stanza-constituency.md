@@ -1,6 +1,6 @@
 ---
-title: "英語の句構造解析器 Stanza"
-description: "句構造解析モデルと端末での実行に必要なファイルを確認します。"
+title: "Stanza の英語句構造解析モデル"
+description: "PTB3 モデル、文字言語モデル、単語ベクトルの構成と ONNX への変換、別途必要な UDPipe について説明します。"
 ---
 
 オプションのブラウザエンジンは、Stanford NLPの英語PTB3-revisedキャラクターLMチェックポイント（10億文字モデル2つ）を使用し、チェックポイント内のConLL17語ベクトルを設定された250,000項目まで制限して使用します。[Stanfordモデルリポジトリ](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models)ではApache-2.0が宣言されています。[Stanzaライセンス](../../../public/licenses/stanza/LICENSE)。

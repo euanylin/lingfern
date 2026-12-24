@@ -1,6 +1,6 @@
 ---
-title: "Mise en production et reprise"
-description: "Vérifiez l’autorisation de mise en ligne, les préparatifs, les preuves de déploiement, la synchronisation des sources et les limites de la restauration."
+title: "Vérification des versions et reprise après incident"
+description: "Vérifiez les autorisations et la version candidate, consignez le déploiement et la synchronisation du code, puis définissez le périmètre de reprise."
 ---
 
 Utilisez cette procédure pour une publication autorisée ou pour le récupération de production. Vérifiez l'origine en temps réel et l'état de déploiement. [Configuration locale et vérifications](../../../docs/development.md)

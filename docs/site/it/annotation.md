@@ -1,6 +1,6 @@
 ---
-title: "Annotazione linguistica locale del corpus"
-description: "Prepara le annotazioni linguistiche in locale e verifica le risorse usate in ogni fase."
+title: "Segmentazione e annotazione linguistica del corpus locale"
+description: "Individua i modelli e verifica nel contesto i confini di frase, le parti del discorso e le dipendenze prima di integrare i brani selezionati."
 ---
 
 Verifica i limiti delle frasi, i tag di posizione e le dipendenze in contesto. Un tag solo non può stabilire un distrattore valido o un livello di apprendimento.

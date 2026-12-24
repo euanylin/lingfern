@@ -1,6 +1,6 @@
 ---
-title: "Préparer les lectures et les citations de Wikiquote avec Colab CLI"
-description: "Préparez les passages de lecture et les citations, puis vérifiez les justificatifs de provenance exportés."
+title: "Textes de lecture et extraits de Wikiquote avec Colab CLI"
+description: "Traitez les passages et les citations séparément, limitez l’échantillonnage des données publiques et vérifiez les sources avant d’intégrer les résultats."
 ---
 
 Suivez les [contraintes du corpus](../../../content/corpus/README.md#review-scope) en matière de confidentialité, d'infrastructure, d'échantillonnage et d'acceptation. Le [contenu communautaire](../../../community-content.md) possède le packaging local. Conservez les manifestes d'acquisition de Wikiquote, les hachages sources et les décisions d'exclusion sous `private/wikiquote/`.

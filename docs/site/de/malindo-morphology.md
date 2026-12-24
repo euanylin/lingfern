@@ -1,6 +1,6 @@
 ---
-title: "Malaiische und indonesische Morphologie"
-description: "Vergleiche die gemeinsame Datengrundlage für Malaiisch und Indonesisch und die Grenzen der Analyse je Sprache."
+title: "Morphologiewörterbücher für Malaiisch und Indonesisch"
+description: "Prüfe die Zusammenführung von MALINDO Morph und Wordnet Bahasa und die Grenzen bei Affixen, Reduplikation und mehrdeutigen Wortformen."
 ---
 
 Die Lingfern-Beiträge haben das gemeinsame Wörterbuch in `content/morphology-malindo.json` aus den Quellen unten angepasst. Die angepassten Daten sind unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) verfügbar, wobei die [vollständigen Bedingungen](../../../public/licenses/lingfern/CC-BY-4.0.txt) sowie die Copyright- und Genehmigungsnachricht von Wordnet Bahasa beigefügt sind. Diese Credits behalten, erkennen Sie Änderungen und setzen Sie die entsprechenden Hinweise bei der Weiterverteilung ein.
@@ -14,6 +14,6 @@ Die Lingfern-Beiträge haben das gemeinsame Wörterbuch in `content/morphology-m
 
 ## Erneuter Offline-Build {#offline-rebuild}
 
-Nutzen Sie die Node-Version des Projekts. Speichern Sie die genauen Bytes von `malindo_dic_2024.tsv`, `wn-data-ind.tab` und `wn-data-zsm.tab` aus den festgelegten URLs in `scripts/morphology-malindo-sources.json` unter diesen Dateinamen. Führen Sie `node scripts/morphology-malindo.mjs /path/to/files --check` im Repository-Root aus, um die Hash-Werte zu überprüfen und die im Quellcode gespeicherten Bytes zu reproduzieren. `--check` auslassen, um das Paket neu zu generieren. Kein Netzwerk wird während der Kompile oder Analyse verwendet.
+Verwenden Sie die für das Projekt festgelegte Node.js-Version. Laden Sie `malindo_dic_2024.tsv`, `wn-data-ind.tab` und `wn-data-zsm.tab` von den in `scripts/morphology-malindo-sources.json` angegebenen URLs herunter. Speichern Sie alle drei Dateien unverändert unter ihren ursprünglichen Namen im selben Ordner. Führen Sie im Stammverzeichnis des Repositorys `node scripts/morphology-malindo.mjs /path/to/files --check` mit diesem Ordnerpfad aus. So werden die Prüfsummen kontrolliert und die neu erzeugten Daten byteweise mit der gespeicherten Fassung verglichen. Lassen Sie `--check` weg, um das Paket neu zu erstellen. Kompilierung und Analyse erfolgen offline.
 
 Annotierte Daten für den optionalen externen Vergleich · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. Diese Daten fließen weder in den Build noch in das ausgelieferte Wörterbuch ein.

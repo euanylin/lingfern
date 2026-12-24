@@ -1,6 +1,6 @@
 ---
-title: "Parear um cliente externo"
-description: "Saiba o que contém um convite de emparelhamento e como um cliente externo recebe uma tarefa e envia a resposta."
+title: "Pareamento e processamento de tarefas no cliente externo"
+description: "Acompanhe o uso do convite, o registro de modelos, o recebimento de tarefas e o envio de respostas. O texto de referência não contém um convite ativo."
 ---
 
 > Para associar um cliente, use as instruções que acabou de gerar nas [configurações do assistente de IA](https://lingfern.com/settings/assistant). Esta página não contém um convite. Mantenha o seu convite em sigilo.

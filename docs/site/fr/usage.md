@@ -1,6 +1,6 @@
 ---
-title: "Comparer deux constructions anglaises"
-description: "Comparez used to et be used to pour déterminer quelle forme verbale employer."
+title: "Différence entre used to do et be used to doing"
+description: "Comparez une habitude passée et une situation devenue familière. Les exemples du dictionnaire d’usage montrent quand employer la base verbale ou la forme en -ing."
 ---
 
 1. Dans [Bibliothèque](https://lingfern.com/library), ouvrez [Dictionnaire d’usage anglais](https://lingfern.com/library/grammar). Recherchez `used to` ou utilisez l’index alphabétique.
@@ -10,9 +10,11 @@ description: "Comparez used to et be used to pour déterminer quelle forme verba
 
 ![La recherche de used to affiche deux comparaisons, avec be used to et avec would](/docs-media/fr/usage.webp)
 
-## Vérifier les deux phrases {#check}
+## Vérifier la forme d’un autre verbe {#check}
 
 `I used to study here.` signifie que j’étudiais souvent ici autrefois. `I am used to studying here.` signifie que j’ai l’habitude d’étudier ici. Dans la seconde phrase, `to` est une préposition.
+
+Consultez [les sources du dictionnaire d’usage](doc:usage-sources) pour connaître les principes de rédaction des exemples.
 
 > [!TIP]
 > Si la phrase entière ne donne rien, recherchez les mots clés. Les explications suivent si possible la langue de l’interface. Les structures et les exemples restent en anglais.

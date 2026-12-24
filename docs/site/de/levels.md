@@ -1,6 +1,6 @@
 ---
-title: "Lesen und Hören getrennt einstufen"
-description: "Wenn du einen Text gut verstehst, aber der Aufnahme kaum folgen kannst, wähle für jede Fertigkeit eine eigene Stufe."
+title: "Einstiegsniveau für Lesen und Hören festlegen"
+description: "Wähle anhand der Beschreibungen etwa B1 für Lesen und A2 für Hören. Beim Anpassen der Stufen kannst du deine Lernziele und Interessen beibehalten."
 ---
 
 1. Öffne in [Einstellungen](https://lingfern.com/settings) den Eintrag [Startpunkte und Interessen ändern](https://lingfern.com/start). Um Lernziel und Interessen zu behalten, wähle jeweils **Speichern und weiter**. **Schritt überspringen** löscht die Auswahl auf der übersprungenen Seite für Lernziel, Interessen oder Einstiegsstufen. Bei den Stufen betrifft das Lesen und Hören zugleich.
@@ -10,9 +10,11 @@ description: "Wenn du einen Text gut verstehst, aber der Aufnahme kaum folgen ka
 
 ![Für das Lesen stehen die beschriebenen Stufen A1 bis C2 sowie die Option ohne Auswahl zur Verfügung](/docs-media/de/levels.webp)
 
-## Wann lohnt sich eine Anpassung? {#check}
+## Wann sich eine Anpassung lohnt {#check}
 
 Findest du im Text leicht Belege, musst aber beim Hören jeden Satz wiederholen, ändere erst einmal nur die Hörstufe.
+
+Fällt dir nur ein Thema schwer, probiere zuerst [andere Materialien oder Fragetypen](doc:materials) aus.
 
 > [!TIP]
 > Die Einstiegsstufe hilft bei der Materialauswahl. Das Ergebnis einer einzelnen Übung bescheinigt keine GER-Stufe.

@@ -1,6 +1,6 @@
 ---
-title: "Creare e modificare un documento Word"
-description: "Prova l’editor a pagine, gli stili dei titoli e il salvataggio con due righe di testo."
+title: "Creazione e impaginazione di un documento Word"
+description: "Crea un documento in Scrittura, applica stili diversi al titolo e al corpo del testo, controlla le pagine e riapri la copia salvata sul dispositivo."
 ---
 
 1. Apri [Scrittura](https://lingfern.com/writing), scegli **Nuovo documento** e assegna un nome al documento. Per un file esistente scegli **File** → **Apri**.
@@ -10,9 +10,11 @@ description: "Prova l’editor a pagine, gli stili dei titoli e il salvataggio c
 
 ![La barra di formattazione sopra la pagina dal titolo A walk by the river](/docs-media/it/word.webp)
 
-## Verificare l’impaginazione {#check}
+## Controllare l’impaginazione e gli stili di paragrafo {#check}
 
 Controlla che titolo e testo occupino due paragrafi distinti. Esamina margini, ritorni a capo e caratteri. Sugli schermi stretti puoi far scorrere separatamente in orizzontale le righe dei comandi e della formattazione.
+
+Prima di condividere il documento, [scegli il formato e verifica il risultato della conversione](doc:files).
 
 > [!TIP]
 > Un carattere mancante può essere sostituito. Prima della consegna apri il DOCX esportato sul dispositivo di destinazione e controlla figure, tabelle e interruzioni di pagina.

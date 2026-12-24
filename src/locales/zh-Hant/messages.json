@@ -1005,8 +1005,9 @@
     "clear": "清空",
     "copy": "複製文字",
     "copyPreamble": "複製導言區",
-    "latexHint": "用 XeLaTeX 編譯下載的 .tex 檔案。插入論文時，請分別複製導言區和樹狀圖程式碼。",
-    "copyLatex": "複製 LaTeX 程式碼",
+    "latexHint": "插入論文需導言區和樹狀圖程式碼。\n完整文件可用 XeLaTeX 直接編譯。",
+    "copyFullLatex": "複製完整文件",
+    "copyLatex": "複製樹狀圖程式碼",
     "latexCopied": "已複製",
     "downloadTex": "下載",
     "copyFailed": "無法複製，請再試一次。",
@@ -1749,7 +1750,7 @@
     "skipped": "已跳過（不計分）"
   },
   "onboarding": {
-    "subToday": "從每日一句開始，再選個主題做閱讀、聽力或綜合訓練。",
+    "subToday": "從每日一句開始，依主題練習英語閱讀與聽力。",
     "subLibrary": "查詞義和用法，聽 IPA 發音，畫結構樹，也能下載資料離線學習。",
     "writingPrompt": "新增文件，或匯入 Word、Markdown 檔案。",
     "subWriting": "草稿會自動儲存在本機。你可以還原先前的版本，也可以請 AI 提供修改建議。",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "找不到頁面",
-    "description": "頁面可能已搬走，或地址有誤。"
+    "description": "請檢查網址，或返回「今日」重新選擇要開啟的頁面。"
   },
   "structure": {
     "resources": "剖析演算法與資源",

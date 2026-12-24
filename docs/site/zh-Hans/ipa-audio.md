@@ -1,6 +1,6 @@
 ---
-title: "IPA 音标与例词录音"
-description: "查找单音和例词录音的来源与署名信息。"
+title: "IPA 单音与例词录音的来源"
+description: "分别查找音标示范和例词读音的原始录音、录制者及许可，了解发音表中哪些项目提供试听。"
 ---
 
 [Lingfern](https://lingfern.com)

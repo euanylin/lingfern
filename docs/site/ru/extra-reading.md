@@ -1,6 +1,6 @@
 ---
 title: "Источники дополнительных текстов для чтения"
-description: "Изучите дополнительные тексты и условия их включения в пакеты для чтения."
+description: "Найдите материалы по организациям, проверьте условия использования, распределение по темам и требования для включения в пакеты для чтения."
 ---
 
 [Индекс чтения](../../../content/corpus/additional.json) · [Карта тем](../../../content/corpus/additional-topics.json) · [Цикл воды](../../../content/corpus/usgs-water-cycle.json) · [Обзор журнала](../../../content/corpus/reading-expansion-source-review.json)

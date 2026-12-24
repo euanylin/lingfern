@@ -1,6 +1,6 @@
 ---
-title: "用 Colab CLI 準備閱讀材料與維基語錄摘引"
-description: "依次處理閱讀段落和引文，再檢查匯出的出處記錄。"
+title: "使用 Colab CLI 整理閱讀語料與維基語錄"
+description: "分開處理閱讀段落與英文引文，限定公開資料的取樣範圍，取回結果後再核對來源並整合可用內容。"
 ---
 
 遵循[語料庫限制](../../../content/corpus/README.md#review-scope)中的隱私、硬體、取樣和接受性要求。[社群內容](../../../community-content.md)擁有本地打包權。將Wikiquote獲取清單、原始檔雜湊和排除決策儲存在`private/wikiquote/`中。

@@ -1,6 +1,6 @@
 ---
-title: "Optionale neuronale Parserpakete neu erstellen"
-description: "Bereite optionale Parsermodelle vor, erstelle die Browserdateien neu und prüfe die Reproduzierbarkeit."
+title: "Neuronale Parserpakete neu erstellen"
+description: "Vergleiche Abhängigkeiten von Stanza und Hol-CCG, bestimme die benötigten Eingabedateien und prüfe, ob sich die Browserpakete reproduzieren lassen."
 ---
 
 Der [Editor](../../../docs/structure-tree.md#选择英语离线分析器) wählt für jede Baumstruktur die installierten englischen Parser aus. Die beiden Stanza-Pakete erfüllen unterschiedliche Aufgaben. Beide erfordern das UDPipe-Paket, ebenso AJ-BERT. Hol-CCG verwendet seinen eigenen Tokenisierer. Die [lokalen Morphologie-Listen](../../../docs/tree-analyzers.md) werden separat von diesen Syntaxmodellen bereitgestellt.

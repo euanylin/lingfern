@@ -1,6 +1,6 @@
 ---
-title: "Associer un client externe"
-description: "Découvrez le contenu d’une invitation à l’association et la façon dont un client externe reçoit une tâche et renvoie sa réponse."
+title: "Association et traitement des tâches côté client"
+description: "Suivez l’invitation, la déclaration des modèles et l’échange de tâches et de réponses côté client. L’exemple ne contient aucune invitation active."
 ---
 
 > Pour associer un client, utilisez les instructions que vous venez de générer dans les [paramètres de l’assistant IA](https://lingfern.com/settings/assistant). Cette page ne contient pas d’invitation. Gardez la vôtre confidentielle.

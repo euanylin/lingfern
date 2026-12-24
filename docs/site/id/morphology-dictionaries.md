@@ -1,6 +1,6 @@
 ---
-title: "Kamus morfologi lokal"
-description: "Kenali bahasa dan kamus yang didukung untuk analisis morfologi lokal serta batasannya."
+title: "Sumber dan cakupan kamus morfologi multibahasa"
+description: "Periksa data leksikal 13 bahasa, termasuk bahasa Jepang dan Arab Baku Modern, kriteria pemilihan entri, batas analisis, dan pembuatan ulang indeks."
 ---
 
 Lingfern mendistribusikan data hasil kompilasi ketiga belas bahasa ini dengan lisensi [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Teks lisensi](../../../public/ipa/CC-BY-SA-4.0.txt) tersedia secara luring. Tiap komponen di bawah ini mempertahankan ketentuan aslinya. Paket data terpisah dari kode aplikasi dan bahan evaluasi.

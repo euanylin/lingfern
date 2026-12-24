@@ -1,6 +1,6 @@
 ---
-title: "英语形态分析"
-description: "了解分析器如何根据英语词汇资料识别词根、词缀和屈折变化。"
+title: "英语词根、词缀与屈折变化的识别"
+description: "解释英语分析器如何沿词族关系查找可能的构词路径，结合词类和词形变化筛选结果，并对候选分析排序。"
 ---
 
 [法语](../../../public/licenses/french-morphology/README.md)，[意大利语、西班牙语和葡萄牙语](../../../public/licenses/romance-morphology/README.md) 以及 [德语、俄语、波兰语、匈牙利语和芬兰语](../../../public/licenses/paradigm-morphology/README.md) 的分析器使用相同的图遍历。每个关联的说明文档记录了数据、过滤、许可证和重建步骤。

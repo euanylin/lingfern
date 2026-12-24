@@ -1,6 +1,6 @@
 ---
-title: "Comparar los sonidos de dos idiomas con el AFI"
-description: "Escucha un sonido y busca los que comparten dos idiomas en el alfabeto fonético internacional."
+title: "Comparar dos idiomas en la tabla fonética IPA"
+description: "Identifica los sonidos compartidos y los exclusivos de cada idioma. Escucha /i/ e /ɪ/ por separado y en palabras de ejemplo para distinguir las dos vocales."
 ---
 
 1. Abre [Tabla fonética IPA](https://lingfern.com/library/ipa). En el modo **Simple**, elige un idioma y pulsa un símbolo para oírlo.
@@ -10,9 +10,11 @@ description: "Escucha un sonido y busca los que comparten dos idiomas en el alfa
 
 ![La tabla sencilla del AFI muestra cada vocal inglesa con una palabra de ejemplo](/docs-media/es/ipa.webp)
 
-## Practicar sonidos cercanos {#check}
+## Distinción entre vocales parecidas {#check}
 
 Alterna `/i/` e `/ɪ/`, imita cada sonido y escucha los ejemplos. La tabla sigue modelos concretos de pronunciación. Puede haber diferencias regionales.
+
+Para interpretar las diferencias regionales, consulta [las variedades de pronunciación de referencia](doc:ipa-classification).
 
 > [!TIP]
 > Si no oyes una palabra, comprueba si tiene muestra de audio y si los recursos IPA están completos en el dispositivo. Cambiar de idioma no añade grabaciones ausentes.

@@ -1,6 +1,6 @@
 ---
-title: "محلّل Charniak للمكوّنات الإنجليزية"
-description: "تتبّع مصدر محلّل Charniak والمعاملات المحوّلة وراجع شروط استخدامها."
+title: "محلّل Charniak ونموذج WSJ الإنجليزي"
+description: "تتبّع مصدر محلّل المرحلة الأولى من BLLIP ومعاملات النموذج المرفق والتعديلات اللازمة لتشغيله في المتصفح وشروط استخدامه."
 ---
 
 يستخدم Lingfern محول النصوص من المرحلة الأولى، بالإضافة إلى نموذج WSJ الإنجليزي المضمن في توزيع [Apache-2.0 BLLIP](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08). ملفات النموذج الموجودة في الدليل `first-stage/DATA/EN` تتطابق مع ملفات النموذج الموجودة في الدليل [البريدري](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c)، من حيث كل حرف وكل رمز. راجع الدليلين [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) و[NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt). يحتوي هذا الحزمة على النموذج المدمج ويُستبعد المُعيد (reranker) والأنماط المُصدرة بشكل منفصل.

@@ -1,6 +1,6 @@
 ---
-title: "Licencias y reutilización de Lingfern"
-description: "Consulta las condiciones aplicables al código, al contenido original, a los modelos, a las grabaciones y a otros materiales de terceros."
+title: "Licencias del código, la documentación y los materiales de Lingfern"
+description: "Distingue las condiciones de las creaciones originales y los recursos de terceros, incluidos los requisitos para reutilizar modelos, textos, imágenes y grabaciones."
 ---
 
 El código, la documentación, los materiales de aprendizaje y el arte de Lingfern no comparten una misma licencia. Los siguientes términos se aplican únicamente a los derechos controlados por los contribuyentes pertinentes de Lingfern. La presencia de un archivo en este repositorio no establece propiedad ni anula una notificación más específica.

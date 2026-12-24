@@ -1,6 +1,6 @@
 ---
-title: "Fuentes de las grabaciones de escucha"
-description: "Identifica las grabaciones de las actividades de escucha y consulta sus créditos."
+title: "Fuentes y créditos de las grabaciones de comprensión oral"
+description: "Localiza los audios originales, sus autores y las licencias de cada material de escucha y comprueba qué paquetes necesitas para reproducirlo sin conexión."
 ---
 
 [Lingfern](https://lingfern.com) proporciona grabaciones desde su propio origen e incluye estas en los paquetes de recursos offline correspondientes. Instale el paquete necesario antes de escuchar en modo offline. Las páginas de fuentes externas se abren solo cuando se seleccionan.

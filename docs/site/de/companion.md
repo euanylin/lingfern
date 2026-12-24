@@ -1,6 +1,6 @@
 ---
-title: "Den Begleiter des Tages gestalten"
-description: "Begleiter auswählen, Wachstumsstufen ansehen und Farben, Form oder Hintergrund anpassen."
+title: "Aussehen und Wachstumsstufen des Begleiters des Tages"
+description: "Wähle eine Figur, passe Farben und Hintergrund an und sieh dir die Wachstumsstufen an. Vorschau und Antippen verändern den Lernfortschritt nicht."
 ---
 
 1. Öffne unter [Einstellungen](https://lingfern.com/settings) → [Begleiter des Tages](https://lingfern.com/settings/growth) die **Galerie**. Suche nach **Ahorn** und wähle das Vorschaubild.
@@ -10,9 +10,11 @@ description: "Begleiter auswählen, Wachstumsstufen ansehen und Farben, Form ode
 
 ![Ahorn auf der Stufe Dichte Krone mit Wiedergabetaste und Regler unter der Vorschau](/docs-media/de/companion.webp)
 
-## Wie der Begleiter wächst {#check}
+## Lernaktivitäten, die zum Wachstum beitragen {#check}
 
 Gespeicherte Übungsantworten und Wörterbuchabfragen zählen für das Wachstum. Antippen, Abspielen der Vorschau und Wechseln des Begleiters ändern den Fortschritt nicht.
+
+Für eigene Figuren beachte [das Dateiformat und die Anforderungen beim Import](doc:growth).
 
 > [!TIP]
 > Bei reduzierter Bewegung oder einer Animationsstärke von null wird die Wiedergabetaste ausgeblendet. Du kannst die Stufen weiterhin manuell auswählen.

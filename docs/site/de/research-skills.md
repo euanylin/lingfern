@@ -1,6 +1,6 @@
 ---
-title: "Werkzeuge für die Forschung in angewandter Linguistik"
-description: "Prüfe Einsatzbereiche, Anpassungen und Herkunft der Schreibfunktionen für angewandte Linguistik."
+title: "Forschungswerkzeuge für angewandte Linguistik"
+description: "Finde die Ausgangsversion der Forschungshilfen im Schreibbereich, die Anpassungen für den Browser, die Prüfschritte und die ursprünglichen Quellen."
 ---
 
 Diese Browser-Adaption verwendet den [obenliegenden Commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Der obere Material bleibt bei seinen ursprünglichen Bedingungen. Die Lingfern-Lizenz übernimmt keine Neulizenzierung.

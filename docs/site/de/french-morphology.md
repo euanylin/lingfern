@@ -1,6 +1,6 @@
 ---
-title: "Französische Morphologie"
-description: "Erfahre, woher die französischen Wortlisten stammen und wie ihre Einträge aufbereitet wurden."
+title: "Aufbau und Auswertung des französischen Morphologieindex"
+description: "Sieh nach, wie französische Daten aus MorphyNet und weiteren Quellen ausgewählt und umgewandelt werden und wie sich der Index neu aufbauen und prüfen lässt."
 ---
 
 ## Quellen und Nutzungsbedingungen {#sources-and-terms}

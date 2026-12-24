@@ -1,6 +1,6 @@
 ---
-title: "Collegare i client MCP"
-description: "Collega un client MCP, verifica le autorizzazioni e distingui le attività del sito associato dalle istantanee degli esercizi condivise."
+title: "Connessioni, autorizzazioni e condivisione con i client MCP"
+description: "Distingui le attività inviate dalla scheda associata dalle istantanee di esercizi condivise esplicitamente. Controlla gli strumenti accessibili al client."
 ---
 
 - **Usa i modelli di un agente in Lingfern.** Copia l'invito in [Impostazioni assistente AI](https://lingfern.com/settings/assistant). Segui istruzioni per le richieste del cliente in [Rispondi alle attività del sito web](#answer-website-tasks). Non è necessario installare nulla sul dispositivo del learner.

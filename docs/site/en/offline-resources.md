@@ -1,6 +1,6 @@
 ---
-title: "Download offline material or import a ZIP"
-description: "Choose what you need for the next few lessons and verify it without a connection."
+title: "Downloading offline materials and importing ZIP packs"
+description: "Install texts, recordings or dictionaries from the Library or a compatible ZIP file. Reopen a resource and play a recording offline to verify the download."
 ---
 
 1. In [Library](https://lingfern.com/library), open **Offline content**. Browse reading, listening and reference resources, or search for `IPA`.
@@ -10,9 +10,11 @@ description: "Choose what you need for the next few lessons and verify it withou
 
 ![The IPA resource is selected in Library and ready to download](/docs-media/en/offline-resources.webp)
 
-## Why will this ZIP not import? {#check}
+## Resource packs and profile backups {#check}
 
 Both profiles and learning resources can be ZIP files. Restore a profile in the backup area of Settings. AJ-BERT, the two Stanza models and Hol-CCG require direct downloads.
+
+If the ZIP contains personal study records, follow the [profile restore instructions](doc:backup-sync).
 
 > [!TIP]
 > The offline button in Documentation saves articles and images for the current language. Learning materials and profile backups are managed separately.

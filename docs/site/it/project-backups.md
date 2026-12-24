@@ -1,6 +1,6 @@
 ---
 title: "Backup e ripristino del codice sorgente"
-description: "Crea e verifica un’istantanea del codice sorgente, ripristinala in una nuova cartella e consulta i criteri di conservazione."
+description: "Crea e verifica un’istantanea del progetto, ripristinala in una nuova cartella e controlla la catena dei backup, i limiti di conservazione e lo spazio disponibile."
 ---
 
 `npm run backup` restituisce un punto di recupero. Verifica la capacità con `npm run backup -- --status`. Mantieni l'intera catena genitoriale. [Profili browser](../../../README.md#readme-backup), segreti, prove private e dati di produzione necessitano di piani di recupero separati.

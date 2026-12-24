@@ -1,6 +1,6 @@
 ---
-title: "अंग्रेज़ी घटक विश्लेषक Charniak"
-description: "Charniak विश्लेषक और रूपांतरित पैरामीटर के स्रोत तथा उपयोग की शर्तें जानें।"
+title: "Charniak विश्लेषक और अंग्रेज़ी WSJ मॉडल"
+description: "BLLIP के पहले चरण के विश्लेषक, शामिल मॉडल के पैरामीटर, ब्राउज़र के लिए किए गए बदलाव और उपयोग की शर्तें देखें।"
 ---
 
 Lingfern, पहले चरण के चार्नियाक पार्सर का उपयोग करता है; साथ ही, [अपाचे-2.0 बीएलआईपी वितरण](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08) में शामिल अंग्रेजी WSJ मॉडल का भी उपयोग किया जाता है। `first-stage/DATA/EN` में दिए गए मॉडल फाइलें, [ब्राउज़र पोर्ट](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c) में दी गई फाइलों के समान ही हैं। विस्तार से जानने हेतु [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) एवं [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt) देखें। इस पैकेज में बंद बूट स्ट्रीम शामिल है और रीरैंकर या अलग रूप से जारी किए गए मॉडल के बिना है।

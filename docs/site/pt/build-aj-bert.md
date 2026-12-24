@@ -1,6 +1,6 @@
 ---
-title: "Compilar o AJ-BERT para analisar constituintes offline"
-description: "Volte a gerar o modelo comprimido, verifique os ficheiros e teste a execução local em dispositivos compatíveis."
+title: "Compilação do AJ-BERT e teste de inferência offline"
+description: "Reproduza os arquivos compactados, compare resultados numéricos e teste a análise de constituintes em inglês sem conexão em um dispositivo compatível."
 ---
 
 Nos dispositivos compatíveis, [seleção automática](../../../public/tree-parser/README.md#aj-bert) utiliza AJ-BERT quando tanto o modelo quanto o UDPipe estão prontos. Para uma comparação isolada, selecione o analisador explicitamente no editor e confirme o motor ativo na árvore gerada.

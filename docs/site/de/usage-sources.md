@@ -1,6 +1,6 @@
 ---
-title: "Lingferns Wörterbuch zum englischen Sprachgebrauch"
-description: "Erfahre, welche Einträge das Gebrauchswörterbuch enthält, wie sie entstehen und welche Quellen und Nutzungsrechte gelten."
+title: "Quellen des Wörterbuchs zum englischen Sprachgebrauch"
+description: "Prüfe die behandelten Grammatikmuster und leicht verwechselbaren Ausdrücke, die Redaktion der Beispiele und die verwendeten Nachschlagewerke."
 ---
 
 [Lingfern](https://lingfern.com)

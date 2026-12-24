@@ -1,6 +1,6 @@
 ---
-title: "Buat pohon sintaksis dari sebuah kalimat"
-description: "Masukkan The birds sing. dan periksa urutan kata, frasa serta tanda baca."
+title: "Penyusunan dan analisis pohon sintaksis bahasa Inggris"
+description: "Analisis “The birds sing.” dengan pohon konstituen dan dependensi. Temukan frasa nominal dan verbal, lalu amati hubungan subjek dengan verba."
 ---
 
 1. Buka [Pohon struktur](https://lingfern.com/library/trees). Jika judulnya **Pohon morfologi**, tekan judul untuk beralih ke **Pohon sintaksis**. Pilih pohon konstituen.
@@ -10,9 +10,13 @@ description: "Masukkan The birds sing. dan periksa urutan kata, frasa serta tand
 
 ![Pohon konstituen The birds sing. dengan The dan birds pada cabang yang sama](/docs-media/id/syntax.webp)
 
-## Cara lain membaca kalimat yang sama {#check}
+## Konstituen dan dependensi {#check}
 
-Beralih ke pohon dependensi dan amati hubungan `birds` dengan `sing`. Pohon konstituen menunjukkan kata yang membentuk frasa. Pohon dependensi menunjukkan kata yang menjadi induk kata lain.
+Cabang dari `The` dan `birds` bertemu di simpul `NP`. Seluruh frasa nominal ini berfungsi sebagai subjek. Pada tingkat yang sama, `VP` menunjukkan frasa verbal.
+
+Beralihlah ke pohon dependensi. Label `nsubj` menunjukkan bahwa `birds` adalah subjek dari verba `sing`. Label `det` menandai `The` sebagai penentu bagi nomina `birds`.
+
+Untuk membandingkan hasil, [periksa pengurai yang digunakan](doc:parsers). Untuk karya ilmiah, [sunting simpul dan ekspor kode LaTeX](doc:edit-trees).
 
 > [!TIP]
 > Bahasa Inggris dapat dianalisis di perangkat. Jika bahasa dan jenis pohon tidak memiliki pengurai lokal, Enter dapat mengirim masukan ke asisten yang sudah diatur. Periksa petunjuk sebelum mengirim.

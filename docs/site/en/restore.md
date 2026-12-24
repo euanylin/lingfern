@@ -1,6 +1,6 @@
 ---
-title: "Recover a draft from version history"
-description: "Undo recent typing or recover an earlier draft while keeping the current copy."
+title: "Restoring a draft from version history"
+description: "Undo a recent change or recover an earlier saved version. Keep a copy of the current draft and protect pending edits if saving fails."
 ---
 
 1. Open the document in [Writing](https://lingfern.com/writing) and wait for **Saved on this device**. To undo just the last change, try `Ctrl+Z` or `Command+Z`.
@@ -8,9 +8,11 @@ description: "Undo recent typing or recover an earlier draft while keeping the c
 3. Open **Version history** on the toolbar. Find the date and time you want, then select that timestamp to **Restore**.
 4. Check the body, headings and images. Wait for saving to finish before editing. If you chose the wrong time, reopen your exported copy.
 
-## Why is every keystroke not listed? {#check}
+## How edits are grouped into versions {#check}
 
 A saved point can cover several edits. Restoration may be unavailable while saving. If a save fails, retry or keep a draft using the recovery area’s save-as option.
+
+Before moving drafts between devices, check [what profile backups and sync include](doc:backup-sync).
 
 > [!TIP]
 > Automatic sync omits part of the local history. To keep earlier drafts when changing devices, export a profile backup or a Writing JSON backup too.

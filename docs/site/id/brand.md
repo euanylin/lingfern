@@ -1,6 +1,6 @@
 ---
-title: "Nama dan karya grafis Lingfern"
-description: "Pahami batas penggunaan nama, simbol, dan ilustrasi Lingfern."
+title: "Penggunaan nama, logo, dan ilustrasi Lingfern"
+description: "Tinjau ketentuan untuk menyebut nama proyek, menandai karya turunan, menampilkan ilustrasi, dan mencantumkan nama pencipta."
 ---
 
 Anda diperbolehkan menyebutkan Lingfern secara jujur dan mempertahankan nama serta tautan proyeknya dalam penghargaan. Jangan mengimplikasikan dukungan, status resmi, atau kepemilikan terhadap Lingfern saat menggambarkan proyek turunan.

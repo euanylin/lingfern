@@ -1,6 +1,6 @@
 ---
-title: "Buscar una palabra y guardar una acepción"
-description: "Guarda el significado que encaja en la frase aunque haya varias definiciones."
+title: "Guardar acepciones en el diccionario de inglés"
+description: "Busca bank en el contexto de «bank of the river», identifica la definición inglesa de «orilla» y guarda esa acepción para repasarla."
 ---
 
 1. En [Biblioteca](https://lingfern.com/library), abre [Diccionario](https://lingfern.com/library/dictionary) y escribe `bank`. También puedes seleccionar una palabra en un ejercicio de lectura.
@@ -8,9 +8,11 @@ description: "Guarda el significado que encaja en la frase aunque haya varias de
 3. Pulsa ☆ junto a esa definición. Cuando cambie a ★, abre [Marcadores](https://lingfern.com/library/saved) y comprueba qué acepción guardaste.
 4. Vuelve a la palabra desde la lista. Para quitar la marca, pulsa de nuevo ★ junto a la misma acepción.
 
-## Historial de consultas y favoritos {#check}
+## Historial de búsquedas y marcadores {#check}
 
 El historial permite recuperar palabras consultadas. Los favoritos conservan las acepciones elegidas.
 
+Para consultar palabras sin conexión, [descarga antes el diccionario local](doc:offline-resources).
+
 > [!TIP]
-> Los enlaces externos abren los sitios de otros diccionarios. Para consultar sin conexión, descarga antes el diccionario local en la biblioteca.
+> El diccionario descargado funciona en tu dispositivo. Para abrir los sitios de otros diccionarios necesitas conexión a internet.

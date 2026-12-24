@@ -1,6 +1,6 @@
 ---
-title: "Externe Clients koppeln"
-description: "Erfahre, was eine Kopplungseinladung enthält und wie ein externer Client eine Aufgabe empfängt und die Antwort zurücksendet."
+title: "Kopplung und Aufgabenverarbeitung im externen Client"
+description: "Verfolge die Schritte von der Einladung über die Modellregistrierung bis zum Empfang einer Aufgabe und zur Antwort. Die Vorlage enthält keine gültige Einladung."
 ---
 
 > Verwende zum Koppeln eines Clients den aktuellen Einrichtungstext aus den [Einstellungen des KI-Assistenten](https://lingfern.com/settings/assistant). Diese Seite enthält keine Einladung. Behandle deine Einladung vertraulich.

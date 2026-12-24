@@ -1,6 +1,6 @@
 ---
-title: "Quellen der Höraufnahmen"
-description: "Finde heraus, welche Aufnahmen in Hörübungen vorkommen und wo die Urheberangaben stehen."
+title: "Quellen und Urheber der Höraufnahmen"
+description: "Finde die Originalaufnahmen, Mitwirkenden und Lizenzen für Hörübungen und prüfe, welche Pakete du zur Wiedergabe ohne Internet benötigst."
 ---
 
 [Lingfern](https://lingfern.com) liefert Aufnahmen aus eigener Quelle und integriert sie in die entsprechenden Offline-Resource-Pakete. Installieren Sie das erforderliche Paket, bevor Sie offline abhören. Äußere Quellseiten öffnen sich nur, wenn sie ausgewählt werden.

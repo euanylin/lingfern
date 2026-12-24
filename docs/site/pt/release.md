@@ -1,6 +1,6 @@
 ---
-title: "Publicação e recuperação"
-description: "Verifique a autorização, os preparativos, os registos da publicação, a sincronização do código-fonte e os limites da recuperação."
+title: "Validação de versões e recuperação do Lingfern"
+description: "Guia de manutenção para confirmar a autorização, verificar a versão candidata, registrar a implantação e a sincronização do código e delimitar a recuperação."
 ---
 
 Use este procedimento para publicação autorizada ou recuperação de produção. Verifique o fonte ativo e o estado de implantação. [Configuração local e verificações](../../../docs/development.md)

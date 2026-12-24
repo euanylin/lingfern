@@ -1,6 +1,6 @@
 ---
-title: "実例コーパスの準備"
-description: "実際の言語資料が出典の確認を経て端末上の練習問題になるまでを追います。"
+title: "読解・リスニング用コーパスの選定と検証"
+description: "文章と録音の出典をたどり、教材に採用する条件や端末で練習問題を生成する際の根拠を確認します。"
 ---
 
 [準備決定](../../../content/corpus/runtime-audit.json) · [指導目的](../../../docs/teaching-coverage-matrix.md) · [インストール可能なパッケージ](../../../public/resources/catalogue.json)

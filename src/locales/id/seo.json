@@ -1,19 +1,35 @@
 {
-  "description": "Latih keterampilan membaca dan menyimak bahasa Inggris di Lingfern. Unduh materi untuk belajar luring, buka kamus, bandingkan bunyi, dan sunting dokumen Word.",
-  "dictionary": "Cari kata dan frasa bahasa Inggris, baca definisi dan contoh, lalu tandai makna tertentu. Unduh Open English WordNet untuk menggunakannya secara luring.",
-  "ipa": "Jelajahi bunyi 13 bahasa pada bagan Alfabet Fonetis Internasional (IPA). Dengarkan bunyi dan contoh kata, lalu bandingkan dua bahasa dalam tampilan terperinci.",
-  "grammar": "Telusuri kamus penggunaan bahasa Inggris menurut kata kunci atau abjad. Bandingkan ungkapan serupa melalui pola kalimat, contoh, dan catatan kesalahan umum.",
-  "trees": "Analisis sintaksis bahasa Inggris dan pembentukan kata dalam 26 bahasa di perangkat Anda. Bandingkan tafsiran dan ekspor pohon ke JSON, SVG, PDF, atau LaTeX.",
-  "writing": "Sunting dokumen Word (DOCX) dan draf Markdown dalam tampilan halaman. Pulihkan versi yang tersimpan di perangkat atau minta saran dari asisten AI.",
-  "about": "Baca panduan berbahasa Inggris tentang alat belajar dan menulis Lingfern, penyimpanan luring, sinkronisasi dan AI opsional, sumber, lisensi, dan kontak.",
-  "today": "Baca kutipan hari ini dan pilih topik, materi, serta jenis soal untuk berlatih membaca, menyimak, atau keduanya.",
-  "start": "Pilih bahasa, tujuan, dan minat. Atur tingkat awal membaca dan menyimak secara terpisah.",
-  "progress": "Tinjau jawaban dan umpan balik latihan membaca dan menyimak atau lanjutkan latihan yang belum selesai.",
-  "learn": "Baca teks atau dengarkan rekaman, jawab pertanyaan, lalu kirim jawaban untuk mendapatkan umpan balik.",
-  "library": "Buka kamus, bagan IPA, dan penyunting pohon struktur. Unduh materi untuk belajar luring atau impor paket ZIP yang kompatibel.",
-  "saved": "Pelajari kembali kata bahasa Inggris beserta makna yang Anda tandai dan kelola markah kamus.",
-  "history": "Lihat kembali riwayat pencarian kata, penggunaan bahasa, dan simbol IPA serta buka pohon struktur yang telah Anda beri nama dan simpan.",
-  "settings": "Atur bahasa, tampilan, dan preferensi belajar. Kelola profil, cadangan, dan sinkronisasi opsional dengan GitHub.",
-  "api": "Gunakan model lewat API atau MCP dan bagikan latihan pilihan Anda.",
-  "growth": "Pilih teman hari ini, sesuaikan tampilannya atau impor gambar sendiri, lalu lihat pratinjau tahap pertumbuhannya."
+  "titles": {
+    "introduction": "Lingfern – latihan membaca dan menyimak bahasa Inggris",
+    "library": "Alat bahasa dan bahan belajar luring",
+    "dictionary": "Kamus bahasa Inggris dengan contoh kalimat",
+    "ipa": "Tabel pelafalan IPA interaktif",
+    "grammar": "Penggunaan bahasa Inggris dan kesalahan umum",
+    "trees": "Pohon sintaksis dan pembentukan kata",
+    "writing": "Penyunting Word dan Markdown"
+  },
+  "descriptions": {
+    "introduction": "Pilih tingkat membaca dan menyimak bahasa Inggris secara terpisah. Berlatihlah secara luring, cari arti kata, dengarkan bunyi, dan buat pohon sintaksis.",
+    "library": "Buka kamus dan catatan penggunaan, bandingkan bunyi IPA, atau buat pohon struktur. Unduh materi untuk belajar luring atau impor berkas ZIP yang kompatibel.",
+    "dictionary": "Cari kata atau frasa bahasa Inggris, baca definisi dan contohnya, lalu tandai satu makna. Unduh Open English WordNet agar kamus bisa digunakan secara luring.",
+    "ipa": "Dengarkan bunyi dan contoh kata dari 13 bahasa di tabel IPA. Gunakan tampilan terperinci untuk melihat persamaan dan perbedaan bunyi antara dua bahasa.",
+    "grammar": "Cari berdasarkan kata kunci atau huruf awal. Bandingkan ungkapan bahasa Inggris dalam contoh kalimat dan periksa kesalahan umum pada preposisi atau bentuk verba.",
+    "trees": "Analisis kalimat bahasa Inggris dalam tujuh bentuk pohon atau telusuri pembentukan kata dalam 26 bahasa. Sunting simpul dan ekspor ke JSON, SVG, PNG, PDF, atau LaTeX.",
+    "writing": "Buka DOCX atau impor Markdown untuk menyunting per halaman. Draf tersimpan otomatis di perangkat. Pulihkan versi lama atau minta AI meninjau kutipan yang dipilih.",
+    "about": "Baca penjelasan berbahasa Inggris tentang Lingfern, penyimpanan lokal, sinkronisasi, dan pilihan AI. Telusuri sumber materi, lisensi, dan kontak pengelola.",
+    "today": "Di Hari Ini, pilih latihan membaca, menyimak, atau gabungan. Tentukan topik, bahan, dan jenis soal sebelum memulai latihan atau tes.",
+    "start": "Pilih bahasa antarmuka, tujuan, dan minat. Gunakan deskripsi tiap tingkat untuk menentukan titik awal membaca dan menyimak secara terpisah.",
+    "progress": "Lanjutkan latihan yang belum selesai atau buka sesi sebelumnya untuk membandingkan jawaban yang dikirim dengan umpan balik yang diterima.",
+    "learn": "Baca teks bahasa Inggris atau dengarkan rekaman, jawab pertanyaan, lalu periksa lembar jawaban. Kirim untuk melihat penjelasan dan umpan balik.",
+    "saved": "Pelajari kembali makna yang Anda tandai di kamus bahasa Inggris dan hapus satu per satu penanda yang tidak lagi diperlukan.",
+    "history": "Buka kembali arti kata, catatan penggunaan, dan bunyi IPA dari riwayat pencarian atau lanjutkan menyunting pohon yang sudah disimpan dengan nama.",
+    "settings": "Atur bahasa, tampilan, dan preferensi belajar. Kelola profil lokal, cadangan, dan sinkronisasi opsional dengan GitHub atau buka dokumentasi.",
+    "api": "Pilih model untuk menulis dan menilai jawaban, atur API, atau pasangkan agen eksternal. Kelola koneksi MCP dan latihan yang Anda bagikan.",
+    "growth": "Pilih teman untuk halaman Hari Ini dan lihat pratinjau tahap pertumbuhannya. Sesuaikan warna dan bentuk atau impor gambar Anda sendiri."
+  },
+  "hints": {
+    "library": "Cari kata dan penggunaannya, dengarkan bunyi, atau buat pohon. Unduh bahan sebelum belajar luring.",
+    "dictionary": "Coba cari bank. Bandingkan makna “bank” dan “tepi sungai”, lalu beri bintang pada makna yang sesuai.",
+    "writing": "Buka dokumen Word atau impor Markdown. Draf tersimpan otomatis di perangkat ini."
+  }
 }

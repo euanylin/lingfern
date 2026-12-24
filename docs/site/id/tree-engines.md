@@ -1,6 +1,6 @@
 ---
-title: "Editor pohon dan pengurai bahasa Inggris Lingfern"
-description: "Bandingkan pengurai sintaksis bahasa Inggris lokal, persyaratannya, dan urutan percobaannya."
+title: "Pengurai sintaksis bahasa Inggris di perangkat"
+description: "Bandingkan pengurai konstituen, dependensi, dan derivasi CCG. Periksa sumber daya yang dibutuhkan dan urutan pemilihan model secara otomatis."
 ---
 
 Editor ketergantungan bahasa Inggris dapat menggunakan UDPipe secara mandiri atau dengan [paket ketergantungan Stanza](../../../public/resources/tree-dependency-v1/README.md). [Paket konsistensi Stanza](../../../public/resources/tree-stanza-v1/README.md) serta parser AJ-BERT juga menggunakan UDPipe. Jaga paket bersama terinstal saat beralih antara keduanya. Aturan bawaan tetap tersedia tanpa perlu unduhan model.

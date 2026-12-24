@@ -1,6 +1,6 @@
 ---
-title: "Ricreare i pacchetti facoltativi di analisi neurale"
-description: "Prepara i modelli facoltativi di analisi, rigenera i file per il browser e verifica la riproducibilità."
+title: "Ricostruzione dei pacchetti degli analizzatori neurali"
+description: "Confronta le dipendenze di Stanza e Hol-CCG, individua i file di partenza e verifica la riproducibilità dei pacchetti per il browser."
 ---
 
 L’[editor](../../../docs/structure-tree.md#选择英语离线分析器) seleziona gli analizzatori inglesi installati in base al tipo di albero. I due pacchetti Stanza svolgono funzioni diverse e richiedono entrambi UDPipe, come AJ-BERT. Hol-CCG usa il proprio tokenizzatore. I [dizionari morfologici locali](../../../docs/tree-analyzers.md) sono distribuiti separatamente da questi modelli sintattici.

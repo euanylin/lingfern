@@ -1,6 +1,6 @@
 ---
 title: "Morphologie de l’italien, de l’espagnol et du portugais"
-description: "Consultez les données utilisées pour analyser les mots italiens, espagnols et portugais."
+description: "Comparez les sources de dérivation et de flexion des trois langues ainsi que le traitement des variantes orthographiques, des formes irrégulières et des clitiques."
 ---
 
 Lingfern distribue les dictionnaires adaptés `content/morphology-{it,es,pt}.json` et les compteurs de caractères `content/morphology-profiles.json` sous [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). La [licence complète](../../../public/ipa/CC-BY-SA-3.0.txt) est disponible en mode hors ligne. Citer les projets de source, leurs contributeurs, les contributeurs de Wiktionary et de Wikipedia ainsi que ceux de Lingfern, identifier les modifications et conserver les termes de partage obligatoire applicables aux données adaptées.

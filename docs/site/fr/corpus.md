@@ -1,6 +1,6 @@
 ---
-title: "Préparation d’un corpus de documents authentiques"
-description: "Suivez le parcours d’un document authentique, de la vérification des sources à la création d’un exercice sur votre appareil."
+title: "Sélection et vérification des corpus de lecture et d’écoute"
+description: "Remontez aux sources des textes et des enregistrements, puis examinez les critères d’admission et les éléments retenus pour générer les exercices sur l’appareil."
 ---
 
 [Décisions de préparation](../../../content/corpus/runtime-audit.json) · [Objectifs pédagogiques](../../../docs/teaching-coverage-matrix.md) · [Paquets installables](../../../public/resources/catalogue.json)

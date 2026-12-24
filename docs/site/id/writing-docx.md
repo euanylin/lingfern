@@ -1,6 +1,6 @@
 ---
-title: "Kompatibilitas dokumen Word"
-description: "Periksa fitur Word yang dapat disunting, apa yang dipertahankan saat ekspor, dan kapan berkas asli perlu disimpan terpisah."
+title: "Kompatibilitas Word saat impor dan ekspor"
+description: "Periksa unsur DOCX yang tetap dapat disunting, format yang dipertahankan saat ekspor, dan bagian yang perlu dibandingkan dengan dokumen asli."
 ---
 
 Gunakan **Berkas → Buka** atau tarik dokumen Word ke [Menulis](../../../docs/writing.md). Editor berhalaman membaca paket Word secara langsung. Salinan Markdown terpisah menyediakan fitur pencarian, ekspor teks, dan konteks Assistant. Membuka file tidak mengubah isi dokumen.

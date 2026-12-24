@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT per alberi dei costituenti in inglese"
-description: "Verifica l’origine del modello, la conversione, i controlli e i limiti di utilizzo."
+title: "AJ-BERT per l’analisi in costituenti dell’inglese"
+description: "Verifica quando il browser dà la precedenza ad AJ-BERT, come è stato convertito e controllato il modello e quali sono i requisiti per eseguirlo sul dispositivo."
 ---
 
 Questo modello funziona su un worker CPU locale. Con selezione automatica, l'editor prova per primo i alberi di costituenza in inglese quando sia AJ-BERT che UDPipe sono disponibili su dispositivi compatibili. La scelta di un altro parser mantiene le risorse già installate e i diagrammi esistenti. [Selezione del parser](../../../public/tree-parser/README.md#aj-bert)

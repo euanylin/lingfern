@@ -1,19 +1,35 @@
 {
-  "description": "Practica la lectura y la comprensión oral en inglés con Lingfern. Descarga material, consulta diccionarios, compara sonidos y edita documentos de Word.",
-  "dictionary": "Consulta definiciones y ejemplos de palabras y expresiones en inglés y guarda acepciones en marcadores. Descarga Open English WordNet para usarlo sin conexión.",
-  "ipa": "Explora los sonidos de 13 idiomas en la tabla del alfabeto fonético internacional. Escucha ejemplos y compara dos idiomas en la vista detallada.",
-  "grammar": "Busca por palabra clave o por letra en el diccionario de uso del inglés. Compara expresiones parecidas con estructuras, ejemplos y notas sobre errores frecuentes.",
-  "trees": "Analiza en tu dispositivo la sintaxis inglesa y la formación de palabras en 26 idiomas. Compara lecturas y exporta árboles en JSON, SVG, PDF o LaTeX.",
-  "writing": "Edita documentos de Word (DOCX) y borradores de Markdown en una vista paginada. Recupera versiones guardadas en tu dispositivo o pide sugerencias a la IA.",
-  "about": "Consulta en inglés las funciones de Lingfern, el almacenamiento sin conexión, la sincronización y la IA opcionales, las fuentes, las licencias y los datos de contacto.",
-  "today": "Lee la cita del día y elige temas, materiales y tipos de preguntas para practicar lectura, comprensión auditiva o ambas.",
-  "start": "Elige el idioma, los objetivos y tus intereses. Define por separado el nivel inicial de lectura y el de comprensión auditiva.",
-  "progress": "Revisa respuestas y comentarios de sesiones de lectura y escucha o retoma una práctica pendiente.",
-  "learn": "Lee el texto o escucha la grabación, responde a las preguntas y envía tus respuestas para recibir comentarios.",
-  "library": "Abre los diccionarios, la tabla fonética y el editor de árboles. Descarga materiales para estudiar sin conexión o importa archivos ZIP compatibles.",
-  "saved": "Repasa las palabras en inglés y las acepciones que guardaste y organiza tus marcadores.",
-  "history": "Vuelve a consultar palabras, usos y símbolos fonéticos y abre los árboles que guardaste con un nombre.",
-  "settings": "Ajusta el idioma, la apariencia y las preferencias de estudio. Gestiona perfiles, copias de seguridad y la sincronización opcional con GitHub.",
-  "api": "Usa modelos por API o MCP y comparte los ejercicios que elijas.",
-  "growth": "Elige tu compañero del día, personaliza su aspecto o importa tu propio dibujo y observa las etapas de su crecimiento."
+  "titles": {
+    "introduction": "Lingfern, lectura y comprensión auditiva en inglés",
+    "library": "Herramientas de idiomas y recursos sin conexión",
+    "dictionary": "Diccionario de inglés con ejemplos",
+    "ipa": "Tabla de sonidos del alfabeto fonético internacional",
+    "grammar": "Usos del inglés y errores frecuentes",
+    "trees": "Árboles sintácticos y formación de palabras",
+    "writing": "Editor de Word y Markdown"
+  },
+  "descriptions": {
+    "introduction": "Elige niveles distintos para leer y escuchar en inglés. Descarga ejercicios para practicar sin conexión, consulta palabras, escucha sonidos y dibuja árboles sintácticos.",
+    "library": "Consulta el diccionario y las notas de uso, compara sonidos o crea un árbol. Descarga materiales para trabajar sin conexión o importa un archivo ZIP compatible.",
+    "dictionary": "Compara definiciones y ejemplos en inglés y guarda una acepción para repasarla. Descarga Open English WordNet para consultar palabras y frases sin conexión.",
+    "ipa": "Escucha sonidos y ejemplos de 13 idiomas en la tabla del AFI. En la vista detallada puedes comparar dos idiomas y distinguir los sonidos que tienen en común.",
+    "grammar": "Busca por palabra clave o inicial. Compara expresiones inglesas en contexto y revisa errores frecuentes al elegir una preposición o una forma verbal.",
+    "trees": "Analiza oraciones en inglés con siete tipos de árbol o explora la formación de palabras en 26 idiomas. Edita nodos y exporta a JSON, SVG, PNG, PDF o LaTeX.",
+    "writing": "Abre un DOCX o importa Markdown y edita el texto por páginas. Los borradores se guardan en tu dispositivo. Recupera versiones o pide a la IA que revise un fragmento.",
+    "about": "Lee en inglés cómo funciona Lingfern, dónde se guardan los datos y qué opciones de sincronización e IA hay. Consulta las fuentes, las licencias y los datos de contacto.",
+    "today": "En Hoy puedes practicar lectura, comprensión auditiva o ambas. Elige temas, materiales y tipos de pregunta antes de empezar una práctica o una prueba.",
+    "start": "Configura el idioma de la interfaz, tus objetivos e intereses. Usa las descripciones para elegir un nivel inicial de lectura y otro de comprensión auditiva.",
+    "progress": "Continúa un ejercicio pendiente o vuelve a una sesión anterior para comparar tus respuestas originales con los comentarios que recibiste al enviarlas.",
+    "learn": "Lee el texto en inglés o escucha la grabación, responde a las preguntas y revisa la hoja de respuestas. Al enviarla podrás consultar las explicaciones.",
+    "saved": "Repasa las acepciones que guardaste en el diccionario de inglés y elimina los marcadores que ya no necesites sin borrar los demás.",
+    "history": "Vuelve a consultar definiciones, usos y sonidos del AFI desde el historial o abre un árbol que guardaste con nombre para seguir editándolo.",
+    "settings": "Ajusta el idioma, el aspecto y las preferencias de estudio. Gestiona perfiles, copias de seguridad y sincronización opcional con GitHub, o abre la documentación.",
+    "api": "Elige modelos para escribir y corregir, configura una API o vincula un agente externo. Gestiona las conexiones MCP y los ejercicios que compartes.",
+    "growth": "Elige un compañero para Hoy y previsualiza sus etapas de crecimiento. Cambia sus colores y su forma o importa una ilustración propia."
+  },
+  "hints": {
+    "library": "Consulta palabras y usos, escucha sonidos o dibuja un árbol. Descarga los recursos antes de quedarte sin conexión.",
+    "dictionary": "Prueba con bank. Compara «banco» y «orilla» y marca con la estrella la acepción que encaja en tu frase.",
+    "writing": "Abre un archivo de Word o importa Markdown. Los borradores se guardan automáticamente en este dispositivo."
+  }
 }

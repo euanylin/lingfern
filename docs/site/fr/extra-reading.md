@@ -1,6 +1,6 @@
 ---
-title: "Sources de lecture complémentaires"
-description: "Consultez les textes complémentaires et les conditions de leur inclusion dans les packs de lecture."
+title: "Sources et choix des lectures complémentaires"
+description: "Recherchez les textes par organisme et vérifiez leur champ d’utilisation, leur classement thématique et les critères d’inclusion dans les packs de lecture."
 ---
 
 [Indice de lecture](../../../content/corpus/additional.json) · [Carte de thème](../../../content/corpus/additional-topics.json) · [Cycle de l’eau](../../../content/corpus/usgs-water-cycle.json) · [Révision du journal](../../../content/corpus/reading-expansion-source-review.json)

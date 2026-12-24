@@ -1,6 +1,6 @@
 ---
-title: "Pohon struktur"
-description: "Buat pohon dari kalimat, notasi kurung, atau kata. Bandingkan teori dan penafsiran, sunting simpul, lalu simpan atau ekspor hasil analisis."
+title: "Panduan editor pohon struktur"
+description: "Buat pohon dari kalimat, notasi kurung, atau kata. Bandingkan analisis sintaksis dan morfologi, sunting simpul serta gaya, lalu pilih format keluaran."
 ---
 
 Buka pustaka [Pohon struktur](https://lingfern.com/library/trees). Klik judul halaman «Pohon sintaksis» atau «Pohon morfologi» untuk beralih antara mode. **Bahasa analisis** secara default adalah **Otomatis**. Setiap kali dibuat, editor mengenali bahasa dengan menggabungkan sistem tulisan, [ELD](https://github.com/nitotm/efficient-language-detector-js), dan kamus lokal. Pohon dengan tanda kurung menilai kata berdasarkan node daun. Perubahan bahasa antarmuka tidak memengaruhi bahasa analisis.
@@ -360,8 +360,9 @@ Dua sumber menggunakan pengatur pilihan model. Mendukung pengaturan intensitas p
 - Gunakan **Simpan** untuk memberi nama pada setiap analisis, lalu buka kembali di riwayat sejarah. Untuk kandidat yang berbeda, berikan nama yang berbeda. Nama snapshot diperbarui secara real-time bersama riwayat pencarian dan juga termasuk dalam arsip ZIP. Diskusi yang telah disimpan akan sinkron dengan catatan pembelajaran. Ketika membuka snapshot yang sama di perangkat lain, klik **Riwayat obrolan** untuk memilih diskusi yang ingin dilanjutkan. Sincronisasi hanya menyimpan teks percakapan dan ringkasan perubahan, tidak dapat memperbarui operasi perubahan awal. Ketika pohon sintaksis lama tidak memiliki field analisis, membaca dari pohon sintaksis bahasa Inggris, mempertahankan struktur dan node pohon.
 - **Salin teks** hanya menyalin isi pohon. Pohon dependensi menggunakan teks baris per baris, pohon lainnya menggunakan kurung siku yang diberi label. Node dengan nama yang sama yang digunakan untuk penampilan akan secara otomatis diberi nomor, tetapi tidak akan ditulis dalam teks. Saat menampilkan panah pergeseran, indikator bersama yang diperlukan untuk pergeseran frasa akan tetap disimpan, bahkan jika subskrip tersebut tersembunyi di canvas. Saat memasukkan, tempel langsung sebuah pohon tanpa baris penjelas. Gunakan JSON saat perlu mempertahankan struktur pohon, teori, dan pengaturan tampilan.
 - Nama berkas ekspor yang panjang akan dipersingkat dan diberi kode singkat. Anda dapat mengganti namanya sebelum menyimpan tanpa mengubah pohon.
-- Di **Ekspor**, klik ekstensi di samping nama berkas dan pilih **LaTeX**. Pilih **Unduh** untuk menyimpan berkas `.tex` mandiri, lalu kompilasi dengan XeLaTeX.
-- Untuk menyisipkan pohon ke dalam makalah, pilih **Salin preambel** dan tempelkan pengaturan sebelum `\begin{document}`. Lalu pilih **Salin kode LaTeX** dan tempelkan pohon di bagian isi makalah.
+- Di **Ekspor**, klik ekstensi di samping nama berkas dan pilih **LaTeX**.
+- **Menyisipkan pohon ke dalam makalah** — Pilih **Salin preambel** dan tempelkan isinya sebelum `\begin{document}`. Lalu pilih **Salin kode pohon** dan tempelkan kode di tempat pohon akan ditampilkan.
+- **Mengompilasi pohon secara terpisah** — Pilih **Salin dokumen lengkap** dan tempelkan isinya ke berkas `.tex` kosong, atau pilih **Unduh** untuk menyimpan kode sumber yang sama. Kompilasi berkas dengan XeLaTeX.
 - Instalasi lengkap TeX Live dapat mengompilasi pohon dalam semua 26 bahasa analisis. Kami menyarankan XeLaTeX atau LuaLaTeX. Untuk pdfLaTeX, peramban menyertakan bentuk beberapa karakter dan teks yang dapat dicari di preambel. Setelah mengubah label, unduh ulang berkas atau salin ulang kedua bagian. Jika peramban memblokir pembacaan kanvas, gunakan XeLaTeX atau LuaLaTeX.
 
   | lingkungan yang dikopi | bagian pendahuluan paper |

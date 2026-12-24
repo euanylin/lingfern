@@ -1,15 +1,15 @@
 ---
-title: "Charniak 英語成分分析器"
-description: "追溯 Charniak 分析器和轉換後引數的來源，查閱使用條款。"
+title: "Charniak 成分分析器與英語 WSJ 模型"
+description: "追溯 BLLIP 中的第一階段分析器和英語模型，說明移植至瀏覽器時保留的元件、參數轉換方式與授權條款。"
 ---
 
-Lingfern 使用第一階段 Charniak 分析器以及包含在 [Apache-2.0 BLLIP 分佈版](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08) 中的英文 WSJ 模型。路徑 `first-stage/DATA/EN` 下的模型檔案與 [瀏覽器版本](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c) 中的檔案逐字完全一致。參見 [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) 和 [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt)。該包包含捆綁的模型，省略了重排器以及單獨釋出的模型。
+Lingfern 使用 [BLLIP 發行版](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08)中的第一階段 Charniak 分析器與英語 WSJ 模型。`first-stage/DATA/EN` 下的模型檔案與[瀏覽器移植版](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c)中的對應檔案逐位元組一致。授權與署名見 [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) 和 [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt)。此套件只包含隨 BLLIP 提供的模型，未包含重新排序器和另外發布的其他模型。
 
-瀏覽器埠由Kevin Kwok開發。[修改後的繫結](../../../public/tree-parser/charniak-binding.cpp) 修復了舊示例中的空指標解引用問題，並釋放了輸入物件。gzip壓縮的`model.bin`包含原始英文模型檔案，採用Emscripten的預載入佈局。SHA-256: `f4e5a31887832b735dde42c927f0c2163a3cb5f4bcbcacba715c7847e91b739e`。執行時提示：[Emscripten](../../../public/resources/tree-constituency-v1/LICENSE-emscripten.txt), [musl](../../../public/resources/tree-constituency-v1/LICENSE-musl.txt), [libc++](../../../public/resources/tree-constituency-v1/LICENSE-libcxx.txt), [libc++abi](../../../public/resources/tree-constituency-v1/LICENSE-libcxxabi.txt).
+Kevin Kwok 將分析器移植到瀏覽器。[修改後的繫結程式碼](../../../public/tree-parser/charniak-binding.cpp)修正了舊範例中存取空指標的問題，並在使用後釋放輸入物件。經 gzip 壓縮的 `model.bin` 依 Emscripten 的預載入配置儲存原始英語模型檔案。SHA-256 校驗值為 `f4e5a31887832b735dde42c927f0c2163a3cb5f4bcbcacba715c7847e91b739e`。執行階段元件的聲明見 [Emscripten](../../../public/resources/tree-constituency-v1/LICENSE-emscripten.txt)、[musl](../../../public/resources/tree-constituency-v1/LICENSE-musl.txt)、[libc++](../../../public/resources/tree-constituency-v1/LICENSE-libcxx.txt) 和 [libc++abi](../../../public/resources/tree-constituency-v1/LICENSE-libcxxabi.txt)。
 
-可選包在同源 Web Worker 中執行。編輯器會將原始詞語與模型樹進行比對，並將識別出的輔助標籤轉換為 Penn 格式詞性標籤。對於存在歧義的輔助標籤或格式錯誤或已更改的文字，則使用規則處理。當規則發現移動跡時，編輯器會保留該分析結果。其他樹結構展示方式有其獨立的生成路徑。
+這個選用的套件在同源 Web Worker 中執行。編輯器對照原句核對樹中的單字，並將能辨識的助動詞標籤轉換為 Penn 格式的詞性標籤。如果助動詞標籤有歧義、文字格式有誤或原文發生變化，編輯器會改用規則分析。規則分析辨識出移位語跡時，編輯器會保留該分析結果。其他類型的樹各有相應的產生方式。
 
-使用 Emscripten 6.0.1, 解壓連結的瀏覽器埠，並將 `port` 設定為其絕對路徑。從 Lingfern 根目錄開始：
+使用 Emscripten 6.0.1。下載並解壓縮上文連結的瀏覽器移植版，將 `port` 設為解壓縮目錄的絕對路徑。在 Lingfern 根目錄執行下列指令。
 
 ```sh
 src="$port/first-stage/PARSE"
@@ -27,4 +27,4 @@ sources=$(sed -n '/^COMMON_OBJS =/,/^PARSEANDEVAL_OBJS/p' "$src/Makefile" |
 gzip -n -c /tmp/parser.data > model.bin
 ```
 
-安裝 `parser.mjs` 為 `/tree-parser/charniak-v1.js`，並將 `parser.wasm` 和 `model.bin` 放入此資源目錄中。
+將 `parser.mjs` 安裝為 `/tree-parser/charniak-v1.js`，再將 `parser.wasm` 和 `model.bin` 放入此資源目錄。

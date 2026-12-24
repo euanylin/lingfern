@@ -1,6 +1,6 @@
 ---
-title: "Configurazione di identità, sincronizzazione e MCP"
-description: "Configura e verifica autenticazione, sincronizzazione del repository e MCP in un ambiente separato."
+title: "Autenticazione, sincronizzazione con GitHub e MCP"
+description: "Verifica l’accesso con GitHub, la sincronizzazione di un repository privato e le connessioni MCP in un ambiente isolato. Controlla i parametri di produzione."
 ---
 
 Utilizza i binding esistenti dell'app e del Worker di produzione per `https://lingfern.com`. [`wrangler.jsonc`](../../../wrangler.jsonc) elenca i binding e gli identificatori pubblici dell'app. [Release e recupero](../../../docs/release-runbook.md) definisce l'autorizzazione e le [verifiche del provider reale](../../../docs/release-runbook.md#acceptance-boundaries). Registrare separatamente il risultato per ciascun deploy.

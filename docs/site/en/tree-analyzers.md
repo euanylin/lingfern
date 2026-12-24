@@ -1,6 +1,6 @@
 ---
-title: "Adding a local tree analyser"
-description: "Register a parser, check tree structures and language coverage, and see how loading, validation and offline fallback work."
+title: "Integrating local syntax and morphology analysers"
+description: "Register an analyser by language and tree type, validate its resources and output, and test the fallback path for offline or invalid results."
 ---
 
 The [English adapter](../../../src/data/treeAnalyzers/english.ts) supports both syntax and morphology. The adapters for [French](../../../src/data/treeAnalyzers/french.ts), [Italian, Spanish and Portuguese](../../../src/data/treeAnalyzers/romance.ts), [German, Russian, Polish, Hungarian and Finnish](../../../src/data/treeAnalyzers/paradigms.ts), [Indonesian and Malay](../../../src/data/treeAnalyzers/malindo.ts), [Turkish](../../../src/data/treeAnalyzers/turkish.ts) and [thirteen other dictionaries](../../../src/data/treeAnalyzers/dictionaries.ts) support morphology only. To add a language, implement `TreeAnalyzers` in the same directory, then add an entry to `analyzers` in the [registry](../../../src/data/treeAnalyzers.ts). The editor includes registered languages in the manual selection menu. [Automatic detection](../../../src/shared/tree-language.ts) works independently of the interface language and local algorithms. Registering a regional variant does not make the detector infer regions.

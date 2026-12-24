@@ -1,6 +1,6 @@
 ---
-title: "Lingfern の構造木エディターと英語解析器"
-description: "端末で動く英語構文解析器を比較し、必要なリソースと自動選択の順序を確認します。"
+title: "端末で動作する英語構文解析器の比較"
+description: "句構造、依存構造、CCG の導出に対応する解析器について、必要なデータ、自動選択の順序、代替手段を整理します。"
 ---
 
 英語の依存解析エディタは、UDPipeを独自に使用するか、[Stanza 依存パッケージ](../../../public/resources/tree-dependency-v1/README.md)とともに使用できます。[Stanza の構文パッケージ](../../../public/resources/tree-stanza-v1/README.md) および AJ-BERT パーサーも UDPipe を使用しています。これらの間で切り替える際は、共有パッケージを常にインストールしておいてください。モデルのダウンロードなしで、組み込みルールは利用可能である。

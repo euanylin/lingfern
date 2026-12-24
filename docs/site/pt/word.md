@@ -1,6 +1,6 @@
 ---
-title: "Criar e editar um documento do Word"
-description: "Use um exemplo de duas linhas para testar a edição por páginas, os estilos e o salvamento."
+title: "Criação e formatação de documentos do Word"
+description: "Crie um documento paginado em Escrita, aplique estilos ao título e ao corpo do texto e reabra o arquivo para conferir se foi salvo no dispositivo."
 ---
 
 1. Abra [Escrita](https://lingfern.com/writing), escolha **Novo documento** e dê um nome ao documento. Para um arquivo existente, use **Arquivos** → **Abrir**.
@@ -10,9 +10,11 @@ description: "Use um exemplo de duas linhas para testar a edição por páginas,
 
 ![A barra de formatação acima da página com o título A walk by the river](/docs-media/pt/word.webp)
 
-## Conferir a página e os estilos {#check}
+## Conferência das páginas e dos estilos de parágrafo {#check}
 
 Verifique se o título e o texto estão em parágrafos separados. Confira margens, quebras de linha e fonte. Em telas estreitas, as linhas de comandos e formatação rolam horizontalmente de forma independente.
+
+Antes de compartilhar, [escolha o formato de exportação e revise o resultado](doc:files).
 
 > [!TIP]
 > Se uma fonte não estiver instalada, outra poderá aparecer no lugar. Antes de entregar, abra o DOCX exportado no aparelho de destino e confira figuras, tabelas e paginação.

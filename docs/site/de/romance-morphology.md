@@ -1,6 +1,6 @@
 ---
-title: "Italienische, spanische und portugiesische Morphologie"
-description: "Prüfe die Datengrundlage für die Wortanalyse im Italienischen, Spanischen und Portugiesischen."
+title: "Morphologie in Italienisch, Spanisch und Portugiesisch"
+description: "Vergleiche Quellen zur Ableitung und Flexion in den drei Sprachen und den Umgang mit Schreibvarianten, unregelmäßigen Formen und Klitika."
 ---
 
 Lingfern verteilt die angepassten Wörterbücher `content/morphology-{it,es,pt}.json` sowie die Zeichenzahlen in `content/morphology-profiles.json` unter [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Die [vollständige Lizenz](../../../public/ipa/CC-BY-SA-3.0.txt) ist offline verfügbar. Quellenprojekte, ihre Mitwirkenden, Wiktionary- und Wikipedia-Mitwirkende sowie Lingfern-Mitwirkende zu nennen, Änderungen zu identifizieren und die entsprechenden Share-Alike-Lizenzen für die angepassten Daten zu beibehalten.

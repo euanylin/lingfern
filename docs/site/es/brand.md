@@ -1,6 +1,6 @@
 ---
-title: "Nombre y elementos gráficos de Lingfern"
-description: "Consulta las condiciones de uso del nombre, el símbolo y las ilustraciones de Lingfern."
+title: "Uso del nombre, el logotipo y las ilustraciones de Lingfern"
+description: "Comprueba las condiciones para mencionar el proyecto, identificar obras derivadas, mostrar ilustraciones y reconocer la autoría."
 ---
 
 Puede hacer referencia a Lingfern de forma honesta y mantener su nombre y enlace del proyecto en la atribución. No debe implicar sostenimiento, estatus oficial ni propiedad de Lingfern al describir un proyecto derivado.

@@ -1,6 +1,6 @@
 ---
-title: "말레이어와 인도네시아어 형태 분석"
-description: "말레이어와 인도네시아어가 공유하는 자료와 각 언어의 분석 한계를 살펴봅니다."
+title: "말레이어와 인도네시아어의 형태소 사전"
+description: "MALINDO Morph와 Wordnet Bahasa를 공통 색인으로 구성하고 접사, 중첩어, 중의적 어형을 분석할 때 고려할 점을 설명합니다."
 ---
 
 Lingfern 기여자들은 아래의 출처에서 가져온 공유 사전을 `content/morphology-malindo.json`에서 수정하여 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 제공하였으며, [전체 약관](../../../public/licenses/lingfern/CC-BY-4.0.txt)과 함께 Wordnet Bahasa의 저작권 및 사용 허가 사항이 포함되어 있습니다. 이 저작권 표시를 유지하고, 수정 사항을 식별하며, 재배포 시 해당 적용 사항의 공지사항을 포함해야 합니다.
@@ -14,6 +14,6 @@ Lingfern 기여자들은 아래의 출처에서 가져온 공유 사전을 `cont
 
 ## 오프라인 재빌드 {#offline-rebuild}
 
-pin한 URL에서 `malindo_dic_2024.tsv`, `wn-data-ind.tab` 및 `wn-data-zsm.tab`의 정확한 바이트를 `scripts/morphology-malindo-sources.json`에 그 파일 이름으로 저장합니다. 저장소 루트에서 `node scripts/morphology-malindo.mjs /path/to/files --check`를 실행하여 해시를 확인하고 체크인된 바이트를 재생합니다. `--check`을 제거하여 패키지를 재생성합니다. 컴파일 또는 분석 과정에서 네트워크가 사용되지 않습니다.
+프로젝트에서 지정한 Node.js 버전을 사용하세요. `scripts/morphology-malindo-sources.json`에 명시된 URL에서 `malindo_dic_2024.tsv`, `wn-data-ind.tab`, `wn-data-zsm.tab`을 내려받아 파일 이름과 내용을 바꾸지 않고 같은 디렉터리에 저장합니다. 저장소 루트에서 `node scripts/morphology-malindo.mjs /path/to/files --check`의 경로를 실제 디렉터리로 바꿔 실행하면 해시를 검증하고 다시 생성한 파일이 저장소의 파일과 바이트 단위로 일치하는지 확인할 수 있습니다. 패키지를 다시 생성하려면 `--check`를 생략하세요. 컴파일과 분석은 모두 오프라인에서 실행됩니다.
 
 선택적 외부 평가에 쓰이는 주석 데이터 · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. 빌드에 쓰이지 않으며 배포되는 사전에도 포함되지 않습니다.

@@ -1,6 +1,6 @@
 ---
-title: "Área de escrita"
-description: "Explore o editor, o armazenamento, as revisões, a sincronização, os modelos, as competências de escrita e as ferramentas externas."
+title: "Guia da área de escrita"
+description: "Consulte os comandos de edição, armazenamento local, recuperação de versões, troca de arquivos, configuração de modelos, habilidades de escrita e ferramentas externas."
 ---
 
 [Escrita](https://lingfern.com/writing) salva os documentos no perfil ativo do navegador. A barra de documentos gerencia rascunhos, pastas e lixeira. Novos documentos, rascunhos em Markdown e arquivos Word compatíveis compartilham um editor paginado. Abrir um rascunho existente mantém sua fonte inalterada. A primeira edição salva armazena o pacote Word juntamente com o texto Markdown. Se um arquivo Word não puder ser editado de forma segura, a funcionalidade Escrita mantém a versão original e oferece opções de recuperação disponíveis. Abra o Assistente quando desejar feedback ou uma edição proposta. [Compatibilidade com Word](../../../docs/writing-docx.md)

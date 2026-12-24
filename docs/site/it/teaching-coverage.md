@@ -1,6 +1,6 @@
 ---
-title: "Obiettivi di lettura e ascolto"
-description: "Verifica gli obiettivi, gli elementi a sostegno delle risposte e i criteri di valutazione per la lettura e l’ascolto. Scopri i limiti dei dati sulla copertura."
+title: "Obiettivi e criteri di valutazione per lettura e ascolto"
+description: "Collega ogni unità alle competenze previste, ai materiali ammessi e ai criteri di punteggio. Verifica quali conclusioni consentono i dati sulla copertura."
 ---
 
 Esegui `node scripts/teaching-coverage.mjs` per elencare per livello i 36 gruppi di obiettivi di lettura e ascolto. Nei [riscontri per ogni cella](../../../docs/teaching-coverage-matrix.json), cerca il numero dell’unità seguito da `-R` o `-L` per verificare la fonte, le condizioni di valutazione e l’applicazione a un’altra opera. Materiali e quantità dipendono dai dati registrati.

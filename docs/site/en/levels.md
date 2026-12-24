@@ -1,6 +1,6 @@
 ---
-title: "Set different levels for reading and listening"
-description: "Pick a starting point for each skill if you can read a passage but struggle to follow the recording."
+title: "Reading and listening levels"
+description: "Use the skill descriptions to choose two starting points, such as B1 for reading and A2 for listening, while keeping your goals and interests."
 ---
 
 1. Open [Settings](https://lingfern.com/settings) and choose [Change starting points and interests](https://lingfern.com/start). To keep your goal and interests, choose **Save and continue** on each screen. **Skip this step** clears the choices on the goal, interests or levels screen you skip. Skipping levels clears both reading and listening.
@@ -10,9 +10,11 @@ description: "Pick a starting point for each skill if you can read a passage but
 
 ![The reading level selector offers no selection or a description for each level from A1 to C2](/docs-media/en/levels.webp)
 
-## When to adjust a level {#check}
+## When to change a starting level {#check}
 
 If you find evidence for your reading answers easily but need to replay every sentence, change only the listening level.
+
+If only one topic feels difficult, try [changing the material and question types](doc:materials) first.
 
 > [!TIP]
 > Starting points help you choose practice material. A single score cannot certify a CEFR level.

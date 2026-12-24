@@ -1,6 +1,6 @@
 ---
-title: "IPA-Tabelle und Ausspracheaufnahmen"
-description: "Lerne die Phonemübersichten zu lesen, vergleiche Aussprachemodelle und finde Beispiele mit Tonaufnahme."
+title: "Phoneme, Phone und regionale Varianten in der IPA-Tabelle"
+description: "Erfahre, wie die Lautinventare für 13 Sprachen Phoneme und konkrete Laute unterscheiden und welche Aussprachevarianten dem Vergleich zugrunde liegen."
 ---
 
 Öffne [IPA-Lauttabelle](https://lingfern.com/library/ipa) in **Bibliothek → Nachschlagewerk**. Es enthält 13 Sprachinventare in 14 Schnittstelle-Sprachen. Beide chinesischen Interfaces verwenden das gleiche Mandarin-Inventar.

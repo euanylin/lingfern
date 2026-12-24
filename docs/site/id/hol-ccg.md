@@ -1,6 +1,6 @@
 ---
-title: "Pengurai bahasa Inggris Hol-CCG"
-description: "Lihat komponen untuk derivasi CCG lokal dan informasi atribusinya."
+title: "Derivasi CCG bahasa Inggris dengan Hol-CCG"
+description: "Telusuri asal enkoder RoBERTa dan pengklasifikasi kategori untuk derivasi CCG, penerapannya di peramban, serta kontributor tiap komponen."
 ---
 
 Checkpoint mesin peramban opsional · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [Kode sumber · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [Lisensi](../../../public/licenses/hol-ccg/LICENSE).

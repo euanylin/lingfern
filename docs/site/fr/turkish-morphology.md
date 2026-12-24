@@ -1,6 +1,6 @@
 ---
-title: "Formation des mots en turc"
-description: "Retrouvez les sources utilisées pour distinguer les racines et les suffixes en turc."
+title: "Radicaux et suffixes en turc"
+description: "Identifiez les classes de radicaux et les alternances phonétiques fournies par TRmorph et Turkish Morphology Lexicon pour reconstruire l’index local."
 ---
 
 Lingfern construit l'index turc local à partir de deux ressources lexicales.

@@ -1,6 +1,6 @@
 ---
-title: "Simbol Lingfern"
-description: "Periksa proporsi, jarak, warna tema, dan tampilan luring simbol pakis."
+title: "Proporsi dan warna logo daun pakis"
+description: "Periksa proporsi simbol Lingfern, ruang kosong di sekelilingnya, warna untuk setiap tema, dan tampilan logo saat luring."
 ---
 
 Hindari [complete fern](../../../public/icon.svg) dengan rasio asli dan ruang kosong yang jelas. [brand policy](../../../BRAND.md) mengatur izin.

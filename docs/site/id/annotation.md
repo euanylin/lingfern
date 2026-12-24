@@ -1,6 +1,6 @@
 ---
-title: "Anotasi linguistik korpus secara lokal"
-description: "Siapkan anotasi linguistik secara lokal dan periksa sumber daya yang digunakan di setiap tahap."
+title: "Segmentasi dan anotasi linguistik korpus lokal"
+description: "Kenali model yang digunakan lalu periksa batas kalimat, kelas kata, dan dependensi dalam konteks sebelum menggabungkan kutipan terpilih."
 ---
 
 Uji batas kalimat, tata bahasa (POS), dan ketergantungan dalam konteks. Sebuah tag saja tidak dapat menentukan distraktor yang valid atau tingkat pembelajar.

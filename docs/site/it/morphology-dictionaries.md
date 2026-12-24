@@ -1,6 +1,6 @@
 ---
-title: "Dizionari morfologici locali"
-description: "Scopri le lingue, i dizionari e i limiti dell’analisi morfologica locale."
+title: "Fonti e copertura dei dizionari morfologici"
+description: "Verifica i dati lessicali di 13 lingue, tra cui giapponese e arabo standard moderno, i criteri di selezione, i limiti e la ricostruzione degli indici."
 ---
 
 Lingfern distribuisce i dati compilati delle tredici lingue con licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Il [testo della licenza](../../../public/ipa/CC-BY-SA-4.0.txt) è disponibile offline. Ogni componente citato di seguito conserva le condizioni originali. I pacchetti di dati sono separati dal codice e dai materiali di valutazione.

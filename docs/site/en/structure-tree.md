@@ -1,6 +1,6 @@
 ---
-title: "Structure trees"
-description: "Build trees from sentences, bracketed notation or words. Compare theories and readings, edit nodes and save or export your analysis."
+title: "Structure tree editor reference"
+description: "Build trees from sentences, bracketed expressions or words. Compare syntactic theories and morphological analyses, edit nodes and choose an output format."
 ---
 
 In the Library, open [Structure tree](https://lingfern.com/library/trees). Select the page title, “Syntax tree” or “Morphology tree”, to switch modes. **Analysis language** defaults to **Automatic**. Each time you generate a tree, the editor identifies the language on your device using the writing system, [ELD](https://github.com/nitotm/efficient-language-detector-js) and the local dictionaries. For bracketed trees it looks at the words in the leaves. Changing the interface language leaves the analysis language unchanged.
@@ -360,8 +360,9 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 - Choose **Save** to name an analysis and reopen it from history. Give each reading a distinct name. Named snapshots sync with lookup history and are included in the profile ZIP. Saved conversations sync with learning records. To resume on another device, open the same named snapshot and select a conversation under **Chat history**. Sync retains chat text and change summaries. It cannot replay the original editing actions. Older syntax trees without analysis fields open as English syntax trees and keep their structure and nodes.
 - **Copy text** copies only the tree. Dependency trees use one line per item. Other trees use labelled square brackets. The text omits automatic numbering used to lay out repeated labels. When movement arrows are on, copying includes the shared indices needed for phrase movement even if the canvas hides them. Paste a single tree without explanatory lines. Use JSON to keep the structure, theory and display settings.
 - Long export names are shortened and given a short identifier. You can change the filename before saving without changing the tree.
-- In **Export**, click the extension next to the file name and select **LaTeX**. Choose **Download** to save a standalone `.tex` file and compile it with XeLaTeX.
-- To insert the tree in a paper, use **Copy preamble** and paste the settings before `\begin{document}`. Then use **Copy LaTeX code** and paste the tree in the body of the paper.
+- In **Export**, click the extension next to the file name and select **LaTeX**.
+- **Insert the tree in a paper** — Choose **Copy preamble** and paste before `\begin{document}`. Then choose **Copy tree code** and paste where the tree should appear in the text.
+- **Compile the tree on its own** — Choose **Copy full document** and paste into an empty `.tex` file, or choose **Download** to save the same source. Compile with XeLaTeX.
 - All 26 analysis languages work with a full TeX Live installation. We recommend XeLaTeX or LuaLaTeX. For pdfLaTeX, the browser includes some glyphs and their searchable text in the preamble. After changing labels, download the file again or copy both parts again. If the browser blocks canvas access, use XeLaTeX or LuaLaTeX.
 
   | Copied environment | Document preamble |

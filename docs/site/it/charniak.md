@@ -1,6 +1,6 @@
 ---
-title: "Analizzatore di costituenti inglesi Charniak"
-description: "Risali alle fonti dell’analizzatore Charniak e dei parametri convertiti e consulta le condizioni d’uso."
+title: "Analizzatore Charniak e modello inglese WSJ"
+description: "Individua l’analizzatore di prima fase di BLLIP, i parametri inclusi, le modifiche per il browser e le relative condizioni d’uso."
 ---
 
 Lingfern utilizza il parser a prima fase di Charniak e il modello inglese WSJ incluso nella distribuzione [Apache-2.0 BLLIP](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08). I file dei modelli presenti in `first-stage/DATA/EN` corrispondono esattamente a quelli nel [porta per browser](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c). Vedi [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) e [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt). Questo pacchetto contiene il modello integrato e omisse il reranker e i modelli pubblicati separatamente.

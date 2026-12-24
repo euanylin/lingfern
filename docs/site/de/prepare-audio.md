@@ -1,6 +1,6 @@
 ---
-title: "Hörmaterial mit Colab vorbereiten"
-description: "Bereite Hörmaterial in einer isolierten Notebook-Umgebung vor und prüfe die Ergebnisse."
+title: "Englisches Hörmaterial in Colab aufbereiten"
+description: "Wähle das Verfahren nach Aufnahmequelle, bereite Audiodateien in einer eigenen Laufzeitumgebung vor und prüfe die Grenzen für Datensätze wie FLEURS."
 ---
 
 Nutzen Sie den konfigurierten Colab-CLI und einen autorisierten Task-Own Runtime. Folgen Sie den [Korpus-Begrenzungen](../../../content/corpus/README.md#review-scope) für öffentliche Eingaben, Privatsphäre, Hardware und Akzeptanz. [Community-Inhalte](../../../community-content.md) verwalten die lokale Verpackung. Prüfen Sie Manifest- und Code-Hashes beim Interpretieren von Vorbereitungsprotokollen.

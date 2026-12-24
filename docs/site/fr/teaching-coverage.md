@@ -1,6 +1,6 @@
 ---
-title: "Objectifs de lecture et de compréhension orale"
-description: "Vérifiez les objectifs, les indices qui justifient les réponses et les critères de notation en lecture et en écoute. Découvrez les limites d’un simple décompte."
+title: "Objectifs et critères d’évaluation en lecture et en écoute"
+description: "Reliez chaque unité aux compétences visées, aux supports admissibles, aux indices attendus et au barème. Découvrez les limites des statistiques de couverture."
 ---
 
 Lancez `node scripts/teaching-coverage.mjs` pour lister par niveau les 36 groupes d’objectifs de lecture et d’écoute. Dans les [éléments par cellule](../../../docs/teaching-coverage-matrix.json), cherchez le numéro de l’unité suivi de `-R` ou `-L` pour retrouver la source, les conditions de notation et les preuves d’application à une autre œuvre. Les supports et les nombres dépendent des données consignées.

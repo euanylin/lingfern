@@ -1,6 +1,6 @@
 ---
-title: "Compatibilidad con documentos de Word"
-description: "Comprueba qué funciones de Word puedes editar, qué se conserva al exportar y cuándo conviene guardar el original por separado."
+title: "Compatibilidad de documentos de Word al importar y exportar"
+description: "Comprueba qué elementos de un DOCX se pueden editar, qué formato se conserva al exportar y cuándo conviene cotejar el resultado con el original."
 ---
 
 Utiliza **Archivos → Abrir** o arrastra un documento de Word a [Escritura](../../../docs/writing.md). El editor paginado lee directamente el paquete de Word. Una copia separada en Markdown proporciona búsqueda, exportación de texto y contexto del Asistente. Abrir un archivo no modifica el original.

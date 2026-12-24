@@ -1,6 +1,6 @@
 ---
-title: "Lokale Entwicklung"
-description: "Richte die lokale Vorschau ein, führe Prüfungen aus und untersuche Änderungen an der gebauten Website."
+title: "Lokale Entwicklung und Build-Prüfungen für Lingfern"
+description: "Starte eine lokale Vorschau, prüfe die erstellte Website und grenze Ladefehler oder Probleme bei der Dokumentkonvertierung in der Entwicklungsumgebung ein."
 ---
 
 ## Lokale Vorschau {#local-preview}

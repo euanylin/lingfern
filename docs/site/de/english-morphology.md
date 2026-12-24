@@ -1,6 +1,6 @@
 ---
-title: "Englische Morphologie"
-description: "Erkunde die Belege, anhand derer Wortwurzeln, Affixe und Flexionsformen im Englischen erkannt werden."
+title: "Englische Wortwurzeln, Affixe und Flexionsformen"
+description: "Verfolge, wie der Analysator Wortfamilien durchsucht und anhand von Wortarten und Schreibvarianten mögliche Wortbildungswege gewichtet."
 ---
 
 Die [Französisch](../../../public/licenses/french-morphology/README.md), [Italienisch, Spanisch und Portugiesisch](../../../public/licenses/romance-morphology/README.md) sowie [Deutsch, Russisch, Polnisch, Ungarisch und Finnisch](../../../public/licenses/paradigm-morphology/README.md) Analysatoren verwenden den gleichen Graph-Traversal. Jeder verknüpfte Hinweis enthält die Daten, Filter, Lizenzbedingungen und die Wiederaufbau-Schritte.

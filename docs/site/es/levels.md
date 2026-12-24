@@ -1,6 +1,6 @@
 ---
-title: "Elegir niveles distintos para lectura y escucha"
-description: "Ajusta cada destreza si entiendes un texto al leerlo pero te cuesta seguir la grabación."
+title: "Niveles de lectura y comprensión oral"
+description: "Usa las descripciones de cada nivel para elegir, por ejemplo, B1 en lectura y A2 en escucha, y conserva tus objetivos e intereses al hacer cambios."
 ---
 
 1. En [Ajustes](https://lingfern.com/settings), abre [Cambiar los puntos de partida y los intereses](https://lingfern.com/start). Para mantener tu objetivo y tus intereses, pulsa **Guardar y continuar** en cada pantalla. **Omitir este paso** borra la selección de la pantalla que omitas (objetivo, intereses o niveles). Si omites los niveles, se borran tanto el de lectura como el de escucha.
@@ -10,9 +10,11 @@ description: "Ajusta cada destreza si entiendes un texto al leerlo pero te cuest
 
 ![El selector de lectura permite dejar el nivel sin elegir o consultar las descripciones de A1 a C2](/docs-media/es/levels.webp)
 
-## Cuándo conviene cambiar el nivel {#check}
+## Cuándo ajustar el nivel {#check}
 
 Si en la lectura encuentras las pruebas con facilidad pero repites cada frase al escuchar, cambia solo el nivel de escucha.
+
+Si solo te cuesta un tema, prueba primero a [cambiar el material y los tipos de preguntas](doc:materials).
 
 > [!TIP]
 > Los niveles iniciales orientan la selección de materiales. El resultado de un ejercicio no certifica un nivel del MCER.

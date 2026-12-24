@@ -1,6 +1,6 @@
 ---
-title: "Paquetes de corpus y distribución sin conexión"
-description: "Consulta cómo se revisa una fuente propuesta, se empaqueta, se atribuye y se ofrece sin conexión."
+title: "Cursos comunitarios en ZIP para uso sin conexión"
+description: "Verifica las fuentes, licencias y atribuciones, prepara un curso importable y comprueba que los textos y audios de cada tema estén disponibles sin conexión."
 ---
 
 ## Instalar un archivo ZIP {#installing-a-zip}

@@ -1,6 +1,6 @@
 ---
-title: "Compiler AJ-BERT pour l’analyse en constituants hors ligne"
-description: "Reconstruisez le modèle compressé, vérifiez ses fichiers et testez son exécution locale sur les appareils compatibles."
+title: "Compilation d’AJ-BERT et vérification hors ligne"
+description: "Reproduisez les fichiers compressés, comparez les résultats numériques et testez l’analyse en constituants de l’anglais sur un appareil compatible hors ligne."
 ---
 
 Sur les appareils compatibles, [sélection automatique](../../../public/tree-parser/README.md#aj-bert) utilise AJ-BERT lorsque le modèle et UDPipe sont prêts. Pour une comparaison isolée, sélectionnez explicitement le parser dans l'éditeur et vérifiez l'engine actif sur l'arbre généré.

@@ -1,6 +1,6 @@
 ---
-title: "Publicación y recuperación"
-description: "Verifica la autorización y los preparativos de publicación, los registros del despliegue, la sincronización del código y los límites de recuperación."
+title: "Validación de versiones y recuperación de Lingfern"
+description: "Guía de mantenimiento para verificar permisos y versiones candidatas, registrar el despliegue y la sincronización del código y determinar el alcance de la recuperación."
 ---
 
 Utilice este procedimiento para la publicación autorizada o recuperación de producción. Verifique el origen en vivo y el estado de despliegue. [Configuración local y comprobaciones](../../../docs/development.md)

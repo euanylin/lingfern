@@ -66,7 +66,7 @@ export default {
       responseHeaders.append('Vary', 'Accept-Language');
       responseHeaders.set('X-Lingfern-Version', env.CF_VERSION_METADATA.id);
       responseHeaders.set('X-Robots-Tag', seo.robots);
-      responseHeaders.set('Cache-Control', seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
+      responseHeaders.set('Cache-Control', search || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
       return new Response(request.method === 'HEAD' ? null : html, { status: asset.status, headers: responseHeaders });
     }
     const response = await env.ASSETS.fetch(request);

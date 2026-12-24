@@ -1005,8 +1005,9 @@
     "clear": "Kosongkan",
     "copy": "Salin teks",
     "copyPreamble": "Salin preambel",
-    "latexHint": "Kompilasi berkas .tex dengan XeLaTeX. Untuk makalah, salin preambel dan kode pohon secara terpisah.",
-    "copyLatex": "Salin kode LaTeX",
+    "latexHint": "Untuk menyisipkan pohon, salin preambel dan kode pohon. Kompilasi dokumen lengkap dengan XeLaTeX.",
+    "copyFullLatex": "Salin dokumen lengkap",
+    "copyLatex": "Salin kode pohon",
     "latexCopied": "Disalin",
     "downloadTex": "Unduh",
     "copyFailed": "Tidak dapat menyalin. Coba lagi.",
@@ -1749,7 +1750,7 @@
     "skipped": "Dilewati · tidak dinilai"
   },
   "onboarding": {
-    "subToday": "Baca kutipan hari ini, lalu pilih topik untuk berlatih membaca, menyimak, atau keduanya.",
+    "subToday": "Baca kutipan hari ini, lalu pilih topik untuk berlatih membaca dan menyimak bahasa Inggris.",
     "subLibrary": "Gunakan kamus, dengarkan bunyi IPA, buat pohon struktur, dan unduh materi untuk belajar luring.",
     "writingPrompt": "Buat dokumen baru atau impor berkas Word atau Markdown.",
     "subWriting": "Draf tersimpan otomatis di perangkat ini. Pulihkan versi sebelumnya atau minta saran AI.",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "Halaman tidak ditemukan",
-    "description": "Halaman ini mungkin telah dipindahkan, atau alamatnya salah."
+    "description": "Periksa alamat atau kembali ke Hari Ini untuk mencari halaman yang Anda perlukan."
   },
   "structure": {
     "resources": "Pengurai dan sumber daya",

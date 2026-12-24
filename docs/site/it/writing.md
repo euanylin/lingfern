@@ -1,6 +1,6 @@
 ---
-title: "Area di scrittura"
-description: "Esplora l’editor, il salvataggio, le revisioni, la sincronizzazione, i modelli, le competenze di scrittura e gli strumenti esterni."
+title: "Guida all’area di scrittura"
+description: "Consulta le funzioni di modifica, archiviazione locale, recupero delle versioni, scambio di file, configurazione dei modelli e uso di strumenti esterni."
 ---
 
 [Scrittura](https://lingfern.com/writing) salva i documenti nel profilo del browser attivo. La barra dei documenti gestisce bozze, cartelle e rifiuti. Documenti nuovi, bozze in formato Markdown e file Word supportati condividono un unico editor paginato. Aprire una bozza esistente lascia invariata la sua versione originale. L'edito salvato per primo memorizza il pacchetto Word insieme al testo in formato Markdown. Se il file Word non può essere modificato in modo sicuro, Scrittura conserva la versione originale e offre opzioni di recupero disponibili. Apri l'Assistente quando desideri un feedback o un'edizione proposta. [Compatibilità con Word](../../../docs/writing-docx.md)

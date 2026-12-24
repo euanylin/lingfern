@@ -1,6 +1,6 @@
 ---
-title: "이탈리아어·스페인어·포르투갈어 형태 분석"
-description: "이탈리아어, 스페인어, 포르투갈어 단어 분석에 쓰는 어휘 자료를 확인합니다."
+title: "이탈리아어, 스페인어, 포르투갈어의 형태 자료"
+description: "세 언어의 파생과 굴절 자료를 비교하고 사전에서 철자 변화, 불규칙형, 접어를 처리하는 방식을 소개합니다."
 ---
 
 Lingfern은 수정된 사전 `content/morphology-{it,es,pt}.json` 및 문자 수 `content/morphology-profiles.json`을 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/)에 따라 배포합니다. [전체 라이선스](../../../public/ipa/CC-BY-SA-3.0.txt)는 오프라인에서 사용 가능합니다. 소스 프로젝트, 그들의 기여자, 위키터미니와 위키피디아 기여자, 그리고 Lingfern 기여자에 대한 출처를 명시하고, 변경 사항을 식별하며, 변형된 데이터에 적용되는 공유 조건을 유지합니다.

@@ -1,6 +1,6 @@
 ---
-title: "ローカルの構造木解析器を追加する"
-description: "解析器を登録して木構造と対応言語を確認し、読み込み、結果の検証、オフライン時の代替処理を調べます。"
+title: "ローカルの構文・形態素解析器の組み込み"
+description: "言語と木の種類に合わせて解析器を登録し、リソースの読み込み、出力の検証、オフラインや異常時の切り替え動作をテストします。"
 ---
 
 [英語アダプター](../../../src/data/treeAnalyzers/english.ts)は文法および形態分析を提供し、[フランス語アダプター](../../../src/data/treeAnalyzers/french.ts)、[イタリア語・スペイン語・ポルトガル語アダプター](../../../src/data/treeAnalyzers/romance.ts)、[ドイツ語・ロシア語・ポーランド語・ハンガリー語・フィンランド語アダプター](../../../src/data/treeAnalyzers/paradigms.ts)、[インドネシア語・マレーシア語アダプター](../../../src/data/treeAnalyzers/malindo.ts)、[トルコ語アダプター](../../../src/data/treeAnalyzers/turkish.ts)および[その他の13の辞書アダプター](../../../src/data/treeAnalyzers/dictionaries.ts)は形態分析のみを提供します。新しい言語を追加する際には、同一ディレクトリに `TreeAnalyzers` を実装し、[レジストリ](../../../src/data/treeAnalyzers.ts) の `analyzers` に項目を追加します。編集者はその登録された言語をマニュアルメニューに追加します。[自動識別](../../../src/shared/tree-language.ts) はインターフェイス言語やローカルアルゴリズムとは独立しています。地域変体の登録は、識別器が自動的に地域を推定するのを妨げます。

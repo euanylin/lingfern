@@ -1,6 +1,6 @@
 ---
-title: "Connect an external agent"
-description: "Start a short-lived pairing session, match the codes and test with non-sensitive text."
+title: "Pairing an external AI agent with Lingfern"
+description: "Create a short-lived invitation, match the connection code in the original tab and send a harmless example to verify that tasks and replies arrive."
 ---
 
 1. Open [AI assistant](https://lingfern.com/settings/assistant) → **MCP server** → **External agent**. Use **Copy setup prompt** on the site or local preview you intend to use.
@@ -10,13 +10,15 @@ description: "Start a short-lived pairing session, match the codes and test with
 
 If you start pairing in the assistant sidebar, you return to your draft when the client registers its models. You decide when to send it. If Lingfern cannot identify the intended agent, select it by its connection code.
 
-## Expired invitation or missing tasks {#check}
+## Expired invitations and missing tasks {#check}
 
 If the invitation has expired, copy a new one. Copying a new invitation invalidates any unused invitation in this tab. If you have already authorized the client, check that it has registered at least one available model.
 
 Confirm the client is still waiting for tasks and can reach the displayed address. A remote client usually cannot reach a preview on your computer.
 
 If the copied prompt has no ticket, connect through a native MCP client with OAuth. The reference template contains no invitation.
+
+To give a client access to saved practice, review [MCP permissions and snapshot sharing](doc:mcp-clients).
 
 > [!TIP]
 > Treat the invitation as a temporary credential. Pairing lets the client handle tasks you send. Access to saved practice snapshots requires separate permission and explicit sharing.

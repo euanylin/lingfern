@@ -1,6 +1,6 @@
 ---
-title: "UDPipe का अंग्रेज़ी वाक्यविन्यास मॉडल"
-description: "जानें कि डिवाइस पर अंग्रेज़ी शब्दों की व्याकरणिक श्रेणी और उनके आपसी संबंध पहचानने के लिए कौन सा मॉडल काम करता है।"
+title: "UDPipe से अंग्रेज़ी शब्दभेद और निर्भरता का विश्लेषण"
+description: "अंग्रेज़ी UD मॉडल का संस्करण, प्रशिक्षण सामग्री और फ़ाइल की जाँच का तरीका देखें। मॉडल और WebAssembly रनटाइम की लाइसेंस शर्तें जानें।"
 ---
 
 `english.udpipe` अनुवादित बिना बदलाव के BNOSAC अंग्रेजी UD 2.1 मॉडल `english-ud-2.1-20180111.udpipe` है, जो [bnosac/udpipe.models.ud](https://github.com/bnosac/udpipe.models.ud/tree/1fe8235746b37af642c906c2fb6080cf65013306) से लिया गया है। इसका मॉडल-विशिष्ट लाइसेंस [CC BY-SA 4.0](../../../public/resources/tree-parser-v1/LICENSE-model.txt) है। SHA-256: `20432a6f87b1f258927207b8fbd2dc21ebff9722b381b7a36cef34c8c9a380dc`.

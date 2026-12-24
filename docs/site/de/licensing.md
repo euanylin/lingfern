@@ -1,6 +1,6 @@
 ---
-title: "Lizenzen und Weiterverwendung von Lingfern"
-description: "Finde die Bedingungen für Code, eigene Inhalte, Modelle, Aufnahmen und weitere Materialien Dritter."
+title: "Lizenzen für Quellcode, Dokumentation und Lernmaterial"
+description: "Ordne eigenen Inhalten und externen Ressourcen die geltenden Bedingungen zu. Prüfe die nötigen Angaben bei der Weiterverwendung von Modellen, Texten, Bildern und Ton."
 ---
 
 Der Quellcode, die Dokumentation, die Lernmaterialien und die Kunstwerke von Lingfern teilen nicht einen gemeinsamen Lizenzvertrag. Die folgenden Bestimmungen gelten nur für Rechte, die von den entsprechenden Lingfern-Beitragenden kontrolliert werden. Die Existenz einer Datei in diesem Repository stellt keine Eigentumsrechte dar und überschreitet keine spezifischere Hinweise.

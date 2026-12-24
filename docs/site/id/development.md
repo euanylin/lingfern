@@ -1,6 +1,6 @@
 ---
-title: "Pengembangan lokal"
-description: "Jalankan pratinjau lokal dan pemeriksaan, lalu telusuri perubahan situs setelah proses build."
+title: "Pengembangan lokal dan pemeriksaan hasil build Lingfern"
+description: "Jalankan pratinjau lokal, verifikasi situs hasil build, dan telusuri masalah pemuatan halaman atau konversi dokumen di lingkungan pengembangan."
 ---
 
 ## Pratinjau lokal {#local-preview}

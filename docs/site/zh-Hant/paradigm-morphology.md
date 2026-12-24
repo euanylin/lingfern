@@ -1,6 +1,6 @@
 ---
-title: "德語、俄語、波蘭語、匈牙利語和芬蘭語的形態分析"
-description: "瞭解分析器如何用屈折變化表分析五種語言的詞形。"
+title: "以屈折範式分析多種語言的詞形"
+description: "介紹德語、俄語、波蘭語、匈牙利語和芬蘭語的屈折變化表來源，以及辨認詞形與還原詞幹時的限制。"
 ---
 
 `content/morphology-{de,ru,pl,hu,fi}.json` 中改編後的詞典、`content/morphology-paradigm-profiles.json` 中的字元計數以及來自原始材料的測試條目，均按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 共享。[許可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可離線查閱。註明以下專案及貢獻者，以及 Lingfern 貢獻者，識別所作的修改，並在對這些資料的改編中保留共享相同條款。

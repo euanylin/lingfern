@@ -1,6 +1,6 @@
 ---
-title: "Das Lingfern-Symbol"
-description: "Prüfe Proportionen, Abstände, Themenfarben und Offline-Darstellung des Farnsymbols."
+title: "Abstände und Farben des Farnlogos"
+description: "Prüfe die Proportionen des Lingfern-Symbols, den umlaufenden Freiraum, die Farben je nach Design und die Darstellung im Offline-Betrieb."
 ---
 
 Bewahren Sie das [complete fern](../../../public/icon.svg) in den ursprünglichen Proportionen mit ausreichendem Abstand. Das [brand policy](../../../BRAND.md) regelt die Genehmigung.

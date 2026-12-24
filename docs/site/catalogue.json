@@ -3,7 +3,7 @@
     "slug": "first-steps",
     "group": "start",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "levels",
       "first-reading",
@@ -15,7 +15,7 @@
     "slug": "levels",
     "group": "start",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "practice-or-test",
       "materials",
@@ -27,7 +27,7 @@
     "slug": "install",
     "group": "start",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "offline-resources",
       "backup-sync"
@@ -38,7 +38,7 @@
     "slug": "guide",
     "group": "start",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "first-steps",
       "offline-resources",
@@ -49,7 +49,7 @@
     "slug": "first-reading",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "materials",
       "dictionary",
@@ -61,7 +61,7 @@
     "slug": "listening",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "practice-or-test",
       "offline-resources",
@@ -73,7 +73,7 @@
     "slug": "practice-or-test",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "first-reading",
       "listening",
@@ -85,7 +85,7 @@
     "slug": "materials",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "levels",
       "teaching-coverage",
@@ -97,7 +97,7 @@
     "slug": "resume",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "practice-or-test",
       "backup-sync"
@@ -108,7 +108,7 @@
     "slug": "teaching-coverage",
     "group": "practice",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "levels",
       "materials"
@@ -116,14 +116,14 @@
     "source": "docs/teaching-coverage-matrix.md",
     "original": "zh-Hans",
     "digest": "e44c9a8020b555a5c63d47197e9bc6e43cae69095fe7582a423057f1ecea41c3",
-    "title": "阅读与听力教学单元",
-    "description": "怎样核对阅读与听力的教学目标、题目证据和评分范围，哪些结论不能从覆盖数量推出。"
+    "title": "阅读与听力的教学目标和评分范围",
+    "description": "按等级和单元核对阅读与听力目标、选材条件、答题依据和评分范围，了解覆盖统计能够说明哪些问题。"
   },
   {
     "slug": "dictionary",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "usage",
       "ipa",
@@ -135,7 +135,7 @@
     "slug": "usage",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "dictionary",
       "usage-sources"
@@ -146,7 +146,7 @@
     "slug": "ipa",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "ipa-classification",
       "ipa-audio"
@@ -157,7 +157,7 @@
     "slug": "offline-resources",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "install",
       "parsers",
@@ -169,7 +169,7 @@
     "slug": "ipa-classification",
     "group": "library",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "ipa",
       "ipa-audio"
@@ -177,14 +177,14 @@
     "source": "docs/ipa-classification.md",
     "original": "en",
     "digest": "4e6e77adcdae4a691256204cb397fbd79b8272d98b4616cf4c29e0123bc3874f",
-    "title": "IPA chart and pronunciation recordings",
-    "description": "Read the phoneme inventories, compare pronunciation models and check which examples have a recording."
+    "title": "IPA charts, phonemes and regional pronunciation",
+    "description": "Explore the sound inventories for 13 languages, the distinction between phonemes and phones, and the pronunciation varieties chosen for comparison."
   },
   {
     "slug": "usage-sources",
     "group": "library",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "usage",
       "dictionary"
@@ -192,14 +192,14 @@
     "source": "public/grammar/README.md",
     "original": "zh-Hans",
     "digest": "9c41436825be63cf391f2324905c7a48ab806b1e4af5010a9ba474ff9758228f",
-    "title": "Lingfern 英语用法词典",
-    "description": "查看词条收录范围、编写方式、参考资料及授权边界。"
+    "title": "英语用法词典的词条与参考资料",
+    "description": "介绍词典收录的语法结构和易混表达，说明例句与用法说明的编写依据，以及引用参考资料时的许可范围。"
   },
   {
     "slug": "wordnet",
     "group": "library",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "dictionary",
       "licensing"
@@ -207,14 +207,14 @@
     "source": "public/dictionary/oewn-2025/README.md",
     "original": "en",
     "digest": "37919a883ea83e0fce081e66951683532a5dfbd8ca71e97e7a17e81e7171429b",
-    "title": "Open English WordNet",
-    "description": "See how local English definitions are prepared, what the dictionary includes and how to credit the source."
+    "title": "English dictionary data from Open English WordNet",
+    "description": "Trace definitions and examples to the 2025 edition of Open English WordNet. See how Lingfern groups senses for offline lookup and credits the source."
   },
   {
     "slug": "ipa-audio",
     "group": "library",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "ipa",
       "ipa-classification"
@@ -222,14 +222,14 @@
     "source": "public/ipa/README.md",
     "original": "en",
     "digest": "a267c3c4c38e416a506620616cf956d6257f85b402ca1385bb850c339b2eff34",
-    "title": "IPA pronunciation recordings",
-    "description": "Trace recordings of individual sounds and example words to their sources and attribution records."
+    "title": "IPA sound samples and word recordings",
+    "description": "Find the source, contributor and licence for an individual sound or example word, and see which recording plays when two languages share a symbol."
   },
   {
     "slug": "syntax",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "parsers",
       "edit-trees",
@@ -241,7 +241,7 @@
     "slug": "morphology",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "edit-trees",
       "morphology-dictionaries",
@@ -253,7 +253,7 @@
     "slug": "parsers",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "syntax",
       "offline-resources",
@@ -265,7 +265,7 @@
     "slug": "edit-trees",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "syntax",
       "morphology",
@@ -277,7 +277,7 @@
     "slug": "structure-tree",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "syntax",
       "morphology",
@@ -285,15 +285,15 @@
     ],
     "source": "docs/structure-tree.md",
     "original": "zh-Hans",
-    "digest": "e71d9893d0bb742c7d52fd17b5ad76791c171f54dbbcc21c3bcb6ac1c3e07a45",
-    "title": "结构树",
-    "description": "从句子、括号记法和单词建树，比较不同理论和读法，编辑节点并保存或导出分析。"
+    "digest": "c74c12f88be2277bb3e5733711d9524d76647b25615c51ea22e41db852548177",
+    "title": "结构树编辑器使用手册",
+    "description": "介绍如何从句子、括号记法或单词生成结构树，比较句法理论和构词分析，调整节点与样式，并选择保存或导出格式。"
   },
   {
     "slug": "tree-engines",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "parsers",
       "tree-analyzers"
@@ -301,14 +301,14 @@
     "source": "public/tree-parser/README.md",
     "original": "en",
     "digest": "138855c70e095e3f114610018c22a22457731a2442132069cd3e7cf48a3cf738",
-    "title": "Lingfern tree editor and English parsers",
-    "description": "Compare the local English parsing engines, their prerequisites and the order in which they are tried."
+    "title": "Local English parsers and model requirements",
+    "description": "Compare the engines for constituency, dependency and CCG trees. Check the files each one needs and the order in which automatic selection tries them."
   },
   {
     "slug": "aj-bert",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "tree-engines",
       "build-aj-bert"
@@ -316,14 +316,14 @@
     "source": "public/resources/tree-aj-bert-v1/README.md",
     "original": "en",
     "digest": "19f1af50c7adfebf34bf1243d892cd3173b7a134427a387993087d5c77612fde",
-    "title": "AJ-BERT for English constituency trees",
-    "description": "Check the model’s source, conversion, verification and practical limits."
+    "title": "AJ-BERT for English constituency parsing",
+    "description": "Find out when the browser selects AJ-BERT, how the model was converted and checked, and which resources are required for local inference."
   },
   {
     "slug": "charniak",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "parsers",
       "tree-engines"
@@ -331,14 +331,14 @@
     "source": "public/resources/tree-constituency-v1/README.md",
     "original": "en",
     "digest": "140892e99c2248161dbe866adec36b272b3324e39956186d1c1aaed80678bc39",
-    "title": "English constituency parser",
-    "description": "Trace the Charniak parser, the converted parameters and their terms of use."
+    "title": "Charniak parser and the English WSJ model",
+    "description": "Identify the first-stage BLLIP parser, the bundled English parameters and the changes made for the browser port, with links to the applicable terms."
   },
   {
     "slug": "stanza-constituency",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "stanza-dependency",
       "neural-parsers"
@@ -346,14 +346,14 @@
     "source": "public/resources/tree-stanza-v1/README.md",
     "original": "en",
     "digest": "60e39bdcf9871fc9ac337d89fad1e966d2ec536e68f180e4c3c62860119bc637",
-    "title": "Stanza English constituency parser",
-    "description": "Review the constituency model and the files required to run it locally."
+    "title": "Stanza models for English constituency trees",
+    "description": "Check the PTB3 checkpoint, character models and word vectors used by the browser parser, the ONNX conversion and the separate UDPipe requirement."
   },
   {
     "slug": "stanza-dependency",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "udpipe",
       "neural-parsers"
@@ -361,14 +361,14 @@
     "source": "public/resources/tree-dependency-v1/README.md",
     "original": "en",
     "digest": "a7073c075819a3ae6a37c20cbd4a487140b17993237c9e1b3db2fbb7fdbc1d2e",
-    "title": "Stanza English dependency analysis for Lingfern",
-    "description": "Check sources and licences for the English dependency model and its training data."
+    "title": "Stanza English dependency parsing resources",
+    "description": "Trace the EWT tagger, graph parser and shared word vectors to their sources. Review the role of UDPipe and the terms for each component."
   },
   {
     "slug": "udpipe",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "tree-engines",
       "stanza-dependency"
@@ -376,14 +376,14 @@
     "source": "public/resources/tree-parser-v1/README.md",
     "original": "en",
     "digest": "34a451d08e9098695ee8549756d0183951e5a47bf60f5f999deaeb108eb19fb8",
-    "title": "English syntax model for Lingfern",
-    "description": "Identify the local English model used for tagging and dependency analysis."
+    "title": "UDPipe for English tagging and dependency parsing",
+    "description": "Identify the English UD model and its training data, verify the installed file and find the separate licences for the model and WebAssembly runtime."
   },
   {
     "slug": "hol-ccg",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "parsers",
       "neural-parsers"
@@ -391,14 +391,14 @@
     "source": "public/resources/tree-hol-ccg-v1/README.md",
     "original": "en",
     "digest": "b7384bca3c991b3e0d65156d3745e80c7c44e16439b90ce8342bb811c0258b4b",
-    "title": "Hol-CCG English parser",
-    "description": "Review the components and attribution for local CCG derivations."
+    "title": "Hol-CCG for English derivations",
+    "description": "Trace the RoBERTa encoder and category classifiers used in CCG derivations, including the browser implementation and original model credits."
   },
   {
     "slug": "morphology-dictionaries",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "tree-analyzers"
@@ -406,14 +406,14 @@
     "source": "public/licenses/multilingual-morphology/README.md",
     "original": "en",
     "digest": "5a01a7576280dd6de87baf897076c573f524ff9dd26173b84538a7f33e992f69",
-    "title": "Local morphology dictionaries",
-    "description": "Find the languages, dictionaries and limits of local word analysis."
+    "title": "Multilingual morphology dictionaries and coverage",
+    "description": "Check the sources and limits of dictionary data for 13 languages, including Japanese and Modern Standard Arabic, and the steps to rebuild the indexes."
   },
   {
     "slug": "english-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "morphology-dictionaries"
@@ -421,14 +421,14 @@
     "source": "public/licenses/english-morphology/README.md",
     "original": "en",
     "digest": "3e71cc0968c602949e99d865ccf1c115fa8bcb35447b9281cc09ab006696a8b6",
-    "title": "English morphology in Lingfern",
-    "description": "Explore the English evidence used to break words into roots, affixes and inflections."
+    "title": "English roots, affixes and inflected forms",
+    "description": "Follow the analyser’s search through word families and see how parts of speech, spelling changes and lexical evidence help rank possible structures."
   },
   {
     "slug": "french-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "romance-morphology"
@@ -436,14 +436,14 @@
     "source": "public/licenses/french-morphology/README.md",
     "original": "en",
     "digest": "9f0d4afb6808b58d0bbc9cc2ec0b85e741f0e6afdffd950ebe60e423eb484e4b",
-    "title": "French morphology in Lingfern",
-    "description": "Trace the French lexicons and the transformations applied to their entries."
+    "title": "Building and evaluating the French morphology index",
+    "description": "Review the French MorphyNet data, how entries are filtered and converted for local use and the procedure for reproducing and evaluating the index."
   },
   {
     "slug": "romance-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "french-morphology",
       "morphology"
@@ -451,14 +451,14 @@
     "source": "public/licenses/romance-morphology/README.md",
     "original": "en",
     "digest": "13f2e04ca82840b54e27bb1ba7914c4f63b66469926b0a55b9d811283ca173c2",
-    "title": "Italian, Spanish and Portuguese morphology in Lingfern",
-    "description": "Check the evidence used for Italian, Spanish and Portuguese word analysis."
+    "title": "Italian, Spanish and Portuguese morphology data",
+    "description": "Compare sources for derivation and inflection across the three languages and see how the dictionaries handle spelling changes, irregular forms and clitics."
   },
   {
     "slug": "paradigm-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "morphology-dictionaries"
@@ -466,14 +466,14 @@
     "source": "public/licenses/paradigm-morphology/README.md",
     "original": "en",
     "digest": "faadcaf1d9c6ae2a780c710576ff6c39599bb86820b54ffab09b99b92064cd9a",
-    "title": "German, Russian, Polish, Hungarian and Finnish morphology in Lingfern",
-    "description": "See how inflection tables inform the analysis of words in five languages."
+    "title": "Analysing word forms with inflectional paradigms",
+    "description": "Trace the paradigm tables for German, Russian, Polish, Hungarian and Finnish and review the limits of matching an inflected form to a stem."
   },
   {
     "slug": "turkish-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "tree-analyzers"
@@ -481,14 +481,14 @@
     "source": "public/licenses/turkish-morphology/README.md",
     "original": "en",
     "digest": "993f1803eb2b3abab9f002d26a313227b5b60fbcd298bae8076d3972113e1cdc",
-    "title": "Turkish word formation",
-    "description": "Learn where the Turkish analyser gets its evidence for roots and suffixes."
+    "title": "Turkish stems and suffixes",
+    "description": "See how TRmorph and the Turkish Morphology Lexicon supply stem classes, roots and sound changes for the local index, with offline rebuild instructions."
   },
   {
     "slug": "malindo-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "morphology",
       "tree-analyzers"
@@ -496,14 +496,14 @@
     "source": "public/licenses/malindo-morphology/README.md",
     "original": "en",
     "digest": "086b68c04a29477accc85dc955fc3b2de25a6a4f48f73b3bb5a11548300582e3",
-    "title": "Malay and Indonesian morphology in Lingfern",
-    "description": "Inspect the shared evidence and language-specific limits for Malay and Indonesian."
+    "title": "Malay and Indonesian morphology dictionaries",
+    "description": "Review how MALINDO Morph and Wordnet Bahasa contribute to a shared index and where affixation, reduplication and ambiguous forms need checking."
   },
   {
     "slug": "word",
     "group": "writing",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "files",
       "restore",
@@ -515,7 +515,7 @@
     "slug": "files",
     "group": "writing",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "word",
       "writing-docx",
@@ -527,7 +527,7 @@
     "slug": "restore",
     "group": "writing",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "files",
       "backup-sync",
@@ -539,7 +539,7 @@
     "slug": "writing",
     "group": "writing",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "word",
       "writing-docx",
@@ -548,14 +548,14 @@
     "source": "docs/writing.md",
     "original": "en",
     "digest": "ce516a5deac903434071e4140356decd9d2b0530d010f7cfae7caf8138d40e17",
-    "title": "Writing workspace",
-    "description": "Explore the editor, file storage, revisions, sync, models, writing skills and external tools."
+    "title": "Writing workspace reference",
+    "description": "Find editing commands, document storage and recovery options, file exchange formats, model settings and ways to use writing skills and external tools."
   },
   {
     "slug": "writing-docx",
     "group": "writing",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "files",
       "writing"
@@ -563,14 +563,14 @@
     "source": "docs/writing-docx.md",
     "original": "en",
     "digest": "b95bcadfb0673e04dd9b4842e5408351bb7598dc3a7657763604786ce61ff0c6",
-    "title": "Word document compatibility",
-    "description": "Check which Word features you can edit, what survives export and when to keep a separate original."
+    "title": "Word document compatibility on import and export",
+    "description": "Check which DOCX elements remain editable, which formatting is preserved on export and when to compare the result against the original file."
   },
   {
     "slug": "api",
     "group": "ai",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "external-agent",
       "ai-feedback",
@@ -582,7 +582,7 @@
     "slug": "external-agent",
     "group": "ai",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "api",
       "mcp-clients",
@@ -594,7 +594,7 @@
     "slug": "ai-feedback",
     "group": "ai",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "api",
       "practice-or-test",
@@ -606,7 +606,7 @@
     "slug": "mcp-clients",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "external-agent",
       "agent-setup",
@@ -615,14 +615,14 @@
     "source": "docs/mcp-clients.md",
     "original": "en",
     "digest": "31690507e865e81bb64faceb55e7821e68722f9ab4438c06c2d73ec515904b5c",
-    "title": "Connecting MCP clients",
-    "description": "Connect an MCP client, check scopes and distinguish paired website tasks from shared practice snapshots."
+    "title": "MCP client connections, permissions and sharing",
+    "description": "Compare tasks sent from a paired browser tab with explicitly shared practice snapshots. Check each client’s connection method and available tools."
   },
   {
     "slug": "agent-setup",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "external-agent",
       "mcp-clients"
@@ -630,14 +630,14 @@
     "source": "docs/lingfern-agent.en.md",
     "original": "en",
     "digest": "23b6a62d98a48a1923f307ee09bd5305950d0b241b752f9d143fed65ea70ed5d",
-    "title": "External client pairing instructions",
-    "description": "Understand what a pairing invitation contains and how an external client receives a task and returns a reply."
+    "title": "Pairing and task handling for external clients",
+    "description": "Follow the client side of an invitation, from registering models to receiving tasks and returning replies. The reference template contains no live invitation."
   },
   {
     "slug": "research-skills",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "writing",
       "ai-feedback"
@@ -645,14 +645,14 @@
     "source": "public/licenses/applied-linguistics-research-skill-pack/README.md",
     "original": "en",
     "digest": "c7d75d3c32eaa4e4688345abb6a5bbd2130e3e836adbacd96c0d02d5ab5d7098",
-    "title": "Applied Linguistics Research Skill Pack for Writing",
-    "description": "Review the scope, adaptations and attribution of the applied linguistics writing skills."
+    "title": "Applied linguistics research skills for Writing",
+    "description": "Trace the browser adaptation of the research skills to its upstream version and review the reproduction steps, credits and original terms."
   },
   {
     "slug": "companion",
     "group": "data",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "growth",
       "resume"
@@ -663,7 +663,7 @@
     "slug": "backup-sync",
     "group": "data",
     "kind": "tutorial",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "restore",
       "offline-resources",
@@ -675,7 +675,7 @@
     "slug": "growth",
     "group": "data",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "companion",
       "backup-sync"
@@ -683,14 +683,14 @@
     "source": "docs/growth.md",
     "original": "zh-Hans",
     "digest": "106569eec68e9bdbced763f3eaa58402c691caf42561921fd82b0cbf1877a1c7",
-    "title": "今日伙伴",
-    "description": "选择伙伴、调整外观、查看成长计算方法，或制作、导入和备份自定义作品。"
+    "title": "「今日」伙伴的成长规则与自定义作品",
+    "description": "查阅成长值的计算方式，了解如何制作、导入、管理和备份自定义伙伴，以及各项外观设置的作用。"
   },
   {
     "slug": "development",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "project-backups",
       "release",
@@ -699,14 +699,14 @@
     "source": "docs/development.md",
     "original": "en",
     "digest": "27f4c94ed664bb4612e25bbf760e2b6d9e2e82e9b1717e80d32158e9e707417f",
-    "title": "Local development",
-    "description": "Set up a local preview, run the checks and diagnose changes to the built site."
+    "title": "Local development and build checks for Lingfern",
+    "description": "Start a local preview, verify the built site and troubleshoot loading or document conversion issues in a development environment."
   },
   {
     "slug": "project-backups",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "development",
       "backup-sync"
@@ -714,14 +714,14 @@
     "source": "docs/project-backups.md",
     "original": "en",
     "digest": "b7df796602e4e6c6b8bafb1ae5de63f6cc6830b79a0f66a4c29742937d50afe7",
-    "title": "Source recovery",
-    "description": "Create and verify a source snapshot, restore to a new directory and understand retention."
+    "title": "Backing up and restoring project source files",
+    "description": "Create and verify a source snapshot, restore it to a new directory and check the backup chain, retention limits and available capacity."
   },
   {
     "slug": "release",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-23",
+    "updated": "2026-12-24",
     "related": [
       "development",
       "project-backups"
@@ -729,14 +729,14 @@
     "source": "docs/release-runbook.md",
     "original": "en",
     "digest": "fdaf444396f7550eaf185533cff5570d2fbfd95b125e3e6edb787302d5f89f65",
-    "title": "Release and recovery",
-    "description": "Check authorisation, preparation, deployment evidence, source synchronisation and recovery boundaries."
+    "title": "Lingfern release checks and recovery",
+    "description": "A maintainer’s guide to confirming authorisation, testing a release candidate, recording deployment and source sync, and determining the scope of recovery."
   },
   {
     "slug": "identity",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "mcp-clients",
       "development"
@@ -744,14 +744,14 @@
     "source": "worker/identity-setup.md",
     "original": "en",
     "digest": "3da664cfc203426c7870c218e5d5420a631d2520cb8f9214ed97c71723d552d4",
-    "title": "Identity, sync and MCP configuration",
-    "description": "Configure identity, repository sync and MCP in a separate environment and verify the configuration."
+    "title": "Authentication, repository sync and MCP configuration",
+    "description": "Set up and verify GitHub sign-in, private repository sync and MCP connections in an isolated environment. Check which settings belong in production."
   },
   {
     "slug": "tree-analyzers",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "tree-engines",
       "neural-parsers",
@@ -760,14 +760,14 @@
     "source": "docs/tree-analyzers.md",
     "original": "zh-Hans",
     "digest": "fd120e8fb9f65178b8e38b21bbb708baea7ab94607424de32961e7ea6b2acc9b",
-    "title": "接入本地结构树分析器",
-    "description": "注册分析器，检查树结构与语言覆盖，了解加载、结果校验和离线回退机制。"
+    "title": "本地句法与形态分析器的接入",
+    "description": "开发者可按语言和树型注册分析器，检查资源加载与输出结构，并验证离线或结果无效时的回退行为。"
   },
   {
     "slug": "neural-parsers",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "build-aj-bert",
       "tree-engines"
@@ -775,14 +775,14 @@
     "source": "scripts/tree-neural/README.md",
     "original": "en",
     "digest": "c08c7cb98bceb87b2bb1b14e62c57592fb18abe8c1dca9155d091c24a8c3288f",
-    "title": "Rebuilding the optional neural parser packs",
-    "description": "Prepare optional parsing models, rebuild their browser files and check reproducibility."
+    "title": "Rebuilding neural parser packages",
+    "description": "Identify the inputs and dependencies of the optional English parsers, including Stanza and Hol-CCG, then stage and verify the browser packages."
   },
   {
     "slug": "build-aj-bert",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "aj-bert",
       "neural-parsers"
@@ -790,14 +790,14 @@
     "source": "scripts/tree-neural/aj-bert/README.md",
     "original": "en",
     "digest": "3965d3514ee6b8388f8cfb473d489caaf8225f5795d72805bed456e4bc434995",
-    "title": "AJ-BERT for offline English constituency parsing",
-    "description": "Rebuild the compressed model, verify its files and test the local runtime on compatible devices."
+    "title": "Building AJ-BERT and testing offline inference",
+    "description": "Reproduce the compressed model files, check numerical results and run English constituency parsing offline on a compatible device."
   },
   {
     "slug": "corpus",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "community",
       "extra-reading",
@@ -806,14 +806,14 @@
     "source": "content/corpus/README.md",
     "original": "en",
     "digest": "d039b8c3d03d752797be872d19c53b9350fb1d9c6d57150239d78560490544e8",
-    "title": "Authentic corpus preparation",
-    "description": "Follow the preparation of authentic material from source evidence to a local exercise."
+    "title": "Selection and verification of reading and listening corpora",
+    "description": "Trace passages and recordings to their sources, check admission criteria for resource packs and follow the evidence used to generate exercises locally."
   },
   {
     "slug": "extra-reading",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "corpus",
       "prepare-reading"
@@ -821,14 +821,14 @@
     "source": "content/corpus/additional/README.md",
     "original": "en",
     "digest": "e7f884271906921bfb6e68b897f3ee53157366ab068277416ea56987dee3f024",
-    "title": "Additional reading sources",
-    "description": "Review supplemental texts and the conditions for including them in reading packs."
+    "title": "Sources for supplementary reading passages",
+    "description": "Browse candidate texts by institution and review their scope, topic assignments and eligibility for inclusion in reading packs."
   },
   {
     "slug": "annotation",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "corpus",
       "community"
@@ -836,14 +836,14 @@
     "source": "content/corpus/nlp-tools/README.md",
     "original": "en",
     "digest": "59de6ebc3ef6f0cfe79f5ebd757bc57f01e043a7dbbddeecaf08e7b061c0003b",
-    "title": "Local corpus language annotation",
-    "description": "Prepare local linguistic annotations and check the resources used by the pipeline."
+    "title": "Local sentence segmentation and linguistic annotation",
+    "description": "Identify the models used to split and tag the corpus. Review sentence boundaries, parts of speech and dependencies in context before merging passages."
   },
   {
     "slug": "prepare-audio",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "audio",
       "corpus"
@@ -851,14 +851,14 @@
     "source": "scripts/listening-colab.md",
     "original": "en",
     "digest": "ba5bda899c9e262851e29c9a9d8f368d9ebc5100f6687dde2659d460c6691f84",
-    "title": "Colab listening preparation",
-    "description": "Prepare listening material in an isolated notebook environment and validate the results."
+    "title": "Preparing English listening material in Colab",
+    "description": "Choose a workflow by recording source, process audio in a dedicated runtime and check acceptance criteria and restrictions for data such as FLEURS."
   },
   {
     "slug": "prepare-reading",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "quotes",
       "extra-reading"
@@ -866,14 +866,14 @@
     "source": "scripts/wikiquote-colab-cli.md",
     "original": "en",
     "digest": "f2edcef73b46fa37b96f38f18065cabd4f8bdf0cd6635f5ab47499d7135de9e1",
-    "title": "Reading and Wikiquote preparation with Colab CLI",
-    "description": "Run the preparation steps for reading passages and quotations, then inspect the exported evidence."
+    "title": "Reading passages and Wikiquote excerpts in Colab CLI",
+    "description": "Process reading selections and quotations separately, limit sampling to the approved scope and verify source records before merging the results."
   },
   {
     "slug": "community",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "corpus",
       "licensing"
@@ -881,14 +881,14 @@
     "source": "community-content.md",
     "original": "en",
     "digest": "2ba9c9b35d07a82a141ba1d7f5a4a9e9b9d0e13f050aab08fcb256d389faa21c",
-    "title": "Corpus packages and offline publication",
-    "description": "Check how a candidate source is reviewed, packaged, attributed and made available offline."
+    "title": "Creating community course ZIPs for offline use",
+    "description": "Check source eligibility, licences and credits, package a course for import and verify that its reading and listening material is available by topic."
   },
   {
     "slug": "audio",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "word-audio",
       "prepare-audio"
@@ -896,14 +896,14 @@
     "source": "public/audio/README.md",
     "original": "en",
     "digest": "64ab385604b7ee97ed9ce9da49684c5c666356a4380fae086d45581704d94d37",
-    "title": "Learning audio",
-    "description": "Identify the recordings included in listening activities and locate their credits."
+    "title": "Listening recordings and attribution",
+    "description": "Find the original recordings, contributors and licences for listening exercises and identify the resource packs required for offline playback."
   },
   {
     "slug": "word-audio",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "audio",
       "ipa-audio"
@@ -911,14 +911,14 @@
     "source": "public/audio/a1-words/README.md",
     "original": "en",
     "digest": "15853c080f24498d2c5618d7395299e028ed95151a1e0910c68c61f9d8ca7a42",
-    "title": "A1 word recordings",
-    "description": "Find the sources and permissions for the first English word recordings."
+    "title": "A1 English vocabulary recordings",
+    "description": "Match each word to Dvortygirl’s original Ogg recording on Wikimedia Commons and its MP3 playback copy, with the applicable attribution and licence."
   },
   {
     "slug": "quotes",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "prepare-reading",
       "licensing"
@@ -926,14 +926,14 @@
     "source": "public/daily-quotes/README.md",
     "original": "en",
     "digest": "3c2b9dd5633f20575c11ff7e9ffa86a062b93645a9db5761886b10007062c977",
-    "title": "English Wikiquote quotations",
-    "description": "See where Today’s quotations come from, how they are selected and how to find their sources."
+    "title": "English quotations on Today",
+    "description": "Follow the selection of excerpts from English Wikiquote, the checks on the archive and the source information retained for each quotation."
   },
   {
     "slug": "brand",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "symbol",
       "licensing"
@@ -941,14 +941,14 @@
     "source": "BRAND.md",
     "original": "en",
     "digest": "4a4b5e77239989e2ed300cafdb2e2f99e6c942f157a28b5e699551b437d5973d",
-    "title": "Lingfern name and artwork",
-    "description": "Understand the boundaries for using the Lingfern name, symbol and artwork."
+    "title": "Use of the Lingfern name, logo and artwork",
+    "description": "Review the conditions for naming the project, identifying derivatives, displaying artwork and crediting the original creators."
   },
   {
     "slug": "symbol",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "brand",
       "companion"
@@ -956,14 +956,14 @@
     "source": "docs/brand-assets.md",
     "original": "en",
     "digest": "dff698b7933a704071460fa6b25d3e6b4d186fee3540ef469127a22da16de26e",
-    "title": "Lingfern symbol",
-    "description": "Check proportions, spacing, theme colours and offline display for the fern."
+    "title": "Fern logo layout and colours",
+    "description": "Check the proportions, clear space and theme colours of the Lingfern symbol and how it should appear when the site is offline."
   },
   {
     "slug": "licensing",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-24",
     "related": [
       "brand",
       "community",
@@ -972,14 +972,14 @@
     "source": "LICENSING.md",
     "original": "en",
     "digest": "fab7b30c948f0fdb0790c093dc01c5abb1d788ef9df7971a038feda14113e87b",
-    "title": "Reusing Lingfern",
-    "description": "Find the applicable terms for code, original content, models, recordings and other third-party material."
+    "title": "Licences for Lingfern code, documentation and learning materials",
+    "description": "Identify the terms that apply to original content and third-party resources, including attribution for reused models, texts, graphics and recordings."
   },
   {
     "slug": "credits",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-24",
     "related": [
       "licensing",
       "brand"

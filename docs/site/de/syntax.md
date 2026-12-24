@@ -1,6 +1,6 @@
 ---
-title: "Einen Syntaxbaum für einen Satz zeichnen"
-description: "Gib The birds sing. ein und prüfe Wortfolge, Wortgruppen und Satzzeichen."
+title: "Englische Syntaxbäume zeichnen und analysieren"
+description: "Untersuche „The birds sing.“ im Konstituentenbaum und im Dependenzbaum. Bestimme Nominal- und Verbalphrase sowie die Beziehung zwischen Subjekt und Verb."
 ---
 
 1. Öffne [Strukturbaum](https://lingfern.com/library/trees). Zeigt der Titel **Morphologiebaum**, wechsle darüber zu **Syntaxbaum**. Wähle einen Konstituentenbaum.
@@ -10,9 +10,13 @@ description: "Gib The birds sing. ein und prüfe Wortfolge, Wortgruppen und Satz
 
 ![Konstituentenbaum für The birds sing. mit The und birds am selben Ast](/docs-media/de/syntax.webp)
 
-## Denselben Satz anders betrachten {#check}
+## Konstituenten und Abhängigkeiten {#check}
 
-Wechsle zum Dependenzbaum und betrachte die Verbindung zwischen `birds` und `sing`. Der Konstituentenbaum zeigt Wortgruppen, der Dependenzbaum die Abhängigkeiten zwischen Wörtern.
+Die Zweige von `The` und `birds` treffen sich am Knoten `NP`. Diese Nominalphrase bildet das Subjekt des Satzes. Auf derselben Ebene steht `VP` für die Verbalphrase.
+
+Wechsle zum Dependenzbaum. Die Markierung `nsubj` zeigt, dass `birds` das Subjekt von `sing` ist. An `det` erkennst du, dass `The` der Artikel zu `birds` ist.
+
+Beim Vergleich hilft es, [den verwendeten Parser zu ermitteln](doc:parsers). Für eine Hausarbeit kannst du [Knoten bearbeiten und LaTeX-Code exportieren](doc:edit-trees).
 
 > [!TIP]
 > Englisch lässt sich lokal analysieren. Fehlt für Sprache oder Baumtyp ein lokaler Parser, kann Enter die Eingabe an den eingerichteten Assistenten senden. Lies vorher den Hinweis im Eingabefeld.

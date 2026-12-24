@@ -1,6 +1,6 @@
 ---
-title: "Anotação linguística local do corpus"
-description: "Prepare as anotações linguísticas localmente e verifique os recursos usados em cada etapa."
+title: "Segmentação e anotação linguística do corpus local"
+description: "Identifique os modelos e revise no contexto os limites de frases, as classes gramaticais e as dependências antes de integrar os trechos selecionados."
 ---
 
 Revise os limites de oração, a classe gramatical (POS) e as dependências no contexto. Um rótulo isolado não pode estabelecer um distrator válido ou um nível de aprendizagem.

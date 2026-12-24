@@ -1,6 +1,6 @@
 ---
-title: "Back up, sync and change devices"
-description: "Make a local copy first and check what you need to move separately from GitHub sync."
+title: "Profile backups, GitHub sync and device transfers"
+description: "Export a profile ZIP before changing devices. Check which records sync through GitHub and how to move unnamed trees, document versions and offline resources."
 ---
 
 1. On the old device, open [Settings](https://lingfern.com/settings) → **Backup**. Check the active profile and choose **Download backup**. Give the ZIP a recognisable name and keep it private. It is unencrypted.
@@ -10,9 +10,11 @@ description: "Make a local copy first and check what you need to move separately
 
 ![The current profile with controls to download or restore a backup](/docs-media/en/backup-sync.webp)
 
-## How to check the transfer {#check}
+## Verifying a transfer {#check}
 
 Open one submitted answer, one bookmark and one document on both devices and compare them. Profile ZIPs omit assistant chats and unnamed tree drafts. Automatic sync also omits part of the writing history.
+
+To recover a particular edit, [check the document’s version history](doc:restore) on the original device.
 
 > [!TIP]
 > Sync can upload questions, original answers, supported documents and saved chats to the private repository. Keep the old data and backup until you have verified the transfer.

@@ -1,6 +1,6 @@
 ---
-title: "Editor de árvores e analisadores de inglês do Lingfern"
-description: "Compare os analisadores sintáticos de inglês locais, os requisitos de cada um e a ordem de seleção automática."
+title: "Analisadores sintáticos locais para inglês"
+description: "Compare os recursos para análise de constituintes, dependências e derivações CCG. Verifique os arquivos exigidos e a ordem de seleção automática."
 ---
 
 O editor de dependência em inglês pode utilizar UDPipe sozinho ou em conjunto com o [pacote de dependência do Stanza](../../../public/resources/tree-dependency-v1/README.md). O [pacote de constitução do Stanza](../../../public/resources/tree-stanza-v1/README.md) e o analisador AJ-BERT também utilizam UDPipe. Mantenha o pacote compartilhado instalado ao alternar entre eles. As regras integradas permanecem disponíveis sem a necessidade de downloads do modelo.

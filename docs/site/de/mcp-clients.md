@@ -1,6 +1,6 @@
 ---
-title: "MCP-Clients verbinden"
-description: "Verbinde einen MCP-Client, prüfe seine Berechtigungen und unterscheide gekoppelte Website-Aufgaben von freigegebenen Übungsständen."
+title: "MCP-Clients, Berechtigungen und Freigaben"
+description: "Unterscheide Aufgaben aus dem gekoppelten Browser-Tab von ausdrücklich freigegebenen Übungsständen. Prüfe die verfügbaren Werkzeuge und Verbindungen."
 ---
 
 - **Verwende die Modelle eines Agents in Lingfern.** Kopiere die Einladung aus den [Einstellungen für den AI-Assistenten](https://lingfern.com/settings/assistant). Folge den [Anforderungen der Webseite](#answer-website-tasks), um Aufgaben des Kunden zu erfüllen. Eine Installation auf dem Lerngerät ist nicht erforderlich.

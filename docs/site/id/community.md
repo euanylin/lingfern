@@ -1,6 +1,6 @@
 ---
-title: "Paket korpus dan distribusi luring"
-description: "Pelajari cara meninjau sumber usulan, mengemasnya, mencantumkan atribusi, dan menyediakannya secara luring."
+title: "Pembuatan paket ZIP kursus komunitas untuk belajar luring"
+description: "Periksa sumber, lisensi, dan atribusi, siapkan kursus yang dapat diimpor, lalu verifikasi teks dan rekaman setiap topik tanpa jaringan."
 ---
 
 ## Memasang berkas ZIP {#installing-a-zip}

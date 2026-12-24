@@ -1,6 +1,6 @@
 ---
-title: "Ein Korpus aus authentischen Quellen vorbereiten"
-description: "Verfolge den Weg von authentischem Material vom Quellenbeleg bis zur lokal erstellten Übung."
+title: "Auswahl und Prüfung der Lese- und Hörkorpora"
+description: "Verfolge Texte und Aufnahmen bis zur Quelle und prüfe die Aufnahmekriterien und die Belege, auf deren Grundlage das Gerät Übungen erzeugt."
 ---
 
 [Vorbereitungsentscheidungen](../../../content/corpus/runtime-audit.json) · [Lehrziele](../../../docs/teaching-coverage-matrix.md) · [Installierbare Pakete](../../../public/resources/catalogue.json)

@@ -1,6 +1,6 @@
 ---
-title: "O dicionário Open English WordNet"
-description: "Saiba o que inclui o dicionário de inglês local, como se preparam as definições e como citar a fonte."
+title: "Dados do Open English WordNet no dicionário de inglês"
+description: "Acompanhe a organização das definições e dos exemplos da edição de 2025 para pesquisa offline e consulte os requisitos de atribuição da fonte."
 ---
 
 Fonte: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

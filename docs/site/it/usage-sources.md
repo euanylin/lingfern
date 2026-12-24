@@ -1,6 +1,6 @@
 ---
-title: "Dizionario d’uso dell’inglese di Lingfern"
-description: "Scopri quali voci contiene il dizionario d’uso, come sono redatte, quali fonti sono state consultate e cosa consentono le licenze."
+title: "Contenuti e fonti del dizionario d’uso inglese"
+description: "Consulta le strutture grammaticali e le espressioni facilmente confondibili, i criteri di redazione delle voci e degli esempi e i riferimenti bibliografici."
 ---
 
 [Lingfern](https://lingfern.com)

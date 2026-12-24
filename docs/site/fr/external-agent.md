@@ -1,6 +1,6 @@
 ---
-title: "Connecter un agent externe"
-description: "Lancez un jumelage temporaire, vérifiez les codes et testez la connexion sans données sensibles."
+title: "Association et vérification d’un agent externe"
+description: "Créez une invitation temporaire, comparez les codes dans l’onglet d’origine et testez l’envoi d’une tâche avec un exemple sans données personnelles."
 ---
 
 1. Ouvrez [Assistant IA](https://lingfern.com/settings/assistant) → **Serveur MCP** → **Agent externe**. Utilisez **Copier les instructions** sur le site ou l’aperçu local voulu.
@@ -10,13 +10,15 @@ description: "Lancez un jumelage temporaire, vérifiez les codes et testez la co
 
 Si vous lancez l’association dans la barre latérale de l’assistant, vous retrouvez votre brouillon dès que le client a enregistré ses modèles. Vous décidez quand l’envoyer. Si le destinataire est incertain, choisissez l’agent à l’aide du code de connexion.
 
-## Invitation expirée ou tâches absentes {#check}
+## Invitation expirée ou tâche non reçue {#check}
 
 Si l’invitation a expiré, copiez-en une nouvelle. Copier une nouvelle invitation invalide l’invitation inutilisée dans cet onglet. Après autorisation, vérifiez que le client a enregistré au moins un modèle disponible.
 
 Vérifiez que le client attend toujours les tâches et peut joindre l’adresse indiquée. Un client distant ne peut généralement pas atteindre un aperçu local sur votre ordinateur.
 
 Si les instructions copiées ne contiennent pas de ticket, utilisez un client qui prend en charge MCP en mode natif avec OAuth. Le modèle de référence ne contient aucune invitation.
+
+Pour donner accès à un exercice enregistré, vérifiez [les autorisations MCP et le partage d’instantanés](doc:mcp-clients).
 
 > [!TIP]
 > Gardez l’invitation confidentielle comme un identifiant temporaire. Le jumelage sert aux tâches envoyées. L’accès aux instantanés d’exercices enregistrés demande une autorisation et un partage explicites distincts.

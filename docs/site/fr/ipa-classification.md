@@ -1,6 +1,6 @@
 ---
-title: "Tableau de l’API et enregistrements"
-description: "Apprenez à lire les inventaires de phonèmes, comparez les modèles de prononciation et repérez les exemples enregistrés."
+title: "Phonèmes, réalisations phonétiques et accents régionaux"
+description: "Consultez les inventaires sonores de 13 langues, la distinction entre phonèmes et réalisations concrètes ainsi que les variétés de référence du tableau phonétique."
 ---
 
 Ouvrez [Tableau phonétique IPA](https://lingfern.com/library/ipa) dans **Bibliothèque → Référence**. Elle contient 13 inventaires linguistiques répartis sur 14 langues d'interface. Les deux interfaces chinoises utilisent le même inventaire mandarin.

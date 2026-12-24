@@ -1,6 +1,6 @@
 ---
-title: "Fuentes de lectura complementarias"
-description: "Revisa los textos complementarios y los requisitos para incluirlos en los paquetes de lectura."
+title: "Fuentes y criterios de las lecturas complementarias"
+description: "Localiza los textos por institución y revisa su ámbito de uso, la clasificación por temas y los requisitos para incluirlos en los paquetes de lectura."
 ---
 
 [Índice de lectura](../../../content/corpus/additional.json) · [Mapa temático](../../../content/corpus/additional-topics.json) · [Ciclo del agua](../../../content/corpus/usgs-water-cycle.json) · [Revisión de revista](../../../content/corpus/reading-expansion-source-review.json)

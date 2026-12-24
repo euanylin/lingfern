@@ -1,6 +1,6 @@
 ---
-title: "Préparer des supports d’écoute avec Colab"
-description: "Préparez les supports d’écoute dans un environnement de notebook isolé et validez les résultats."
+title: "Préparation de supports d’écoute en anglais dans Colab"
+description: "Choisissez le traitement adapté à la source, préparez les enregistrements dans une session dédiée et vérifiez les conditions d’utilisation de corpus comme FLEURS."
 ---
 
 Utilisez le CLI Colab configuré et un runtime propriétaire de tâche autorisé. Respectez les [contraintes du corpus](../../../content/corpus/README.md#review-scope) pour les entrées publiques, la confidentialité, l'infrastructure et l'acceptation. Le [contenu communautaire](../../../community-content.md) gère l'emballage local. Vérifiez les hachages du manifeste et du code lors de l'interprétation des enregistrements de préparation.

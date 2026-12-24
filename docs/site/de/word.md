@@ -1,6 +1,6 @@
 ---
-title: "Ein Word-Dokument erstellen und bearbeiten"
-description: "Probiere mit zwei Zeilen die Seitenansicht, Überschriften und das Speichern aus."
+title: "Word-Dokumente erstellen und formatieren"
+description: "Erstelle unter „Schreiben“ ein Dokument, formatiere Überschrift und Fließtext getrennt, prüfe die Seiten und öffne die lokal gespeicherte Datei erneut."
 ---
 
 1. Öffne [Schreiben](https://lingfern.com/writing), wähle **Neues Dokument** und gib dem Dokument einen Namen. Für eine bestehende Datei wählst du **Dateien** → **Öffnen**.
@@ -10,9 +10,11 @@ description: "Probiere mit zwei Zeilen die Seitenansicht, Überschriften und das
 
 ![Die Formatleiste über der Seite mit dem Titel A walk by the river](/docs-media/de/word.webp)
 
-## Seitenaufteilung und Format prüfen {#check}
+## Seitenlayout und Absatzvorlagen prüfen {#check}
 
 Kontrolliere, ob Überschrift und Text getrennte Absätze bilden. Prüfe Ränder, Zeilenumbrüche und Schrift. Auf schmalen Bildschirmen lassen sich Befehls- und Formatzeile getrennt horizontal verschieben.
+
+Vor dem Weitergeben kannst du [das Ausgabeformat wählen und die Konvertierung prüfen](doc:files).
 
 > [!TIP]
 > Fehlt eine Schrift, kann das Gerät eine andere anzeigen. Öffne vor der Abgabe die exportierte DOCX-Datei auf dem Zielgerät und prüfe Abbildungen, Tabellen und Seitenumbrüche.

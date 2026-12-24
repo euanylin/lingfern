@@ -1,6 +1,6 @@
 ---
-title: "Korpuspakete und Offline-Verteilung"
-description: "Erfahre, wie vorgeschlagene Quellen geprüft, verpackt, mit Urheberangaben versehen und offline bereitgestellt werden."
+title: "Community-Kurse als ZIP für die Offline-Nutzung erstellen"
+description: "Prüfe Herkunft, Lizenzen und Urheber, erstelle ein importierbares Kurspaket und kontrolliere die Lese- und Hörmaterialien für jedes Thema."
 ---
 
 ## ZIP-Datei installieren {#installing-a-zip}

@@ -1,6 +1,6 @@
 ---
-title: "Morphologie des Deutschen, Russischen, Polnischen, Ungarischen und Finnischen"
-description: "Erfahre, wie Flexionstabellen bei der Wortanalyse in fünf Sprachen helfen."
+title: "Wortformen mit Flexionsparadigmen analysieren"
+description: "Finde die Flexionstabellen für Deutsch, Russisch, Polnisch, Ungarisch und Finnisch und prüfe die Grenzen der Bestimmung von Wortstämmen."
 ---
 
 Die angepassten Wörterbücher in `content/morphology-{de,ru,pl,hu,fi}.json`, die Zeichenzahlen in `content/morphology-paradigm-profiles.json` sowie die aus Quellen abgeleiteten Testeinträge stehen unter [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Der [vollständige Text](../../../public/ipa/CC-BY-SA-3.0.txt) ist offline verfügbar. Die Projekte und die Beiträger unten sowie die Lingfern-Beiträger zu nennen und Änderungen zu dokumentieren, die Share-Alike-Bedingungen bei Anpassungen dieser Daten zu beibehalten.

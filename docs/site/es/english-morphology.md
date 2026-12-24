@@ -1,6 +1,6 @@
 ---
-title: "Morfología del inglés"
-description: "Explora los datos usados para identificar raíces, afijos y flexiones en las palabras inglesas."
+title: "Raíces, afijos y flexión en inglés"
+description: "Sigue la búsqueda de relaciones entre palabras de una misma familia y el uso de categorías y cambios ortográficos para ordenar los análisis posibles."
 ---
 
 Los analizadores [Francés](../../../public/licenses/french-morphology/README.md), [Italiano, Español y Portugués](../../../public/licenses/romance-morphology/README.md) y [Alemán, Ruso, Polaco, Húngaro y Finés](../../../public/licenses/paradigm-morphology/README.md) utilizan el mismo recorrido de grafo. Cada notificación enlazada documenta los datos, filtros, licencias y pasos de reconstrucción.

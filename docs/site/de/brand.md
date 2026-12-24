@@ -1,6 +1,6 @@
 ---
-title: "Name und Grafiken von Lingfern"
-description: "Erfahre, wie du den Namen, das Zeichen und die Illustrationen von Lingfern verwenden darfst."
+title: "Verwendung von Name, Logo und Illustrationen von Lingfern"
+description: "Prüfe die Bedingungen für die Nennung des Projekts, die Kennzeichnung abgeleiteter Projekte, das Zeigen von Grafiken und die Angabe der Urheber."
 ---
 
 Sie dürfen Lingfern ehrlich nennen und den Namen sowie den Projektlink von Lingfern bei der Attribution beibehalten. Sagen Sie bei der Beschreibung eines abgeleiteten Projekts nicht implizit, dass es eine Genehmigung, offizielle Stellung oder Eigentumsrechte an Lingfern gibt.

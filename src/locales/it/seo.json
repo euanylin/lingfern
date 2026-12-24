@@ -1,19 +1,35 @@
 {
-  "description": "Allenati a leggere e ascoltare in inglese con Lingfern. Scarica i materiali per studiare offline, consulta i dizionari, confronta i suoni e modifica documenti Word.",
-  "dictionary": "Cerca parole ed espressioni inglesi, leggi definizioni ed esempi e salva singole accezioni nei preferiti. Scarica Open English WordNet per usarlo offline.",
-  "ipa": "Esplora i suoni di 13 lingue nella tabella dell’alfabeto fonetico internazionale. Ascolta suoni e parole di esempio e confronta due lingue nella vista dettagliata.",
-  "grammar": "Cerca per parola chiave o per lettera nel dizionario d’uso inglese. Confronta espressioni simili con schemi di frase, esempi e note sugli errori frequenti.",
-  "trees": "Analizza sul dispositivo la sintassi inglese e la formazione delle parole in 26 lingue. Confronta le letture ed esporta gli alberi in JSON, SVG, PDF o LaTeX.",
-  "writing": "Modifica file Word (DOCX) e bozze Markdown nell’editor con vista a pagine. Ripristina versioni salvate sul dispositivo o chiedi suggerimenti all’IA.",
-  "about": "Scopri in inglese gli strumenti di Lingfern, il salvataggio offline, la sincronizzazione e l’IA facoltative, le fonti, le licenze e i contatti.",
-  "today": "Leggi la citazione del giorno e scegli argomenti, materiali e tipi di domande per esercitarti nella lettura, nell’ascolto o in entrambi.",
-  "start": "Scegli lingua, obiettivi e interessi e imposta separatamente i livelli iniziali di lettura e ascolto.",
-  "progress": "Rivedi risposte e commenti degli esercizi di lettura e ascolto o riprendi un esercizio interrotto.",
-  "learn": "Leggi il testo o ascolta la registrazione, rispondi alle domande e invia le risposte per ricevere un riscontro.",
-  "library": "Apri i dizionari, la tabella fonetica e l’editor di alberi. Scarica i materiali per studiare offline o importa archivi ZIP compatibili.",
-  "saved": "Ripassa le parole inglesi e le accezioni salvate e organizza i tuoi preferiti.",
-  "history": "Rivedi le ricerche di parole, usi e simboli fonetici e riapri gli alberi salvati con un nome.",
-  "settings": "Regola lingua, aspetto e preferenze di studio. Gestisci profili, copie di backup e sincronizzazione facoltativa con GitHub.",
-  "api": "Usa modelli via API o MCP e condividi gli esercizi che scegli.",
-  "growth": "Scegli il compagno del giorno, personalizzalo o importa un tuo disegno e osserva in anteprima le fasi della crescita."
+  "titles": {
+    "introduction": "Lingfern – lettura e ascolto in inglese",
+    "library": "Strumenti linguistici e risorse offline",
+    "dictionary": "Dizionario di inglese con esempi",
+    "ipa": "Tabella dei suoni dell’alfabeto fonetico internazionale",
+    "grammar": "Uso dell’inglese ed errori frequenti",
+    "trees": "Alberi sintattici e formazione delle parole",
+    "writing": "Editor di documenti Word e Markdown"
+  },
+  "descriptions": {
+    "introduction": "Scegli livelli diversi per la lettura e l’ascolto in inglese. Scarica gli esercizi per studiare offline, consulta il dizionario, ascolta i suoni e disegna alberi sintattici.",
+    "library": "Cerca definizioni e note d’uso, confronta i suoni IPA o disegna un albero. Scarica dalla Biblioteca le risorse da usare offline o importa un file ZIP compatibile.",
+    "dictionary": "Cerca parole ed espressioni inglesi, confronta definizioni ed esempi e salva una singola accezione. Scarica Open English WordNet per consultarlo offline.",
+    "ipa": "Ascolta suoni e parole di esempio in 13 lingue sulla tabella IPA. Nella vista dettagliata puoi confrontare due lingue e individuare i suoni che hanno in comune.",
+    "grammar": "Cerca per parola chiave o iniziale. Confronta espressioni inglesi simili nelle frasi di esempio e verifica gli errori più comuni con preposizioni e forme verbali.",
+    "trees": "Analizza frasi inglesi con sette tipi di albero o esplora la formazione delle parole in 26 lingue. Modifica i nodi ed esporta in JSON, SVG, PNG, PDF o LaTeX.",
+    "writing": "Apri un DOCX o importa Markdown per scrivere con la vista a pagine. Le bozze si salvano sul dispositivo. Ripristina una versione o chiedi all’IA di rivedere un brano.",
+    "about": "Scopri in inglese come Lingfern conserva i dati e quali funzioni usano la sincronizzazione o l’IA. Consulta le fonti dei materiali, le licenze e i contatti.",
+    "today": "In Oggi scegli lettura, ascolto o entrambi. Imposta argomenti, materiali e tipi di domanda prima di avviare un’esercitazione o un test.",
+    "start": "Scegli la lingua dell’interfaccia, gli obiettivi e gli interessi. Usa le descrizioni per impostare separatamente il livello iniziale di lettura e di ascolto.",
+    "progress": "Riprendi un esercizio in corso o apri una sessione precedente per confrontare le risposte inviate con le osservazioni ricevute.",
+    "learn": "Leggi il testo inglese o ascolta la registrazione, rispondi alle domande e controlla il foglio delle risposte. Dopo l’invio puoi leggere le spiegazioni.",
+    "saved": "Ripassa le singole accezioni che hai salvato nel dizionario di inglese e rimuovi i segnalibri che non ti servono più.",
+    "history": "Ritrova nella cronologia definizioni, note d’uso e suoni IPA o riapri un albero salvato con un nome per continuare a modificarlo.",
+    "settings": "Regola la lingua, l’aspetto e le preferenze di studio. Gestisci profili, backup e sincronizzazione facoltativa con GitHub o consulta la documentazione.",
+    "api": "Scegli i modelli per scrivere e correggere, configura un’API o associa un agente esterno. Gestisci le connessioni MCP e gli esercizi che condividi.",
+    "growth": "Scegli un compagno per Oggi e guarda in anteprima le fasi di crescita. Personalizza colori e forma o importa un tuo disegno."
+  },
+  "hints": {
+    "library": "Cerca parole e usi, ascolta i suoni o disegna un albero. Scarica prima le risorse che ti serviranno offline.",
+    "dictionary": "Cerca bank. Confronta le accezioni «banca» e «riva» e seleziona la stella accanto a quella che ti serve.",
+    "writing": "Apri un file Word o importa Markdown. Le bozze si salvano automaticamente su questo dispositivo."
+  }
 }

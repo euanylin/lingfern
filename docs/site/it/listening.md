@@ -1,6 +1,6 @@
 ---
-title: "Riascoltare una registrazione con uno scopo"
-description: "Cogli il senso generale, torna a una frase precisa e verifica cosa ti è sfuggito."
+title: "Comprensione orale in inglese e ascolto mirato"
+description: "Ascolta una prima volta per cogliere il senso, poi cerca informazioni precise. Un cambio di orario mostra come riconoscere una correzione nel parlato."
 ---
 
 1. In [Oggi](https://lingfern.com/today) premi **Inizia** nella scheda **Ascolto** e scegli **Pratica** nell’anteprima. Per lavorare offline, scarica prima il pacchetto con l’audio.
@@ -11,6 +11,8 @@ description: "Cogli il senso generale, torna a una frase precisa e verifica cosa
 ## Riconoscere una correzione {#check}
 
 In `Meet at six, no, at seven.` annota entrambi gli orari e individua quello corretto dal parlante. Al secondo ascolto concentrati sulle parole dopo `no`.
+
+Puoi riascoltare l’audio e passare a un punto preciso [sia in pratica sia nei test](doc:practice-or-test). I suggerimenti sono disponibili solo in pratica.
 
 > [!TIP]
 > Se non senti nulla, controlla che la riproduzione sia iniziata e che il file sia sul dispositivo. Riconnettiti e segui le istruzioni per ripristinare le risorse mancanti.

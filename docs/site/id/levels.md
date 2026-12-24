@@ -1,6 +1,6 @@
 ---
-title: "Atur tingkat membaca dan menyimak secara terpisah"
-description: "Jika teks mudah dibaca tetapi rekamannya sulit diikuti, pilih tingkat awal yang berbeda untuk tiap keterampilan."
+title: "Tingkat awal membaca dan menyimak"
+description: "Gunakan deskripsi kemampuan untuk memilih tingkat awal, misalnya B1 untuk membaca dan A2 untuk menyimak, tanpa mengubah tujuan atau minat yang sudah dipilih."
 ---
 
 1. Di [Pengaturan](https://lingfern.com/settings) buka [Ubah titik awal dan minat](https://lingfern.com/start). Untuk mempertahankan tujuan dan minat, pilih **Simpan dan lanjutkan** di setiap layar. **Lewati langkah ini** menghapus pilihan di layar tujuan, minat, atau tingkat yang dilewati. Melewati layar tingkat akan menghapus tingkat membaca dan menyimak sekaligus.
@@ -10,9 +10,11 @@ description: "Jika teks mudah dibaca tetapi rekamannya sulit diikuti, pilih ting
 
 ![Tingkat membaca dapat dibiarkan kosong atau dipilih berdasarkan deskripsi A1 hingga C2](/docs-media/id/levels.webp)
 
-## Kapan tingkat perlu diubah? {#check}
+## Kapan tingkat perlu disesuaikan {#check}
 
 Jika bukti dalam bacaan mudah ditemukan tetapi setiap kalimat dalam rekaman perlu diulang, ubah tingkat menyimak saja.
+
+Jika hanya satu topik yang terasa sulit, coba [ubah bahan dan jenis soal](doc:materials) terlebih dahulu.
 
 > [!TIP]
 > Tingkat awal membantu memilih bahan. Skor satu latihan tidak membuktikan pencapaian tingkat CEFR tertentu.

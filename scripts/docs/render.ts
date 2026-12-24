@@ -6,7 +6,7 @@ import { docsLabels } from '../../src/locales/docs.ts';
 import { docsPath } from '../../src/shared/docs.ts';
 import { languages, languageChoicesByName, nativeNames, type Language } from '../../src/shared/languages.ts';
 import { localeDirection } from '../../src/shared/locale.ts';
-import { siteOrigin } from '../../src/shared/seo.ts';
+import { shareLocale, siteOrigin } from '../../src/shared/seo.ts';
 import { escape as e } from './markdown.ts';
 import type { Publication, Text, Topic } from './content.ts';
 
@@ -35,12 +35,12 @@ const origin = (lang?: Language, slug?: string) => siteOrigin + docsPath(lang, s
 const languageOptions = languageChoicesByName();
 const safeJson = (obj: unknown) => JSON.stringify(obj).replaceAll('<', '\\u003c');
 const groups = (t: Text) => Object.keys(t.groups) as Topic[];
-const published = (doc: Publication) => doc.updated + 'T00:00:00Z';
+const modified = (doc: Publication) => doc.updated + 'T00:00:00+08:00';
 const newest = (docs: Publication[]) => [...docs].sort((a, b) => b.updated.localeCompare(a.updated));
-const dates = new Map(languages.map(l => [l, new Intl.DateTimeFormat(l, { timeZone: 'UTC', dateStyle: 'medium' })]));
+const dates = new Map(languages.map(l => [l, new Intl.DateTimeFormat(l, { timeZone: 'Asia/Shanghai', dateStyle: 'medium' })]));
 const times = new Map(languages.map(l => [l, new Intl.NumberFormat(l, { style: 'unit', unit: 'minute', unitDisplay: 'short' })]));
 function date(locale: Language, article: Publication) {
-  return `<time datetime="${article.updated}">${dates.get(locale)!.format(new Date(published(article)))}</time>`;
+  return `<time datetime="${article.updated}">${dates.get(locale)!.format(new Date(modified(article)))}</time>`;
 }
 function metadata({locale, t}: Edition, article: Publication, compact = false) {
   const minutes = times.get(locale)!.format(article.minutes);
@@ -50,21 +50,25 @@ function metadata({locale, t}: Edition, article: Publication, compact = false) {
 }
 
 function head({ t, locale, assets }: Edition, doc?: Publication) {
-  const heading = doc?.title ?? t.heading;
+  const heading = doc?.title ?? t.indexTitle;
   const title = heading.includes('Lingfern') ? heading : heading + ' · Lingfern';
   const description = doc?.description ?? t.intro;
   const canonical = origin(locale, doc?.slug);
+  const cover = doc?.cover;
   const ld = {
     '@context': 'https://schema.org', '@type': doc ? 'Article' : 'CollectionPage',
     url: canonical, name: title, description, inLanguage: locale,
-    ...(doc && { headline: heading, dateModified: published(doc), articleSection: t.groups[doc.group], mainEntityOfPage: canonical }),
+    isPartOf: doc ? { '@type': 'CollectionPage', name: t.heading, url: origin(locale) }
+      : { '@type': 'WebSite', name: 'Lingfern', url: siteOrigin + '/' },
+    ...(doc ? { headline: heading, dateModified: doc.updated, articleSection: t.groups[doc.group], mainEntityOfPage: canonical }
+      : { hasPart: groups(t).map(group => ({ '@type': 'WebPageElement', name: t.groups[group], url: canonical + '#topic-' + group })) }),
     author: { '@type': 'Organization', name: 'Lingfern', url: siteOrigin },
-    image: siteOrigin + '/icon-512.png',
+    ...(cover && { image: siteOrigin + cover.src }),
   };
   const breadcrumb = {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Lingfern', item: siteOrigin },
+      { '@type': 'ListItem', position: 1, name: 'Lingfern', item: siteOrigin + '/introduction' },
       { '@type': 'ListItem', position: 2, name: t.heading, item: origin(locale) },
       ...(doc ? [{ '@type': 'ListItem', position: 3, name: doc.title, item: canonical }] : []),
     ],
@@ -88,13 +92,18 @@ ${languages.map(l => `<link rel="alternate" hreflang="${l}" href="${origin(l, do
 <meta property="og:title" content="${e(title)}">
 <meta property="og:description" content="${e(description)}">
 <meta property="og:url" content="${canonical}">
-<meta property="og:locale" content="${new Intl.Locale(locale).maximize().baseName.replace(/-[A-Za-z]{4}-/, '_')}">
-<meta property="og:image" content="${siteOrigin}/icon-512.png">
+<meta property="og:locale" content="${shareLocale(locale)}">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${e(title)}">
 <meta name="twitter:description" content="${e(description)}">
-<meta name="twitter:image" content="${siteOrigin}/icon-512.png">
-${doc ? `<meta property="article:modified_time" content="${published(doc)}">` : ''}
+${cover ? `<meta property="og:image" content="${siteOrigin}${cover.src}">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:width" content="${cover.width}">
+<meta property="og:image:height" content="${cover.height}">
+<meta property="og:image:alt" content="${e(cover.alt)}">
+<meta name="twitter:image" content="${siteOrigin}${cover.src}">
+<meta name="twitter:image:alt" content="${e(cover.alt)}">` : ''}
+${doc ? `<meta property="article:modified_time" content="${modified(doc)}">` : ''}
 <script type="application/ld+json">${safeJson(ld)}</script>
 <script type="application/ld+json">${safeJson(breadcrumb)}</script>
 <link rel="icon" href="/icon.svg">
@@ -163,11 +172,15 @@ function home(edition: Edition) {
   const topics = groups(t).map(group => ({ group, list: articles.filter(x => x.group === group) }));
   return `<main id="main" tabindex="-1" class="home">
 <div class="page-heading"><a class="docs-mark" href="/today" aria-label="${e(t.open)}"><span class="brand-symbol" aria-hidden="true"></span></a><h1>${e(t.heading)}</h1>${language(edition)}</div>
+<p class="docs-intro">${e(t.intro)}</p>
 <section class="search-panel inline-search enhanced" role="search"><div class="find">${searchInput(t)}<kbd>⌘ K</kbd></div>${searchResults(t)}</section>
 <div id="index-content">
 <div class="highlights">
 <section class="featured"><h2>${e(t.featured)}</h2>
-${featured.map(doc => `<a href="${docsPath(locale, doc.slug)}">${e(doc.title)}</a>`).join('')}</section>
+${featured.map(doc => {
+    const check = doc.headings.find(h => h.id === 'check');
+    return `<a href="${docsPath(locale, doc.slug)}"><span>${e(doc.title)}</span>${check ? `<small>${e(check.heading)}</small>` : ''}</a>`;
+  }).join('')}</section>
 <section class="recent"><h2>${e(t.recent)}${sameDay ? date(locale, recent[0]) : ''}</h2>${recent.map(doc => `<a href="${docsPath(locale, doc.slug)}"><span>${e(doc.title)}</span>${sameDay ? '' : date(locale, doc)}</a>`).join('')}</section>
 </div>
 <div class="archives">
@@ -194,11 +207,12 @@ function reading(edition: Edition, doc: Publication) {
   const toc = chapterList(doc);
   const index = articles.indexOf(doc);
   const previous = articles[index - 1], next = articles[index + 1];
-  const related = doc.related.filter(slug => slug !== previous?.slug && slug !== next?.slug);
+  const related = doc.related.filter(slug => slug !== previous?.slug && slug !== next?.slug
+    && !doc.html.includes(`href="${docsPath(locale, slug)}"`));
   const neighbour = (d: Publication | undefined, next: boolean) => d ?
     `<a class="${next ? 'next' : 'previous'}" href="${docsPath(locale, d.slug)}"><span>${icon(next ? 'arrow' : 'back', 15)}${e(next ? t.next : t.previous)}</span>${e(d.title)}</a>` : '<span></span>';
   return `<div class="layout">
-<aside class="sidebar" id="catalogue">
+<aside class="sidebar" id="catalogue" data-nosnippet>
 <nav aria-label="${e(t.catalogue)}"><a class="back" href="${docsPath(locale)}">${icon('back',16)}${e(t.all)}</a>
 ${groups(t).map(group => `<details${group === doc.group ? ' open' : ''}><summary>${e(t.groups[group])}${icon('down', 15)}</summary>
 <div>${articles.filter(item => item.group === group).map(d =>
@@ -217,6 +231,7 @@ ${language(edition, doc.slug)}
 </div>
 <div class="article-head">
 <h1>${e(doc.title)}</h1>
+<p class="docs-intro">${e(doc.description)}</p>
 <div class="byline">${metadata(edition, doc)}
 ${doc.sourceLink ? `<a href="${e(doc.sourceLink)}" rel="noreferrer">${e(t.source)} ${icon('leave', 14)}</a>` : ''}
 <button data-copy-page type="button" class="enhanced">${icon('copy', 15)}${e(t.copyLink)}</button></div>
@@ -250,15 +265,6 @@ export function feed({t, locale, articles}: Edition) {
 <title>Lingfern · ${e(t.heading)}</title><link>${origin(locale)}</link>
 <description>${e(t.intro)}</description><language>${locale}</language>
 <atom:link href="${origin(locale,'feed.xml')}" rel="self" type="application/rss+xml"/>
-${newest(articles).map(d => `<item><title>${e(d.title)}</title><link>${origin(locale,d.slug)}</link><guid>${origin(locale,d.slug)}</guid><description>${e(d.description)}</description><pubDate>${new Date(published(d)).toUTCString()}</pubDate></item>`).join('\n')}
+${newest(articles).map(d => `<item><title>${e(d.title)}</title><link>${origin(locale,d.slug)}</link><guid>${origin(locale,d.slug)}</guid><description>${e(d.description)}</description><pubDate>${new Date(modified(d)).toUTCString()}</pubDate></item>`).join('\n')}
 </channel></rss>`;
-}
-
-export function sitemap(entries: {slug: string; updated: string}[]) {
-  const latest = entries.map(d => d.updated).sort().at(-1)!;
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${languages.flatMap(lang => [{ slug: '', updated: latest }, ...entries].map(doc =>
-  `<url><loc>${origin(lang, doc.slug)}</loc><lastmod>${doc.updated}</lastmod></url>`)).join('\n')}
-</urlset>\n`;
 }

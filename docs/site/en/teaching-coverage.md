@@ -1,6 +1,6 @@
 ---
-title: "Reading and listening objectives"
-description: "Check the learning goals, evidence and scoring for reading and listening, and see what coverage counts alone cannot tell you."
+title: "Reading and listening objectives and assessment criteria"
+description: "Trace a teaching unit from its target skill to eligible material, evidence and scoring. Learn which conclusions the coverage figures support."
 ---
 
 Run `node scripts/teaching-coverage.mjs` for a list of 36 groups of reading and listening objectives by level. In the [evidence for each cell](../../../docs/teaching-coverage-matrix.json), look up the unit ID followed by `-R` or `-L` for the source, scoring conditions and evidence of transfer to a different work. Materials and counts reflect the inputs in that record.

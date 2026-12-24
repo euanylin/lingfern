@@ -1,6 +1,6 @@
 ---
-title: "Memasangkan klien eksternal"
-description: "Ketahui isi undangan pemasangan serta cara klien eksternal menerima tugas dan mengirimkan jawaban."
+title: "Pemasangan dan pengelolaan tugas pada klien eksternal"
+description: "Ikuti proses dari penerimaan undangan dan pendaftaran model hingga penerimaan tugas dan pengiriman balasan. Templat referensi tidak memuat undangan aktif."
 ---
 
 > Untuk memasangkan klien, gunakan petunjuk yang baru dibuat di [setelan asisten AI](https://lingfern.com/settings/assistant). Halaman ini tidak memuat undangan. Jaga kerahasiaan undangan Anda.

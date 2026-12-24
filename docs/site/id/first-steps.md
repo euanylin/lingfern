@@ -1,6 +1,6 @@
 ---
-title: "Mulai menggunakan Lingfern"
-description: "Pengaturan bahasa dan tingkat, pengiriman latihan membaca, dan peninjauan jawaban."
+title: "Pengaturan awal dan latihan membaca pertama di Lingfern"
+description: "Pilih bahasa dan preferensi belajar, kerjakan latihan membaca di Hari Ini, lalu buka kembali jawaban yang tersimpan dalam profil peramban."
 ---
 
 1. Mulai dari halaman perkenalan. Biarkan pilihan **Gunakan bahasa peramban** atau pilih bahasa dari daftar. Anda dapat mengubahnya di [Pengaturan](https://lingfern.com/settings) pada bagian **Bahasa**.
@@ -13,6 +13,8 @@ description: "Pengaturan bahasa dan tingkat, pengiriman latihan membaca, dan pen
 ## Lokasi penyimpanan jawaban {#check}
 
 Anda dapat belajar tanpa masuk ke akun. Jawaban tersimpan di profil dalam peramban ini.
+
+Jika kemampuan Anda berbeda, [atur tingkat membaca dan menyimak secara terpisah](doc:levels).
 
 > [!TIP]
 > Teks dan rekaman tetap dalam bahasa Inggris saat Anda mengubah bahasa antarmuka.

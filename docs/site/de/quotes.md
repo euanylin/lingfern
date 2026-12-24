@@ -1,6 +1,6 @@
 ---
-title: "Zitate aus dem englischen Wikiquote"
-description: "Erfahre, woher die Zitate unter „Heute“ stammen, wie sie ausgewählt werden und wie du die Originale findest."
+title: "Auswahl englischer Zitate für „Heute“"
+description: "Erfahre, wie Auszüge aus der englischen Wikiquote ausgewählt werden, wie das Archiv geprüft wird und wie du die Quelle eines Zitats findest."
 ---
 
 [Lingfern](https://lingfern.com)

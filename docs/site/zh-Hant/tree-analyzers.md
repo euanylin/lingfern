@@ -1,6 +1,6 @@
 ---
-title: "接入本地結構樹分析器"
-description: "註冊分析器，檢查樹結構與語言覆蓋，瞭解載入、結果校驗和離線回退機制。"
+title: "本機句法與形態分析器的整合"
+description: "開發人員可依語言和樹型註冊分析器，檢查資源載入與輸出結構，並驗證離線或結果無效時的替代行為。"
 ---
 
 [英語介面卡](../../../src/data/treeAnalyzers/english.ts)提供句法和形態分析，[法語介面卡](../../../src/data/treeAnalyzers/french.ts)、[意、西、葡語介面卡](../../../src/data/treeAnalyzers/romance.ts)、[德、俄、波、匈、芬語介面卡](../../../src/data/treeAnalyzers/paradigms.ts)、[印尼語、馬來語介面卡](../../../src/data/treeAnalyzers/malindo.ts)、[土耳其語介面卡](../../../src/data/treeAnalyzers/turkish.ts)和[另十三種詞典介面卡](../../../src/data/treeAnalyzers/dictionaries.ts)只提供形態分析。新增語言時，在同一目錄實現 `TreeAnalyzers`，再在[登錄檔](../../../src/data/treeAnalyzers.ts)的 `analyzers` 中加入一項。編輯器會把註冊的語言加入手動選單。[自動識別](../../../src/shared/tree-language.ts)與介面語言、本地演算法各自獨立。註冊地區變體不會讓識別器自動推斷地區。

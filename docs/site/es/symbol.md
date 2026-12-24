@@ -1,6 +1,6 @@
 ---
-title: "Símbolo de Lingfern"
-description: "Comprueba las proporciones del helecho, el espacio libre, los colores del tema y la visualización sin conexión."
+title: "Proporciones y colores del logotipo del helecho"
+description: "Revisa las proporciones del símbolo de Lingfern, el espacio libre, los colores según el tema y su presentación sin conexión."
 ---
 
 Mantén el [complete fern](../../../public/icon.svg) en sus proporciones originales con espacio claro. El [brand policy](../../../BRAND.md) regula el permiso.

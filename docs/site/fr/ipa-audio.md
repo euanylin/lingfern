@@ -1,6 +1,6 @@
 ---
-title: "Enregistrements des sons de l’API et des exemples"
-description: "Retrouvez la source et les crédits des enregistrements de sons isolés et de mots d’exemple."
+title: "Sources des sons et des mots du tableau phonétique"
+description: "Retrouvez l’enregistrement, le contributeur et la licence associés à chaque son ou exemple, ainsi que l’ordre de lecture lorsqu’un symbole est commun à deux langues."
 ---
 
 [Lingfern](https://lingfern.com)

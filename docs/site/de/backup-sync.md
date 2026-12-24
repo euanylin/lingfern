@@ -1,6 +1,6 @@
 ---
-title: "Daten sichern und das Gerät wechseln"
-description: "Lege eine lokale Kopie an und prüfe, was du zusätzlich zur GitHub-Synchronisierung übertragen musst."
+title: "Profilsicherung, GitHub-Synchronisierung und Gerätewechsel"
+description: "Exportiere dein Profil als ZIP-Datei und prüfe den Umfang der Synchronisierung. Plane die Übernahme unbenannter Bäume, älterer Dokumentversionen und Offline-Daten."
 ---
 
 1. Öffne auf dem alten Gerät [Einstellungen](https://lingfern.com/settings) → **Backup**. Prüfe das Profil und wähle **Backup herunterladen**. Gib der unverschlüsselten ZIP-Datei einen erkennbaren Namen und bewahre sie geschützt auf.
@@ -10,9 +10,11 @@ description: "Lege eine lokale Kopie an und prüfe, was du zusätzlich zur GitHu
 
 ![Schaltflächen zum Herunterladen und Wiederherstellen einer Sicherung unter dem aktuellen Profil](/docs-media/de/backup-sync.webp)
 
-## Die Übertragung überprüfen {#check}
+## Übertragene Daten überprüfen {#check}
 
 Vergleiche auf beiden Geräten je eine abgegebene Antwort, ein Lesezeichen und ein Dokument. Das Profil-ZIP enthält weder Assistentenchats noch unbenannte Baumentwürfe. Die automatische Synchronisierung umfasst nur einen Teil des Schreibverlaufs.
+
+Eine bestimmte Fassung findest du über [den Versionsverlauf des Dokuments](doc:restore) auf dem bisherigen Gerät.
 
 > [!TIP]
 > Fragen, ursprüngliche Antworten, unterstützte Dokumente und gespeicherte Chats können ins private Repository gelangen. Behalte die alten Daten und die Sicherung bis zum Abschluss der Prüfung.

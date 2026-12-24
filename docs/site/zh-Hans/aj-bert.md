@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT 英语成分树模型"
-description: "查看模型的来源、转换过程、验证方法和实际使用限制。"
+title: "AJ-BERT 英语成分分析模型"
+description: "说明浏览器在什么条件下优先使用 AJ-BERT 生成成分树，以及模型来源、转换方式、本机验证和使用限制。"
 ---
 
 AJ-BERT 在本机的 CPU 工作线程中运行。兼容的手机、平板和电脑安装好 AJ-BERT 和 UDPipe 后，自动选择会优先使用 AJ-BERT 解析英语成分树。选择另一个分析器将保留您已安装的资源和现有图示。[分析器选择](../../../public/tree-parser/README.md#aj-bert)

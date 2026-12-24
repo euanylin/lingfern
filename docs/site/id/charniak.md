@@ -1,6 +1,6 @@
 ---
-title: "Pengurai konstituen bahasa Inggris Charniak"
-description: "Telusuri asal pengurai Charniak dan parameter hasil konversi serta ketentuan penggunaannya."
+title: "Pengurai Charniak dan model WSJ bahasa Inggris"
+description: "Telusuri pengurai tahap pertama BLLIP, parameter model yang disertakan, perubahan untuk peramban, dan ketentuan penggunaannya."
 ---
 
 Lingfern menggunakan parser tahap pertama Charniak dan model bahasa Inggris WSJ yang termasuk dalam distribusi [Apache-2.0 BLLIP](https://github.com/BLLIP/bllip-parser/tree/0eb1ed848a7be0f222e23d451d786a6a0ac24e08). File model di bawah `first-stage/DATA/EN` cocok secara byte per byte dengan file di [versi browser](https://github.com/antimatter15/charniak-emscripten/tree/786e47c7ffdffd67ddaaea43d698f535f39c245c). Lihat [Apache-2.0](../../../public/resources/tree-constituency-v1/LICENSE.txt) dan [NOTICE](../../../public/resources/tree-constituency-v1/NOTICE.txt). Paket ini mengandung model yang diintegrasikan dan mengabaikan reranker serta model-model yang diterbitkan secara terpisah.

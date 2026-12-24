@@ -1,6 +1,6 @@
 ---
-title: "Lingfern 英語語法辞典"
-description: "用法辞典の収録範囲、項目の執筆方針、参考資料、利用許諾の範囲を確認します。"
+title: "英語用法辞典の収録範囲と参考文献"
+description: "扱う文法項目や混同しやすい表現、解説・例文の作成方針、参照した資料とその利用条件を紹介します。"
 ---
 
 [Lingfern](https://lingfern.com)

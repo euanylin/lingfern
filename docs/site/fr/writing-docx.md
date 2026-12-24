@@ -1,6 +1,6 @@
 ---
-title: "Compatibilité des documents Word"
-description: "Vérifiez les fonctions Word modifiables, les éléments conservés à l’export et les cas où il vaut mieux garder l’original séparément."
+title: "Compatibilité des fichiers Word à l’import et à l’export"
+description: "Vérifiez les éléments modifiables d’un DOCX, les mises en forme conservées lors de l’export et les cas où une comparaison avec l’original reste nécessaire."
 ---
 
 Utilisez **Fichiers → Ouvrir** ou déposez un document Word dans [Rédaction](../../../docs/writing.md). L'éditeur paginé lit directement le package Word. Une copie séparée au format Markdown fournit la recherche, les exports de texte et le contexte de l'Assistant. Ouvrir un fichier ne le modifie pas.

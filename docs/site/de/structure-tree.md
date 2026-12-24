@@ -1,6 +1,6 @@
 ---
-title: "Strukturbaum"
-description: "Erstelle Bäume aus Sätzen, Klammernotation oder Wörtern. Vergleiche Theorien und Lesarten, bearbeite Knoten und speichere oder exportiere die Analyse."
+title: "Handbuch zum Strukturbaum-Editor"
+description: "Erzeuge Bäume aus Sätzen, Klammerausdrücken oder Wörtern. Vergleiche theoretische Ansätze und Wortanalysen, passe Knoten an und wähle ein Ausgabeformat."
 ---
 
 Öffne die Bibliothek [Strukturbaum](https://lingfern.com/library/trees). Klicke den Seitenheader „Syntaxbaum“ oder „Morphologiebaum“ um den Modus zu wechseln. **Analysesprache** ist standardmäßig **Automatisch**. Jede Erstellung wird lokal mit dem Textsystem, [ELD](https://github.com/nitotm/efficient-language-detector-js) und dem lokalen Wörterbuch für die Sprache erkannt. Die Klammertrees werden anhand der Wortarten der Blätter bewertet. Der Wechsel der Benutzeroberfläche-Sprache verändert die Analyse-Sprache nicht.
@@ -360,8 +360,9 @@ Beide Quellen teilen den Modellwähler. Bei der Einstellung der Nachdenkstärke 
 - Benutze **Speichern**, um jede Analyse zu benennen und im Historie-Tab erneut zu öffnen. Verschiedene Kandidaten sollen mit unterschiedlichen Namen benannt werden. Die Namensschnitte werden mit der Abfragehistorie synchronisiert und enthalten sich auch in der ZIP-Datei. Gespeicherte Gespräche werden mit den Lernprotokollen synchronisiert. Öffne auf einem anderen Gerät die gleiche benannte Schnittstelle und klicke dann **Chatverlauf**, um das gewünschte Gespräch fortzusetzen. Die Synchronisierung speichert nur den Dialogtext und die Änderungszusammenfassung und kann die ursprünglichen Änderungsoperationen nicht wiederherstellen. Wenn die Analysefelder im alten Syntaxbaum fehlen, werden sie aus dem englischen Syntaxbaum abgerufen; die Baumstruktur und die Knoten werden beibehalten.
 - **Text kopieren** kopiert nur den Inhalt der Baumstruktur. Abhängigkeitsbäume verwenden Zeilenweise Text, andere Bäume verwenden markierte eckige Klammern. Die automatisch nummerierten Knoten mit identischem Namen werden im Text nicht geschrieben. Bei der Anzeige von Verschiebungsstrichen werden die gemeinsamen Indizes für die Phrasenverschiebung beibehalten, selbst wenn diese auf dem Canvas ausgeblendet sind. Bei Eingabe wird ein Baum direkt eingefügt, ohne eine Erklärungzeile hinzuzufügen. Verwenden Sie JSON, um Bäume, Theorien und Anzeigeeinstellungen zu speichern.
 - Lange Dateinamen werden beim Export gekürzt und mit einer kurzen Kennung versehen. Du kannst den Namen vor dem Speichern ändern. Der Baum bleibt unverändert.
-- Klicke unter **Exportieren** auf die Endung neben dem Dateinamen und wähle **LaTeX**. Speichere mit **Herunterladen** eine eigenständige `.tex`-Datei und kompiliere sie mit XeLaTeX.
-- Um den Baum in eine Arbeit einzufügen, wähle **Präambel kopieren** und füge die Einstellungen vor `\begin{document}` ein. Wähle dann **LaTeX-Code kopieren** und füge den Baum in den Haupttext ein.
+- Klicke unter **Exportieren** auf die Endung neben dem Dateinamen und wähle **LaTeX**.
+- **Baum in eine Arbeit einfügen** — Wähle **Präambel kopieren** und füge den Inhalt vor `\begin{document}` ein. Wähle dann **Baumcode kopieren** und füge den Code an der gewünschten Stelle im Text ein.
+- **Baum separat kompilieren** — Wähle **Ganzes Dokument kopieren** und füge den Inhalt in eine leere `.tex`-Datei ein. Mit **Herunterladen** erhältst du denselben Quelltext. Kompiliere die Datei mit XeLaTeX.
 - Mit einer vollständigen TeX-Live-Installation lassen sich Bäume in allen 26 Analysesprachen setzen. Wir empfehlen XeLaTeX oder LuaLaTeX. Für pdfLaTeX bettet der Browser einige Schriftzeichen samt durchsuchbarem Text in die Präambel ein. Laden Sie die Datei nach Änderungen an den Beschriftungen erneut herunter oder kopieren Sie beide Teile neu. Falls der Browser den Lesezugriff auf das Canvas blockiert, verwenden Sie XeLaTeX oder LuaLaTeX.
 
   | kopierter Umgebung | Abschnitt Einleitung des Artikels |

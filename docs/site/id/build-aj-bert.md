@@ -1,6 +1,6 @@
 ---
-title: "Membangun AJ-BERT untuk analisis konstituen luring"
-description: "Buat ulang model terkompresi, periksa berkasnya, lalu uji di perangkat yang didukung."
+title: "Pembuatan AJ-BERT dan verifikasi inferensi luring"
+description: "Buat ulang berkas model terkompresi, bandingkan hasil numerik, lalu uji analisis konstituen bahasa Inggris tanpa jaringan pada perangkat yang sesuai."
 ---
 
 Pada perangkat yang didukung, [pemilihan otomatis](../../../public/tree-parser/README.md#aj-bert) menggunakan AJ-BERT ketika model dan UDPipe sudah siap. Untuk perbandingan terpisah, pilih parser secara eksplisit di editor dan konfirmasi mesin aktif pada pohon hasil.

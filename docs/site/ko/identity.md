@@ -1,6 +1,6 @@
 ---
-title: "인증, 동기화 및 MCP 설정"
-description: "별도 환경에서 인증, 저장소 동기화와 MCP를 설정하고 동작을 확인합니다."
+title: "인증, 저장소 동기화 및 MCP 환경 설정"
+description: "분리된 환경에서 GitHub 로그인, 비공개 저장소 동기화, MCP 연결을 테스트하고 개발용 설정과 운영 환경 설정을 구별합니다."
 ---
 
 `https://lingfern.com`에 대한 기존 프로덕션 GitHub 앱 및 워커 바인딩을 재사용합니다. [`wrangler.jsonc`](../../../wrangler.jsonc)은 바인딩 및 공개 앱 식별자를 나열합니다. [릴리스 및 회복](../../../docs/release-runbook.md)은 인증을 정의하며, [실제 제공자 검증](../../../docs/release-runbook.md#acceptance-boundaries)은 이를 설명합니다. 각 배포에 대한 결과를 별도로 기록합니다.

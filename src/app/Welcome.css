@@ -58,7 +58,9 @@
     transition:opacity 140ms ease-out,translate 180ms var(--motion-out)
   }
 }
-.welcome-caption{text-align:center;max-width:640px;margin:auto;width:100%}.welcome-caption h1{margin:0;font-size:1.75rem;text-wrap:balance}.welcome-caption p{margin:6px 0 0;color:var(--muted);text-wrap:balance}
+.welcome .preview-title{font-family:var(--font-heading);font-weight:600;font-size:1.875rem}
+.welcome .library-page-heading .preview-title{font-size:28px;min-height:44px;display:flex;align-items:center}
+.welcome-caption{text-align:center;max-width:640px;margin:auto;width:100%}.welcome-caption :is(h1,h2){margin:0;font-size:1.75rem;text-wrap:balance}.welcome-caption p{margin:6px 0 0;color:var(--muted);text-wrap:balance}
 .welcome-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 12px}.welcome-dots{display:flex;justify-content:center}.welcome-dots button{display:grid;place-items:center;min-width:44px;height:44px;padding:0;background:transparent}.welcome-dots button:is(:hover,:active,:focus-visible){transform:none}.welcome-dots span{width:26px;height:7px;border-radius:99px;background:var(--ink);transform:scaleX(.26923);opacity:.4}
 .welcome-start{width:min(100%,260px);min-height:48px}
 .welcome-dots button[aria-current=true] span{transform:scaleX(1);opacity:1}
@@ -86,7 +88,7 @@
   .welcome{gap:12px}
   .welcome-stage{grid-template-columns:minmax(0,min(420px,calc(100% - 40px)));padding-block:8px 16px}
   .welcome-card{--welcome-card-width:min(420px,calc(100cqw - 40px));--welcome-window-height:clamp(260px,min(calc(var(--welcome-card-width,420px) * 1.8),64svh),760px)}
-  .welcome-caption h1{font-size:1.375rem}
+  .welcome-caption :is(h1,h2){font-size:1.375rem}
   .welcome-caption p{font-size:.9375rem}
   .welcome-start{width:100%;min-height:52px}
 }
@@ -111,7 +113,7 @@
 @media(min-aspect-ratio:3/2) and (max-height:400px){
   #root>main.welcome-main{padding-block:8px}
   .welcome{gap:8px}
-  .welcome-caption h1{font-size:1.25rem;line-height:1.25}
+  .welcome-caption :is(h1,h2){font-size:1.25rem;line-height:1.25}
   .welcome-caption p{font-size:.875rem;line-height:1.4;margin-top:3px}
 }
 @media(prefers-reduced-motion:reduce){

@@ -1,6 +1,6 @@
 ---
-title: "Objetivos de leitura e compreensão oral"
-description: "Consulte os objetivos, os elementos que sustentam as respostas e os critérios de avaliação da leitura e da compreensão oral. Conheça os limites dos dados de cobertura."
+title: "Objetivos e critérios de avaliação de leitura e escuta"
+description: "Relacione cada unidade às habilidades, aos materiais aceitos, às evidências e aos critérios de pontuação. Entenda os limites das estatísticas de cobertura."
 ---
 
 Execute `node scripts/teaching-coverage.mjs` para listar por nível os 36 grupos de objetivos de leitura e escuta. Nas [evidências de cada célula](../../../docs/teaching-coverage-matrix.json), busque o número da unidade seguido de `-R` ou `-L` para consultar a fonte, as condições de avaliação e os indícios de aplicação a outra obra. Os materiais e totais seguem os dados de entrada do registro.

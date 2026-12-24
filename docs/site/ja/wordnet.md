@@ -1,6 +1,6 @@
 ---
-title: "英語辞書 Open English WordNet"
-description: "端末内の英語辞典に収録される内容、語義の整理方法、出典の表示方法を確認します。"
+title: "英英辞典と Open English WordNet のデータ"
+description: "2025 年版の語彙データから語義と例文を整理し、オフライン検索用の辞書にまとめる方法と出典の表記を説明します。"
 ---
 
 ソース: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

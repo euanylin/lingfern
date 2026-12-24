@@ -1,6 +1,6 @@
 ---
-title: "Lingferns Baumeditor und englische Parser"
-description: "Vergleiche die lokalen Parser für Englisch, ihre Voraussetzungen und die Reihenfolge, in der sie zum Einsatz kommen."
+title: "Lokale Parser für die englische Syntax im Vergleich"
+description: "Vergleiche Modelle für Konstituenten, Dependenzen und CCG-Ableitungen, die benötigten Ressourcen und die Reihenfolge der automatischen Auswahl."
 ---
 
 Der englische Dependency-Editor kann UDPipe selbst nutzen oder mit dem [Stanza-Dependency-Paket](../../../public/resources/tree-dependency-v1/README.md) verwenden. Das [Stanza-Constituency-Paket](../../../public/resources/tree-stanza-v1/README.md) sowie der Parser AJ-BERT nutzen ebenfalls UDPipe. Achten Sie darauf, den gemeinsamen Paket-Instanz zu behalten, wenn zwischen diesen Tools gewechselt wird. Die integrierten Regeln sind auch ohne die Herunterladung der Modelle verfügbar.

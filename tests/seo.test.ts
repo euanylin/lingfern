@@ -3,24 +3,37 @@ import { readFileSync } from 'node:fs';
 import { pageSeo, prerenderPath, publicPages, renderPageHtml, seoHead, siteOrigin } from '../src/shared/seo';
 import { localeDirection, localeSchema, requestLocale } from '../src/shared/locale';
 import { seoCopy } from '../src/locales/seo';
+import { appSitemap } from '../scripts/sitemaps';
 
 describe('page metadata', () => {
-  it('keeps tab and share titles concise without a brand suffix', () => {
-    const titles = { '/introduction': 'Lingfern', '/library': 'Library', '/library/dictionary': 'Dictionary', '/library/ipa': 'IPA chart', '/library/grammar': 'Usage', '/library/trees': 'Structure tree', '/writing': 'Writing', '/settings/about': 'About' };
-    for (const locale of localeSchema.options) for (const [path, title] of Object.entries(titles)) {
-      expect(pageSeo(path, '', locale).title).toBe(title);
-      expect(seoHead(path, '', locale)).toContain(`property="og:title" content="${title}"`);
-      expect(seoHead(path, '', locale)).not.toContain('| Lingfern');
+  it('uses the page language for meaningful tab and share titles without a repeated brand suffix', () => {
+    for (const locale of localeSchema.options) {
+      const titles = new Set<string>();
+      for (const path of Object.keys(publicPages)) {
+        const { title } = pageSeo(path, '', locale);
+        const head = seoHead(path, '', locale);
+        expect(title.trim()).toBeTruthy();
+        expect(head).toContain(`<title data-lingfern-seo lang="${path === '/settings/about' ? 'en' : locale}">`);
+        const encoded = head.match(/<title [^>]+>([^<]+)<\/title>/)![1];
+        expect(head).toContain(`property="og:title" content="${encoded}"`);
+        expect(head).toContain(`name="twitter:title" content="${encoded}"`);
+        expect(head).not.toContain('| Lingfern');
+        if (locale !== 'en' && path !== '/settings/about') expect(title).not.toBe(pageSeo(path).title);
+        titles.add(title);
+      }
+      expect(titles.size).toBe(Object.keys(publicPages).length);
     }
     expect(readFileSync('404.html', 'utf8')).toContain('<title data-lingfern-seo>Page not found</title>');
   });
 
   it.each(localeSchema.options)('provides complete %s descriptions without extra public URLs', locale => {
-    expect(Object.keys(seoCopy[locale]).sort()).toEqual(Object.keys(seoCopy.en).sort());
+    for (const key of ['descriptions', 'titles', 'hints'] as const) {
+      expect(Object.keys(seoCopy[locale][key]).sort()).toEqual(Object.keys(seoCopy.en[key]).sort());
+    }
     for (const path of Object.keys(publicPages)) {
       const seo = pageSeo(path, '', locale);
       expect(seo.canonical).toBe(siteOrigin + path);
-      expect(seo.description).toBe(seoCopy[locale][publicPages[path].descriptionKey]);
+      expect(seo.description).toBe(seoCopy[locale].descriptions[publicPages[path].key]);
       expect(seo.description.length).toBeGreaterThan(20);
       if (locale !== 'en') expect(seo.description).not.toBe(pageSeo(path).description);
       const html = renderPageHtml('<html lang="en" dir="ltr"><head><!--seo:start--><!--seo:end--></head></html>', path, '', locale);
@@ -42,11 +55,11 @@ describe('page metadata', () => {
       '/library/saved': 'saved', '/library/history': 'history',
       '/settings': 'settings', '/settings/assistant': 'api', '/settings/growth': 'growth',
     } as const;
-    const descriptions = Object.values(seoCopy[locale]);
+    const descriptions = Object.values(seoCopy[locale].descriptions);
     expect(new Set(descriptions).size).toBe(descriptions.length);
     for (const [path, key] of Object.entries(pages)) {
       const seo = pageSeo(path, '?q=synthetic-term', locale);
-      expect(seo).toMatchObject({ description: seoCopy[locale][key], robots: 'noindex, follow', canonical: undefined });
+      expect(seo).toMatchObject({ description: seoCopy[locale].descriptions[key], robots: 'noindex, follow', canonical: undefined });
       expect(seo.description.trim()).not.toBe('');
       expect(prerenderPath(path, locale)).toBeUndefined();
       expect(seoHead(path, '?q=synthetic-term', locale)).not.toContain('synthetic-');
@@ -55,13 +68,16 @@ describe('page metadata', () => {
 
   it('indexes exactly the public sitemap entries with distinct titles and descriptions', () => {
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
+    expect(sitemap).toBe(appSitemap());
     expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])).toEqual(Object.keys(publicPages).map(path => siteOrigin + path));
     const count = Object.keys(publicPages).length;
-    expect(new Set(Object.values(publicPages).map(page => page.title)).size).toBe(count);
+    expect(new Set(Object.values(publicPages).map(page => page.key)).size).toBe(count);
     for (const locale of localeSchema.options) expect(new Set(Object.keys(publicPages).map(path => pageSeo(path, '', locale).description)).size).toBe(count);
     for (const path of Object.keys(publicPages)) expect(pageSeo(path).robots).toBe('index, follow');
     expect(pageSeo('/').canonical).toBe(siteOrigin + '/introduction');
-    for (const path of ['/', '/introduction', '/today']) expect(pageSeo(path).title).toBe('Lingfern');
+    expect(pageSeo('/').title).toBe(pageSeo('/introduction').title);
+    expect(pageSeo('/').title).toMatch(/Lingfern.*English/);
+    expect(pageSeo('/today').title).toBe('Lingfern');
   });
 
   it('omits private identifiers and query text from every metadata field', () => {
@@ -84,8 +100,7 @@ describe('page metadata', () => {
       const file = prerenderPath(path, 'fr', tracking);
       expect(file).toBe(path === '/writing' ? undefined : prerenderPath(path, 'fr'));
       expect(pageSeo(path, tracking).robots).toBe(file ? 'index, follow' : 'noindex, follow');
-      if (path !== '/library' && !path.startsWith('/library/')) continue;
-      for (const search of ['?q=', '?ref=example&%71=term', '?q=one&q=two']) {
+      for (const search of ['?q=', '?ref=example&%71=term', '?q=one&q=two', '?utm_source=example&token=one', '?utm_secret=example', '?%5BS%20NP%5D']) {
         expect(prerenderPath(path, 'en', search)).toBeUndefined();
         expect(pageSeo(path, search).robots).toBe('noindex, follow');
       }
@@ -133,8 +148,9 @@ describe('page metadata', () => {
     expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([512, 512]);
     expect(seoHead('/')).toContain(`${siteOrigin}/icon-512.png`);
     const match = seoHead('/').match(/type="application\/ld\+json">([^<]+)<\/script>/)!;
-    expect(JSON.parse(match[1])).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lingfern', url: siteOrigin + '/' });
-    expect(seoHead('/library/ipa')).not.toContain('application/ld+json');
+    expect(JSON.parse(match[1])).toMatchObject({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lingfern', url: siteOrigin + '/' });
+    expect(seoHead('/library/ipa')).toContain('/docs-media/en/ipa.webp');
+    expect(seoHead('/library/ipa', '?q=private')).not.toContain('application/ld+json');
     expect(seoHead('/')).not.toMatch(/aggregateRating|reviewCount|hreflang/);
   });
 });

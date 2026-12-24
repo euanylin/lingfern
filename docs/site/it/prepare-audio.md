@@ -1,6 +1,6 @@
 ---
-title: "Preparare materiali di ascolto con Colab"
-description: "Prepara il materiale di ascolto in un ambiente notebook isolato e verifica i risultati."
+title: "Preparazione dei materiali di ascolto in inglese con Colab"
+description: "Scegli la procedura in base alla fonte, elabora le registrazioni in un ambiente dedicato e controlla l’ambito d’uso di raccolte come FLEURS."
 ---
 
 Usa il CLI di Colab configurato e un runtime proprietario della task. Segui i [limiti del corpus](../../../content/corpus/README.md#review-scope) per gli input pubblici, privacy, hardware e accettazione. Il [contenuto della comunità](../../../community-content.md) possiede il packaging locale. Verifica i hash del manifesto e del codice durante l'interpretazione dei record di preparazione.

@@ -1,6 +1,6 @@
 ---
-title: "محلّل الإنجليزية Hol-CCG"
-description: "راجع مكوّنات اشتقاقات CCG المحلية وبيانات أصحابها."
+title: "اشتقاقات الإنجليزية باستخدام Hol-CCG"
+description: "تعرّف على مرمّز RoBERTa ومصنّفات الفئات المستخدمة في اشتقاقات CCG، وطريقة التنفيذ في المتصفح وأصحاب المكوّنات."
 ---
 
 نقطة حفظ النموذج لمحرّك المتصفح الاختياري · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [الشيفرة المصدرية · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [الترخيص](../../../public/licenses/hol-ccg/LICENSE).

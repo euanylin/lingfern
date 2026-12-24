@@ -1005,8 +1005,9 @@
     "clear": "清空",
     "copy": "复制文本",
     "copyPreamble": "复制导言区",
-    "latexHint": "用 XeLaTeX 编译下载的 .tex 文件。插入论文时，请分别复制导言区和树形代码。",
-    "copyLatex": "复制 LaTeX 代码",
+    "latexHint": "插入论文请复制导言区和树图代码。\n完整文档可用 XeLaTeX 直接编译。",
+    "copyFullLatex": "复制完整文档",
+    "copyLatex": "复制树图代码",
     "latexCopied": "已复制",
     "downloadTex": "下载",
     "copyFailed": "无法复制，请重试。",
@@ -1749,7 +1750,7 @@
     "skipped": "已跳过（不计分）"
   },
   "onboarding": {
-    "subToday": "从每日一句开始，再选个主题做阅读、听力或综合训练。",
+    "subToday": "从每日一句开始，按主题练习英语阅读与听力。",
     "subLibrary": "查词义和用法，听 IPA 发音，画结构树，还能下载资料离线学习。",
     "writingPrompt": "新建文档，或导入 Word、Markdown 文件。",
     "subWriting": "草稿自动保存在本机。你可以恢复历史版本，也可以请 AI 提出修改建议。",
@@ -1785,7 +1786,7 @@
   },
   "notFound": {
     "title": "找不到页面",
-    "description": "页面可能已搬走，或地址有误。"
+    "description": "请检查网址，或返回「今日」重新选择要打开的页面。"
   },
   "structure": {
     "resources": "解析算法与资源",

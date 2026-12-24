@@ -1,6 +1,6 @@
 ---
-title: "Morfologia del malese e dell’indonesiano"
-description: "Esamina i dati condivisi dal malese e dall’indonesiano e i limiti specifici di ciascuna lingua."
+title: "Dizionari morfologici del malese e dell’indonesiano"
+description: "Scopri come si integrano MALINDO Morph e Wordnet Bahasa e quali limiti presenta l’analisi di affissi, reduplicazioni e forme ambigue."
 ---
 
 I contribuenti di Lingfern hanno adattato il dizionario condiviso in `content/morphology-malindo.json` dalle fonti seguenti. I dati adattati sono forniti in [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) con i [termini integrali](../../../public/licenses/lingfern/CC-BY-4.0.txt) e la notifica dei diritti d'autore e del permesso di Wordnet Bahasa. Preservare questi crediti, identificare le modifiche e includere le avvisi pertinenti quando viene ridistribuito.
@@ -14,6 +14,6 @@ I contribuenti di Lingfern hanno adattato il dizionario condiviso in `content/mo
 
 ## Ricompilazione offline {#offline-rebuild}
 
-Usa la versione Node del progetto. Salva esattamente i byte di `malindo_dic_2024.tsv`, `wn-data-ind.tab` e `wn-data-zsm.tab` dai URL fissati in `scripts/morphology-malindo-sources.json` con quei nomi dei file. Esegui `node scripts/morphology-malindo.mjs /path/to/files --check` alla radice del repository per verificare i hash e riprodurre i byte salvati. Omitti `--check` per rigenerare il pacchetto. Non viene utilizzato nessun network durante la compilazione o l'analisi.
+Usa la versione di Node.js prevista dal progetto. Scarica `malindo_dic_2024.tsv`, `wn-data-ind.tab` e `wn-data-zsm.tab` dagli indirizzi indicati in `scripts/morphology-malindo-sources.json`. Salvali nella stessa cartella senza modificarne il nome o il contenuto. Dalla radice del repository, esegui `node scripts/morphology-malindo.mjs /path/to/files --check` specificando il percorso della cartella per verificare gli hash e confrontare il risultato byte per byte con la versione del repository. Ometti `--check` per rigenerare il pacchetto. La compilazione e l’analisi avvengono offline.
 
 Dati annotati per la valutazione esterna facoltativa · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. I dati sono esclusi dalla compilazione e dal dizionario distribuito.

@@ -1,6 +1,6 @@
 ---
-title: "Tabla del AFI y grabaciones"
-description: "Aprende a leer los inventarios de fonemas, compara los modelos de pronunciación y localiza los ejemplos con audio."
+title: "Fonemas, sonidos y variedades regionales en la tabla IPA"
+description: "Consulta los inventarios de 13 idiomas, la distinción entre fonemas y realizaciones fonéticas y las variedades que sirven de referencia al comparar pronunciaciones."
 ---
 
 Abre [Tabla fonética IPA](https://lingfern.com/library/ipa) en **Biblioteca → Referencia**. Tiene 13 inventarios lingüísticos en 14 lenguajes de interfaz. Ambos interfaces en chino usan el mismo inventario mandarín.

@@ -1,6 +1,6 @@
 ---
-title: "Rilascio e ripristino"
-description: "Verifica l’autorizzazione, i preparativi, i riscontri della distribuzione, la sincronizzazione dei sorgenti e i limiti del ripristino."
+title: "Verifica delle versioni e ripristino di Lingfern"
+description: "Guida per chi gestisce i rilasci, dalla verifica delle autorizzazioni e della versione candidata alla registrazione della distribuzione e del ripristino."
 ---
 
 Utilizza questo procedimento per l'approvazione autorizzata o per il recupero di produzione. Verifica lo stato della sorgente e dell'implementazione. [Impostazione locale e verifiche](../../../docs/development.md)

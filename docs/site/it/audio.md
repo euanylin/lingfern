@@ -1,6 +1,6 @@
 ---
-title: "Fonti delle registrazioni di ascolto"
-description: "Individua le registrazioni degli esercizi di ascolto e consulta i relativi crediti."
+title: "Fonti e crediti delle registrazioni per l’ascolto"
+description: "Trova gli audio originali, i collaboratori, le licenze e i pacchetti necessari per riprodurre offline le registrazioni degli esercizi."
 ---
 
 [Lingfern](https://lingfern.com) fornisce le registrazioni direttamente dalla propria origine e le include nei pacchetti di risorse offline corrispondenti. Installa il pacchetto richiesto prima di ascoltare in modalità offline. Le pagine di origine esterna si aprono soltanto quando vengono selezionate.

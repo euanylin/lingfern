@@ -1,6 +1,6 @@
 ---
-title: "身份驗證、同步與 MCP 配置"
-description: "在獨立環境中配置並驗證身份認證、倉庫同步和 MCP。"
+title: "身分驗證、儲存庫同步與 MCP 環境設定"
+description: "說明如何在獨立環境中驗證 GitHub 身分、私人儲存庫同步和 MCP 連線，分別列出本機開發與正式環境的設定需求。"
 ---
 
 重用現有的生產環境 GitHub App 和 Worker 繫結 `https://lingfern.com`。[`wrangler.jsonc`](../../../wrangler.jsonc) 列出了繫結和公共 App 識別符號。[釋出與恢復](../../../docs/release-runbook.md) 定義了授權和 [真實提供者檢查](../../../docs/release-runbook.md#acceptance-boundaries)。為每個部署單獨記錄結果。

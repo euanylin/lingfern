@@ -1,6 +1,6 @@
 ---
-title: "Integrar um analisador local de árvores"
-description: "Registe um analisador e verifique as árvores e as línguas suportadas. Conheça o carregamento, a validação de resultados e as alternativas offline."
+title: "Integração de analisadores sintáticos e morfológicos locais"
+description: "Registre o analisador por idioma e tipo de árvore, valide os recursos e a saída e teste as alternativas para uso offline ou resultados inválidos."
 ---
 
 [Adaptador em inglês](../../../src/data/treeAnalyzers/english.ts) fornece análise sintática e morfológica, [Adaptador em francês](../../../src/data/treeAnalyzers/french.ts), [Adaptador em italiano, espanhol e português](../../../src/data/treeAnalyzers/romance.ts), [Adaptador em alemão, russo, polonês, húngaro e finlandês](../../../src/data/treeAnalyzers/paradigms.ts), [Adaptador em indonésio e malaiês](../../../src/data/treeAnalyzers/malindo.ts), [Adaptador em turco](../../../src/data/treeAnalyzers/turkish.ts) e [doze e três outros adaptadores de dicionário](../../../src/data/treeAnalyzers/dictionaries.ts) fornecem apenas análise morfológica. Ao adicionar um novo idioma, realize `TreeAnalyzers` no mesmo diretório e adicione um item no `analyzers` da [região de registro](../../../src/data/treeAnalyzers.ts). O editor incluirá o idioma registrado no menu manual. O [reconhecimento automático](../../../src/shared/tree-language.ts) é independente da linguagem da interface e dos algoritmos locais. O registro de variantes regionais não permitirá que o reconhecimento automático infere a região.

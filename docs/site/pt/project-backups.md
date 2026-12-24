@@ -1,6 +1,6 @@
 ---
-title: "Backup e restauração do código-fonte"
-description: "Crie e verifique uma cópia do código-fonte, restaure-a numa pasta nova e consulte as regras de retenção."
+title: "Backup e restauração do código-fonte do projeto"
+description: "Crie e valide uma cópia do código, restaure-a em uma nova pasta e confira a cadeia de backups, os limites de retenção e o espaço disponível."
 ---
 
 `npm run backup` retorna um ponto de recuperação. Verifique a capacidade com `npm run backup -- --status`. Mantenha a cadeia pai intocada. [Perfis de navegador](../../../README.md#readme-backup), segredos, evidências privadas e dados de produção precisam de planos de recuperação separados.

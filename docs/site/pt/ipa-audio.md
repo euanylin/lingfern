@@ -1,6 +1,6 @@
 ---
-title: "Gravações de sons do AFI e palavras de exemplo"
-description: "Encontre as fontes e os créditos das gravações de sons isolados e palavras de exemplo."
+title: "Origem das gravações de sons e palavras da tabela IPA"
+description: "Encontre a gravação original, o autor e a licença de um som ou palavra e confira a ordem de reprodução quando dois idiomas usam o mesmo símbolo."
 ---
 
 [Lingfern](https://lingfern.com)

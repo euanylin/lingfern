@@ -1,6 +1,6 @@
 ---
-title: "Intégrer un analyseur d’arbres local"
-description: "Enregistrez un analyseur, contrôlez les arbres et les langues prises en charge, puis vérifiez le chargement, la validation et le fonctionnement de secours hors connexion."
+title: "Intégrer un analyseur de syntaxe ou de morphologie"
+description: "Déclarez un analyseur par langue et type d’arbre, validez ses ressources et sa sortie, puis testez les solutions de repli hors ligne ou en cas d’erreur."
 ---
 
 L’[adaptateur anglais](../../../src/data/treeAnalyzers/english.ts) analyse la syntaxe et la morphologie. Les adaptateurs pour [le français](../../../src/data/treeAnalyzers/french.ts), [l’italien, l’espagnol et le portugais](../../../src/data/treeAnalyzers/romance.ts), [l’allemand, le russe, le polonais, le hongrois et le finnois](../../../src/data/treeAnalyzers/paradigms.ts), [l’indonésien et le malais](../../../src/data/treeAnalyzers/malindo.ts), [le turc](../../../src/data/treeAnalyzers/turkish.ts) et [treize autres dictionnaires](../../../src/data/treeAnalyzers/dictionaries.ts) ne traitent que la morphologie. Lors de l'ajout d'une langue, implémentez `TreeAnalyzers` dans le même dossier, puis ajoutez une entrée dans `analyzers` de la [table des réglages](../../../src/data/treeAnalyzers.ts). L'éditeur intégrera la langue enregistrée dans le menu manuel. Le [reconnaissance automatique](../../../src/shared/tree-language.ts) est indépendant de la langue de l'interface et des algorithmes locaux. L'enregistrement de variantes régionales n'aura pas d'effet sur la capacité du détecteur à inférer automatiquement la région.

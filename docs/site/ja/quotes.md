@@ -1,6 +1,6 @@
 ---
-title: "英語版 Wikiquote の引用"
-description: "「今日」に表示される引用文の出典と選び方、原文の確認方法を紹介します。"
+title: "「今日」の英語の引用文と出典"
+description: "英語版ウィキクォートからの選定方法、アーカイブの検証手順、各引用文の元のページをたどる方法を紹介します。"
 ---
 
 [Lingfern](https://lingfern.com)

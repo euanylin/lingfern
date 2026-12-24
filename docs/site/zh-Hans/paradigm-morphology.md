@@ -1,6 +1,6 @@
 ---
-title: "德语、俄语、波兰语、匈牙利语和芬兰语的形态分析"
-description: "了解分析器如何用屈折变化表分析五种语言的词形。"
+title: "基于屈折范式的多语言词形分析"
+description: "介绍德语、俄语、波兰语、匈牙利语和芬兰语的屈折表来源，以及从表中识别词形与还原词干的限制。"
 ---
 
 `content/morphology-{de,ru,pl,hu,fi}.json` 中改编后的词典、`content/morphology-paradigm-profiles.json` 中的字符计数以及来自原始材料的测试条目，均按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 共享。[许可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可离线查阅。注明以下项目及贡献者，以及 Lingfern 贡献者，识别所作的修改，并在对这些数据的改编中保留共享相同条款。

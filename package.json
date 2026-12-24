@@ -12,6 +12,7 @@
     "check:repo": "node --test tests/repository.test.mjs",
     "check:workflow": "node --test tests/repository.test.mjs tests/backup.test.mjs tests/local-check.test.mjs tests/ci-scope.test.mjs tests/ci-verification.test.mjs tests/deployment.test.mjs tests/release-files.test.mjs",
     "check:dist": "node scripts/check-dist.mjs",
+    "check:seo": "node scripts/check-seo.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-suite.mjs portable",
     "test:source-evidence": "node scripts/test-suite.mjs source-evidence",

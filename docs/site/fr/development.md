@@ -1,6 +1,6 @@
 ---
-title: "Développement local"
-description: "Lancez un aperçu local, exécutez les contrôles et diagnostiquez les problèmes du site après compilation."
+title: "Développement local et vérification de Lingfern"
+description: "Lancez un aperçu local, vérifiez le site compilé et diagnostiquez les problèmes de chargement ou de conversion des documents en environnement de développement."
 ---
 
 ## Aperçu local {#local-preview}

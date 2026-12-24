@@ -1,6 +1,6 @@
 ---
-title: "Rekaman bunyi IPA dan contoh kata"
-description: "Temukan sumber dan kredit rekaman bunyi tunggal dan contoh kata."
+title: "Sumber rekaman bunyi dan contoh kata dalam bagan IPA"
+description: "Temukan rekaman asli, kontributor, dan lisensi setiap bunyi atau contoh kata. Periksa urutan pemutaran saat dua bahasa memakai lambang yang sama."
 ---
 
 [Lingfern](https://lingfern.com)

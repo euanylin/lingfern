@@ -159,7 +159,10 @@ Dans **Théorie**, choisissez un préréglage, ajustez les hypothèses et compar
 
 Les brouillons sans nom restent sur cet appareil. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation. [Guide des arbres de structure en chinois](structure-tree.md)
 
-Dans **Exporter**, cliquez sur l’extension à côté du nom de fichier et choisissez **LaTeX**. Cliquez sur **Télécharger** pour enregistrer un fichier `.tex` autonome, puis compilez-le avec XeLaTeX. Pour insérer l’arbre dans un article, cliquez sur **Copier le préambule** et collez les réglages avant `\begin{document}`. Cliquez ensuite sur **Copier le code LaTeX** et collez l’arbre dans le corps de l’article.
+Dans **Exporter**, cliquez sur l’extension à côté du nom de fichier et choisissez **LaTeX**.
+
+- **Insérer l’arbre dans un article** — Choisissez **Copier le préambule** et collez le contenu avant `\begin{document}`. Choisissez ensuite **Copier le code de l’arbre** et collez le code à l’endroit voulu dans le texte.
+- **Compiler l’arbre seul** — Choisissez **Copier le document entier** et collez le contenu dans un fichier `.tex` vide. Le bouton **Télécharger** fournit le même code source. Compilez le fichier avec XeLaTeX.
 
 Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
 

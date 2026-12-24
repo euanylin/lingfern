@@ -1,10 +1,10 @@
 ---
-title: "Stanza 英语成分分析器"
-description: "了解成分句法模型，以及在本机运行它需要哪些文件。"
+title: "Stanza 英语成分分析模型与运行环境"
+description: "列出成分树分析所需的 PTB3 模型、字符语言模型和词向量，说明浏览器版本的转换过程及对 UDPipe 的依赖。"
 ---
 
-可选的浏览器引擎使用了Stanford NLP的英文PTB3修订版字符语言模型（包含10亿字符模型），以及该检查点的ConLL17词向量，数量限制为配置的250,000个条目。[Stanford模型仓库](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models)声明使用Apache-2.0许可。[Stanza许可](../../../public/licenses/stanza/LICENSE)。
+这款可选的浏览器分析器采用 Stanford NLP 在修订版英语 PTB3 上训练的模型，配套使用两个 1billion 字符级语言模型。CoNLL17 词向量按模型配置保留 250,000 个词条。[Stanford 模型仓库](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models)标明许可协议为 Apache-2.0，详见 [Stanza 许可协议](../../../public/licenses/stanza/LICENSE)。
 
-Lingfern 的端口将神经网络操作转换为 ONNX，并对选定的权重进行量化，存储为有符号 8 位。浏览器保留了 Stanza 的按顺序贪婪转移约束。单独安装的 UDPipe 包提供词语和 Penn Treebank 词性标注。分析器不输出移动链接或轨迹。编辑器验证词语的保留情况，并在规则树中存在移动时保留原有规则树。
+Lingfern 将神经网络运算转换为 ONNX 格式，并将部分权重量化为有符号的 8 位整数。浏览器版本保留了 Stanza 中序贪心分析算法对状态转移的限制。单独安装的 UDPipe 资源包负责分词和 Penn Treebank 词性标注。分析器本身不输出移位关系或语迹。编辑器会核对原句中的词是否完整保留。如果规则生成的树包含移位，编辑器就保留这棵树。
 
-模型使用 CPU WebAssembly 版本的 [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1)。[MIT 许可](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) 和 [第三方通知](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)。
+模型通过 [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1) 的 WebAssembly 版本在本机 CPU 上运行。另见 [MIT 许可协议](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE)和[第三方声明](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)。

@@ -50,6 +50,7 @@ for (const pathname of [...Object.keys(publicPages), '/start', '/today', '/progr
     const tracked = await fetch(origin + pathname + '?utm_source=synthetic');
     const privateQuery = pathname === '/writing';
     assert.equal(tracked.status, 200);
+    assert.equal(tracked.headers.get('cache-control'), 'private, no-store');
     assert.equal(tracked.headers.get('x-robots-tag'), privateQuery ? 'noindex, follow' : 'index, follow');
     assert.equal(await tracked.text(), privateQuery ? renderPageHtml(html, pathname, '?utm_source=synthetic') : body);
   }

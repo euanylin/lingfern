@@ -11,11 +11,12 @@ test('only the current caption is exposed as the Introduction page heading', asy
   const slides = page.locator('.welcome-dots button');
   await expect(page.locator('.welcome-stage')).toBeVisible();
   await expect(page.locator('a[href^="/docs"]')).toHaveCount(0);
-  for (const [index, title] of ['今日', '资料库', '写作', '设置'].entries()) {
+  for (const [index, title] of ['Lingfern · 今日', '资料库', '写作', '设置'].entries()) {
     await slides.nth(index).click();
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveCount(1);
     await expect(heading).toHaveText(title);
+    await expect(page.locator('.welcome-caption h1')).toHaveCount(1);
   }
   await expect(page.getByRole('link', { name: '打开写作' })).toHaveCount(0);
   await slides.nth(2).click();
@@ -222,8 +223,8 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`desktop introductio
   const page = await context.newPage();
   for (const [width, height] of [[1280, 720], [1440, 740], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height }); await page.goto('/introduction');
-    await expect(page.locator('.welcome-card[data-current=true] .today-hero h1')).toHaveText(languagePacks[locale].app.today);
-    await expect(page.locator('.today-hero h1')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+    await expect(page.locator('.welcome-caption h1')).toHaveText('Lingfern · ' + languagePacks[locale].app.today);
+    await expect(page.locator('.welcome-card[data-current=true] .today-hero h1')).toHaveCount(0);
     await expect(page.locator('.today-hero blockquote')).toBeVisible();
     await expect(page.locator('.welcome-start')).toBeInViewport({ ratio: 1 });
     if (width === 1280) await page.screenshot({ path: test.info().outputPath(`desktop-heading-${locale}.png`) });
@@ -249,7 +250,7 @@ for (const width of [1440, 900, 375]) test(`pages and introduction previews shar
     expect(await page.locator(selector).evaluate(el => el.getBoundingClientRect().top - document.querySelector('#root>header')!.getBoundingClientRect().bottom)).toBeCloseTo(gap, 0);
   }
   await page.goto('/introduction');
-  for (const [index, selector] of [[0, width < 768 ? '.today-hero .eyebrow' : '.practice-section-heading'], [1, '.library-page-heading h1'], [3, '.settings-page>h1']] as const) {
+  for (const [index, selector] of [[0, width < 768 ? '.today-hero .eyebrow' : '.practice-section-heading'], [1, '.library-page-heading .preview-title'], [3, '.settings-page>.preview-title']] as const) {
     await page.locator('.welcome-dots button').nth(index).click();
     const card = page.locator('.welcome-card[data-current=true]'); await expect(card.locator(selector)).toBeVisible();
     expect(await card.locator(selector).evaluate(el => el.getBoundingClientRect().top - el.closest('.welcome-window')!.querySelector('.welcome-site-header')!.getBoundingClientRect().bottom)).toBeCloseTo(gap, 0);

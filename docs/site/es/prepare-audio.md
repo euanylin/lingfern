@@ -1,6 +1,6 @@
 ---
-title: "Preparar material de escucha con Colab"
-description: "Prepara el material de escucha en un cuaderno con un entorno aislado y valida los resultados."
+title: "Preparación de audios de inglés en Colab"
+description: "Elige el proceso según la procedencia de las grabaciones, prepara el audio en un entorno exclusivo y revisa el ámbito de uso de conjuntos como FLEURS."
 ---
 
 Utilice el CLI de Colab configurado y un entorno de ejecución autorizado por la tarea. Siga las [restricciones del corpus](../../../content/corpus/README.md#review-scope) para entradas públicas, privacidad, hardware y aceptación. El [contenido de la comunidad](../../../community-content.md) posee el empaquetado local. Verifique los hashes del manifiesto y del código al interpretar los registros de preparación.

@@ -1,6 +1,6 @@
 ---
-title: "Kamus Open English WordNet"
-description: "Pelajari isi kamus bahasa Inggris lokal, cara menyiapkan definisi, dan cara mencantumkan sumber."
+title: "Data Open English WordNet dalam kamus bahasa Inggris"
+description: "Pelajari cara definisi dan contoh dari edisi 2025 disusun untuk pencarian luring serta cara mencantumkan sumber data asli."
 ---
 
 Sumber: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

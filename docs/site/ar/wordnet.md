@@ -1,6 +1,6 @@
 ---
-title: "قاموس Open English WordNet"
-description: "اطّلع على محتوى قاموس الإنجليزية المحلي وكيفية إعداد التعريفات ونسبها إلى مصدرها."
+title: "بيانات القاموس الإنجليزي من Open English WordNet"
+description: "تتبّع تنظيم التعريفات والأمثلة من إصدار عام 2025 للبحث دون اتصال، وتعرّف على طريقة نسبة المواد إلى مصادرها."
 ---
 
 المصدر: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.

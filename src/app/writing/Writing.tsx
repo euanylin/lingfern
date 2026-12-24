@@ -5,6 +5,7 @@ import { dismissOnScroll } from '../SettingsPicker';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
 import { messages } from '../../locales';
 import { deleteWritingVersion, pendingViewKey, saveWriting, writeView, writingHistory, type WritingRails, type WritingView } from '../../data/writing';
+import { seoCopy } from '../../locales/seo';
 import { writingFields, writingTitleLimit, type WritingRevision } from '../../shared/writing';
 import { graphemePrefix } from '../../shared/graphemes';
 import { titleInputEvents } from './titleInput';
@@ -757,7 +758,10 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
 
   const assistantButton = <AssistantTrigger className="writing-icon-button button" keepVisible={mobile} open={assistantVisible} pending={assistantPending} controls="writing-assistant"
     label={t.assistant} disabled={viewPending} onToggle={trigger => toggle('assistant', trigger)}/>;
-  const paperLoading = <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>;
+  const emptyHint = <p className="writing-file-hint">{seoCopy[locale].hints.writing}</p>;
+  const paperLoading = <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}>
+    {!ready && emptyHint}
+  </div>;
   const files = <WritingFiles archive={menu === 'archive'} close={closeMenu} busy={menuBusy} setBusy={setMenuBusy} profileId={profileId} t={t}
     backupReady={messages('profileBackup')[locale].prepared}
     folder={row?.folder ?? ''} document={row} documents={rows ?? []} currentContent={data.currentContent}
@@ -888,7 +892,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {loading ? paperLoading
           : data.loadError && !saved ? null
           : !row || !saved ? <div className="writing-empty"><WritingIcon name="document"/><p>{t.empty}</p>
-            {createButton(true)}</div>
+            {createButton(true)}{emptyHint}</div>
           : <>
           {editor}
           {draft && draft.status !== 'saving' && <div role="alert" className="error"><p>{draft.status === 'conflict' ? t.conflict : t.saveError}</p><div className="writing-actions">

@@ -1,6 +1,6 @@
 ---
-title: "マレー語とインドネシア語の形態解析"
-description: "マレー語とインドネシア語で共有する語彙資料と、言語ごとの分析の限界を確認します。"
+title: "マレー語とインドネシア語の形態素辞書"
+description: "MALINDO Morph と Wordnet Bahasa の統合方法と、接辞、重複語、複数の解釈がある語形の分析上の注意点を示します。"
 ---
 
 Lingfernの参加者たちは、以下のソースから取得した共有辞書を`content/morphology-malindo.json`に適応させました。その適応データは[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)で提供されており、[完全な利用規約](../../../public/licenses/lingfern/CC-BY-4.0.txt)および付属するWordnet Bahasaの著作権および利用許諾に関する通知と共に提供されています。これらのクレジットを保持し、変更点を特定し、再配布の際には関連する通知を含めてください。
@@ -14,6 +14,6 @@ Lingfernの参加者たちは、以下のソースから取得した共有辞書
 
 ## オフラインでの再ビルド {#offline-rebuild}
 
-ピンされたURLから`malindo_dic_2024.tsv`、`wn-data-ind.tab`、`wn-data-zsm.tab`の正確なバイトを`scripts/morphology-malindo-sources.json`に保存し、そのファイル名で保存してください。リポジトリのルートで`node scripts/morphology-malindo.mjs /path/to/files --check`を実行してハッシュを確認し、チェックインされたバイトを再現してください。 `--check`を省略してパックを再生成します。コンパイルまたは解析の際にネットワークは使用されません。
+プロジェクト指定の Node.js を使用します。`scripts/morphology-malindo-sources.json` に記載された URL から `malindo_dic_2024.tsv`、`wn-data-ind.tab`、`wn-data-zsm.tab` を取得し、ファイル名と内容を変えずに同じディレクトリに保存します。リポジトリのルートで保存先を指定して `node scripts/morphology-malindo.mjs /path/to/files --check` を実行すると、ハッシュ値を検証し、生成結果がリポジトリのファイルとバイト単位で一致するか確認できます。パッケージを再生成するには `--check` を省略します。コンパイル時も解析時もネットワーク接続は不要です。
 
 外部評価で任意に使う注釈付きデータ · [UniMorph Indonesian](https://github.com/unimorph/ind) · Clara Vania, Totok Suhardijanto & Zahroh Nuriah. ビルドには使わず、配布する辞書にも含めません。

@@ -1,6 +1,6 @@
 ---
-title: "Análisis de constituyentes del inglés con Stanza"
-description: "Revisa el modelo de análisis de constituyentes y los archivos necesarios para ejecutarlo en tu dispositivo."
+title: "Modelos de Stanza para árboles de constituyentes en inglés"
+description: "Revisa el modelo PTB3, los modelos de caracteres y los vectores de palabras, junto con la conversión a ONNX y la instalación independiente de UDPipe."
 ---
 
 El motor de navegador opcional utiliza el punto de control revisado de PTB3 en inglés de Stanford NLP, con dos modelos de 1 billón de caracteres, y los vectores de palabras del punto de control limitados a sus 250,000 entradas configuradas. El [repositorio del modelo de Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) declara Apache-2.0. [Licencia de Stanza](../../../public/licenses/stanza/LICENSE).

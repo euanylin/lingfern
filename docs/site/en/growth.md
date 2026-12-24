@@ -1,6 +1,6 @@
 ---
-title: "Today’s companion"
-description: "Try the built-in designs, check your companion’s growth, create or import a custom companion, validate the files and back up your artwork."
+title: "Companion growth and custom artwork"
+description: "Review how saved activity contributes to growth and how to create, import, manage and back up custom artwork for the Today companion."
 ---
 
 Choose a companion under **Settings → Preferences → [Today’s companion](https://lingfern.com/settings/growth)**. The default is a Boston fern. Select **Save & apply** to update [Today](https://lingfern.com/today). Back and Cancel discard unsaved edits.

@@ -1,6 +1,6 @@
 ---
-title: "Citações do Wikiquote em inglês"
-description: "Saiba de onde vêm as citações de Hoje, como são escolhidas e onde consultar os originais."
+title: "Seleção de citações em inglês para Hoje"
+description: "Veja como os trechos do Wikiquote em inglês são escolhidos, como o arquivo é verificado e onde encontrar a página de origem de cada citação."
 ---
 
 [Lingfern](https://lingfern.com)

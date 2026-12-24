@@ -1,6 +1,6 @@
 ---
-title: "Konfigurasi identitas, sinkronisasi, dan MCP"
-description: "Siapkan dan uji autentikasi, sinkronisasi repositori, serta MCP di lingkungan terpisah."
+title: "Autentikasi, sinkronisasi repositori, dan konfigurasi MCP"
+description: "Uji proses masuk GitHub, sinkronisasi repositori privat, dan koneksi MCP di lingkungan terpisah. Periksa pengaturan khusus lingkungan produksi."
 ---
 
 Gunakan pengikatan GitHub App dan Worker yang sudah ada untuk produksi `https://lingfern.com`. [`wrangler.jsonc`](../../../wrangler.jsonc) mencantumkan daftar pengikatan dan identifikasi App publik. [Pembaruan dan pemulihan](../../../docs/release-runbook.md) mendefinisikan otorisasi dan [pemeriksaan provider nyata](../../../docs/release-runbook.md#acceptance-boundaries). Catat hasil secara terpisah untuk setiap penyebaran.

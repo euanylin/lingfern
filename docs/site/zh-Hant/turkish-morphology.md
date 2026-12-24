@@ -1,6 +1,6 @@
 ---
-title: "土耳其語構詞"
-description: "瞭解土耳其語分析器據以識別詞根和字尾的資料來源。"
+title: "土耳其語詞幹與後綴分析"
+description: "說明 TRmorph 和 Turkish Morphology Lexicon 各自提供的詞幹、詞類與音變資訊，以及本機索引的重建方式。"
 ---
 
 Lingfern 從兩個詞典資源中構建本地土耳其語索引。

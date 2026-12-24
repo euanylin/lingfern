@@ -1,6 +1,6 @@
 ---
-title: "Englische Wortaufnahmen auf Niveau A1"
-description: "Prüfe Quellen und Nutzungsrechte der ersten Tonaufnahmen englischer Wörter."
+title: "Ausspracheaufnahmen für englische A1-Wörter"
+description: "Vergleiche für jedes Wort die Ogg-Originalaufnahme von Dvortygirl auf Wikimedia Commons mit der MP3-Fassung und prüfe die erforderliche Namensnennung."
 ---
 
 [Lingfern](https://lingfern.com)

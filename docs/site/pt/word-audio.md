@@ -1,6 +1,6 @@
 ---
 title: "Gravações de palavras em inglês do nível A1"
-description: "Consulte as fontes e as autorizações das primeiras gravações de palavras inglesas."
+description: "Compare o arquivo Ogg de cada palavra, gravado por Dvortygirl e publicado no Wikimedia Commons, com a cópia em MP3 e confira os termos de atribuição."
 ---
 
 [Lingfern](https://lingfern.com)

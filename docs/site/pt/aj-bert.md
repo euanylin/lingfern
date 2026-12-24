@@ -1,6 +1,6 @@
 ---
-title: "AJ-BERT para árvores de constituintes em inglês"
-description: "Consulte a origem do modelo, a conversão, a verificação e os limites de utilização."
+title: "AJ-BERT para análise de constituintes em inglês"
+description: "Saiba quando o navegador dá preferência ao AJ-BERT e consulte a origem do modelo, o processo de conversão, os testes e as limitações da execução local."
 ---
 
 Este modelo executa em um worker de CPU local. Com seleção automática, o editor tenta primeiro o parser para árvores de constitução em inglês quando ambos o AJ-BERT e o UDPipe estão disponíveis. A escolha de outro parser mantém os recursos instalados e os diagramas existentes. [Seleção de parser](../../../public/tree-parser/README.md#aj-bert)

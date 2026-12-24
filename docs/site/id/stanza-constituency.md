@@ -1,6 +1,6 @@
 ---
-title: "Analisis konstituen bahasa Inggris dengan Stanza"
-description: "Pelajari model analisis konstituen dan berkas yang diperlukan untuk menjalankannya di perangkat."
+title: "Model Stanza untuk pohon konstituen bahasa Inggris"
+description: "Periksa model PTB3, model bahasa berbasis karakter, vektor kata, proses konversi ke ONNX, dan kebutuhan untuk memasang UDPipe secara terpisah."
 ---
 
 Mesin browser yang disertakan bersifat opsional ini menggunakan checkpoint character-LM yang disusun oleh Stanford NLP, versi yang telah direvisi. Selain itu, mesin ini juga menggunakan model yang berisi 1 miliar karakter. Vector kata yang digunakan juga merupakan vector ConLL17, yang dibatasi hanya pada 250,000 entri yang telah dikonfigurasi. [Repositori model Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) menyatakan bahwa mesin ini menggunakan Apache-2.0 sebagai frameworknya. Lisensi yang digunakan adalah [Stanza License](../../../public/licenses/stanza/LICENSE).

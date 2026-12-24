@@ -1,6 +1,6 @@
 ---
-title: "Fonti di lettura aggiuntive"
-description: "Esamina i testi integrativi e i requisiti per includerli nei pacchetti di lettura."
+title: "Fonti e criteri di scelta delle letture supplementari"
+description: "Cerca i testi per istituzione e verifica le condizioni d’uso, la classificazione per argomento e i requisiti per l’inclusione nei pacchetti di lettura."
 ---
 
 [Indice di lettura](../../../content/corpus/additional.json) · [Mappa tematica](../../../content/corpus/additional-topics.json) · [Ciclo dell'acqua](../../../content/corpus/usgs-water-cycle.json) · [Recupero del giornale](../../../content/corpus/reading-expansion-source-review.json)

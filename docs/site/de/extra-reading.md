@@ -1,6 +1,6 @@
 ---
-title: "Quellen für ergänzende Lesetexte"
-description: "Sieh dir ergänzende Texte und die Kriterien für ihre Aufnahme in Lesepakete an."
+title: "Quellen und Auswahl ergänzender Lesetexte"
+description: "Suche Textvorschläge nach Institution und prüfe die Nutzungsbedingungen, die thematische Einordnung und die Voraussetzungen für Lesepakete."
 ---
 
 [Leseprojektindex](../../../content/corpus/additional.json) · [Themenkarte](../../../content/corpus/additional-topics.json) · [Wasserzyklus](../../../content/corpus/usgs-water-cycle.json) · [Journalreview](../../../content/corpus/reading-expansion-source-review.json)

@@ -1,6 +1,6 @@
 ---
-title: "Menyiapkan bahan simakan dengan Colab"
-description: "Siapkan materi menyimak di lingkungan notebook terisolasi dan validasi hasilnya."
+title: "Menyiapkan bahan simakan bahasa Inggris di Colab"
+description: "Pilih prosedur sesuai sumber rekaman, olah audio di lingkungan khusus, dan periksa batas penggunaan kumpulan data seperti FLEURS."
 ---
 
 Gunakan Colab CLI yang dikonfigurasi dan runtime yang dimiliki oleh tugas yang diizinkan. Ikuti [kendala korpus](../../../content/corpus/README.md#review-scope) untuk input publik, privasi, perangkat keras, dan penerimaan. [Isi komunitas](../../../community-content.md) memiliki pengemasan lokal. Verifikasi hash manifest dan kode saat menafsirkan catatan persiapan.

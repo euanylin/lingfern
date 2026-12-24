@@ -1,6 +1,6 @@
 ---
-title: "Tujuan belajar membaca dan menyimak"
-description: "Periksa tujuan belajar, bukti pendukung jawaban, dan kriteria penilaian untuk membaca dan menyimak. Pahami batas informasi yang bisa diperoleh dari angka cakupan."
+title: "Tujuan dan kriteria penilaian membaca dan menyimak"
+description: "Hubungkan setiap unit dengan sasaran kemampuan, syarat bahan, bukti jawaban, dan penilaian. Kenali batas kesimpulan dari data cakupan materi."
 ---
 
 Jalankan `node scripts/teaching-coverage.mjs` untuk melihat 36 kelompok tujuan membaca dan menyimak menurut tingkat. Di [bukti setiap sel](../../../docs/teaching-coverage-matrix.json), cari nomor unit dengan akhiran `-R` atau `-L` untuk memeriksa sumber, syarat penilaian dan bukti penerapan pada karya lain. Bahan dan jumlah mengikuti masukan dalam catatan tersebut.

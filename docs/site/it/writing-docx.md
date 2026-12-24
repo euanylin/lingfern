@@ -1,6 +1,6 @@
 ---
-title: "Compatibilità dei documenti Word"
-description: "Verifica quali funzioni di Word puoi modificare, cosa rimane dopo l’esportazione e quando conservare l’originale a parte."
+title: "Compatibilità dei documenti Word in entrata e in uscita"
+description: "Controlla quali elementi di un DOCX rimangono modificabili, quali formati vengono mantenuti all’esportazione e quando serve un confronto con l’originale."
 ---
 
 Usa **File → Apri** o trascina un documento Word in [Scrittura](../../../docs/writing.md). L'editor paginato legge direttamente il pacchetto Word. Una copia separata in Markdown fornisce ricerca, esportazioni testo e contesto per l'Assistant. Aprire un file non lo modifica.

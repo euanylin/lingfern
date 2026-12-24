@@ -1,6 +1,6 @@
 ---
-title: "Espacio de escritura"
-description: "Explora el editor, el almacenamiento de documentos, las revisiones y la sincronización. Aprende a usar modelos, habilidades de escritura y herramientas externas."
+title: "Guía del espacio de escritura"
+description: "Consulta las opciones de edición, almacenamiento local, recuperación de versiones, intercambio de archivos, configuración de modelos y herramientas externas."
 ---
 
 [Escritura](https://lingfern.com/writing) guarda los documentos en el perfil del navegador activo. La barra de documentos gestiona bocetos, carpetas y basura. Los nuevos documentos, bocetos en Markdown y archivos Word compatibles comparten un editor paginado. Abrir un boceto existente deja inalterada su fuente. El primer cambio guardado almacena el paquete de Word junto con el texto en formato Markdown. Si no es posible editar de forma segura un archivo de Word, Escritura mantiene el origen y ofrece opciones de recuperación disponibles. Abre el Asistente cuando desees feedback o una propuesta de edición. [Compatibilidad con Word](../../../docs/writing-docx.md)

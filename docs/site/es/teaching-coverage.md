@@ -1,6 +1,6 @@
 ---
-title: "Objetivos de lectura y comprensión auditiva"
-description: "Revisa los objetivos, las pruebas que respaldan cada respuesta y los criterios de puntuación de lectura y escucha. Aprende qué no se puede deducir de las cifras de cobertura."
+title: "Objetivos y criterios de evaluación de lectura y escucha"
+description: "Relaciona cada unidad con sus objetivos, los materiales admitidos, las evidencias y la puntuación. Conoce los límites de los datos de cobertura."
 ---
 
 Ejecuta `node scripts/teaching-coverage.mjs` para ver por nivel los 36 grupos de objetivos de lectura y escucha. En las [pruebas de cada celda](../../../docs/teaching-coverage-matrix.json), busca el número de unidad seguido de `-R` o `-L` para consultar la fuente, los criterios de puntuación y las pruebas de aplicación a otra obra. Los materiales y las cantidades dependen de las entradas registradas.
