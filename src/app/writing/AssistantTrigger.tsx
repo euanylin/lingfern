@@ -9,9 +9,9 @@ export function AssistantTrigger({ keepVisible = false, className = '', open, pe
   keepVisible?: boolean; className?: string; open: boolean; pending?: boolean; controls: string; label: string; disabled: boolean; onToggle: (trigger: HTMLButtonElement) => void;
 }) {
   if (open && !keepVisible) return null;
-  return <button type="button" className={`writing-agent-trigger ${className}`.trim()}
+  return <button type="button" className={`writing-agent-trigger opening-feedback ${className}`.trim()}
     aria-label={label} title={label} aria-controls={controls} aria-haspopup="dialog" aria-expanded={open} aria-busy={pending || undefined}
     disabled={disabled} onClick={event => onToggle(event.currentTarget)}>
-    {pending ? <span className="opening-feedback" aria-hidden="true">…</span> : <WritingIcon name="assistant"/>}
+    <WritingIcon name="assistant"/>
   </button>;
 }

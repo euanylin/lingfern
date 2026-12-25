@@ -146,6 +146,7 @@ test('checking updates keeps the action and status layout stable', async ({ page
       const label = await action.locator(':scope > span').first().textContent();
       await action.click();
       await expect(action).toHaveAttribute('aria-busy', 'true');
+      await expect(action.locator('.settings-update-spinner')).toHaveCount(0);
       await expect(action).toBeDisabled();
       await expect(action.locator(':scope > span').first()).toHaveText(label!);
       const measured = await action.boundingBox();

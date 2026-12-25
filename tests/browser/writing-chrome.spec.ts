@@ -946,6 +946,7 @@ for (const deliberate of [false, true]) test(`opening the assistant distinguishe
     await page.locator('#root .writing-agent-trigger').click();
     await loading.promise;
     await expect(page.locator('#root .writing-agent-trigger')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#root .writing-agent-trigger svg')).toBeVisible();
     await expect(page.locator('#writing-assistant')).toBeHidden();
     expect(await editor.evaluate(element => element.clientWidth)).toBe(width);
     if (deliberate) await editor.locator('.docx-page').first().click({ position: { x: 90, y: 90 } });

@@ -12,18 +12,35 @@ test('a slow first material read stays cancellable and the drawer enters with it
   await page.goto('/today');
   const trigger = page.locator('.reading-task [data-practice-skill=reading]');
   const drawer = page.locator('.practice-options-dialog');
+  const cue = () => trigger.evaluate(button => {
+    const style = getComputedStyle(button, '::after');
+    return style.content !== 'none' && style.opacity === '1';
+  });
   try {
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    expect(await cue()).toBe(false);
+    expect(await trigger.evaluate(button => button.getAnimations({ subtree: true })
+      .some(animation => animation.effect?.getTiming().iterations === Infinity))).toBe(false);
+    await expect(trigger.locator('.setting-chevron')).toHaveText('›');
     await expect(drawer).toBeHidden();
+    await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' });
+    await expect.poll(cue).toBe(true);
+    expect(await trigger.evaluate(button => {
+      const dots = getComputedStyle(button, '::after');
+      return dots.backgroundColor !== getComputedStyle(button).backgroundColor && dots.boxShadow !== 'none';
+    })).toBe(true);
     await trigger.press('Escape');
     await expect(trigger).not.toHaveAttribute('aria-busy');
+    expect(await cue()).toBe(false);
     await trigger.tap();
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    expect(await cue()).toBe(false);
   } finally { gate.resolve(); }
   await expect(drawer.locator('.offline-source-group-toggle').first()).toBeVisible();
   await expect(drawer.getByText(languagePacks['zh-Hans'].practiceOptions.loading)).toHaveCount(0);
   await expect(drawer.locator('header button')).toBeFocused();
+  expect(await cue()).toBe(false);
 });
 
 for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'dark'], [1440, 'ar', 'dark']] as const) test(`practice choices reuse controls and persist at ${width}/${locale}/${theme}`, async ({ page }) => {

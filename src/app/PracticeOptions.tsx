@@ -51,7 +51,7 @@ export function PracticeOptions(props: Props) {
     return () => { current = false; dispose(); };
   }, [open, profileId, skill, preferences, history, records, t.failed, resources]);
   return <>
-    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
+    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger opening-feedback" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
       aria-busy={opening || undefined} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled}
       onBlur={() => { if (opening) setOpen(false); }} onKeyDown={event => { if (opening && event.key === 'Escape') setOpen(false); }}
       onClick={event => {
@@ -59,7 +59,7 @@ export function PracticeOptions(props: Props) {
         event.currentTarget.focus({ preventScroll: true });
         setMaterials(undefined);
         setOpen(true);
-      }}><span>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</span><span className="setting-chevron" aria-hidden="true"><span className="opening-feedback">›</span></span></button>
+      }}><span>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</span><span className="setting-chevron" aria-hidden="true">›</span></button>
       {opening && <span className="sr-only" role="status">{t.loading}</span>}
     </div>
     {open && materials && <PracticeOptionsPanel {...props} materials={materials} loadError={loadError} onRefresh={() => setResources(value => value + 1)} onClose={() => { setOpen(false); requestAnimationFrame(() => invoker.current?.focus({ preventScroll: true })); }}/>}

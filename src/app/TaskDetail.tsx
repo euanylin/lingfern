@@ -87,9 +87,9 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       }}>{messages('app')[locale].retry}</button>}
       {startError && <p className="error" role="alert">{startError}</p>}
       <div data-awaiting-controls={preparing || undefined} className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
-        {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice"
+        {available ? <button ref={practiceButton} type="button" className={`opening-feedback ${chooseMode ? 'button' : 'primary'}`} data-mode="practice"
           aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>
-          <span className="opening-feedback">{chooseMode ? messages('taskDetail_practice')[locale] : action}</span>
+          {chooseMode ? messages('taskDetail_practice')[locale] : action}
         </button> : <a className="button primary" href="/library">{action}</a>}
         {chooseMode && <button type="button" className="button" data-mode="test" disabled={!available || busy || !open || !mediaReady} onClick={() => void onCheck(lesson)}>{(messages('taskDetail_test')[locale])}</button>}
       </div>

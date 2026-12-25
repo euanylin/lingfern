@@ -101,8 +101,8 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const popupStyle: CSSProperties & { '--lookup-tip-x': string; '--lookup-height': string } = { left, width, '--lookup-height': `${availableHeight}px`, '--lookup-tip-x': `${tip}px`, ...edge };
   const menuBelow = viewportBottom - selected.rect.bottom >= menuSize.height + 10;
   return <div ref={root} className={open ? 'selection-dictionary' : 'selection-dictionary-menu'} data-placement={useViewport && open ? 'viewport' : below ? 'below' : 'above'} data-input={selected.input} style={open ? popupStyle : { left: Math.max(viewportLeft + 8, Math.min(selected.x - menuSize.width / 2, viewportLeft + viewportWidth - menuSize.width - 8)), top: Math.max(viewportTop + 8, Math.min(menuBelow ? selected.rect.bottom + 10 : selected.rect.top - menuSize.height - 10, viewportBottom - menuSize.height - 8)), maxWidth: `${viewportWidth - 16}px`, maxHeight: `${Math.max(44, viewportBottom - viewportTop - 16)}px`, overflowY: 'auto' }}>
-    {!open ? <>{lookupEnabled && <button type="button" aria-busy={loading || undefined} onPointerDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>
-      <span className="opening-feedback">{t.lookup}</span>
+    {!open ? <>{lookupEnabled && <button type="button" className="opening-feedback" aria-busy={loading || undefined} onPointerDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>
+      {t.lookup}
     </button>}{actions}</> : <section role="dialog" aria-modal="false" aria-label={`${t.lookup}: ${term}`}>
       <div className="selection-dictionary-heading"><h2 lang="en">{term}</h2><button type="button" aria-label={t.close} onClick={() => dismiss(true)}>×</button></div>
       <div className="selection-dictionary-body" aria-live="polite">

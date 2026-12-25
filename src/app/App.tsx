@@ -821,7 +821,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           <button className="update-action settings-about-row settings-update-row" type="button" disabled={updateBusy} aria-disabled={updateBusy} aria-busy={updateBusy} data-update-ready={!!update} onClick={event => { if (update) requestUpdate(event.currentTarget); else void checkForUpdates(); }}>
             <span>{t.checkUpdate}</span>
             <span id="settings-update-value" className="settings-update-value" role="status" aria-live="polite" data-update-ready={!!update}>
-              {updateBusy && <svg className="settings-update-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" opacity=".3"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
+              {updateCheck === 'preparing' && <svg className="settings-update-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" opacity=".3"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
               {update ? t.updateNow : updateCheck === 'idle' ? <>{updateApplied && <span>{t.updateApplied}</span>}<bdi dir="ltr">v{appVersion.split('.').slice(0, 2).join('.')}</bdi></> : t[updateStatusKeys[updateCheck]]}
             </span>
           </button>
@@ -924,7 +924,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
       {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
       {applyError === 'unsaved' && <p className="error" role="alert">{writingPage ? messages('writing')[locale].saveError : messages('treeDiagram')[locale].autoSaveFailed}</p>}
-      <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}><span className="opening-feedback">{t.updateNow}</span></button></div>
+      <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
     {showMobileNav && <AppNav mobile active={activeNav} labels={navLabels} display={mobileNavDisplay} pending={!mobileNavDisplay && error !== 'read'}/>}
     <PageStatus online={online} locale={locale} navigating={navigating} updated={updateApplied && path !== '/settings'}/>
