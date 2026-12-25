@@ -26,10 +26,5 @@
     "settings": "Change language, appearance and learning preferences. Manage local profiles, backups and optional GitHub sync, or open the documentation.",
     "api": "Choose models for writing and grading, set up API access or pair an external agent. Manage MCP connections and the exercises you share.",
     "growth": "Choose a companion for Today and preview its growth stages. Adjust its colours and shape or import artwork of your own."
-  },
-  "hints": {
-    "library": "Look up words, compare usage, listen to sounds or draw a tree. Download what you need before going offline.",
-    "dictionary": "Look up “bank” and find the meaning that fits “They sat on the bank of the river.” Select the star to save that definition.",
-    "writing": "Open a Word file or import Markdown. Drafts save automatically on this device."
   }
 }

@@ -668,7 +668,6 @@
     "extensionContent": "Contenu",
     "extensionLimit": "L’assistant n’exécute pas les scripts importés. Pour les exécuter en local, utilisez un environnement distinct.",
     "applyVersion": "Utiliser cette version",
-    "chooseModelHint": "Choisissez un modèle enregistré pour revenir à la discussion.",
     "missingKey": "Clé manquante",
     "keyDisabled": "Clé désactivée",
     "editKey": "Modifier la clé",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "Identité GitHub",
-    "description": "Synchronisez vos appareils avec votre dépôt privé.",
     "connect": "Connecter GitHub",
     "loading": "Vérification de la session web…",
     "unavailable": "La connexion GitHub n’est pas configurée.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "L’historique n’a pas été enregistré. Réessayez."
   },
   "mcpSettings": {
-    "description": "Utilisez des modèles via API ou MCP et partagez les exercices de votre choix.",
     "copy": "Copier l’adresse",
     "copied": "Copié",
     "failed": "Copie impossible. Sélectionnez l’adresse et copiez-la manuellement."
@@ -1666,7 +1663,7 @@
     "retry": "Réessayer",
     "export": "Télécharger la réponse actuelle",
     "count": "Réponses enregistrées",
-    "empty": "Aucune réponse enregistrée. Les réponses terminées depuis Aujourd’hui apparaissent ici.",
+    "empty": "Aucune réponse enregistrée.",
     "historyEmpty": "Aucune réponse soumise à afficher.",
     "conditions": "Niveaux d’indices utilisés",
     "offline": "Hors ligne",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Lisez la citation du jour et choisissez un thème pour travailler la lecture ou l’écoute en anglais.",
     "subLibrary": "Consultez les dictionnaires et le tableau IPA, tracez des arbres de structure et téléchargez des ressources.",
-    "writingPrompt": "Créez un document ou importez un fichier Word ou Markdown.",
     "subWriting": "Vos brouillons sont enregistrés sur cet appareil. Revenez à une version antérieure ou demandez conseil à l’IA.",
     "openWriting": "Ouvrir l’espace de rédaction",
     "subSettings": "Choisissez un compagnon, sauvegardez votre profil ou synchronisez votre historique d’apprentissage avec un dépôt GitHub privé.",

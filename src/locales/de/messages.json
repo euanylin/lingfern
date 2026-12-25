@@ -668,7 +668,6 @@
     "extensionContent": "Inhalt",
     "extensionLimit": "Der Assistent führt importierte Skripte nicht aus. Dafür brauchst du eine eigene lokale Laufzeitumgebung.",
     "applyVersion": "Diese Version verwenden",
-    "chooseModelHint": "Wähle ein gespeichertes Modell, um zum Chat zurückzukehren.",
     "missingKey": "Schlüssel fehlt",
     "keyDisabled": "Schlüssel deaktiviert",
     "editKey": "Schlüssel bearbeiten",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "GitHub-Identität",
-    "description": "Synchronisiere deine Geräte über dein privates Repository.",
     "connect": "GitHub verbinden",
     "loading": "Websitzung prüfen…",
     "unavailable": "GitHub-Anmeldung ist nicht eingerichtet.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "Nachschlageverlauf nicht gespeichert. Erneut versuchen."
   },
   "mcpSettings": {
-    "description": "Nutze Modelle per API oder MCP und teile ausgewählte Übungen.",
     "copy": "Adresse kopieren",
     "copied": "Kopiert",
     "failed": "Kopieren fehlgeschlagen. Adresse markieren und manuell kopieren."
@@ -1666,7 +1663,7 @@
     "retry": "Erneut versuchen",
     "export": "Aktuelle Antwort herunterladen",
     "count": "Gespeicherte Antworten",
-    "empty": "Noch keine gespeicherten Antworten. Abgeschlossene Antworten aus Heute erscheinen hier.",
+    "empty": "Noch keine gespeicherten Antworten.",
     "historyEmpty": "Keine abgegebenen Antworten zum Anzeigen.",
     "conditions": "Verwendete Hinweisebenen",
     "offline": "Offline",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Lies das Tageszitat und wähle ein Thema, um Englisch zu lesen oder dein Hörverstehen zu üben.",
     "subLibrary": "Wörter nachschlagen, IPA-Laute hören, Strukturbäume zeichnen und Lernmaterial herunterladen.",
-    "writingPrompt": "Neues Dokument erstellen oder eine Word- oder Markdown-Datei importieren.",
     "subWriting": "Entwürfe werden lokal gespeichert. Frühere Versionen und KI-Feedback sind auf Wunsch verfügbar.",
     "openWriting": "Schreibbereich öffnen",
     "subSettings": "Begleiter wählen, Profil sichern oder Lerndaten mit einem privaten GitHub-Repository abgleichen.",

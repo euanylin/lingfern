@@ -75,7 +75,6 @@ export function seoHead(pathname: string, search = '', locale: Locale = 'en') {
   const seo = pageSeo(pathname, search, locale);
   const meta = (key: string, value: string, property = false) => `<meta data-lingfern-seo ${property ? 'property' : 'name'}="${key}" content="${escape(value)}">`;
   const tags = [
-    `<title data-lingfern-seo lang="${seo.titleLanguage}">${escape(seo.title)}</title>`,
     meta('description', seo.description), meta('robots', seo.robots),
     meta('og:type', 'website', true), meta('og:site_name', 'Lingfern', true), meta('og:locale', shareLocale(locale), true),
     meta('og:title', seo.title, true), meta('og:description', seo.description, true),

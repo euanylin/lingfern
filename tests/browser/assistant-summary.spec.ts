@@ -62,7 +62,8 @@ test('the settings card follows key, assignment and tool changes from another ta
   await context.route(/\/api\/(writing|ai)\//, route => { sent.push(route.request().url()); return route.abort(); });
   await page.goto(target);
   const card = page.locator('#mcp');
-  await expect(card).toContainText('通过 API 或 MCP 使用模型');
+  await expect(card.locator('.sharing-endpoint')).toBeVisible();
+  await expect(card.locator(':scope > p')).toHaveCount(0);
   await expect(card.locator('.assistant-overview')).toHaveCount(0);
   const other = await context.newPage();
   await other.goto('/settings');

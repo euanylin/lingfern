@@ -11,7 +11,7 @@ import { prerenderPath, publicPages, renderPageHtml } from '../src/shared/seo.ts
 
 const old = '11111111-1111-4111-8111-111111111111', next = '22222222-2222-4222-8222-222222222222';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const htmlTemplate = '<!doctype html><head><!--seo:start--><title>Lingfern</title><!--seo:end--></head><body>exact HTML</body>';
+const htmlTemplate = '<!doctype html><head><title lang="en">Lingfern</title><!--seo:start--><!--seo:end--></head><body>exact HTML</body>';
 const pageTemplates = Object.fromEntries(Object.keys(publicPages).map(path => [path, renderPageHtml(htmlTemplate.replace('exact HTML', `exact public content ${path}`), path)]));
 const candidateChunk = 'assets/ApiSettings-candidate.js';
 const contents = { 'index.html': Buffer.from(htmlTemplate), '404.html': Buffer.from('<h1>Page not found</h1>'), 'sw.js': Buffer.alloc(120142, 7), 'source-packs/listening.zip': Buffer.from('exact ZIP'), [candidateChunk]: Buffer.from('export default () => {}'), [candidateChunk + '.map']: Buffer.from('{"mappings":"AAAA"}'), ...Object.fromEntries(Object.entries(pageTemplates).map(([path, html]) => [prerenderPath(path).slice(1), Buffer.from(html)])) };
@@ -73,8 +73,8 @@ test('page proofs require the sealed HTML template and reject changed metadata',
   const fixture = fetchFixture();
   await assert.rejects(verify(files, { htmlTemplate: 'different source', version: next, fetcher: fixture.fetcher }), /HTML_TEMPLATE_MISMATCH/);
   assert.equal(fixture.requests.length, 0);
-  const changed = fetchFixture({ change: (pathname, body) => pathname === '/library/ipa' ? new Response(body.toString().replace(/(<title\b[^>]*>)[^<]+/, '$1Wrong title'), { headers: { 'x-lingfern-version': next, 'content-security-policy': "frame-ancestors 'none'" } }) : undefined });
-  await assert.rejects(verify(files, { version: next, fetcher: changed.fetcher }));
+  const changed = fetchFixture({ change: (pathname, body) => pathname === '/library/ipa' ? new Response(body.toString().replace(/(<title\b[^>]*>)[^<]+/, '$1LingferX'), { headers: { 'x-lingfern-version': next, 'content-security-policy': "frame-ancestors 'none'" } }) : undefined });
+  await assert.rejects(verify(files, { version: next, fetcher: changed.fetcher }), /\/library\/ipa/);
 });
 
 test('recovery checkpoint preserves a real-sized SW over64KiB and rejects an unhealthy old version', async () => {

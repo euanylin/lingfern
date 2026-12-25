@@ -7,13 +7,15 @@ test.use({ baseURL: 'http://127.0.0.1:8787', serviceWorkers: 'block', launchOpti
 test.describe('static documentation', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 700 } });
 
-  test('all languages offer a readable summary and linked example before scripts run', async ({ page }) => {
+  test('all languages keep the index concise and article summaries readable before scripts run', async ({ page }) => {
     for (const locale of languages) {
       await page.goto(docsPath(locale));
-      await expect(page.locator('.home > .docs-intro')).toBeVisible();
+      await expect(page.locator('.home > .docs-intro')).toHaveCount(0);
+      await expect(page).toHaveTitle(locale === 'zh-Hans' ? '说明文档' : await page.locator('h1').innerText());
       await page.locator(`.featured a[href="${docsPath(locale, 'syntax')}"]`).click();
       await expect(page.locator('html')).toHaveAttribute('lang', locale);
       await expect(page.locator('h1')).toBeVisible();
+      await expect(page).toHaveTitle(await page.locator('h1').innerText());
       const intro = page.locator('.article-head .docs-intro');
       await expect(intro).toBeVisible();
       await expect(intro).toHaveText((await page.locator('meta[name=description]').getAttribute('content'))!);

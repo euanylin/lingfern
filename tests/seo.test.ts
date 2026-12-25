@@ -6,16 +6,19 @@ import { seoCopy } from '../src/locales/seo';
 import { appSitemap } from '../scripts/sitemaps';
 
 describe('page metadata', () => {
-  it('uses the page language for meaningful tab and share titles without a repeated brand suffix', () => {
+  it('keeps the tab title fixed while localizing share titles', () => {
+    const shell = readFileSync('index.html', 'utf8');
+    const tabTitle = '<title lang="en">Lingfern</title>';
+    expect(readFileSync('404.html', 'utf8')).toContain(tabTitle);
     for (const locale of localeSchema.options) {
       const titles = new Set<string>();
       for (const path of Object.keys(publicPages)) {
         const { title } = pageSeo(path, '', locale);
         const head = seoHead(path, '', locale);
         expect(title.trim()).toBeTruthy();
-        expect(head).toContain(`<title data-lingfern-seo lang="${path === '/settings/about' ? 'en' : locale}">`);
-        const encoded = head.match(/<title [^>]+>([^<]+)<\/title>/)![1];
-        expect(head).toContain(`property="og:title" content="${encoded}"`);
+        expect(renderPageHtml(shell, path, '', locale)).toContain(tabTitle);
+        expect(head).not.toContain('<title');
+        const encoded = head.match(/property="og:title" content="([^"]+)"/)![1];
         expect(head).toContain(`name="twitter:title" content="${encoded}"`);
         expect(head).not.toContain('| Lingfern');
         if (locale !== 'en' && path !== '/settings/about') expect(title).not.toBe(pageSeo(path).title);
@@ -23,11 +26,10 @@ describe('page metadata', () => {
       }
       expect(titles.size).toBe(Object.keys(publicPages).length);
     }
-    expect(readFileSync('404.html', 'utf8')).toContain('<title data-lingfern-seo>Page not found</title>');
   });
 
   it.each(localeSchema.options)('provides complete %s descriptions without extra public URLs', locale => {
-    for (const key of ['descriptions', 'titles', 'hints'] as const) {
+    for (const key of ['descriptions', 'titles'] as const) {
       expect(Object.keys(seoCopy[locale][key]).sort()).toEqual(Object.keys(seoCopy.en[key]).sort());
     }
     for (const path of Object.keys(publicPages)) {
@@ -66,7 +68,7 @@ describe('page metadata', () => {
     }
   });
 
-  it('indexes exactly the public sitemap entries with distinct titles and descriptions', () => {
+  it('indexes exactly the public sitemap entries with distinct share titles and descriptions', () => {
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
     expect(sitemap).toBe(appSitemap());
     expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])).toEqual(Object.keys(publicPages).map(path => siteOrigin + path));

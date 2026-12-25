@@ -668,7 +668,6 @@
     "extensionContent": "内容",
     "extensionLimit": "助手不会执行导入的脚本。如需运行脚本，请另行配置本地运行环境。",
     "applyVersion": "采用这个版本",
-    "chooseModelHint": "选择一个已添加的模型，返回对话。",
     "missingKey": "缺少密钥",
     "keyDisabled": "密钥已停用",
     "editKey": "编辑密钥",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "GitHub 身份",
-    "description": "绑定自己的私有仓库，在设备间同步。",
     "connect": "连接 GitHub",
     "loading": "正在检查网站会话…",
     "unavailable": "GitHub 登录尚未配置。",
@@ -1171,7 +1169,6 @@
     "saveFailed": "查询记录未保存，请重试。"
   },
   "mcpSettings": {
-    "description": "通过 API 或 MCP 使用模型，按需分享练习。",
     "copy": "复制地址",
     "copied": "已复制",
     "failed": "复制失败，请选中地址手动复制。"
@@ -1666,7 +1663,7 @@
     "retry": "重试",
     "export": "下载当前答案",
     "count": "已保存作答",
-    "empty": "还没有作答记录。在“今日”完成的作答会显示在这里。",
+    "empty": "还没有作答记录。",
     "historyEmpty": "暂无已提交的作答。",
     "conditions": "使用提示层数",
     "offline": "已离线",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "从每日一句开始，按主题练习英语阅读与听力。",
     "subLibrary": "查词义和用法，听 IPA 发音，画结构树，还能下载资料离线学习。",
-    "writingPrompt": "新建文档，或导入 Word、Markdown 文件。",
     "subWriting": "草稿自动保存在本机。你可以恢复历史版本，也可以请 AI 提出修改建议。",
     "openWriting": "打开写作",
     "subSettings": "选择今日伙伴，备份学习档案。也可将学习记录同步到私有 GitHub 仓库。",

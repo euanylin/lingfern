@@ -5,7 +5,6 @@ import { WheelGestures } from 'wheel-gestures';
 import { NavIcon } from './NavIcon';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { messages } from '../locales';
-import { seoCopy } from '../locales/seo';
 import { formatCalendarDay } from '../core/dailyQuoteFormat';
 import { type Locale } from '../shared/content';
 import { DailyQuote } from './DailyQuote';
@@ -44,7 +43,7 @@ const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online 
   const app = messages('app')[locale];
   return <div className="library-page">
     <div className="library-page-heading"><div className="preview-title">{app.library}</div><div className="library-history-entry"><a className="button records-link" href="/library/history">{messages('lookupHistory_lookupHistoryCopy')[locale].entry}</a></div></div>
-    <section className="library-references"><h2>{app.references}</h2><p className="library-hint">{seoCopy[locale].hints.library}</p>
+    <section className="library-references"><h2>{app.references}</h2>
       {(['dictionary', 'grammar', 'ipa', 'trees'] as const).map(name => <a className="library-reference-tile" href={`/library/${name}`} key={name}>{name === 'dictionary' ? app.dictionaryEntry : app[name]}</a>)}
     </section>
     <OfflineInstall locale={locale} profileId={profileId} online={online} onReady={() => {}} preview/><InstalledResources locale={locale} profileId={profileId}/><CommunityImport locale={locale} profileId={profileId} onInstalled={() => {}}/>
@@ -60,7 +59,6 @@ function WritingPreview({ locale }: { locale: Locale }) {
     </div>
     <div className="welcome-writing-empty">
       <WritingIcon name="document"/>
-      <p>{intro.writingPrompt}</p>
       <a className="button primary" href="/writing">{intro.openWriting}</a>
     </div>
   </div>;

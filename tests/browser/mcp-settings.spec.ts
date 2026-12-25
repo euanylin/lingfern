@@ -18,8 +18,8 @@ test('one AI assistant card sits below GitHub and renders all languages at narro
     await expect(page.locator('.sharing-endpoint')).toHaveText('http://127.0.0.1:8787/mcp');
     await expect(page.locator('.sharing-management')).toBeVisible();
     await expect(page.locator('.mcp-settings .sharing-management')).toBeVisible();
-    await expect(page.locator('.mcp-settings > .muted')).not.toBeEmpty();
-    await expect(page.locator('.github-identity > .muted')).not.toBeEmpty();
+    await expect(page.locator('.mcp-settings > .muted,.github-identity > .muted')).toHaveCount(0);
+    await expect(page.locator('.github-identity .github-status')).toContainText('synthetic-learner');
     await expect(page.locator('.settings-data > h2,.settings-data > p')).toHaveCount(0);
     await expect(page.locator('.profile-backup > h2')).toHaveText(backupTitle);
     await expect(page.locator('.profile-backup > .muted')).toHaveCount(1);

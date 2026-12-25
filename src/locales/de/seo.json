@@ -26,10 +26,5 @@
     "settings": "Passe Sprache, Aussehen und Lernoptionen an. Verwalte Profile, Sicherungen und die optionale GitHub-Synchronisierung oder öffne die Dokumentation.",
     "api": "Wähle Modelle zum Schreiben und Bewerten, richte den API-Zugang ein oder kopple einen externen Agenten. Verwalte MCP-Verbindungen und freigegebene Übungen.",
     "growth": "Wähle einen Begleiter für Heute und sieh dir seine Wachstumsstufen an. Passe Farben und Form an oder importiere eine eigene Zeichnung."
-  },
-  "hints": {
-    "library": "Schlage Wörter nach, höre Laute oder zeichne einen Baum. Lade vorab herunter, was du offline brauchst.",
-    "dictionary": "Suche nach bank. Vergleiche „Bank“ und „Ufer“ und markiere die passende Bedeutung mit dem Stern.",
-    "writing": "Öffne eine Word-Datei oder importiere Markdown. Entwürfe werden automatisch auf diesem Gerät gespeichert."
   }
 }

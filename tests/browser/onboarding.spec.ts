@@ -1339,7 +1339,7 @@ test('all fourteen language packages render the introduction without horizontal 
         await page.setViewportSize({ width: 375, height: 812 });
       }
       if (index === 2) {
-        await expect(page.locator('.welcome-writing-empty p')).toHaveText(intro.writingPrompt);
+        await expect(page.locator('.welcome-writing-empty p')).toHaveCount(0);
         const writing = page.getByRole('link', { name: intro.openWriting, exact: true });
         await expect(writing).toHaveAttribute('href', '/writing');
         for (const [width, height] of [[320, 568], [568, 300], [375, 812]]) {
@@ -1413,6 +1413,7 @@ test('both neighbouring cards stay visible while only quote and navigation contr
       await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
     } else await current.locator('.welcome-mobile-nav a[href="/library"]').click();
     await expect(current.locator('.library-reference-tile')).toHaveCount(4);
+    await expect(current.locator('.library-references h2 + a')).toHaveAttribute('href', '/library/dictionary');
     await expect(current.locator('.library-reference-tile').first()).toHaveJSProperty('inert', false);
     expect(await current.locator('.library-reference-tile').first().evaluate(el => !!el.closest('[inert]'))).toBe(true);
     await current.locator(width >= 768 ? '.desktop-nav a[href="/settings"]' : '.welcome-mobile-nav a[href="/settings"]').click();

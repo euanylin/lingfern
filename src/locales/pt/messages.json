@@ -668,7 +668,6 @@
     "extensionContent": "Conteúdo",
     "extensionLimit": "O assistente não executa scripts importados. Para executá-los localmente, use um ambiente separado.",
     "applyVersion": "Usar esta versão",
-    "chooseModelHint": "Escolha um modelo guardado para voltar à conversa.",
     "missingKey": "Chave em falta",
     "keyDisabled": "Chave desativada",
     "editKey": "Editar chave",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "Identidade GitHub",
-    "description": "Sincronize seus dispositivos com seu repositório privado.",
     "connect": "Conectar GitHub",
     "loading": "Verificando sessão web…",
     "unavailable": "Login GitHub não configurado.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "Histórico não salvo. Tente novamente."
   },
   "mcpSettings": {
-    "description": "Use modelos via API ou MCP e compartilhe exercícios selecionados.",
     "copy": "Copiar endereço",
     "copied": "Copiado",
     "failed": "Não foi possível copiar. Selecione o endereço e copie manualmente."
@@ -1666,7 +1663,7 @@
     "retry": "Tentar novamente",
     "export": "Baixar resposta atual",
     "count": "Respostas salvas",
-    "empty": "Nenhuma resposta salva. Respostas concluídas em Hoje aparecem aqui.",
+    "empty": "Nenhuma resposta salva.",
     "historyEmpty": "Não há respostas enviadas para mostrar.",
     "conditions": "Níveis de dica usados",
     "offline": "Offline",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Leia a citação do dia e escolha um tema para praticar a leitura ou a compreensão oral em inglês.",
     "subLibrary": "Consulte dicionários, ouça os sons da tabela IPA, desenhe árvores de estrutura e baixe materiais para estudar offline.",
-    "writingPrompt": "Crie um documento ou importe um arquivo do Word ou Markdown.",
     "subWriting": "Os rascunhos são salvos neste dispositivo. Restaure versões anteriores ou peça sugestões à IA.",
     "openWriting": "Abrir Escrita",
     "subSettings": "Escolha um companheiro, faça backup do perfil ou sincronize registros de aprendizagem com um repositório privado do GitHub.",

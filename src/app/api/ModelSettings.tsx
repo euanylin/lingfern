@@ -290,7 +290,6 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
   const openingKey = inSettings && !credentials.length;
   const savedModels = models.length > 0 && <div className="writing-model-group">
     {!inSettings && <h3 id="writing-models-heading">{t.chooseModel}</h3>}
-    {onDone && <p className="writing-model-note">{t.chooseModelHint}</p>}
     <ul ref={savedList} className="writing-saved-models" aria-labelledby={inSettings ? 'api-saved-models-heading' : 'writing-models-heading'}>
       {models.map(item => {
         const id = writingModelIdentity(item);

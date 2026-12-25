@@ -26,10 +26,5 @@
     "settings": "Atur bahasa, tampilan, dan preferensi belajar. Kelola profil lokal, cadangan, dan sinkronisasi opsional dengan GitHub atau buka dokumentasi.",
     "api": "Pilih model untuk menulis dan menilai jawaban, atur API, atau pasangkan agen eksternal. Kelola koneksi MCP dan latihan yang Anda bagikan.",
     "growth": "Pilih teman untuk halaman Hari Ini dan lihat pratinjau tahap pertumbuhannya. Sesuaikan warna dan bentuk atau impor gambar Anda sendiri."
-  },
-  "hints": {
-    "library": "Cari kata dan penggunaannya, dengarkan bunyi, atau buat pohon. Unduh bahan sebelum belajar luring.",
-    "dictionary": "Coba cari bank. Bandingkan makna “bank” dan “tepi sungai”, lalu beri bintang pada makna yang sesuai.",
-    "writing": "Buka dokumen Word atau impor Markdown. Draf tersimpan otomatis di perangkat ini."
   }
 }

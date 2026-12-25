@@ -2,7 +2,6 @@ import { keyboardClick } from './cardInteraction';
 import { appearanceMode, applyAppearance, paletteId, paletteIds, paletteOrder } from '../shared/palettes';
 import { pageRoute } from '../shared/pageRoutes';
 import { publicPages } from '../shared/seo';
-import { seoCopy } from '../locales/seo';
 import { acceptPageHistory, initializePageHistory, pushPageHistory, replacePageHistory, restoreReloadScroll } from './pageHistory';
 import { closeModal, isBackdropClick, showModal } from './modal';
 import { Component, lazy, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode, type ComponentType, type ComponentProps } from 'react';
@@ -889,7 +888,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           </PageSection>
         </HistoryResources>}
         {timingRows.length > 0 && <PageSection locale={locale} directEntry={directEntry}><CompletionTiming key={activeProfile} locale={locale} profileId={activeProfile} rows={timingRows} onChange={load}/></PageSection>}
-        </section> : path === '/library' ? <div className="library-page"><div className="library-page-heading"><h1>{t.library}</h1><div className="library-history-entry"><a className="button records-link" href="/library/history">{lookupHistoryCopy[locale].entry}</a></div></div><section className="library-references"><h2>{t.references}</h2><p className="library-hint">{seoCopy[locale].hints.library}</p>{[
+        </section> : path === '/library' ? <div className="library-page"><div className="library-page-heading"><h1>{t.library}</h1><div className="library-history-entry"><a className="button records-link" href="/library/history">{lookupHistoryCopy[locale].entry}</a></div></div><section className="library-references"><h2>{t.references}</h2>{[
           { path: 'dictionary', title: t.dictionaryEntry },
           { path: 'grammar', title: t.grammar },
           { path: 'ipa', title: t.ipa },

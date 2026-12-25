@@ -33,9 +33,11 @@ test('404 first paint waits for its language and complete navigation on reload',
         await expect(page.locator('.not-found-copy .button')).toHaveCSS('font-size', '15px');
         await expect(heading).toBeHidden();
         await expect(page.locator('.not-found-header')).toBeHidden();
+        await expect(page).toHaveTitle('Lingfern');
         release();
         await expect(heading).toHaveText('找不到页面');
-        await expect(page).toHaveTitle('找不到页面');
+        await expect(page).toHaveTitle('Lingfern');
+        await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', '找不到页面');
         await expect(heading).toBeVisible();
         await expect(page.locator(width < 768 ? '.mobile-nav' : '.desktop-nav')).toBeVisible();
         await expect.poll(() => page.evaluate(() => (window as unknown as { firstPaintFrames: unknown[] }).firstPaintFrames.length)).toBeGreaterThan(0);
@@ -146,7 +148,8 @@ test('404 follows all fourteen browser languages with real errors and usable lay
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     await expect(page.locator('h1')).toHaveText(pack.notFound.title);
-    await expect(page.locator('head title')).toHaveAttribute('lang', locale);
+    await expect(page).toHaveTitle('Lingfern');
+    await expect(page.locator('head title')).toHaveAttribute('lang', 'en');
     await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', pack.notFound.title);
     await expect(page.locator('head meta[name="twitter:title"]')).toHaveAttribute('content', pack.notFound.title);
     for (const selector of ['[name=description]', '[property="og:description"]', '[name="twitter:description"]']) {

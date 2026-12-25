@@ -329,7 +329,8 @@ test('manages a shared provider and completes grading, retries, recovery and loc
     await expect(stale).toHaveCount(remaining);
   }
   await page.goto('/settings');
-  await expect(page.locator('.api-settings-summary')).toContainText('通过 API 或 MCP 使用模型');
+  await expect(page.locator('.api-settings-summary .sharing-endpoint')).toBeVisible();
+  await expect(page.locator('.api-settings-summary > p,.api-settings-summary .assistant-overview')).toHaveCount(0);
 });
 
 test('listening keeps its original feedback without API and grades a transcript after real playback on mobile', async ({ page }, info) => {
@@ -504,7 +505,8 @@ test('shared API settings stay usable in all palettes at mobile and desktop widt
   await expect(entry).toBeVisible();
   const summary = page.locator('.settings-preferences + .settings-service-groups > .api-settings-summary');
   await expect(summary.getByRole('link', { name: 'AI 助手', exact: true })).toBeVisible();
-  await expect(summary).toContainText('通过 API 或 MCP 使用模型');
+  await expect(summary.locator('.sharing-endpoint')).toBeVisible();
+  await expect(summary.locator(':scope > p')).toHaveCount(0);
   const cardStyle = (element: Element) => {
     const css = getComputedStyle(element);
     return [css.backgroundColor, css.borderRadius, css.paddingInlineStart];

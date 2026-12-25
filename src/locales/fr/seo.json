@@ -26,10 +26,5 @@
     "settings": "Réglez la langue, l’affichage et les préférences d’apprentissage. Gérez les profils, les sauvegardes et la synchronisation GitHub, ou consultez la documentation.",
     "api": "Choisissez les modèles pour la rédaction et la correction. Configurez une API ou associez un agent externe, puis gérez les connexions MCP et les exercices partagés.",
     "growth": "Choisissez le compagnon de la page Aujourd’hui. Prévisualisez sa croissance, personnalisez ses couleurs et sa forme ou importez votre propre dessin."
-  },
-  "hints": {
-    "library": "Cherchez un mot, comparez les usages, écoutez les sons ou tracez un arbre. Téléchargez vos ressources avant de passer hors ligne.",
-    "dictionary": "Essayez bank. Comparez les sens « banque » et « rive », puis cliquez sur l’étoile du sens qui convient.",
-    "writing": "Ouvrez un document Word ou importez du Markdown. Les brouillons sont enregistrés automatiquement sur cet appareil."
   }
 }

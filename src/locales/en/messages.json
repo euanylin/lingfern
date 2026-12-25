@@ -668,7 +668,6 @@
     "extensionContent": "Content",
     "extensionLimit": "The assistant does not run imported scripts. To run them locally, set up a separate runtime.",
     "applyVersion": "Use this version",
-    "chooseModelHint": "Choose a saved model to return to the chat.",
     "missingKey": "Missing key",
     "keyDisabled": "Key disabled",
     "editKey": "Edit key",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "GitHub identity",
-    "description": "Sync across devices using your own private repository.",
     "connect": "Connect GitHub",
     "loading": "Checking the web session…",
     "unavailable": "GitHub sign-in is not configured.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "Lookup history was not saved. Please retry."
   },
   "mcpSettings": {
-    "description": "Use models via API or MCP and share exercises you choose.",
     "copy": "Copy address",
     "copied": "Copied",
     "failed": "Could not copy. Select the address and copy it manually."
@@ -1666,7 +1663,7 @@
     "retry": "Retry",
     "export": "Download current answer",
     "count": "Saved responses",
-    "empty": "No saved responses yet. Completed answers from Today appear here.",
+    "empty": "No saved responses yet.",
     "historyEmpty": "No submitted responses to display.",
     "conditions": "Hint layers used",
     "offline": "Offline",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Read the daily quote, then choose a topic to practise reading or listening in English.",
     "subLibrary": "Look up words, hear IPA sounds, draw structure trees and download materials for offline use.",
-    "writingPrompt": "Start a new document or import a Word or Markdown file.",
     "subWriting": "Drafts autosave on this device. Restore an earlier version or ask AI for feedback.",
     "openWriting": "Open Writing",
     "subSettings": "Pick a companion, back up your profile or sync learning records to a private GitHub repository.",

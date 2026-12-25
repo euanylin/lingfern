@@ -668,7 +668,6 @@
     "extensionContent": "Contenido",
     "extensionLimit": "El asistente no ejecuta los scripts importados. Para ejecutarlos en tu equipo, usa un entorno independiente.",
     "applyVersion": "Usar esta versión",
-    "chooseModelHint": "Elige un modelo guardado para volver al chat.",
     "missingKey": "Falta la clave",
     "keyDisabled": "Clave desactivada",
     "editKey": "Editar clave",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "Identidad de GitHub",
-    "description": "Sincroniza tus dispositivos con tu repositorio privado.",
     "connect": "Conectar GitHub",
     "loading": "Comprobando la sesión web…",
     "unavailable": "El inicio de sesión con GitHub no está configurado.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "No se guardó el historial. Inténtalo de nuevo."
   },
   "mcpSettings": {
-    "description": "Usa modelos por API o MCP y comparte los ejercicios que elijas.",
     "copy": "Copiar dirección",
     "copied": "Copiado",
     "failed": "No se pudo copiar. Selecciona la dirección y cópiala manualmente."
@@ -1666,7 +1663,7 @@
     "retry": "Reintentar",
     "export": "Descargar respuesta actual",
     "count": "Respuestas guardadas",
-    "empty": "Aún no hay respuestas guardadas. Aquí aparecen las respuestas completadas desde Hoy.",
+    "empty": "Aún no hay respuestas guardadas.",
     "historyEmpty": "No hay respuestas enviadas para mostrar.",
     "conditions": "Niveles de pistas utilizados",
     "offline": "Sin conexión",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Lee la cita del día y elige un tema para practicar la lectura y la comprensión auditiva en inglés.",
     "subLibrary": "Consulta diccionarios y la tabla IPA, dibuja árboles de estructura y descarga material para usar sin conexión.",
-    "writingPrompt": "Crea un documento o importa un archivo de Word o Markdown.",
     "subWriting": "Tus borradores se guardan en este dispositivo. Recupera versiones anteriores o pide sugerencias a la IA.",
     "openWriting": "Abrir Escritura",
     "subSettings": "Elige un compañero, guarda una copia de tu perfil o sincroniza registros de aprendizaje con un repositorio privado de GitHub.",

@@ -321,12 +321,8 @@
   .writing-documents-search > input { font-size: .875rem; }
 }
 .writing-new svg, .writing-empty-create svg { flex: none; width: 16px; height: 16px; }
-.writing-empty { flex: 1; min-block-size: 0; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 4px; text-align: center; padding-inline: 20px; }
+.writing-empty { flex: 1; min-block-size: 0; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 16px; text-align: center; padding-inline: 20px; }
 .writing-empty > svg { width: 44px; height: 44px; color: var(--accent); opacity: .75; }
-.writing-empty > p { margin: 8px 0 12px; font-size: 1.0625rem; color: var(--muted); }
-.writing-main .writing-file-hint { max-width: 38ch; font-size: .875rem; line-height: 1.6; margin: 12px auto; color: var(--muted); text-align: center; text-wrap: balance; }
-.writing-paper-loading:has(.writing-file-hint) { display: grid; place-items: center; padding-inline: 20px; }
-#writing-refresh-chrome ~ #root .writing-paper-loading .writing-file-hint { visibility: hidden; }
 .writing-main > [role=alert], .writing-main > [role=status], .writing-paged > .error { margin: 4px 10px; font-size: .84rem; line-height: 1.4; }
 .writing-footer {
   padding-inline: 10px; font-size: .76rem; color: var(--muted);

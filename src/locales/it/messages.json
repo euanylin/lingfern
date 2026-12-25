@@ -668,7 +668,6 @@
     "extensionContent": "Contenuto",
     "extensionLimit": "L’assistente non esegue gli script importati. Per eseguirli in locale serve un ambiente separato.",
     "applyVersion": "Usa questa versione",
-    "chooseModelHint": "Scegli un modello salvato per tornare alla chat.",
     "missingKey": "Chiave mancante",
     "keyDisabled": "Chiave disattivata",
     "editKey": "Modifica chiave",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "Identità GitHub",
-    "description": "Sincronizza i tuoi dispositivi con il tuo repository privato.",
     "connect": "Collega GitHub",
     "loading": "Verifica della sessione web…",
     "unavailable": "Accesso GitHub non configurato.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "Cronologia non salvata. Riprova."
   },
   "mcpSettings": {
-    "description": "Usa modelli via API o MCP e condividi gli esercizi che scegli.",
     "copy": "Copia indirizzo",
     "copied": "Copiato",
     "failed": "Impossibile copiare. Seleziona l’indirizzo e copialo manualmente."
@@ -1666,7 +1663,7 @@
     "retry": "Riprova",
     "export": "Scarica risposta attuale",
     "count": "Risposte salvate",
-    "empty": "Nessuna risposta salvata. Le risposte completate in Oggi appaiono qui.",
+    "empty": "Nessuna risposta salvata.",
     "historyEmpty": "Nessuna risposta inviata da mostrare.",
     "conditions": "Livelli di aiuto usati",
     "offline": "Offline",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Leggi la citazione del giorno e scegli un tema per esercitarti nella lettura o nell’ascolto in inglese.",
     "subLibrary": "Consulta i dizionari, ascolta i suoni IPA, disegna alberi strutturali e scarica materiali per lo studio offline.",
-    "writingPrompt": "Crea un documento o importa un file Word o Markdown.",
     "subWriting": "Le bozze si salvano sul dispositivo. Ripristina una versione precedente o chiedi suggerimenti all’IA.",
     "openWriting": "Apri Scrittura",
     "subSettings": "Scegli un compagno, salva una copia del profilo o sincronizza la cronologia di apprendimento con un repository GitHub privato.",

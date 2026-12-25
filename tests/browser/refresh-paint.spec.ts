@@ -123,7 +123,7 @@ test('document search keeps keyboard focus through first load and clears the que
     });
     await page.goto('/docs/en');
     const query = page.getByRole('searchbox');
-    await expect(page.locator('.home > .page-heading + .docs-intro + .inline-search')).toBeVisible();
+    await expect(page.locator('.home > .page-heading + .inline-search')).toBeVisible();
     await page.keyboard.press('Control+k');
     await expect(query).toBeFocused();
     await expect(page.locator('.inline-search .find')).toHaveCSS('outline-style', 'none');

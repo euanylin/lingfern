@@ -80,7 +80,7 @@ function head({ t, locale, assets }: Edition, doc?: Publication) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff">
-<title>${e(title)}</title>
+<title>${e(doc?.title ?? t.heading)}</title>
 <meta name="description" content="${e(description)}">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="${canonical}">
@@ -172,7 +172,6 @@ function home(edition: Edition) {
   const topics = groups(t).map(group => ({ group, list: articles.filter(x => x.group === group) }));
   return `<main id="main" tabindex="-1" class="home">
 <div class="page-heading"><a class="docs-mark" href="/today" aria-label="${e(t.open)}"><span class="brand-symbol" aria-hidden="true"></span></a><h1>${e(t.heading)}</h1>${language(edition)}</div>
-<p class="docs-intro">${e(t.intro)}</p>
 <section class="search-panel inline-search enhanced" role="search"><div class="find">${searchInput(t)}<kbd>⌘ K</kbd></div>${searchResults(t)}</section>
 <div id="index-content">
 <div class="highlights">

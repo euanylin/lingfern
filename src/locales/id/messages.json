@@ -668,7 +668,6 @@
     "extensionContent": "Konten",
     "extensionLimit": "Asisten tidak menjalankan skrip yang diimpor. Untuk menjalankannya secara lokal, gunakan lingkungan terpisah.",
     "applyVersion": "Gunakan versi ini",
-    "chooseModelHint": "Pilih model tersimpan untuk kembali ke obrolan.",
     "missingKey": "Kunci tidak tersedia",
     "keyDisabled": "Kunci dinonaktifkan",
     "editKey": "Edit kunci",
@@ -920,7 +919,6 @@
   },
   "githubIdentity": {
     "title": "Identitas GitHub",
-    "description": "Sinkronkan perangkat melalui repositori pribadi Anda.",
     "connect": "Hubungkan GitHub",
     "loading": "Memeriksa sesi web…",
     "unavailable": "Masuk GitHub belum dikonfigurasi.",
@@ -1171,7 +1169,6 @@
     "saveFailed": "Riwayat pencarian tidak disimpan. Coba lagi."
   },
   "mcpSettings": {
-    "description": "Gunakan model lewat API atau MCP dan bagikan latihan pilihan Anda.",
     "copy": "Salin alamat",
     "copied": "Disalin",
     "failed": "Gagal menyalin. Pilih alamat dan salin secara manual."
@@ -1666,7 +1663,7 @@
     "retry": "Coba lagi",
     "export": "Unduh jawaban saat ini",
     "count": "Jawaban tersimpan",
-    "empty": "Belum ada jawaban tersimpan. Jawaban selesai dari Hari Ini muncul di sini.",
+    "empty": "Belum ada jawaban tersimpan.",
     "historyEmpty": "Belum ada jawaban terkirim untuk ditampilkan.",
     "conditions": "Tingkat petunjuk digunakan",
     "offline": "Luring",
@@ -1752,7 +1749,6 @@
   "onboarding": {
     "subToday": "Baca kutipan hari ini, lalu pilih topik untuk berlatih membaca dan menyimak bahasa Inggris.",
     "subLibrary": "Gunakan kamus, dengarkan bunyi IPA, buat pohon struktur, dan unduh materi untuk belajar luring.",
-    "writingPrompt": "Buat dokumen baru atau impor berkas Word atau Markdown.",
     "subWriting": "Draf tersimpan otomatis di perangkat ini. Pulihkan versi sebelumnya atau minta saran AI.",
     "openWriting": "Buka ruang menulis",
     "subSettings": "Pilih teman, cadangkan profil, atau sinkronkan riwayat belajar ke repositori GitHub pribadi.",

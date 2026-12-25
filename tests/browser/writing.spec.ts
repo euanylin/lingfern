@@ -110,7 +110,7 @@ test.describe('installed Writing', () => {
     await page.goto(origin + '/writing');
     await openWritingPanels(page, 'documents');
     await expect(page.getByRole('heading', { name: '写作' })).toHaveClass('sr-only');
-    await expect(page).toHaveTitle('Word 和 Markdown 文档编辑器');
+    await expect(page).toHaveTitle('Lingfern');
     await expect(page.locator('#root > header')).toHaveCount(0);
     await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
     const editor = page.locator('#root .docx-pages');
@@ -133,7 +133,7 @@ test.describe('installed Writing', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: '写作' })).toHaveClass('sr-only');
-    await expect(page).toHaveTitle('Word 和 Markdown 文档编辑器');
+    await expect(page).toHaveTitle('Lingfern');
     // A reload returns to the rendered editor, which must still hold the saved text.
     const restored = page.locator('#root .docx-pages');
     await expect(restored).toContainText('added');

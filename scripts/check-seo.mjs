@@ -147,10 +147,11 @@ try {
         assert.equal(actual.dir, locale === 'ar' ? 'rtl' : 'ltr', key);
         assert.equal(actual.canonical, canonical, key);
         assert.equal(actual.robots, index ? 'index, follow' : 'noindex, follow', key);
-        assert.equal(actual.title, title, key);
+        assert.equal(actual.title, isDoc ? heading : 'Lingfern', key);
         assert.equal(actual.shareTitle, isDoc && !title.includes('Lingfern') ? title + ' · Lingfern' : title, key);
         assert.equal(actual.description, description, key);
         if (isDoc) {
+          assert.equal(actual.intro, part ? description : undefined, key);
           const alt = [...languages, 'x-default'].map(lang => [lang, siteOrigin + docsPath(lang === 'x-default' ? undefined : lang, part)]);
           assert.deepEqual(actual.alternates.sort(), alt.sort(), key);
           assert.equal(actual.ld[0].url, canonical, key);
@@ -163,8 +164,9 @@ try {
         assert(!summaries.has(description), key);
         summaries.add(description);
         if (index) {
-          verify(actual.heading && !titles.has(actual.title), key, 'heading or duplicate title');
-          titles.add(actual.title);
+          const pageTitle = isDoc ? actual.title : actual.shareTitle;
+          verify(actual.heading && !titles.has(pageTitle), key, 'heading or duplicate title');
+          titles.add(pageTitle);
           assert.equal(mapping.map, isDoc ? '/docs-sitemap.xml' : '/sitemap.xml', key);
           assert.equal(mapping.date, updated, key);
           assert.equal(actual.ld[0]?.description, description, key);
@@ -180,7 +182,6 @@ try {
           ids.set(route, new Set(actual.ids));
           assert.equal(ids.get(route).size, actual.ids.length, key);
           assert.equal(actual.heading, heading, key);
-          assert.equal(actual.intro, description, key);
           assert.equal(actual.tool, app, key);
           assert.equal(actual.ld[0].inLanguage, locale, key);
           assert.equal(actual.ld[0].name, actual.shareTitle, key);

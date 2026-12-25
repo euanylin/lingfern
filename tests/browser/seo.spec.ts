@@ -97,8 +97,10 @@ test('metadata follows saved language changes without changing page addresses', 
     await page.locator('.desktop-nav a[href="/library"]').click();
     await page.locator('a[href="/library/dictionary"]').click();
     await expect(page).toHaveURL(origin + '/library/dictionary');
+    await expect(page).toHaveTitle('Lingfern');
     await expect(page.locator('head meta[name=description]')).toHaveAttribute('content', pageSeo('/library/dictionary', '', locale).description);
     await page.reload();
+    await expect(page).toHaveTitle('Lingfern');
     await expect(page.locator('head meta[name=description]')).toHaveAttribute('content', pageSeo('/library/dictionary', '', locale).description);
     await expect(page.locator('html')).toHaveAttribute('dir', localeDirection(locale));
     await page.locator('.desktop-nav a[href="/settings"]').click();
@@ -115,7 +117,7 @@ test('raw HTML exposes accurate public metadata and keeps personal routes uninde
       const document = new DOMParser().parseFromString(source, 'text/html');
       return { title: document.title, description: document.querySelector('meta[name=description]')?.getAttribute('content'), robots: document.querySelector('meta[name=robots]')?.getAttribute('content'), canonical: document.querySelector('link[rel=canonical]')?.getAttribute('href') ?? null, image: document.querySelector('meta[property="og:image"]')?.getAttribute('content'), url: document.querySelector('meta[property="og:url"]')?.getAttribute('content') ?? null };
     }, html);
-    expect(metadata).toEqual({ title: seo.title, description: seo.description, robots: seo.robots, canonical: seo.canonical ?? null, image: seo.image ?? `${siteOrigin}/icon-512.png`, url: seo.canonical ?? null });
+    expect(metadata).toEqual({ title: 'Lingfern', description: seo.description, robots: seo.robots, canonical: seo.canonical ?? null, image: seo.image ?? `${siteOrigin}/icon-512.png`, url: seo.canonical ?? null });
     const masks = html.match(/<link rel="preload" href="\/icon\.svg" as="image"[^>]*crossorigin="anonymous"/g) ?? [];
     expect(masks, path).toHaveLength(['/', '/introduction', '/writing'].includes(url.pathname) ? 0 : 1);
     expect(html).toContain('<link rel="icon" href="/icon.svg"');
@@ -141,15 +143,18 @@ test('metadata follows navigation and back without duplicates, private details o
   page.on('console', message => { if (message.type() === 'error' && /Content Security Policy|Refused to execute|violates.*directive/.test(message.text())) errors.push(message.text()); });
   page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await page.goto(origin + '/library/ipa');
-  await expect(page).toHaveTitle(pageSeo('/library/ipa', '', 'zh-Hans').title);
+  await expect(page).toHaveTitle('Lingfern');
+  const tabTitle = await page.locator('head title').elementHandle();
   await page.locator('nav a[href="/settings"]:visible').first().click();
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
   await expect(page.locator('head link[rel=canonical],head meta[property="og:url"]')).toHaveCount(0);
   await page.locator('.settings-update a[href="/settings/about"]').click();
-  await expect(page).toHaveTitle('About Lingfern');
+  await expect(page).toHaveTitle('Lingfern');
+  await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', 'About Lingfern');
   await expect(page.locator('head link[rel=canonical]')).toHaveAttribute('href', siteOrigin + '/settings/about');
   await page.goBack();
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+  expect(await tabTitle!.evaluate(node => node === document.head.querySelector('title'))).toBe(true);
   await page.goto(origin + '/introduction');
   await expect(page.locator('.welcome')).toBeVisible();
   await expect(page.locator('head title')).toHaveCount(1);
@@ -169,7 +174,8 @@ test('metadata route loops keep head text bounded while preserving public and pr
     await page.evaluate(path => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); }, path);
     await expect(page.locator(path === '/library' ? '.library-page-heading' : path === '/library/history' ? '.lookup-history' : '.dictionary-heading')).toBeVisible();
     const seo = pageSeo(path, '', 'zh-Hans');
-    await expect(page).toHaveTitle(seo.title);
+    await expect(page).toHaveTitle('Lingfern');
+    await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', seo.title);
     await expect(page.locator('head title')).toHaveCount(1);
     await expect(page.locator('head meta[name=description]')).toHaveCount(1);
     await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', seo.robots);
@@ -185,7 +191,8 @@ test('cached shell restores correct public and private metadata while offline', 
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.goto(origin + '/settings/about');
-  await expect(page).toHaveTitle('About Lingfern');
+  await expect(page).toHaveTitle('Lingfern');
+  await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', 'About Lingfern');
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'index, follow');
   await page.goto(origin + '/progress');
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
@@ -193,7 +200,7 @@ test('cached shell restores correct public and private metadata while offline', 
   await expect(page.locator('head link[rel=canonical]')).toHaveCount(0);
 });
 
-test('cached navigation has destination metadata before client scripts can change the title', async ({ page, context }) => {
+test('cached navigation has the fixed tab title and destination metadata before client scripts run', async ({ page, context }) => {
   await page.goto(origin + '/settings');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
@@ -207,12 +214,12 @@ test('cached navigation has destination metadata before client scripts can chang
         const document = new DOMParser().parseFromString(source, 'text/html');
         return { title: document.title, robots: document.querySelector('meta[name=robots]')?.getAttribute('content'), canonical: document.querySelector('link[rel=canonical]')?.getAttribute('href') ?? null };
       }, source);
-      expect(metadata).toEqual({ title: seo.title, robots: seo.robots, canonical: seo.canonical ?? null });
+      expect(metadata).toEqual({ title: 'Lingfern', robots: seo.robots, canonical: seo.canonical ?? null });
       expect(response.headers()['x-robots-tag']).toBe(seo.robots);
       expect(response.headers()['cache-control']).toBe(url.search || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
       expect(source).not.toContain('synthetic-secret-query');
       expect(source).not.toContain('data-site-entry');
-      await expect(page).toHaveTitle(seo.title);
+      await expect(page).toHaveTitle('Lingfern');
     }
   }
 });

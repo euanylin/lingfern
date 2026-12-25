@@ -24,6 +24,7 @@ for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable 
 
     releaseApp();
     await expect(workspace.locator('.writing-empty-create')).toBeEnabled();
+    await expect(workspace.locator('.writing-empty p')).toHaveCount(0);
     expect(await workspace.locator('.writing-empty').boundingBox()).toEqual(loading);
     const styles = await page.evaluate(() => Array.from(document.styleSheets, sheet => sheet.href));
     expect(styles.some(url => /\/assistant-[^/]+\.css$/.test(url ?? ''))).toBe(false);
@@ -561,16 +562,19 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
       await expect(page.locator('#root')).toHaveAttribute('data-public-page', /"path"/);
       if (path === '/library') {
         await expect(page.locator('.library-page-heading h1')).toHaveText(languagePacks[locale].app.library);
+        await expect(page.locator('.library-references h2 + a')).toHaveAttribute('href', '/library/dictionary');
         const links = await page.locator('.library-references a').evaluateAll(items => items.map(item => item.getAttribute('href')));
         expect(links).toEqual(['/library/dictionary', '/library/grammar', '/library/ipa', '/library/trees']);
         await expect(page.locator('.offline-install, .community-import, .installed-resources')).toHaveCount(0);
       }
+      if (path === '/library/dictionary') await expect(page.locator('.dictionary > p')).toHaveCount(0);
       if (path === '/library/grammar') expect(await page.locator('.grammar-results>details').count()).toBe(JSON.parse(readFileSync('public/grammar/entries.json', 'utf8')).entries.length);
       if (path === '/library/ipa') expect(await page.locator('.ipa-entry').count()).toBeGreaterThan(30);
       if (path === '/settings/about') await expect(page.locator('.about-projects')).toContainText('React');
       if (path === '/writing') {
         await expect(page.locator('.writing-main h1')).toHaveText(languagePacks[locale].writing.title);
         await expect(page.locator('.writing-intro')).toHaveCount(0);
+        await expect(page.locator('.writing-paper-loading')).toBeEmpty();
         await expect(page.locator('.writing-editor-toolbar')).toBeVisible();
         await expect(page.locator('.writing-footer')).toBeVisible();
         await expect(page.locator('[contenteditable]')).toHaveCount(0);

@@ -26,10 +26,5 @@
     "settings": "Ajusta el idioma, el aspecto y las preferencias de estudio. Gestiona perfiles, copias de seguridad y sincronización opcional con GitHub, o abre la documentación.",
     "api": "Elige modelos para escribir y corregir, configura una API o vincula un agente externo. Gestiona las conexiones MCP y los ejercicios que compartes.",
     "growth": "Elige un compañero para Hoy y previsualiza sus etapas de crecimiento. Cambia sus colores y su forma o importa una ilustración propia."
-  },
-  "hints": {
-    "library": "Consulta palabras y usos, escucha sonidos o dibuja un árbol. Descarga los recursos antes de quedarte sin conexión.",
-    "dictionary": "Prueba con bank. Compara «banco» y «orilla» y marca con la estrella la acepción que encaja en tu frase.",
-    "writing": "Abre un archivo de Word o importa Markdown. Los borradores se guardan automáticamente en este dispositivo."
   }
 }
