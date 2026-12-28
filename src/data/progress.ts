@@ -1,7 +1,7 @@
 import { teachingSupport, savedLessonSchema, questions, type Lesson } from '../shared/content';
 import type { Attempt, Session } from './db';
 import { completionTiming } from './completionTiming';
-import { canonicalJson, projectSyncEvents, type SyncEvent } from '../shared/sync';
+import { canonicalJson, type SyncEvent, type SyncSnapshot } from '../shared/sync';
 import { questionSlots } from '../shared/practiceQuantity';
 import { boundedReferences } from './sync';
 
@@ -120,9 +120,9 @@ function activityIndexes(events: SyncEvent[]) {
 }
 
 // Resolve exact lesson snapshots without inventing original answers.
-export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[], attempts: Attempt[], events: SyncEvent[]) {
-  const merged = projectSyncEvents(events);
-  const timing = await completionTiming(events);
+export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[], attempts: Attempt[], input: SyncEvent[] | SyncSnapshot) {
+  const timing = await completionTiming(input);
+  const { events, merged } = timing;
   const byRecord = new Map<string, CompletionSummary>();
   const conflicting = new Set<string>();
   for (const event of merged.completions) {
@@ -151,15 +151,18 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
       answers.delete(id); disputed.add(id);
     } else answers.set(id, value);
   }
+  const summaries: ResolvedSummary[] = [], unavailable: CompletionSummary[] = [];
+  const activity: ActivityEntry[] = [];
+  const result = { records, summaries, unavailable, answers, activity, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
+  // Only remote completions need to be matched against imported lesson content.
+  if (!remote.length) return result;
   const byHash = new Map(sessions.map(session => [session.contentHash, session.lesson]));
   for (const raw of lessons) {
     const lesson = savedLessonSchema.parse(raw);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(lesson)));
     byHash.set(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''), lesson);
   }
-  const summaries: ResolvedSummary[] = [], unavailable: CompletionSummary[] = [];
   const indexes = activityIndexes(events);
-  const activity: ActivityEntry[] = [];
   for (const event of remote) {
     const value = event.payload, lesson = byHash.get(value.contentHash);
     // Use matching indices only for companion growth. They cannot supply lessons, scores or replays.
@@ -173,5 +176,5 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
     if (!lesson || lesson.skill !== value.skill || lesson.targetLevel !== value.level || goalId !== value.goalId || (lesson.mode === 'check' ? 'check' : 'practice') !== value.mode || !questions(lesson).some(item => item.material.rootId === value.rootId && item.question.id === value.questionId)) unavailable.push(event);
     else summaries.push({ event, lesson });
   }
-  return { records, summaries, unavailable, answers, activity, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
+  return result;
 }

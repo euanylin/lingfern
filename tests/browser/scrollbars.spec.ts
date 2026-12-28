@@ -31,6 +31,44 @@ test('reloading a long Library restores its scroll position and respects new inp
 test.describe('touch scrollbar activity', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
 
+  for (const mode of ['touch', 'automatic']) test(`a resizing page checks its final extent once ${mode} scrolling settles`, async ({ page }) => {
+    await page.goto('/library/saved');
+    await expect(page.locator('.saved-words')).toBeVisible();
+    const root = page.locator('html');
+    await page.evaluate(() => {
+      const spacer = document.body.appendChild(document.createElement('div'));
+      spacer.id = 'scroll-spacer';
+      spacer.style.height = '4000px';
+    });
+    await expect(root).toHaveAttribute('data-scrollbar-y', 'true');
+    await page.evaluate(async touch => {
+      if (touch) document.dispatchEvent(new Event('touchmove'));
+      const moved = new Promise<void>(resolve => document.addEventListener('scroll', () => resolve(), { once: true }));
+      scrollTo(0, 200);
+      await moved;
+    }, mode === 'touch');
+    if (mode === 'touch') await expect(root).toHaveAttribute('data-scrollbar-active', '');
+    else await expect(root).not.toHaveAttribute('data-scrollbar-active');
+    const reads = await page.evaluate(async () => {
+      const html = document.documentElement, spacer = document.getElementById('scroll-spacer')!;
+      const height = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!.get!;
+      let count = 0;
+      Object.defineProperty(html, 'scrollHeight', { configurable: true, get() { count++; return height.call(html); } });
+      try {
+        for (let i = 0; i < 8; i++) {
+          spacer.style.height = (4000 - i * 100) + 'px';
+          scrollBy(0, 30);
+          await new Promise(requestAnimationFrame);
+        }
+        spacer.style.height = '0px';
+        return count;
+      } finally { Reflect.deleteProperty(html, 'scrollHeight'); }
+    });
+    expect(reads).toBe(0);
+    await expect(root).not.toHaveAttribute('data-scrollbar-active');
+    await expect(root).toHaveAttribute('data-scrollbar-y', 'false');
+  });
+
   test('new pages and automatic menu positioning stay quiet while user scrolling fades without resizing', async ({ page }) => {
     await page.goto('/settings');
     const root = page.locator('html'), color = () => root.evaluate(el => getComputedStyle(el).scrollbarColor);

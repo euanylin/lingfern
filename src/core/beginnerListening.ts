@@ -1,7 +1,9 @@
+import { validateSentenceSegments } from './spokenSegments';
+export { validateAudioTextSegments, validateSentenceSegments } from './spokenSegments';
 import { local } from './corpusText';
 import { z } from 'zod';
 import { lessonSchema, recordingSchema, type Lesson } from '../shared/content';
-import { corpusRestoration, corpusWorkedExample } from './corpus';
+import { corpusRestoration, completionExample } from './corpusExercises';
 import { beginnerPolarityPrompt, heardDescriptionPrompt, heardMeaningPrompts, heardNumericPrompts, readingPolarityPrompt } from './corpusPractice';
 
 const sourceObject = z.object({
@@ -12,20 +14,6 @@ const sourceObject = z.object({
   segments: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().positive(), text: z.string().min(1),
     audioStart: z.number().nonnegative(), audioEnd: z.number().positive() }).strict()).min(1).max(12),
 }).strict();
-export function validateAudioTextSegments(source: Pick<z.infer<typeof sourceObject>, 'text' | 'segments'> & { audio: { duration: number } }, ctx: z.RefinementCtx) {
-  let end = 0, time = 0;
-  for (const segment of source.segments) {
-    if (segment.start < end || segment.end <= segment.start || segment.end > source.text.length || source.text.slice(segment.start, segment.end) !== segment.text
-      || source.text.slice(end, segment.start).trim() || segment.audioStart < time || segment.audioEnd <= segment.audioStart || segment.audioEnd > source.audio.duration)
-      ctx.addIssue({ code: 'custom', message: 'Invalid audio/text segment' });
-    end = segment.end; time = segment.audioEnd;
-  }
-  if (source.text.slice(end).trim()) ctx.addIssue({ code: 'custom', message: 'Unmatched transcript' });
-}
-export function validateSentenceSegments(source: Pick<z.infer<typeof sourceObject>, 'text' | 'segments'> & { audio: { duration: number } }, ctx: z.RefinementCtx) {
-  if (source.text.split(/\s+/).length > 60) ctx.addIssue({ code: 'custom', message: 'Invalid beginner source' });
-  validateAudioTextSegments(source, ctx);
-}
 const sourceSchema = sourceObject.superRefine((source, ctx) => {
   validateSentenceSegments(source, ctx);
   if (!source.audio.sourceUrl.endsWith(`/${source.rootId.slice('voa-article-'.length)}.html`)) ctx.addIssue({ code: 'custom', message: 'Invalid beginner source' });
@@ -68,7 +56,7 @@ export function sentenceListeningLesson(input: unknown, seen: ReadonlySet<string
           hints: [local('Listen for this sentence.', '留意这个句子。', '留意這個句子。'), local('Listen to the words beside the gap.', '听空格旁边的词。', '聽空格旁邊的詞。'), local('Check the spelling of the word you heard.', '检查听到的词的拼写。', '檢查聽到的詞的拼寫。')],
           explanation: local(`You heard “${segment.text}”.`, `你听到的是“${segment.text}”。`, `你聽到的是「${segment.text}」。`),
         }] };
-      return { material, example: corpusWorkedExample(material, seed, 'A1', true) };
+      return { material, example: completionExample(source.text, word.answer, seed, true, true, (start, end) => start < segment.end && end > segment.start) };
     }).filter(item => item !== undefined);
   });
   // Teach from an unused source sentence without revealing the scored word.

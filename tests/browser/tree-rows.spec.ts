@@ -179,14 +179,20 @@ for (const width of [320, 390, 640, 1120]) test(`copy/save/export and left/right
   await expect(page.locator('#tree-source')).toBeEnabled();
   await page.locator('#tree-source').fill('(Root (N token))');
   await page.locator('#tree-source').press('Enter');
+  await expect(page.locator('.tree-board').getByRole('treeitem', { name: 'token', exact: true })).toBeVisible();
   const output = page.locator('.tree-save-actions');
   await expect(output.getByRole('button')).toHaveText(['复制文本', '保存', '导出']);
   const tops = await output.getByRole('button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
-  const left = await page.getByRole('button', { name: '左移', exact: true }).boundingBox();
-  const right = await page.getByRole('button', { name: '右移', exact: true }).boundingBox();
-  expect(left!.y).toBe(right!.y);
-  expect(right!.x).toBeGreaterThan(left!.x);
+  // Read both positions in one frame. Removing the example hint can scroll the page.
+  const directions = page.getByRole('button', { name: /^(左移|右移)$/ });
+  await expect(directions).toHaveText(['左移', '右移']);
+  const [left, right] = await directions.evaluateAll(buttons => buttons.map(button => {
+    const { x, y } = button.getBoundingClientRect();
+    return { x, y };
+  }));
+  expect(left.y).toBe(right.y);
+  expect(right.x).toBeGreaterThan(left.x);
   const overflow = await page.locator('.tree-actions button').evaluateAll(buttons => buttons.some(button => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().height < 44));
   expect(overflow).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

@@ -22,7 +22,8 @@ it('pins real source/media packages, derives the same reference operation across
   const packs = await banks();
   expect(packs.every(pack => !pack.lessons.length)).toBe(true);
   const [primary, application] = packs.map(pack => pack.spoken!);
-  for (let seed = 0; seed < 24; seed++) {
+  // The second work must wrap to a valid seed even at the Uint32 limit.
+  for (const seed of [...Array(24).keys(), 0xffffffff]) {
     const lesson = spokenCorpusLesson(primary, new Set(), seed, 196, 'C1', [], undefined, undefined, [application])!;
     expect(lesson).toBeDefined();
     expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);

@@ -1,5 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import { autoSyncFixture, connectSync, history, lookup, syncNow, syncState, synced } from './autoSyncFixture';
+import { languagePacks } from '../../src/locales';
 
 async function seedLookups(server: ReturnType<typeof autoSyncFixture>, count: number) {
   for (let index = 0; index < count; index++) await server.add({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'remote', batchId: `backlog-${index}`, events: [{ id: `lookup-${index}`, deviceId: 'remote', counter: index + 1, occurredAt: '2026-10-01T00:00:00.000Z', type: 'lookup', payload: { kind: 'dictionary', term: `word-${index}`, lookedUpAt: '2026-10-01T00:00:00.000Z' } }] });
@@ -76,9 +77,11 @@ test.describe('Android Chrome sync', () => {
       table.hook('reading', fail);
       await settings.delete('profile:local-guest:chatQueue');
     });
-    await expect(controls.locator('.setting-trigger')).toBeDisabled();
+    await expect(controls.getByRole('status')).toHaveText(languagePacks['zh-Hans'].syncControls.failed);
+    await expect(controls.locator('.setting-trigger, .backup-actions')).toHaveCount(0);
     await page.clock.fastForward(2100);
     await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await expect(controls.locator('.setting-trigger')).toBeEnabled();
     await lookup(page, 'after-recovery');
     await expect(status).toHaveAttribute('data-sync-status', 'pending');
     await controls.locator('.backup-actions button').tap();

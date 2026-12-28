@@ -6,6 +6,75 @@ const hash = 'a'.repeat(64);
 const fixture = () => ({ version: 1, offline: { version: 'r1', groups: [{ id: 'future-dictionary', version: 'v1', bytes: 5, files: [{ path: '/resources/new-book.txt', bytes: 5, sha256: hash }] }] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [{ id: 'future-dictionary', version: 'v1', path: '/packs/future-v1.zip', bytes: 4, sha256: hash }] } });
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 describe('runtime resource catalogue trust boundary', () => {
+  it('defers the tree catalogue on an empty device but still verifies packages installed later', async () => {
+    const names = ['workbox-precache'];
+    const origin = 'https://lingfern.test';
+    const storage = {
+      keys: async () => names, has: async (name: string) => names.includes(name),
+      open: async () => ({
+        put: async () => {},
+        match: async (path: string) => path === '/offline-complete-future-dictionary-v1' ? new Response('v1') : undefined,
+        keys: async () => [{ url: origin + '/resources/new-book.txt' }],
+      }),
+    };
+    const fetcher = vi.fn(async () => Response.json(fixture()));
+    vi.stubGlobal('location', { origin });
+    vi.stubGlobal('caches', storage);
+    vi.stubGlobal('window', { caches: storage });
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ active: {} }) } });
+    vi.stubGlobal('fetch', fetcher);
+    const { installedOfflineGroups } = await import('../src/data/offline');
+    expect(await installedOfflineGroups('if-stored')).toEqual(new Set());
+    expect(fetcher).not.toHaveBeenCalled();
+    names.push('lingfern-public-future-dictionary-v1');
+    expect(await installedOfflineGroups('if-stored')).toEqual(new Set(['future-dictionary']));
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it('persists the first catalogue before returning an empty installed inventory', async () => {
+    const put = vi.fn<(path: string, response: Response) => Promise<void>>().mockResolvedValue(undefined);
+    const cache = { keys: async () => [], has: async () => false, open: async () => ({ put }) };
+    const fetcher = vi.fn(async () => Response.json(fixture()));
+    vi.stubGlobal('window', { caches: cache });
+    vi.stubGlobal('caches', cache);
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: vi.fn() } });
+    vi.stubGlobal('fetch', fetcher);
+    const { installedOfflineGroups, offlineGroups } = await import('../src/data/offline');
+    expect(await installedOfflineGroups()).toEqual(new Set());
+    expect(offlineGroups[0]?.id).toBe('future-dictionary');
+    expect(put).toHaveBeenCalledWith('/resources/catalogue.json', expect.any(Response));
+    expect(await put.mock.calls[0][1].json()).toEqual(fixture());
+    expect(await installedOfflineGroups()).toEqual(new Set());
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(navigator.serviceWorker.getRegistration).not.toHaveBeenCalled();
+  });
+
+  it('reuses validation only for the exact built bytes and still rejects a same-length change', async () => {
+    const body = JSON.stringify(fixture());
+    const { resourceDigest } = await import('../src/data/resourceBytes');
+    const expected = await resourceDigest(new TextEncoder().encode(body));
+    vi.stubGlobal('__LINGFERN_CATALOGUE_DIGESTS__', [expected]);
+    vi.stubGlobal('caches', undefined);
+    const fetcher = vi.fn(async () => new Response(body));
+    vi.stubGlobal('fetch', fetcher);
+    const { resourceCatalogueSchema: schema } = await import('../src/shared/resourceCatalogue');
+    const parse = vi.spyOn(schema, 'parse');
+    try {
+      const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
+      expect((await module.loadRuntimeResources()).offline.groups[0].id).toBe('future-dictionary');
+      expect(parse).not.toHaveBeenCalled();
+      const invalid = body.replace('/resources/', '/forbidden/');
+      expect(invalid).toHaveLength(body.length);
+      fetcher.mockImplementation(async () => new Response(invalid));
+      const current = await module.loadRuntimeResources(true);
+      expect(parse).toHaveBeenCalledOnce();
+      expect(current.offline.groups[0].files[0].path).toBe(fixture().offline.groups[0].files[0].path);
+      fetcher.mockImplementation(async () => new Response(body.replaceAll('future-dictionary', 'another-dictionary')));
+      expect((await module.loadRuntimeResources(true)).offline.groups[0].id).toBe('another-dictionary');
+      expect(parse).toHaveBeenCalledTimes(2);
+    } finally { parse.mockRestore(); }
+  });
+
   it('validates network input once while retaining validation for direct application', async () => {
     vi.stubGlobal('caches', undefined);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(fixture()))));
@@ -66,6 +135,7 @@ describe('runtime resource catalogue trust boundary', () => {
     const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
     const first = await module.loadRuntimeResources();
     const group = first.offline.groups[0];
+    const revision = module.catalogueRevision;
     expect(first.offline.version).toBe('r1');
     if (mode === 'verify') installed = false;
     const refresh = module.loadRuntimeResources(mode);
@@ -73,11 +143,13 @@ describe('runtime resource catalogue trust boundary', () => {
     await refresh;
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(first.offline.version).toBe(version);
+    expect(module.catalogueRevision).toBe(version === 'r1' ? revision : revision + 1);
+    if (version === 'r1') expect(first.offline.groups[0]).toBe(group);
     expect(put).toHaveBeenCalledTimes(writes);
     if (writes) {
       expect(put.mock.calls[0][0]).toBe(module.cataloguePath);
       expect(await put.mock.calls[0][1].json()).toEqual(fresh);
-    } else expect(first.offline.groups[0]).toBe(group);
+    }
     expect(postMessage).toHaveBeenCalledWith({ type: 'RESOURCES_CATALOGUE_UPDATED' });
   });
   it('serves cold and warm readers from the installed catalogue while mutations await the refresh', async () => {

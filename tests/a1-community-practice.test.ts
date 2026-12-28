@@ -4,7 +4,8 @@ import { prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
 import { lessonSchema } from '../src/shared/content';
 import a1Listening from './fixtures/content/a1-listening.json';
 
-vi.mock('../src/data/corpus', () => ({ loadReadingCorpus: vi.fn(async () => { throw new Error('Unexpected reading download'); }), loadSpokenCorpora: vi.fn(async () => { throw new Error('Unexpected listening download'); }) }));
+vi.mock('../src/data/corpus', () => ({ loadReadingCorpus: vi.fn(async () => { throw new Error('Unexpected reading download'); }) }));
+vi.mock('../src/data/spokenCorpora', () => ({ loadSpokenCorpora: vi.fn(async () => { throw new Error('Unexpected listening download'); }) }));
 vi.mock('../src/data/sourcePacks', () => ({ installSourcePack: vi.fn(), sourcePacks: [], installedSourcePacks: vi.fn(async () => new Set()) }));
 vi.mock('../src/data/communityInstall', () => ({ communityLessonReady: vi.fn(async () => true), communityPackageReady: vi.fn(async () => true) }));
 vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(async () => true) }));

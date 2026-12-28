@@ -5,7 +5,26 @@ import type { Plugin } from 'vite';
 import { chunkReference, scriptStem, type ChunkEntry } from '../src/workerChunkReuse.ts';
 import { isBuildAsset } from '../src/workerAssetHistory.ts';
 
+// Keep the original URLs and revision keys. A cold install can transfer identical notices once.
+async function packNotices(directory: string, entries: ChunkEntry[]) {
+  const files = entries.filter(entry => entry.url.startsWith('licenses/'));
+  if (!files.length) return;
+  const notices = new Map<string, string>();
+  for (const { url, revision } of files) {
+    if (!revision) continue;
+    const bytes = await readFile(join(directory, url)), text = bytes.toString('utf8');
+    if (!Buffer.from(text).equals(bytes)) continue;
+    if (notices.has(revision) && notices.get(revision) !== text) throw new Error('Conflicting notice revision: ' + url);
+    notices.set(revision, text);
+  }
+  const body = JSON.stringify(Object.fromEntries(notices));
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  await writeFile(join(directory, 'assets', 'notices-' + sha256 + '.json'), body);
+  files[0].notices = { sha256, bytes: Buffer.byteLength(body) };
+}
+
 async function chunkManifest(directory: string, entries: ChunkEntry[]) {
+  await packNotices(directory, entries);
   const indices = new Map(entries.map(({ url }, index) => [url, index]));
   await Promise.all(entries.map(async entry => {
     // The hosted index may be localized on the way to the worker. Verify the

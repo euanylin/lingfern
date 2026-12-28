@@ -1,9 +1,9 @@
-import { orderedDependencyNodes, type TreeDiagram } from './tree-diagram';
+import type { TreeDiagram } from './tree-diagram';
 import { ccgStep } from './tree-forms';
 import { columnArrow, isTraceLabel, movementPairs, movementPositions, withoutIndex, writtenGapSuffix } from './tree-movement';
 import { isPunctuation } from './tree-punctuation';
 import { headDirection, localTheories, needsEmbeddedCP, projections, type MorphologyTheory, type SyntaxTheory, type TreeTheory } from './tree-theory';
-import { copyLabel, lowerCopy, silentNode } from './tree-validation';
+import { dependencyIssue, copyLabel, lowerCopy, silentNode } from './tree-validation';
 
 type Node = TreeDiagram['nodes'][number];
 const category = (node:Node) => withoutIndex(node.label).split('|')[0].replace(/(?:⁰|\^0)$/u,'').replace(/(?<=\p{L})'$/u,'′');
@@ -304,13 +304,7 @@ export function annotatedIssue(tree:TreeDiagram) {
   }
 }
 
-export function dependencyIssue(tree:TreeDiagram) {
-  for (const [i,node] of orderedDependencyNodes(tree).entries()) {
-    const root=node.id===tree.root;
-    if (node.order!==i+1 || (root ? node.role && node.role!=='root' : !node.role || node.role.toLowerCase()==='root' || node.role==='_'))
-      return issue(node,'Use contiguous order from 1. Give every dependent a non-root role.');
-  }
-}
+export { dependencyIssue } from './tree-validation';
 
 export function analysisIssue(tree:TreeDiagram,config:TreeTheory,before?:TreeDiagram) {
   if (tree.kind==='dependency') return dependencyIssue(tree);

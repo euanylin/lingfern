@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncSnapshot, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -40,10 +40,11 @@ export async function appendSyncEvent(profileId: string, value: NewEvent, databa
   });
 }
 
-function unstored({ profileId: _profile, batchId: _batch, ...event }: StoredEvent): SyncEvent {
+function eventFields({ profileId: _profile, batchId: _batch, ...event }: StoredEvent): SyncEvent {
   void _profile; void _batch;
-  return syncEventSchema.parse(event);
+  return event;
 }
+const unstored = (row: StoredEvent) => syncEventSchema.parse(eventFields(row));
 
 export function treeSnapshotFits(row: StoredEvent, logicalProfileId: string) {
   const single = { product: 'Lingfern', formatVersion: 3, profileId: logicalProfileId, deviceId: row.deviceId,
@@ -253,10 +254,24 @@ async function receiveValidatedBatch(profileId: string, batch: SyncBatch, hash: 
     return 'received';
 }
 
+async function readLocalEvents(profileId: string, database: Dexie, types?: SyncEvent['type'][]) {
+  const table = database.table<StoredEvent>('syncEvents');
+  // Exact ranges use bulk reads instead of a cursor callback for every event.
+  const rows = types ? await database.transaction('r', table, async () => {
+    const pages = await Promise.all([...new Set(types)].map(type =>
+      table.where('[profileId+type]').equals([profileId, type]).toArray()));
+    return pages.flat();
+  }) : await table.where('profileId').equals(profileId).toArray();
+  return rows.map(eventFields);
+}
+
+// Both public readers validate and merge before returning any local events.
 export async function readSyncEvents(profileId: string, database: Dexie = db, types?: SyncEvent['type'][]) {
-  const table = database.table('syncEvents');
-  const rows: StoredEvent[] = await (types ? table.where('[profileId+type]').anyOf(types.map(type => [profileId, type])) : table.where('profileId').equals(profileId)).toArray();
-  return mergeSyncEvents([], rows.map(unstored));
+  return mergeSyncEvents([], await readLocalEvents(profileId, database, types));
+}
+
+export async function readSyncSnapshot(profileId: string, database: Dexie = db, types?: SyncEvent['type'][]) {
+  return syncSnapshot(await readLocalEvents(profileId, database, types));
 }
 
 // Diagnose without overwriting immutable batches or original events.

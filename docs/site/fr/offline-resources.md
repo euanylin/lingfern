@@ -8,6 +8,8 @@ description: "Installez des textes, des enregistrements ou des dictionnaires dep
 3. Pour un ZIP compatible, choisissez **Importer un ZIP** sous **Importer des ressources**. Après une interruption, ne relancez que les packs inachevés.
 4. Coupez la connexion et rouvrez le dictionnaire, le tableau ou l’exercice installé. Pour l’écoute, lancez aussi l’enregistrement.
 
+Pour un exercice d’écoute généré automatiquement, les enregistrements nécessaires sont téléchargés en premier. Dès que le statut **Enregistré en partie** apparaît, vous pouvez commencer. Attendez le statut **Installé** pour utiliser le pack complet hors ligne. En cas d’interruption, sélectionnez le pack puis **Télécharger** ou **Retirer**.
+
 ![La ressource de l’API est cochée dans la bibliothèque et prête à être téléchargée](/docs-media/fr/offline-resources.webp)
 
 ## Packs de ressources et sauvegardes de profil {#check}

@@ -10,7 +10,7 @@ import { publicTeachingCatalogue } from './catalogue';
 
 export type OAuthEnv = SharingEnv & { OAUTH_KV?: KVNamespace; OAUTH_PROVIDER?: OAuthHelpers };
 // Pin the only script allowed on consent pages.
-const appearanceIntegrity = 'sha256-PHyBTCmZOEJDT/yxiMDGFtupvXGSmx9Cd1YI82A1fJ8=';
+const appearanceIntegrity = 'sha256-KAj7R36MJd1GVi5b4MEp0GS77B8yLqN9Z2fkhgK8cDY=';
 const scopes = ['mcp:read', 'contexts:read', 'materials:read', 'offline_access'];
 const site = (env: OAuthEnv) => env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com';
 const escape = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);

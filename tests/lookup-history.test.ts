@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, settings } from '../src/data/db';
-import { clearLookupHistory, lookupHistoryUrl, readLookupHistory, recordLookup, removeLookup } from '../src/data/lookupHistory';
+import { clearLookupHistory, lookupHistoryUrl, readLookupCount, readLookupHistory, recordLookup, removeLookup } from '../src/data/lookupHistory';
 import Dexie from 'dexie';
 import { pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { bootstrapSyncEvents } from '../src/data/db';
@@ -15,6 +15,12 @@ it('keeps recent unique lookups per profile and preserves concurrent additions',
   expect(rows.map(row => [row.kind, row.term])).toEqual([['dictionary', 'APPLE'], ['grammar', 'since / for']]);
   expect((await readLookupHistory('other')).map(row => row.term)).toEqual(['pear']);
   expect(await readLookupHistory('empty')).toEqual([]);
+  expect(await readLookupCount('p')).toBe(rows.length);
+  await removeLookup('p', rows[0].id);
+  expect(await readLookupCount('p')).toBe(1);
+  await clearLookupHistory('p');
+  expect(await readLookupCount('p')).toBe(0);
+  expect(await readLookupCount('other')).toBe(1);
 });
 
 it('preserves IPA modifiers and whole sequences in history and deep links', async () => {
@@ -28,6 +34,7 @@ it('bounds history, validates terms and encodes internal destinations', async ()
   for (let i = 0; i < 105; i++) await recordLookup('p', 'dictionary', `word ${i}`);
   const rows = await readLookupHistory('p');
   expect(rows).toHaveLength(100); expect(rows.at(-1)?.term).toBe('word 5');
+  expect(await readLookupCount('p')).toBe(rows.length);
   await expect(recordLookup('p', 'grammar', '')).rejects.toThrow();
   await expect(recordLookup('p', 'grammar', 'a'.repeat(81))).rejects.toThrow();
   await expect(recordLookup('p', 'grammar', 'a\u0000b')).rejects.toThrow();
@@ -44,7 +51,7 @@ it('retains valid history after failed writes and rejects corrupt storage withou
   await settings.put({ key: 'profile:p:lookupHistory', value: '{broken' });
   await expect(recordLookup('p', 'dictionary', 'apple')).rejects.toThrow();
   expect((await settings.get('profile:p:lookupHistory'))?.value).toBe('{broken');
-  expect(db.verno).toBe(13);
+  expect(db.verno).toBe(14);
 });
 
 it('backfills legacy history even after the previous bootstrap, without re-creating removed entries', async () => {

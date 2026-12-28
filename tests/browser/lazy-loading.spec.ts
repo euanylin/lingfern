@@ -94,8 +94,11 @@ test('Library navigation keeps the current page until its lazy modules are ready
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/src/app/OfflineInstall.tsx*', async route => { await pending; await route.continue(); });
   const loading = page.waitForRequest('**/src/app/OfflineInstall.tsx*');
+  let catalogues = 0;
+  page.on('request', request => { if (new URL(request.url()).pathname === '/resources/catalogue.json') catalogues++; });
   await page.locator('nav a[href="/library"]:visible').first().click();
   await loading;
+  await expect.poll(() => catalogues).toBe(1);
   await expect(practice).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(initialScroll);
   await expect(page.locator('main > p[role=status]')).toHaveCount(0);
@@ -104,6 +107,7 @@ test('Library navigation keeps the current page until its lazy modules are ready
   expect(await page.evaluate(() => scrollY)).toBe(initialScroll);
   release();
   await expect(page.locator('.offline-search textarea')).toBeEnabled();
+  expect(catalogues).toBe(1);
   await expect(page.locator('.library-page-heading')).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(practice).toHaveCount(0);
@@ -182,13 +186,16 @@ test('a failed optional account module leaves local settings and backup usable',
 
 test('reference pages do not load the daily quotation index until Today is opened', async ({ page }) => {
   const requests: string[] = [];
-  page.on('request', request => { if (request.url().includes('/content/daily-quote-index.json')) requests.push(request.url()); });
+  page.on('request', request => { if (/daily-quote-(?:pages|ids|index)/.test(request.url())) requests.push(request.url()); });
   for (const path of ['/settings', '/library', '/library/dictionary', '/library/grammar', '/settings/about']) {
     await page.goto(path); await expect(page.locator('main h1').first()).toBeVisible();
   }
   expect(requests).toHaveLength(0);
   await page.goto('/today'); await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
   expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain('daily-quote-pages');
+  await page.reload(); await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
+  expect(requests.filter(url => url.includes('daily-quote-ids'))).toHaveLength(1);
 });
 
 test('a quote chunk failure leaves Today usable and reload retries without resetting records', async ({ page }) => {

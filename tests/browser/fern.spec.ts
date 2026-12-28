@@ -269,6 +269,34 @@ test('unreadable reference history preserves the last known growth across naviga
   expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).syncEvents.get(['local-guest', id])).payload.term, invalid)).toBe('');
 });
 
+test('Today shares its initial reads with live updates and releases them on navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [file, method] of [['lookupHistory', 'readLookupCount'], ['garden', 'activeGarden']]) {
+    await page.route(`**/src/data/${file}.ts*`, async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `${await response.text()}
+        window.${method}Calls = 0;
+        const trackRead = ${method};
+        ${method} = (...args) => { window.${method}Calls++; return trackRead(...args); };
+      ` });
+    });
+  }
+  const counts = () => page.evaluate(() => [Reflect.get(window, 'readLookupCountCalls'), Reflect.get(window, 'activeGardenCalls')]);
+  await page.goto('/today');
+  await expect(page.locator('.fern')).toHaveAttribute('aria-label', /查询 0 项/);
+  await expect(page.locator('.daily-quote blockquote')).toBeVisible();
+  expect(await counts()).toEqual([1, 1]);
+  await seedLookups(page, 1);
+  await expect(page.locator('.fern')).toHaveAttribute('aria-label', /查询 1 项/);
+  expect(await counts()).toEqual([2, 1]);
+  await page.locator('.mobile-nav a[href="/settings"]').click();
+  await expect(page.locator('.settings-page')).toBeVisible();
+  await seedLookups(page, 2);
+  await page.locator('.mobile-nav a[href="/today"]').click();
+  await expect(page.locator('.fern')).toHaveAttribute('aria-label', /查询 2 项/);
+  expect(await counts()).toEqual([3, 2]);
+});
+
 test('a cold reload paints complete records in the first fern frame', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/today');
   await page.evaluate(async () => {
@@ -300,7 +328,17 @@ test('a cold reload paints complete records in the first fern frame', async ({ p
 test('a slow lookup read leaves Library usable and holds Today until the fern can paint with it', async ({ page }) => {
   await page.route(/\/src\/data\/lookupHistory\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: `${await response.text()}\nconst originalRead = readLookupHistory; readLookupHistory = async (...args) => { readLookupHistory = originalRead; await new Promise(resolve => window.releaseLookupRead = resolve); return originalRead(...args); };` });
+    await route.fulfill({ response, body: `${await response.text()}
+      const pauseFirstRead = read => {
+        let first = true;
+        return async (...args) => {
+          if (first) { first = false; await new Promise(resolve => window.releaseLookupRead = resolve); }
+          return read(...args);
+        };
+      };
+      readLookupHistory = pauseFirstRead(readLookupHistory);
+      readLookupCount = pauseFirstRead(readLookupCount);
+    ` });
   });
   await page.goto('/library');
   const historyLink = page.locator('.library-history-entry a');

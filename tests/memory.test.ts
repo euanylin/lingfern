@@ -160,9 +160,17 @@ it('does not rewrite unchanged bookmarks or repeat persisted removals', async ()
   await removeSense('p', 'sense-2');
   const writes = vi.spyOn(memories, 'put');
   const removals = vi.spyOn(memories, 'delete');
+  const transactions = vi.spyOn(db, 'transaction');
   expect((await projectMemories('p')).items.map(item => item.memoryId)).toEqual(['sense-1']);
   expect(writes).not.toHaveBeenCalled();
   expect(removals).not.toHaveBeenCalled();
+  expect(transactions.mock.calls.every(([mode]) => mode === 'r')).toBe(true);
+});
+
+it('checks the profile even for a settled, read-only bookmark list', async () => {
+  await saveSense('p', 'sense-1', 'apple', 'fruit');
+  await db.table('syncClocks').update('p', { deleted: true });
+  await expect(projectMemories('p')).rejects.toThrow('PROFILE_DELETED');
 });
 
 it('does not recreate a profile deleted while resolving a public sense', async () => {

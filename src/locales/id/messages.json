@@ -1263,6 +1263,7 @@
     "removeAction": "Hapus",
     "actions": "Tindakan konten terpilih",
     "removeTitle": "Hapus konten unduhan?",
+    "partiallySaved": "Tersimpan sebagian",
     "retained": "Versi sebelumnya tersimpan",
     "removeRetainedDetail": "Hapus {count} paket unduhan dari perangkat ini, termasuk versi sebelumnya. Anda dapat mengunduhnya lagi.",
     "noZip": "Hanya unduhan langsung, tanpa ZIP",

@@ -3,7 +3,7 @@ import './Welcome.css';
 import fernSymbol from '../../public/icon.svg?raw';
 import { WheelGestures } from 'wheel-gestures';
 import { NavIcon } from './NavIcon';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { messages } from '../locales';
 import { formatCalendarDay } from '../core/dailyQuoteFormat';
 import { type Locale } from '../shared/content';
@@ -41,7 +41,7 @@ const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateL
 
 const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online }: { locale: Locale; profileId: string; online: boolean }) {
   const app = messages('app')[locale];
-  return <div className="library-page">
+  return <div className="library-page library-home">
     <div className="library-page-heading"><div className="preview-title">{app.library}</div><div className="library-history-entry"><a className="button records-link" href="/library/history">{messages('lookupHistory_lookupHistoryCopy')[locale].entry}</a></div></div>
     <section className="library-references"><h2>{app.references}</h2>
       {(['dictionary', 'grammar', 'ipa', 'trees'] as const).map(name => <a className="library-reference-tile" href={`/library/${name}`} key={name}>{name === 'dictionary' ? app.dictionaryEntry : app[name]}</a>)}
@@ -66,6 +66,8 @@ function WritingPreview({ locale }: { locale: Locale }) {
 
 export function Welcome({ locale, profileId, online, date, dateLabel, onDayChange, onContinue, settings }: WelcomeProps) {
   const t = messages('onboarding')[locale], app = messages('app')[locale];
+  // Let the inert settings cards hydrate before applying profile updates.
+  const settingsPreview = useDeferredValue(settings);
   const titles = { ...app, writing: messages('writing')[locale].title };
   const subtitles = { today: t.subToday, library: t.subLibrary, writing: t.subWriting, settings: t.subSettings };
   const [active, setActive] = useState(0), [fernActive, setFernActive] = useState(true);
@@ -419,7 +421,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
   }
   function previewNav(index: number, mobile = false) {
     return <nav className={mobile ? 'mobile-nav welcome-mobile-nav' : 'desktop-nav'} dir="ltr" data-display={mobile ? 'both' : 'text'} aria-label={app.navigation}>
-      {previewPages.map((name, target) => <a key={name} href={`/${name}`} aria-current={index === target ? 'page' : undefined}
+      {previewPages.map((name, target) => <a key={name} className="nav-link" href={`/${name}`} aria-current={index === target ? 'page' : undefined}
         onClick={event => { event.preventDefault(); selectCard(target); }}>
         {mobile && <NavIcon name={name}/>}<span className="nav-label" dir="auto">{titles[name]}</span>
       </a>)}
@@ -466,7 +468,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
               {name === 'today' && <TodayPreview locale={locale} profileId={profileId} date={date} dateLabel={dateLabel} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/>}
               {name === 'library' && <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div>}
               {name === 'writing' && <WritingPreview locale={locale}/>}
-              {name === 'settings' && <div inert aria-hidden="true">{settings}</div>}
+              {name === 'settings' && <div inert aria-hidden="true">{settingsPreview}</div>}
             </div>
             {previewNav(index, true)}
             <div className="welcome-shade"/>

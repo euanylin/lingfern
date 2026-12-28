@@ -1,3 +1,9 @@
+import { hasRestoration, corpusRestoration, hasSentenceBoundaries, corpusSequence, corpusDateFacts, corpusDates,
+  malformedSourceMarker, corpusEvidence, corpusQualificationStatements, corpusMarkedStatements, corpusQualification, conditionPrompt,
+  corpusConditionStatements, corpusCondition, concessionPrompt, corpusConcession, corpusQuoteMarkers, corpusBalancedQuotes,
+  evaluationPrompt, corpusEvaluationStatements, corpusEvaluation, completionExample } from './corpusExercises';
+export { restorationWords, hasRestoration, corpusRestoration, corpusSequence, corpusDates, corpusEvidence, corpusQualification,
+  conditionPrompt, corpusCondition, concessionPrompt, corpusConcession, corpusOutcome, evaluationPrompt, corpusEvaluation } from './corpusExercises';
 import { english, local } from './corpusText';
 import { corpusDisagreementSynthesis, disagreementSynthesisOperation, disagreementSynthesisSupport, heardDisagreementSynthesisSupport } from './corpusDisagreementSynthesis';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
@@ -15,7 +21,7 @@ import { corpusInformationDensity, informationDensityOperation, informationDensi
 import informationDensityScopes from '../../content/corpus/c1-information-density-scopes.json';
 import { corpusIndirectStance, indirectStanceOperation, indirectStanceSupport } from './corpusIndirectStance';
 import indirectStanceScopes from '../../content/corpus/c1-indirect-stance-scopes.json';
-import longListeningAdmission from '../../content/corpus/long-listening-admission.json';
+
 import { sentenceSegments, nameEnding } from './corpusSegments';
 export { sentenceSegments } from './corpusSegments';
 import { corpusArgumentBoundaries, argumentBoundariesOperation, argumentBoundariesSupport } from './corpusArgumentBoundaries';
@@ -58,159 +64,13 @@ import { corpusReference, referenceSupport } from './corpusReference';
 import { admittedLongText } from './spokenLongAdmission';
 import quoteExclusions from '../../content/daily-quote-exclusions.json';
 import shortReadingScopes from '../../content/corpus/short-reading-scopes.json';
-import topicExpansionSources from '../../content/corpus/topic-expansion-sources.json';
-import { openReadingEdition, openReadingBookUrl, openReadingDownloadUrl, openReadingLicenceUrl, validOpenReadingChapter, validOpenReadingBeginnerScope } from '../shared/openReading';
 import { z } from 'zod';
+import { corpusMaterialRoot, maxCorpusWords, type Corpus } from './corpusSchema';
+export { corpusLanguageSchema, corpusMaterialRoot, corpusSchema, maxCorpusWords, validCorpusLanguage, validCorpusSource, type Corpus } from './corpusSchema';
 import { spokenAttributionMatchingPrompt } from './spokenAttribution';
-import { topicPool, type TopicDraw, corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, outcomePrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
+import { topicPool, type TopicDraw, corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
 import { lessonSchema, levelSchema, type Lesson, type CorpusQuestionKind } from '../shared/content';
-
-export const corpusLanguageSchema = z.object({
-  generator: z.literal('spacy-3.8.16/en_core_web_sm-3.8.0'), modelSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  reviewStatus: z.literal('pending'),
-  tokens: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().positive(),
-    lemma: z.string().regex(/^[a-z]{1,80}$/), pos: z.enum(['NOUN', 'VERB', 'ADJ', 'ADV']) }).strict()).max(2000),
-}).strict();
-
-export function validCorpusLanguage(text: string, language?: z.infer<typeof corpusLanguageSchema>) {
-  let end = 0;
-  for (const token of language?.tokens ?? []) {
-    if (token.start < end || token.end <= token.start || token.end > text.length || !/^[a-z]{3,20}$/i.test(text.slice(token.start, token.end))
-        || /[a-z]/i.test(text[token.start - 1] ?? '') || /[a-z]/i.test(text[token.end] ?? '')) return false;
-    end = token.end;
-  }
-  return true;
-}
-
-const corpusDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const quoteProvenanceSchema = z.object({
-  pageId: z.number().int().positive(), revisionId: z.number().int().positive(), pageTitle: z.string().min(1).max(300),
-  revisionTimestamp: z.iso.datetime(), pageTextSha256: corpusDigestSchema,
-  section: z.array(z.string().max(300)).max(20), locator: z.string().min(1).max(2000),
-  url: z.string().max(2000).regex(/^https:\/\/en\.wikiquote\.org\/w\/index\.php\?oldid=\d+(?:#[^\s]+)?$/),
-  rawBlockSha256: corpusDigestSchema, sourceStart: z.number().int().nonnegative(), sourceEnd: z.number().int().positive(), textSha256: corpusDigestSchema,
-  rightsEvidence: z.union([z.object({ workId: z.string().regex(/^gutenberg-\d+$/), sourceHash: corpusDigestSchema,
-    matchedStart: z.number().int().nonnegative(), matchedEnd: z.number().int().positive(), matchedTextSha256: corpusDigestSchema,
-    metadataSha256: corpusDigestSchema, rightsBasis: z.string().min(1).max(2000),
-    subwork: z.object({ alias: z.string().min(1).max(300), header: z.string().min(1).max(300), start: z.number().int().nonnegative(), end: z.number().int().positive(),
-      part: z.number().int().positive().nullable() }).strict().optional(),
-  }).strict(), z.object({
-    kind: z.enum(['us-government', 'cc-by-4.0']), workId: z.string().regex(/^(?:us-government|cc-by)-work-[a-f0-9]{64}$/),
-    sourceUrl: z.string().max(2000).regex(/^https:\/\/(?:www\.eisenhowerlibrary\.gov|www\.presidency\.ucsb\.edu|(?:obama|biden)whitehouse\.archives\.gov|doi\.org)\/[^\s]+$/),
-    sourceHash: corpusDigestSchema, rawSourceHash: corpusDigestSchema,
-    matchedStart: z.number().int().nonnegative(), matchedEnd: z.number().int().positive(), matchedTextSha256: corpusDigestSchema,
-    rightsBasis: z.string().min(1).max(2000), rightsUrl: z.enum(['https://www.govinfo.gov/content/pkg/USCODE-2024-title17/html/USCODE-2024-title17-chap1-sec105.htm', 'https://creativecommons.org/licenses/by/4.0/']),
-  }).strict().superRefine((work, ctx) => {
-    const government = work.kind === 'us-government';
-    if (government !== work.workId.startsWith('us-government-work-') || government !== (new URL(work.sourceUrl).hostname !== 'doi.org')
-      || government !== (work.rightsUrl !== 'https://creativecommons.org/licenses/by/4.0/'))
-      ctx.addIssue({ code: 'custom', message: 'Quotation rights family mismatch' });
-  })]),
-}).strict().superRefine((quote, ctx) => {
-  const work = quote.rightsEvidence;
-  if (quote.sourceEnd <= quote.sourceStart || work.matchedEnd <= work.matchedStart
-    || !quote.url.startsWith(`https://en.wikiquote.org/w/index.php?oldid=${quote.revisionId}`)
-    || new URL(quote.url).searchParams.get('oldid') !== String(quote.revisionId)
-    || 'subwork' in work && work.subwork && (work.subwork.end <= work.subwork.start || work.matchedStart < work.subwork.start || work.matchedEnd > work.subwork.end))
-    ctx.addIssue({ code: 'custom', message: 'Invalid quotation source boundaries' });
-});
-
-const sourceProvenanceSchema = z.object({
-  workId: z.string().min(1).max(120), chapter: z.string().min(1).max(300), locator: z.string().min(1).max(2000),
-  sourceUrl: z.string().max(2000), rawSha256: corpusDigestSchema, canonicalSha256: corpusDigestSchema,
-  paragraphIndex: z.number().int().nonnegative(), codePointStart: z.number().int().nonnegative(), codePointEnd: z.number().int().positive(),
-  sourceStart: z.number().int().nonnegative(), sourceEnd: z.number().int().positive(), textSha256: corpusDigestSchema,
-}).strict().superRefine((source, ctx) => {
-  if (!validOpenReadingChapter(source.workId, source.sourceUrl, source.locator) || source.sourceEnd <= source.sourceStart
-    || source.codePointEnd <= source.codePointStart || source.sourceStart < source.codePointStart || source.sourceEnd < source.codePointEnd)
-    ctx.addIssue({ code: 'custom', message: 'Invalid archived paragraph source boundaries' });
-});
-
-export const maxCorpusWords = 1800;
-const passageSchema = z.object({ id: z.string().regex(/^[a-f0-9]{64}$/), text: z.string().min(1).max(12000), wordCount: z.number().int().min(1).max(maxCorpusWords), quoteProvenance: quoteProvenanceSchema.optional(), sourceProvenance: sourceProvenanceSchema.optional(), startingPoints: z.array(z.enum(['A1', 'A2'])).min(1).max(2).optional(), language: corpusLanguageSchema.optional(), task: z.object({ prompt: z.string().min(1).max(500), evidenceText: z.string().min(20).max(240), explanation: z.string().min(1).max(500) }).strict().optional() }).strict().superRefine((passage, ctx) => { if (passage.sourceProvenance && (passage.quoteProvenance || passage.task || (passage.sourceProvenance.workId === 'bccampus-abealfreader1' || passage.startingPoints ? !validOpenReadingBeginnerScope(passage) : !!passage.startingPoints || passage.wordCount < 120 || passage.wordCount > 700) || passage.sourceProvenance.sourceEnd - passage.sourceProvenance.sourceStart !== passage.text.length || passage.sourceProvenance.codePointEnd - passage.sourceProvenance.codePointStart !== Array.from(passage.text).length)) ctx.addIssue({ code: 'custom', message: 'Invalid complete source paragraph scope' }); if (passage.wordCount < 10 && !passage.quoteProvenance) ctx.addIssue({ code: 'custom', message: 'Ordinary passages require ten words' }); if (passage.quoteProvenance && (passage.startingPoints || passage.task || passage.quoteProvenance.textSha256 !== passage.id)) ctx.addIssue({ code: 'custom', message: 'Quotation text identity or support scope mismatch' }); if (passage.wordCount < 120 && !passage.startingPoints && !passage.quoteProvenance) ctx.addIssue({ code: 'custom', message: 'Short passages require explicit beginner support scope' }); if (passage.text.trim().split(/\s+/).length !== passage.wordCount) ctx.addIssue({ code: 'custom', message: 'Passage word count mismatch' }); if (!validCorpusLanguage(passage.text, passage.language)) ctx.addIssue({ code: 'custom', message: 'Invalid language token source range' }); if (passage.task && (!passage.text.includes(passage.task.evidenceText) || passage.text.indexOf(passage.task.evidenceText) !== passage.text.lastIndexOf(passage.task.evidenceText))) ctx.addIssue({ code: 'custom', message: 'Task evidence must occur exactly once in the source' }); });
-const expansionSources: { id: string; rootId: string; originalUrl: string; sourceHash: string; passages: string[] }[] = topicExpansionSources.records;
-const expansionSourceById = new Map(expansionSources.map(source => [source.id, source]));
-const wikimediaTerms = 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use';
-export function validCorpusSource(source: { id: string; rootId: string; originalUrl: string; downloadUrl: string; licenceUrl: string; sourceHash?: string }) {
-  const family = source.id.split('-')[0];
-  const bareVoaUrl = /^https:\/\/learningenglish\.voanews\.com\/a\/(\d+)\.html$/;
-  const bareVoa = bareVoaUrl.exec(source.originalUrl);
-  if (bareVoa || bareVoaUrl.test(source.downloadUrl)) {
-    const article = bareVoa?.[1];
-    return !!article && source.id === `voa-${article}` && source.rootId === `voa-article-${article}`
-      && source.downloadUrl === source.originalUrl && source.licenceUrl === 'https://learningenglish.voanews.com/p/6861.html'
-      && /^[a-f0-9]{64}$/.test(source.sourceHash ?? '');
-  }
-  if (family === 'jfk' || family === 'eisenhower' || source.rootId.startsWith('eisenhower-') || source.rootId.startsWith('jfk-') || source.originalUrl.startsWith('https://www.presidency.ucsb.edu/') || source.downloadUrl.startsWith('https://www.presidency.ucsb.edu/') || source.originalUrl.startsWith('https://www.rice.edu/') || source.downloadUrl.startsWith('https://www.rice.edu/') || source.licenceUrl.startsWith('https://www.jfklibrary.org/') || source.originalUrl.startsWith('https://www.eisenhowerlibrary.gov/') || source.downloadUrl.startsWith('https://www.eisenhowerlibrary.gov/') || source.licenceUrl === 'https://www.archives.gov/global-pages/privacy.html') return longListeningAdmission.records.some(entry => 'sourceId' in entry && entry.sourceId === source.id && (entry.rootId.startsWith('jfk-speech-') || entry.rootId === 'eisenhower-speech-19610117-farewell') && entry.rootId === source.rootId && entry.sourceHash === source.sourceHash && entry.sourceUrl === source.originalUrl && source.downloadUrl === source.originalUrl && 'textLicenceUrl' in entry && entry.textLicenceUrl === source.licenceUrl);
-  if (family === 'fleurs') return /^fleurs-[a-f0-9]{64}$/.test(source.id) && /^fleurs-work-[a-f0-9]{64}$/.test(source.rootId)
-    && /^https:\/\/en\.(?:wikibooks|wikivoyage|wikinews)\.org\/wiki\/[^?#]+$/.test(source.originalUrl) && source.downloadUrl === source.originalUrl
-    && source.licenceUrl === 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use';
-  if (family === 'wikivoyage') {
-    const pinned = expansionSourceById.get(source.id);
-    return !!pinned && source.rootId === pinned.rootId && source.originalUrl === pinned.originalUrl && source.sourceHash === pinned.sourceHash
-      && source.downloadUrl === pinned.originalUrl && source.licenceUrl === wikimediaTerms;
-  }
-  if (/^https:\/\/en\.(?:wikibooks|wikivoyage|wikinews)\.org\//.test(source.originalUrl)
-    || /^https:\/\/en\.(?:wikibooks|wikivoyage|wikinews)\.org\//.test(source.downloadUrl)) return false;
-  if (source.id.startsWith('lingfern-dialogue-')) return source.rootId === source.id && source.originalUrl === `https://lingfern.com/corpus/${source.id}` && source.downloadUrl === source.originalUrl && source.licenceUrl === openReadingLicenceUrl;
-  if (family === 'frontiers' || family === 'plos') {
-    const validId = family === 'frontiers' ? /^frontiers-10\.3389-frym\.\d{4}\.\d+$/.test(source.id) : /^plos-10\.1371-journal\.pone\.\d+$/.test(source.id);
-    const doi = source.id.slice(family.length + 1).replace('-', '/');
-    const url = family === 'frontiers' ? `https://kids.frontiersin.org/articles/${doi}` : `https://journals.plos.org/plosone/article?id=${doi}`;
-    return validId && source.rootId === `${family}-article-${source.id.slice(family.length + 1)}` && source.originalUrl === url && source.downloadUrl === url && source.licenceUrl === openReadingLicenceUrl;
-  }
-  const edition = openReadingEdition(source.id);
-  if (edition || source.licenceUrl === openReadingLicenceUrl || /^(?:openstax|bccampus)-/.test(source.id) || /^(?:openstax|bccampus)-/.test(source.rootId) || source.originalUrl.startsWith('https://github.com/openstax/') || source.originalUrl.startsWith('https://opentextbc.ca/')) return !!edition && source.rootId === edition.rootId && source.sourceHash === edition.sourceHash && source.originalUrl === openReadingBookUrl(edition) && source.downloadUrl === openReadingDownloadUrl(edition) && source.licenceUrl === openReadingLicenceUrl;
-  if (family === 'usgs' || source.rootId.startsWith('usgs-') || source.originalUrl.startsWith('https://www.usgs.gov/') || source.downloadUrl.startsWith('https://www.usgs.gov/')
-    || source.licenceUrl === 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits') return source.id === 'usgs-68924980278435' && source.rootId === 'usgs-article-68924980278435'
-    && source.originalUrl === 'https://www.usgs.gov/water-science-school/water-cycle' && source.downloadUrl === source.originalUrl
-    && source.licenceUrl === 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits';
-  if (family === 'wikiquote' || source.rootId.startsWith('wikiquote-') || source.originalUrl.startsWith('https://en.wikiquote.org/') || source.downloadUrl.startsWith('https://en.wikiquote.org/')) return /^wikiquote-\d+$/.test(source.id) && source.rootId === `wikiquote-page-${source.id.slice(10)}` && /^https:\/\/en\.wikiquote\.org\/w\/index\.php\?oldid=\d+$/.test(source.originalUrl) && source.downloadUrl === source.originalUrl && source.licenceUrl === 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use';
-  if (family !== 'nasa' && family !== 'noaa') return true;
-  const host = family === 'nasa' ? 'www1.grc.nasa.gov' : 'oceanservice.noaa.gov';
-  const licence = family === 'nasa' ? 'https://www.nasa.gov/nasa-brand-center/images-and-media/' : 'https://oceanservice.noaa.gov/about/faq.html';
-  return source.originalUrl.startsWith(`https://${host}/`) && source.downloadUrl === source.originalUrl && source.licenceUrl === licence && source.rootId === `${family}-article-${source.id.slice(family.length + 1)}`;
-}
-
-export const corpusSchema = z.object({
-  version: z.literal(1),
-  records: z.array(z.object({
-    id: z.string().max(120).regex(/^(?:(?:gutenberg|voa|wikipedia|wikivoyage|nasa|noaa|usgs|wikiquote)-\d+|(?:openstax|bccampus)-[a-z0-9-]+|jfk-(?:united-nations-19630920|rice-19620912|american-university-19630610|inaugural-19610120)|eisenhower-farewell-19610117|fleurs-[a-f0-9]{64}|lingfern-dialogue-[a-z0-9-]+|frontiers-10\.3389-frym\.\d{4}\.\d+|plos-10\.1371-journal\.pone\.\d+)$/), rootId: z.string().max(160).regex(/^(?:(?:gutenberg-book|voa-article|wikipedia-article|wikivoyage-article|nasa-article|noaa-article|usgs-article|wikiquote-page)-\d+|(?:openstax|bccampus)-book-[a-z0-9-]+|jfk-speech-(?:19630920-united-nations|19620912-rice|19630610-american-university|19610120-inaugural)|eisenhower-speech-19610117-farewell|fleurs-work-[a-f0-9]{64}|lingfern-dialogue-[a-z0-9-]+|frontiers-article-10\.3389-frym\.\d{4}\.\d+|plos-article-10\.1371-journal\.pone\.\d+)$/), title: z.string().min(1).max(300), authors: z.array(z.string().min(1).max(300)).min(1).max(32),
-    originalUrl: z.string().max(2000).regex(/^https:\/\/(?:www\.rice\.edu\/kennedy|www\.presidency\.ucsb\.edu\/documents\/(?:address-before-the-18th-general-assembly-the-united-nations|commencement-address-american-university-washington|farewell-radio-and-television-address-the-american-people)|voicesofdemocracy\.umd\.edu\/kennedy-inaugural-address-speech-text\/|github\.com\/openstax\/[a-z0-9-]+\/blob\/[a-f0-9]{40}\/collections\/[a-z0-9-]+\.collection\.xml|opentextbc\.ca\/(?:physicalgeology2ed|abealfreader[1-5]|introtourism)\/|en\.wikiquote\.org\/w\/index\.php\?oldid=\d+|en\.(?:wikipedia|wikivoyage)\.org\/wiki\/[^?#]+\?oldid=\d+|en\.(?:wikibooks|wikivoyage|wikinews)\.org\/wiki\/[^?#]+|www\.gutenberg\.org\/ebooks\/\d+|learningenglish\.voanews\.com\/a\/(?:[a-z0-9-]+\/)?\d+\.html|www1\.grc\.nasa\.gov\/beginners-guide-to-aeronautics\/[a-z0-9-]+\/|oceanservice\.noaa\.gov\/facts\/[a-z0-9_-]+\.html|www\.usgs\.gov\/water-science-school\/water-cycle|kids\.frontiersin\.org\/articles\/10\.3389\/frym\.\d{4}\.\d+|journals\.plos\.org\/plosone\/article\?id=10\.1371\/journal\.pone\.\d+|lingfern\.com\/corpus\/lingfern-dialogue-[a-z0-9-]+)$/), downloadUrl: z.string().max(2000).regex(/^https:\/\/(?:www\.rice\.edu\/kennedy|www\.presidency\.ucsb\.edu\/documents\/(?:address-before-the-18th-general-assembly-the-united-nations|commencement-address-american-university-washington|farewell-radio-and-television-address-the-american-people)|voicesofdemocracy\.umd\.edu\/kennedy-inaugural-address-speech-text\/|api\.github\.com\/repos\/openstax\/[a-z0-9-]+\/tarball\/[a-f0-9]{40}|github\.com\/openstax\/[a-z0-9-]+\/blob\/[a-f0-9]{40}\/collections\/[a-z0-9-]+\.collection\.xml|opentextbc\.ca\/(?:physicalgeology2ed|abealfreader[1-5]|introtourism)\/|en\.wikiquote\.org\/w\/index\.php\?oldid=\d+|en\.(?:wikipedia|wikivoyage)\.org\/wiki\/[^?#]+\?oldid=\d+|en\.(?:wikibooks|wikivoyage|wikinews)\.org\/wiki\/[^?#]+|www\.gutenberg\.org\/cache\/epub\/\d+\/pg\d+\.txt|learningenglish\.voanews\.com\/a\/(?:[a-z0-9-]+\/)?\d+\.html|www1\.grc\.nasa\.gov\/beginners-guide-to-aeronautics\/[a-z0-9-]+\/|oceanservice\.noaa\.gov\/facts\/[a-z0-9_-]+\.html|www\.usgs\.gov\/water-science-school\/water-cycle|kids\.frontiersin\.org\/articles\/10\.3389\/frym\.\d{4}\.\d+|journals\.plos\.org\/plosone\/article\?id=10\.1371\/journal\.pone\.\d+|lingfern\.com\/corpus\/lingfern-dialogue-[a-z0-9-]+)$/),
-    acquiredAt: z.iso.datetime(), language: z.literal('en'), licence: z.string().min(1).max(300), licenceUrl: z.enum(['https://www.jfklibrary.org/asset-viewer/archives/jfkwha-127-002', 'https://www.jfklibrary.org/asset-viewer/archives/jfkwha-190-002', 'https://www.jfklibrary.org/asset-viewer/archives/jfkwha-218', 'https://www.jfklibrary.org/asset-viewer/archives/jfkwha-001', 'https://www.archives.gov/global-pages/privacy.html', 'https://creativecommons.org/licenses/by/4.0/', 'https://www.gutenberg.org/policy/license.html', 'https://learningenglish.voanews.com/p/6861.html', 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use', 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'https://oceanservice.noaa.gov/about/faq.html', 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits']), attribution: z.string().min(1).max(1000), sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
-    originalText: z.string().min(1).max(512000).optional(),
-    reviewStatus: z.literal('draft'), permissionReview: z.string().min(1).max(2000), editorialReview: z.literal('pending'), processing: z.string().min(1).max(2000), passages: z.array(passageSchema).max(20000),
-  }).strict()).max(100), failures: z.array(z.object({ id: z.number().int().positive(), error: z.string().min(1) }).strict()),
-}).strict().superRefine((corpus, ctx) => {
-  if (corpus.records.some(source => !validCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'COMMUNITY_SOURCE: mismatched official source provenance' });
-  for (const source of corpus.records) {
-    if (source.id.startsWith('jfk-') || source.id.startsWith('eisenhower-')) ctx.addIssue({ code: 'custom', message: 'Only the exact qualified listening window is admitted for this speech' });
-    const edition = openReadingEdition(source.id);
-    if (source.id.startsWith('wikivoyage-') && source.passages.some(passage => !expansionSourceById.get(source.id)?.passages.includes(passage.id)))
-      ctx.addIssue({ code: 'custom', message: 'COMMUNITY_SOURCE: source is outside the reviewed travel guide passages' });
-    if (edition && source.originalText) ctx.addIssue({ code: 'custom', message: 'Archived paragraphs cannot join originalText' });
-    if (source.id === 'bccampus-abealfreader1' && new Set(source.passages.map(passage => passage.id)).size !== source.passages.length)
-      ctx.addIssue({ code: 'custom', message: 'Duplicate reviewed beginner source scope' });
-    const wikiquote = source.id.startsWith('wikiquote-');
-    if (wikiquote && source.originalText) ctx.addIssue({ code: 'custom', message: 'Quotation pages cannot join excerpts into originalText' });
-    for (const passage of source.passages) {
-      if (!!edition !== !!passage.sourceProvenance || passage.sourceProvenance && passage.sourceProvenance.workId !== source.id) ctx.addIssue({ code: 'custom', message: 'Archived paragraph ownership mismatch' });
-      const quote = passage.quoteProvenance;
-      if (wikiquote !== !!quote || quote && (source.id !== `wikiquote-${quote.pageId}` || source.title !== quote.pageTitle || source.rootId !== `wikiquote-page-${quote.pageId}`
-        || source.sourceHash !== quote.pageTextSha256 || source.originalUrl !== `https://en.wikiquote.org/w/index.php?oldid=${quote.revisionId}`))
-        ctx.addIssue({ code: 'custom', message: 'Quotation source provenance mismatch' });
-    }
-  }
-  for (const field of ['id', 'rootId'] as const) if (new Set(corpus.records.map(record => record[field])).size !== corpus.records.length)
-    ctx.addIssue({ code: 'custom', message: `COMMUNITY_SOURCE: duplicate corpus source ${field}` });
-});
-export type Corpus = z.infer<typeof corpusSchema>;
-
-/** Track exposure and transfer by original work, including Wikiquote copies. */
-export function corpusMaterialRoot(source: { rootId: string }, passage: { quoteProvenance?: { rightsEvidence: { workId: string } } }) {
-  return passage.quoteProvenance ? passage.quoteProvenance.rightsEvidence.workId.replace('gutenberg-', 'gutenberg-book-') : source.rootId;
-}
 
 /** Apply preview and unfamiliar-work exclusions at the saved-material exposure boundary. */
 export function filterCorpusRoots(corpus: Corpus, roots: ReadonlySet<string>, include = false): Corpus {
@@ -236,7 +96,7 @@ export function registerCorpusSeenText(source: Corpus['records'][number], id: st
 
 const quoteKey = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');
 
-function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlySet<string>) {
+export function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlySet<string>) {
   const original = source.originalText, ranges: SourceRange[] = [];
   for (const [id, range] of priorCorpusRanges.get(source) ?? []) if (seen.has(id)) ranges.push(range);
   for (const passage of source.passages) if (seen.has(passage.id) && original) {
@@ -288,65 +148,23 @@ export function selectCorpusPassage(corpus: Corpus, seen: ReadonlySet<string>, s
   if (!Number.isSafeInteger(seed) || seed < 0 || !Number.isInteger(maxWords) || maxWords < 120 || maxWords > maxCorpusWords) throw new Error('INVALID_CORPUS_SELECTION');
   const candidates = corpus.records.flatMap(source => unseenCorpusPassages(source, seen).map(passage => ({ source, passage })))
     .filter(({ passage }) => passage.wordCount <= maxWords && (startingPoint !== 'C1' && startingPoint !== 'C2' || passage.wordCount >= 120));
-  const minimum = startingPoint === 'C1' ? 500 : startingPoint === 'C2' ? 700 : 0;
-  const substantial = candidates.filter(({ passage }) => passage.wordCount >= minimum);
+  return pickReadingPassage(candidates, seed, startingPoint, item => item.passage.wordCount, item => item.source.id.split('-')[0],
+    pool => corpusPreferencePool(pool, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint), draw);
+}
+
+// Keep archived and indexed draws in the same order, including the family and topic rotations.
+export function pickReadingPassage<T>(candidates: T[], seed: number, point: Preferences['reading'], words: (item: T) => number,
+  family: (item: T) => string, prefer: (items: T[]) => T[], draw?: TopicDraw<T>) {
+  const minimum = point === 'C1' ? 500 : point === 'C2' ? 700 : 0;
+  const substantial = minimum ? candidates.filter(item => words(item) >= minimum) : candidates;
   const eligible = substantial.length ? substantial : candidates;
-  const pool = corpusPreferencePool(draw ? topicPool(eligible, draw).pool : eligible, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint);
-  if (!pool.length) return undefined;
-  const firstFamily = pool[0].source.id.split('-')[0];
-  if (corpus.records.every(source => source.id.split('-')[0] === firstFamily)) return pool[seed % pool.length];
-  const families = [...new Set(pool.map(({ source }) => source.id.split('-')[0]))];
-  const family = families[seed % families.length];
-  const passages = pool.filter(({ source }) => source.id.split('-')[0] === family);
-  return passages.length ? passages[Math.floor(seed / families.length) % passages.length] : undefined;
-}
-
-/** Restore exact source words without claiming comprehension or independent item review. */
-export function* restorationWords(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
-  if (text.length > 12000) throw new Error('INVALID_CORPUS_GENERATION');
-  if (language) {
-    for (const token of language.tokens) {
-      if (!/['’-]/.test(text[token.start - 1] ?? '') && !/['’-]/.test(text[token.end] ?? '')) yield { word: text.slice(token.start, token.end), index: token.start };
-    }
-  } else {
-    for (const match of text.matchAll(beginner ? /\b[a-z]{3,8}\b/g : /\b[a-z]{6,14}\b/g)) {
-      if (!/['’-]/.test(text[match.index - 1] ?? '') && !/['’-]/.test(text[match.index + match[0].length] ?? '')) yield { word: match[0], index: match.index };
-    }
-  }
-}
-function hasRestoration(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
-  return !restorationWords(text, language, beginner).next().done;
-}
-export function corpusRestoration(text: string, seed: number, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_GENERATION');
-  const words = [...restorationWords(text, language, beginner)];
-  if (!words.length) return;
-  const word = words[seed % words.length];
-  const base = language?.tokens.find(token => token.start === word.index)?.lemma;
-  const lemma = base && base !== word.word.toLowerCase() ? base : undefined;
-  return { prompt: 'Fill in the missing word.', text: text.slice(0, word.index) + '________' + text.slice(word.index + word.word.length), answer: word.word, lemma, evidence: { start: word.index, end: word.index + word.word.length } };
-}
-
-function hasSentenceBoundaries(text: string, start: number, sentence: string) {
-  const before = text.slice(0, start), previous = before.trimEnd();
-  return (!previous || /\r?\n[\t ]*\r?\n[\t ]*$/.test(before) || /[.!?]["'”’)]*$/.test(previous) && !nameEnding.test(previous))
-    && /[.!?]["'”’)]*$/.test(sentence) && !nameEnding.test(sentence);
-}
-
-/** Restore source order without inventing chronology or rewriting sentences. */
-export function corpusSequence(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_SEQUENCE');
-  const sentences = sentenceSegments(text);
-  const candidates = sentences.flatMap((_, index) => {
-    const parts = sentences.slice(index, index + 3);
-    const ordered = parts.map(part => part.segment.trim());
-    return parts.length === 3 && new Set(ordered).size === 3 && ordered.every((sentence, i) => sentence.length >= 20 && sentence.length <= 160 && hasSentenceBoundaries(text, parts[i].index, sentence) && !malformedSourceMarker.test(sentence))
-      ? [{ ordered, evidence: { start: parts[0].index, end: parts[2].index + parts[2].segment.length } }] : [];
-  });
-  if (!candidates.length) return;
-  const selected = candidates[seed % candidates.length];
-  const rotation = 1 + seed % 2;
-  return { steps: [...selected.ordered.slice(rotation), ...selected.ordered.slice(0, rotation)], acceptedOrders: [selected.ordered], evidence: selected.evidence };
+  const pool = prefer(draw ? topicPool(eligible, draw).pool : eligible);
+  if (!pool.length) return;
+  const families = [...new Set(pool.map(family))];
+  if (families.length === 1) return pool[seed % pool.length];
+  const selected = families[seed % families.length];
+  const passages = pool.filter(item => family(item) === selected);
+  return passages[Math.floor(seed / families.length) % passages.length];
 }
 
 /** Match explicit speaker labels without inferring attribution or rewriting quotes. */
@@ -989,189 +807,6 @@ export function corpusApartments(text: string, seed: number) {
   return { rows: selected.map(({ label, answer }) => ({ label, answer, accepted: [answer] })),
     evidence: selected[0].evidence, otherEvidence: selected.slice(1).map(fact => fact.evidence) };
 }
-/** Extract a printed year without inferring dates or chronology. */
-function corpusDateFacts(text: string) {
-  if (!/\b(?:1[0-9]{3}|20[0-9]{2})\b/.test(text)) return [];
-  const statements = sentenceSegments(text).flatMap(part => {
-    const sentence = part.segment.trim(), start = part.index + part.segment.indexOf(sentence);
-    return nameEnding.test(sentence) ? [] : [{ sentence, start }];
-  });
-  return statements.flatMap(({ sentence, start }) => {
-    const years = [...sentence.matchAll(/\b(?:1[0-9]{3}|20[0-9]{2})\b/g)];
-    if (years.length !== 1 || sentence.length < 20 || sentence.length > 180 || !/[.!?]$/.test(sentence)
-      || (sentence.match(/"/g)?.length ?? 0) % 2 !== 0
-      || (sentence.match(/“/g)?.length ?? 0) !== (sentence.match(/”/g)?.length ?? 0)
-      || /\b(?:BC|BCE|AD|CE)\b/i.test(sentence) || text.indexOf(sentence) !== text.lastIndexOf(sentence)) return [];
-    const year = years[0];
-    if (!/\b(?:in|by|since|during|before|after|until|around|from)\s+$/i.test(sentence.slice(0, year.index))
-      || /^\s+(?:years?|days?|hours?|people|metres?|meters?|miles?|feet|km|kg)\b/i.test(sentence.slice(year.index + 4))) return [];
-    return [{ label: sentence.slice(0, year.index) + '________' + sentence.slice(year.index + 4), answer: year[0], accepted: [year[0]], evidence: { start, end: start + sentence.length } }];
-  });
-}
-export function corpusDates(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_DATES');
-  const facts = corpusDateFacts(text);
-  if (facts.length < 2) return;
-  const offset = seed % facts.length;
-  // Reserve an unused teaching fact when available; never invent rows.
-  const selected = [...facts.slice(offset), ...facts.slice(0, offset)].slice(0, Math.min(3, Math.max(2, facts.length - 1)));
-  return { rows: selected.map(({ label, answer, accepted }) => ({ label, answer, accepted })),
-    evidence: selected[0].evidence, otherEvidence: selected.slice(1).map(fact => fact.evidence) };
-}
-const malformedSourceMarker = /\[(?:["']|citation needed)|\[$/i;
-
-/** Use draft annotations for meaning and exact source spans for alternatives. */
-export function corpusEvidence(text: string, task: { prompt: string; evidenceText: string; explanation: string }, seed: number, excludeAlternative?: (text: string) => boolean) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_EVIDENCE');
-  const start = text.indexOf(task.evidenceText);
-  if (start < 0 || start !== text.lastIndexOf(task.evidenceText)) throw new Error('INVALID_CORPUS_EVIDENCE');
-  const target = { start, end: start + task.evidenceText.length, text: task.evidenceText };
-  const alternatives = sentenceSegments(text).map(part => {
-    const sentence = part.segment.trim();
-    const begin = part.index + part.segment.indexOf(sentence);
-    return { start: begin, end: begin + sentence.length, text: sentence };
-  }).filter(part => part.text.length >= 20 && part.text.length <= 240 && (part.end <= target.start || part.start >= target.end) && !nameEnding.test(part.text) && !malformedSourceMarker.test(part.text)
-    && (part.text.match(/"/g)?.length ?? 0) % 2 === 0
-    && (part.text.match(/“/g)?.length ?? 0) === (part.text.match(/”/g)?.length ?? 0)
-    && !excludeAlternative?.(part.text));
-  const texts = new Set<string>();
-  const unique = alternatives.filter(span => {
-    if (texts.has(span.text)) return false;
-    texts.add(span.text); return true;
-  });
-  if (unique.length < 2) throw new Error('INSUFFICIENT_SOURCE_SPANS');
-  const spans = [target, ...unique.slice(0, 2)];
-  const offset = seed % spans.length;
-  const shuffled = [...spans.slice(offset), ...spans.slice(0, offset)];
-  return { spans: shuffled, accepted: [shuffled.indexOf(target)], evidence: { start: target.start, end: target.end } };
-}
-
-/** Follow explicit wording without inferring the author's unstated position. */
-function corpusQualificationStatements(text: string) {
-  const existing = corpusMarkedStatements(text, /\b(?:(?:is|are|was|were) (?:(?:thought|believed|likely) to|(?:thought|believed|suspected) that)|(?:appears?|seems?) to be|(?:may|might) have been)\b/i).filter(statement =>
-    // Do not turn counterfactuals or clipped quotes into unconditional claims.
-    !/^[\s_“"‘']*(?:Had|Were|If)\b/i.test(statement.evidenceText)
-    && corpusBalancedQuotes(statement.evidenceText.replace(/\p{L}s['’](?=\s+\p{L})/gu, ''))
-    && corpusBalancedQuotes(text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, '')));
-  const scientific = corpusMarkedStatements(text, /^(?:Scientists estimate that|Research suggests(?:, however,)? that)\b/).filter(statement => {
-    const claim = statement.evidenceText.slice(statement.cue.length).trim();
-    return /^[A-Za-z][^.!?;:"“”()[\]]+\b(?:is|are|comes|come) [a-z][^.!?]+\.$/.test(claim)
-      && claim.split(/\s+/).length >= 5
-      && !/\b(?:not|never|no|none|without|if|unless|whether|would|could|may|might|should|must|that|says?|said|states?|stated|argues?|argued|claims?|claimed|notes?|noted|suggests?|suggested|believes?|believed|reports?|reported|denies|denied|disputes?|disputed|estimates?|estimated|according to)\b|n['’]t\b/i.test(claim)
-      && !corpusQuoteMarkers(statement.evidenceText).length
-      && corpusBalancedQuotes(text.slice(0, statement.evidence.start));
-  });
-  return [...existing, ...scientific];
-}
-function corpusMarkedStatements(text: string, cue: RegExp, maxLength = 240) {
-  // Sentence-initial cues may occur mid-passage.
-  if (!new RegExp(cue.source.replace(/^\^/, ''), cue.flags).test(text)) return [];
-  return sentenceSegments(text).flatMap(part => {
-    const evidenceText = part.segment.trim(), match = cue.exec(evidenceText);
-    if (!match || nameEnding.test(evidenceText) || malformedSourceMarker.test(evidenceText) || evidenceText.length < 20 || evidenceText.length > maxLength || text.indexOf(evidenceText) !== text.lastIndexOf(evidenceText)) return [];
-    const start = part.index + part.segment.indexOf(evidenceText);
-    return [{ evidenceText, cue: match[0], evidence: { start, end: start + evidenceText.length } }];
-  });
-}
-export function corpusQualification(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_QUALIFICATION');
-  // Lexical exclusions cannot resolve all ambiguous readings.
-  const uncertain = /\b(?:may|might|could|would|can|perhaps|maybe|possib\w*|probab\w*|potential\w*|presum\w*|apparently|plausib\w*|tentativ\w*|likely|seem\w*|appear\w*|suggest\w*|believ\w*|thought|alleg\w*|estimat\w*|report\w*|uncertain|unclear|unknown|debate|disput\w*|controvers\w*|assum\w*|hypothes\w*|speculat\w*|suspect\w*)\b/i;
-  const candidates = corpusQualificationStatements(text).flatMap(({ evidenceText, cue }) => {
-    const task = { prompt: qualificationPrompt, evidenceText,
-      explanation: `“${cue}” presents the claim as a belief, inference or possibility rather than directly establishing it. Preserve the time and context, including a reported past belief where relevant.` };
-    try { return [{ ...corpusEvidence(text, task, seed, alternative => uncertain.test(alternative)), prompt: task.prompt, explanation: task.explanation }]; }
-    catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
-  });
-  return candidates[seed % candidates.length];
-}
-
-export const conditionPrompt = 'Which sentence states a required condition for an action or outcome?';
-
-/** Preserve necessary conditions without turning them into sufficient permission. */
-function corpusConditionStatements(text: string) {
-  const existing = corpusMarkedStatements(text, /\bonly (?:if|when)\b|\b(?:is|are|was|were) (?:only (?:issued|given|granted) to|(?:issued|given|granted) only to|open only to)\b/i).filter(statement =>
-    !/\bif and only if\b/i.test(statement.evidenceText)
-    && !/^[“"‘']\s*Only if\b/i.test(statement.evidenceText)
-    && !/\b(?:it (?:is|was)|and that) only when\b|;\s*only when\b/i.test(statement.evidenceText)
-    && !/[\[\]]/.test(statement.evidenceText)
-    && (/\bonly (?:if|when)\b/i.test(statement.cue) ? !/\bwho\b/i.test(statement.evidenceText)
-      : /\bto (?:those (?:who|with|involved in)|(?:[a-z-]+ ){0,4}(?:people|citizens|members|applicants|residents|visitors|participants) (?:who|with|of))\b/i.test(statement.evidenceText)
-        && !/[“”"]|n['’]t\b|\b(?:if|when|unless|except|no|none|not|never|neither|could|might|would|denied|doubt\w*)\b/i.test(statement.evidenceText))
-    && !/\b[A-Z]\.\s+$/.test(text.slice(0, statement.evidence.start))
-    && /[.!]$/.test(statement.evidenceText.replace(/[”"]$/, ''))
-    && (statement.evidenceText.match(/"/g)?.length ?? 0) % 2 === 0
-    && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0)
-    // Do not invent missing context for passage-initial references.
-    && (text.slice(0, statement.evidence.start).trim().length > 0 || !/^[“"‘']?(?:And )?(?:Only (?:if|when) )?(?:he|him|his|she|her|hers|they|them|their|it|its)\b|^.{0,80}\b(?:this|these|those)\b/i.test(statement.evidenceText)));
-  const purpose = corpusMarkedStatements(text, /\bmust be (?:pushed through|designed with enough strength to withstand)\b/).filter(statement => {
-    const sentence = statement.evidenceText;
-    if (!/^(?:To generate [a-z]+(?: [a-z]+){0,4}, the [a-z]+(?: [a-z]+){0,3} must be pushed through (?:the|a|an) [a-z]+(?: [a-z]+){0,5}|The [a-z]+(?: [a-z]+){0,3} must be designed with enough strength to withstand (?:these|the) [a-z]+(?: [a-z]+){0,5})\.$/.test(sentence)
-      || /\b(?:not|never|no|none|without|if|unless|except|otherwise|may|might|could|would|perhaps|apparently|probably|presumably|reportedly|allegedly|likely)\b/i.test(sentence)
-      || !corpusBalancedQuotes(text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, ''))) return false;
-    const referent = sentence.match(/\bthese ([a-z]+)\.$/)?.[1];
-    const previous = sentenceSegments(text.slice(0, statement.evidence.start)).at(-1)?.segment.trim() ?? '';
-    // “These” must refer to the same rotating object.
-    return !referent || /^(?:In flight, )?[Tt]he [a-z]+(?: [a-z]+){0,3} rotates [^.!?]+\.$/.test(previous)
-      && !/\b(?:not|never|no|none|without|if|when|unless|whether|can|may|might|could|would|must|should|perhaps|apparently|probably|presumably|reportedly|allegedly|likely|seems?|appears?|suggests?|claims?|believes?|said|says|reports?)\b|n['’]t\b/i.test(previous)
-      && !corpusQuoteMarkers(previous).length && new RegExp(`\\b${referent}\\b`).test(previous);
-  });
-  return [...existing, ...purpose];
-}
-export function corpusCondition(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_CONDITION');
-  if (!/\bonly (?:if|when|issued|given|granted|to)\b|\bmust be (?:pushed through|designed with enough strength to withstand)\b/i.test(text)) return;
-  const conditional = /\b(?:if|when|unless|until|provided|providing|whenever|while|before|after|upon|by|without|against|that|where|once|can|may|could|would|might|must|should|require\w*|need\w*|depend\w*|condition\w*|necessary|only|cannot|can't|penali\w*|demand\w*|want\w*|permit\w*|eligib\w*|admi\w*|register\w*|grant\w*|issued|restrict\w*|prohibit\w*|prevent\w*|limit\w*)\b/i;
-  const candidates = corpusConditionStatements(text).flatMap(statement => {
-    const explanation = `“${statement.cue}” limits the action or outcome to a stated condition. Keep the complete condition and any qualifications such as “normally”; do not turn a qualified practice into a universal rule. Meeting it alone does not guarantee the outcome or remove other restrictions in the passage.`;
-    try { return [{ ...corpusEvidence(text, { prompt: conditionPrompt, evidenceText: statement.evidenceText, explanation }, seed,
-      alternative => conditional.test(alternative) || /\b[A-Z]\.\s+$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.\s*$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:no more than|at most|at least)\b/i.test(alternative) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.$/.test(alternative) || /\.{2}|[\[\]]|:\s*$/.test(alternative)
-        || (alternative.match(/"/g)?.length ?? 0) % 2 !== 0
-        || (alternative.match(/“/g)?.length ?? 0) !== (alternative.match(/”/g)?.length ?? 0)),
-      prompt: conditionPrompt, explanation }]; }
-    catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
-  });
-  return candidates[seed % candidates.length];
-}
-
-export const concessionPrompt = 'Which sentence uses “although” or “even though” to connect contrasting ideas?';
-/** Locate explicit concessions; leave relationship interpretation unscored. */
-export function corpusConcession(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_CONCESSION');
-  const candidates = corpusMarkedStatements(text, /\b(?:although|even though)\b/i).filter(statement =>
-    (/^(?:Although|Even though) .{15,}, .{10,}[.!]$/.test(statement.evidenceText)
-      || /^.{15,}, (?:although|even though) .{10,}[.!]$/.test(statement.evidenceText)
-        && !/["“”():;]/.test(statement.evidenceText)
-        && (statement.evidenceText.match(/\b(?:although|even though)\b/gi)?.length ?? 0) === 1) && !/[\[\]]/.test(statement.evidenceText)
-    && (statement.evidenceText.match(/"/g)?.length ?? 0) % 2 === 0
-    && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0));
-  // A cue alone does not establish how the clauses are related.
-  const contrasting = /\b(?:although|though|despite|however|but|yet|nevertheless|nonetheless|whereas|while|contrast|notwithstanding)\b/i;
-  const tasks = candidates.flatMap(statement => {
-    const explanation = 'The concessive cue connects two contrasting ideas. Keep both complete clauses, their time, attribution and qualifications; this does not establish the writer’s overall attitude or the truth of either claim.';
-    try { return [{ ...corpusEvidence(text, { prompt: concessionPrompt, evidenceText: statement.evidenceText, explanation }, seed, alternative => contrasting.test(alternative)), prompt: concessionPrompt, explanation }]; }
-    catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
-  });
-  return tasks[seed % tasks.length];
-}
-
-function corpusQuoteMarkers(value: string) {
-  // Decade plurals such as 1980's do not delimit quotes.
-  return [...value.matchAll(/["“”‘]|(?<!\p{L})['’]|['’](?!\p{L})/gu)]
-    .filter(match => !(/[’']/.test(match[0]) && /\b[12][0-9]{2}0$/.test(value.slice(0, match.index)) && /^s\b/.test(value.slice(match.index! + 1))))
-    .map(match => match[0]);
-}
-function corpusBalancedQuotes(value: string) {
-  const closings: string[] = [];
-  for (const mark of corpusQuoteMarkers(value)) {
-    if (mark === closings.at(-1)) closings.pop();
-    else if (mark === '“') closings.push('”');
-    else if (mark === '‘') closings.push('’');
-    else if (mark === '"' || mark === "'") closings.push(mark);
-    else return false;
-  }
-  return closings.length === 0;
-}
 /** Preserve complete polite requests and speaker/listener direction. */
 export function corpusPoliteRequest(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_POLITE_REQUEST');
@@ -1522,82 +1157,6 @@ export function corpusNegatedNecessity(text: string, seed: number) {
     explanations: [...explanations.slice(offset), ...explanations.slice(0, offset)] };
 }
 
-/** Compare the stated direction from development to result. */
-export function corpusOutcome(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_OUTCOME');
-  if (text === "His quickness and zeal caused him to be used as a messenger, and he was continually passing back and forth among the Confederate leaders in Charleston. He also came into contact with the Union officers in Fort Sumter. The relations of the town and the garrison were yet on a friendly basis.") {
-    const sentence = "His quickness and zeal caused him to be used as a messenger, and he was continually passing back and forth among the Confederate leaders in Charleston.", start = text.indexOf(sentence), offset = seed % 3;
-    const options = [' resulted in him being ', ' resulted from him being ', ' did not result in him being '].map(wording => sentence.replace(' caused him to be ', wording));
-    const explanations = ['The alternative preserves the stated cause-to-result direction and the complete event chain; retain the pronouns without inventing an identity.', 'This reverses the stated cause-to-result direction.', 'This denies the result relationship stated in the narrative.'];
-    return { prompt: outcomePrompt, sentence, evidence: { start, end: start + sentence.length },
-      options: [...options.slice(offset), ...options.slice(0, offset)], answer: (3 - offset) % 3,
-      explanations: [...explanations.slice(offset), ...explanations.slice(0, offset)] };
-  }
-  if (text === "Once upon a time there lived a king and queen, who had an only daughter. Her incomparable beauty, sweetness, and intelligence caused her to be named Graciosa. She was all her mother's joy.") {
-    const sentence = "Her incomparable beauty, sweetness, and intelligence caused her to be named Graciosa.", start = text.indexOf(sentence), offset = seed % 3;
-    const options = [" resulted in her being ", " resulted from her being ", " did not result in her being "].map(wording => sentence.replace(" caused her to be ", wording));
-    const explanations = ['The alternative preserves the stated cause-to-result direction and the complete event chain; the narrative is not independent historical evidence.', 'This reverses the stated cause-to-result direction.', 'This denies the result relationship stated in the narrative.'];
-    return { prompt: outcomePrompt, sentence, evidence: { start, end: start + sentence.length },
-      options: [...options.slice(offset), ...options.slice(0, offset)], answer: (3 - offset) % 3,
-      explanations: [...explanations.slice(offset), ...explanations.slice(0, offset)] };
-  }
-  const civilizationAnchor = (start: number) => {
-    const preceding = sentenceSegments(text.slice(0, start)).slice(-2);
-    if (preceding.length !== 2) return;
-    const [first, second] = preceding.map(part => part.segment.trim());
-    if (!/^Historians studying the ancient period examine the emergence of the first major civilizations in regions such as [A-Z][A-Za-z, ]{10,110}, beginning approximately [1-9][0-9]{3} BCE in some regions\.$/.test(first)
-      || second !== 'The new social, economic, and political complexities necessitated the development of writing systems.'
-      || /\b(?:if|unless|may|might|could|would|not|never|no|none|said|claimed|supposed)\b/i.test(first)
-      || corpusQuoteMarkers(first).length || !corpusBalancedQuotes(text.slice(0, preceding[0].index))) return;
-    const anchorStart = preceding[0].index + preceding[0].segment.indexOf(first);
-    const anchorEnd = preceding[1].index + preceding[1].segment.indexOf(second) + second.length;
-    return { start: anchorStart, end: anchorEnd };
-  };
-  const candidates = corpusMarkedStatements(text, /, (?:leading to|resulting in) /).filter(statement => {
-    const sentence = statement.evidenceText;
-    if (!sentence.endsWith('.') || /[:;()[\]?!]|\.{2}/.test(sentence)
-      || corpusQuoteMarkers(sentence).length || !corpusBalancedQuotes(text.slice(0, statement.evidence.start))
-      || (sentence.match(/\b(?:leading to|resulting in|resulting from)\b/g)?.length ?? 0) !== 1
-      || /\b(?:if|unless|whether|when|provided|assuming|suppose|supposed|may|might|could|would|can|will|shall|should|must|perhaps|probably|possibly|apparently|likely|seems?|appears?|not|never|no|none|without|denied|disputed|claimed|reported|said|says|suggested|according to)\b|n['’]t\b/i.test(sentence)) return false;
-    const [main, outcome] = sentence.slice(0, -1).split(statement.cue);
-    if (!main || !outcome) return false;
-    const civilizations = /^Thanks to advancements in agriculture, surplus food allowed these civilizations to support larger populations$/.test(main);
-    const references = civilizations ? main.replace('these civilizations', 'civilizations') + ' ' + outcome : main + ' ' + outcome;
-    if (/\b(?:it|its|this|that|these|those|he|him|his|she|her|they|them|their)\b/i.test(references)
-      || civilizations && !civilizationAnchor(statement.evidence.start)) return false;
-    // Retain definite event nouns without inventing omitted discoveries, dates, or names.
-    const news = /^News of the [a-z]+(?: [a-z]+){0,3} (?:soon )?spread$/.test(main)
-      && !/\b(?:has|have|had|do|does|did|is|are|was|were|be|been)\b/.test(main);
-    const sequence = /^The [a-z]+(?: [a-z]+){0,2} was followed by (?:a|an|the) [a-z]+(?: [a-z]+){0,3} and (?:an? |the )?[a-z]+(?: [a-z]+){0,3}$/.test(main);
-    const life = /^Within the first [a-z]+(?: [a-z]+){0,3} years of [A-Z][a-z]+['’]s history, life appeared in the [a-z]+(?: [a-z]+){0,3} and began to affect [A-Z][a-z]+['’]s [a-z]+(?: [a-z]+){0,3} and [a-z]+(?: [a-z]+){0,3}$/.test(main);
-    if (!news && !sequence && !life && !civilizations) return false;
-    const proliferation = /^the proliferation of [a-z]+(?: [a-z]+){0,3} and(?:, later,)? [a-z]+(?: [a-z]+){0,3}$/.test(outcome);
-    const destruction = /^the (?:near total |total |partial )?destruction of [A-Z][a-z]+(?: [A-Z][a-z]+){0,3}$/.test(outcome);
-    const arrivals = /^[1-9][0-9]{0,2}(?:,[0-9]{3})* people coming to [A-Z][a-z]+(?: [A-Z][a-z]+){0,3} from the rest of the [A-Z][a-z]+(?: [A-Z][a-z]+){0,3} and abroad$/.test(outcome);
-    const socialDevelopment = civilizations && outcome === 'urbanization, the establishment of trade networks, and the emergence of regional empires';
-    return proliferation || destruction || arrivals || socialDevelopment;
-  });
-  // Preserve the complete Ireland/vole sentence, its colon, and overlap restriction.
-  candidates.push(...corpusMarkedStatements(text, / led to /).filter(statement => statement.evidenceText === "In Ireland, the accidental introduction of the bank vole in the 1950s led to a major shift in the barn owl's diet: where their ranges overlap, the vole is now by far the largest prey item."
-    && corpusBalancedQuotes(text.slice(0, statement.evidence.start))));
-  const statement = candidates[seed % candidates.length];
-  if (!statement) return;
-  const finite = statement.cue === ' led to ';
-  const faithful = statement.cue === ', leading to ' ? ', resulting in ' : ', leading to ';
-  const options = (finite ? [' resulted in ', ' resulted from ', ' did not result in '] : [faithful, ', resulting from ', ', not resulting in ']).map(cue => statement.evidenceText.replace(statement.cue, cue));
-  const explanations = [
-    'The alternative keeps the stated development-to-result direction and every other word. It compares the source wording; it does not independently verify the historical claim.',
-    `“${finite ? 'Resulted from' : 'Resulting from'}” reverses the stated relationship: the original presents the following phrase as the result of the complete preceding development.`,
-    `“${finite ? 'Did not result in' : 'Not resulting in'}” denies the relationship that the source states. It is less faithful to the wording, without establishing a separate real-world fact.`,
-  ];
-  const offset = seed % options.length;
-  const anchor = statement.evidenceText.includes('surplus food allowed these civilizations') ? civilizationAnchor(statement.evidence.start) : undefined;
-  return { prompt: outcomePrompt, sentence: statement.evidenceText, evidence: statement.evidence,
-    additionalEvidence: anchor ? [anchor] : undefined,
-    options: [...options.slice(offset), ...options.slice(0, offset)], answer: (options.length - offset) % options.length,
-    explanations: [...explanations.slice(offset), ...explanations.slice(0, offset)] };
-}
-
 /** Separate asserted events from tentative explanations without claiming verified truth. */
 export function corpusQualifiedCause(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_QUALIFIED_CAUSE');
@@ -1690,37 +1249,7 @@ export function corpusAssignment(text: string, seed: number) {
   return tasks[seed % tasks.length];
 }
 
-export const evaluationPrompt = 'Which sentence directly names a source and reports their praise or criticism?';
-function corpusEvaluationStatements(text: string) {
-  // Allow a year after inspected proper names; exclude initials and generic subjects.
-  const generic = /^(?:I|You|We|He|She|They|It|Critics|Reviewers|Others|Some|Many|Both|The|These|Those|Players|Readers|Fans|Supporters|Opponents|Experts|Historians|Scholars|People|Observers|Students|Audiences|Journalists|Commentators|Scientists|Politicians|When|While|Although|After|Before|Once|Where|Who|What|How|Why|If|Unless|Since|Until|As|Then|Also|Meanwhile|However|Therefore|Furthermore|Moreover|Nevertheless)\b/;
-  return corpusMarkedStatements(text, /^[A-Z][a-z]+(?: [A-Z][a-z]+){0,3}(?: \((?:19|20)\d{2}\))? (?:praised|criticized|criticised|commended|faulted)\b/)
-    .filter(statement => !generic.test(statement.cue)
-      // Do not split sentences inside initials or abbreviations.
-      && !/\b[A-Z]\.\s+$/.test(text.slice(0, statement.evidence.start))
-      && !/:\s*$/.test(statement.evidenceText)
-      && (statement.evidenceText.match(/"/g)?.length ?? 0) % 2 === 0
-      && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0));
-}
-/** Locate explicit evaluations; leave tone self-assessed. */
-export function corpusEvaluation(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_EVALUATION');
-  const otherEvaluation = /\b(?:told|happy|unhappy|argu\w*|refut\w*|rebut\w*|disput\w*|contest\w*|contradict\w*|reject\w*|accus\w*|complain\w*|dismiss\w*|disturb\w*|demonstrat\w*|illustrat\w*|lack\w*|prais\w*|critic\w*|commend\w*|fault\w*|appreciat\w*|laud\w*|opin\w*|label\w*|remark\w*|applaud\w*|favour\w*|favor\w*|admir\w*|dislik\w*|loathe\w*|agree\w*|deemed|assess\w*|rated|warn\w*|condemn\w*|approv\w*|disapprov\w*|review\w*|positiv\w*|negativ\w*|excellent|poor|best|worst|good|bad|great|wonderful|liked|enjoyed|felt|called|described|considered|thought|found|wrote|stated|said|says|suggested|argued|reported|recommended|believed|according to)\b/i;
-  const candidates = corpusEvaluationStatements(text).flatMap(statement => {
-    const sourceName = statement.cue.slice(0, statement.cue.lastIndexOf(' ')).replace(/ \((?:19|20)\d{2}\)$/, '');
-    const task = { prompt: evaluationPrompt, evidenceText: statement.evidenceText,
-      explanation: `“${statement.cue}” directly names the source of an evaluation. Read the complete judgement and its qualifications; this does not establish the article writer’s overall attitude.` };
-    try { return [{ ...corpusEvidence(text, task, seed, alternative => otherEvaluation.test(alternative) || /:\s*$/.test(alternative)
-      || /\b[A-Z]\.\s+$/.test(text.slice(0, text.indexOf(alternative)))
-      || (alternative.match(/"/g)?.length ?? 0) % 2 !== 0
-      || (alternative.match(/“/g)?.length ?? 0) !== (alternative.match(/”/g)?.length ?? 0)),
-      prompt: task.prompt, explanation: task.explanation, sourceName, cue: statement.cue }]; }
-    catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
-  });
-  return candidates[seed % candidates.length];
-}
-
-const attributionPrompt = 'Which sentence explicitly attributes a claim to a named source?';
+export const attributionPrompt = 'Which sentence explicitly attributes a claim to a named source?';
 function corpusAttributionStatements(text: string) {
   const yearCitation = / \((?:19|20)\d{2}\)/;
   const according = corpusMarkedStatements(text, /^According to [A-Z][a-z]+(?: [A-Z][a-z]+){0,3}(?: \((?:19|20)\d{2}\))?,/)
@@ -1834,6 +1363,35 @@ const b1Focus = [...defaultFocus, ...choicesFor(b1Choices)];
 const b2Focus = [...defaultFocus, ['choice', 'choice:explicit-contrast'] as const, ['matching', claimExampleOperation] as const, ...choicesFor(b2Choices)];
 const isAdvanced = (point?: z.infer<typeof levelSchema>) => point === 'C1' || point === 'C2';
 
+// Seed changes the selected evidence or answer order, not whether these operations exist.
+const readingOperations = new Map<string, { kind: CorpusQuestionKind; operation?: string; point: Preferences['reading'] }>();
+export function readingCapabilityKey(kind: CorpusQuestionKind, point: Preferences['reading'], operation?: string) {
+  if (kind === 'table' || kind === 'sequence' || kind === 'completion') return kind;
+  if (operation === 'choice:reference' && point !== 'B1') return 'choice:reference-general';
+  if (operation || kind !== 'choice') return operation ?? kind;
+  return point === 'B2' ? 'choice-B2' : isAdvanced(point) ? 'choice-advanced' : 'choice';
+}
+for (const [point, cycle] of [[undefined, defaultFocus], ['B1', b1Focus], ['B2', b2Focus], ['C1', c1Focus], ['C2', c2Focus]] as const) {
+  const selectable = [['choice'], ['matching'], ['evidence'], ['choice', 'choice:reference']] as const;
+  for (const [kind, operation] of [...cycle, ...selectable]) {
+    const key = readingCapabilityKey(kind, point, operation);
+    if (!readingOperations.has(key)) readingOperations.set(key, { kind, operation, point });
+  }
+}
+export function readingCapabilities(passage: Corpus['records'][number]['passages'][number]) {
+  const supported: string[] = [];
+  for (const [key, { kind, operation, point }] of readingOperations) {
+    if (corpusCanFocus(passage, 0, point, kind, operation)) supported.push(key);
+  }
+  if (admittedLongText(passage.text)) supported.push('long-reference');
+  if (!supported.includes('completion')) {
+    for (const point of [undefined, 'B1', 'B2', 'C1', 'C2'] as const) {
+      if (corpusPassageEligible(passage, 0, point)) supported.push('eligible-' + point);
+    }
+  }
+  return supported;
+}
+
 const beginnerFocus: readonly (readonly [CorpusQuestionKind, string?])[] = [
   ['table'], ['matching', 'matching:Who says each sentence? Match it to a person.'],
   ['matching', `matching:${roomMatchingPrompt}`], ['sequence'], ['completion'],
@@ -1855,7 +1413,7 @@ function rotateFocus(cycle: typeof defaultFocus, seed: number, candidateCount: n
   return operations[Math.floor(phase / kinds.length) % operations.length];
 }
 
-function corpusCanFocus(passage: Corpus['records'][number]['passages'][number], value: number, startingPoint?: z.infer<typeof levelSchema>, preferred?: CorpusQuestionKind, preferredOperation?: string) {
+export function corpusCanFocus(passage: Corpus['records'][number]['passages'][number], value: number, startingPoint?: z.infer<typeof levelSchema>, preferred?: CorpusQuestionKind, preferredOperation?: string) {
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
   return !passage.task && (
     preferred === 'completion' ? hasRestoration(passage.text, passage.language, beginner)
@@ -2196,8 +1754,42 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
   ] };
 }
 
+export function corpusPassageEligible(passage: Corpus['records'][number]['passages'][number], seed: number, startingPoint: Preferences['reading']) {
+  const beginner = startingPoint === 'A1' || startingPoint === 'A2';
+  if (!passage.task) return startingPoint === 'C2' && disagreementSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDisagreementSynthesis(passage.text, seed) || startingPoint === 'C2' && faithfulParaphraseScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusFaithfulParaphrase(passage.text, seed) || startingPoint === 'C2' && complexPragmaticsScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComplexPragmatics(passage.text, seed) || startingPoint === 'C2' && layeredPositionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusLayeredPosition(passage.text, seed) || startingPoint === 'C2' && rhetoricalFunctionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRhetoricalFunction(passage.text, seed) || startingPoint === 'C2' && nuancedMeaningScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusNuancedMeaning(passage.text, seed) || startingPoint === 'C1' && informationDensityScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationDensity(passage.text, seed) || startingPoint === 'C1' && indirectStanceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusIndirectStance(passage.text, seed) || startingPoint === 'C1' && argumentBoundariesScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusArgumentBoundaries(passage.text, seed) || startingPoint === 'C1' && registerAudienceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRegisterAudience(passage.text, seed) || startingPoint === 'C1' && discourseOrganizationScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDiscourseOrganization(passage.text, seed) || startingPoint === 'C1' && implicitIntentionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusImplicitIntention(passage.text, seed) || startingPoint === 'B2' && b2ViewAttributionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusViewAttribution(passage.text, seed) || startingPoint === 'B2' && b2InformationSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationSynthesis(passage.text, seed) || startingPoint === 'B2' && b2SpeakerAttitudeScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusSpeakerAttitude(passage.text, seed) || startingPoint === 'B2' && b2QualifiedConcessionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusQualifiedConcession(passage.text, seed) || startingPoint === 'B2' && b2ComparisonScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComparison(passage.text, seed) || startingPoint === 'B2' && b2ClaimExampleScopes.records.some(scope => scope.passageId === passage.id) && !!corpusClaimExamples(passage.text, seed) || startingPoint === 'B1' && b1ProcedureScopes.records.some(scope => scope.passageId === passage.id) && !!corpusProceduralPlan(passage.text, seed) || startingPoint === 'B1' && b1IntentionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusSpecificIntention(passage.text, seed) || startingPoint === 'B1' && b1MotiveScopes.records.some(scope => scope.passageId === passage.id) && !!corpusNarrativeMotive(passage.text, seed) || startingPoint === 'B1' && b1ReferenceScopes.records.some(scope => scope.passageId === passage.id) && !!corpusB1Reference(passage.text, seed) || startingPoint === 'B1' && b1ConditionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusConditionalMeaning(passage.text, seed) || startingPoint === 'B1' && b1MainPointScopes.records.some(scope => scope.passageId === passage.id) && !!corpusMainPoint(passage.text, seed) || hasRestoration(passage.text, passage.language, beginner) || !!corpusSequence(passage.text, seed) || !!corpusQualification(passage.text, seed) || (!beginner && !!corpusAttribution(passage.text, seed)) || (!beginner && (!!corpusDates(passage.text, seed) || !!corpusRequests(passage.text, seed) || !!corpusRoleActions(passage.text, seed) || !!corpusAttributionPairs(passage.text, seed) || !!corpusEvaluation(passage.text, seed) || !!corpusCondition(passage.text, seed) || !!corpusAssignment(passage.text, seed) || !!corpusConcession(passage.text, seed) || !!corpusActionSelection(passage.text, seed) || !!corpusQualifiedCause(passage.text, seed) || isAdvanced(startingPoint) && (!!corpusNegatedNecessity(passage.text, seed) || !!corpusConcessiveRelation(passage.text, seed) || !!corpusQualifiedTiming(passage.text, seed) || !!corpusPoliteRequest(passage.text, seed)) || startingPoint === 'B2' && !!corpusExplicitContrast(passage.text, seed))) || (beginner && (!!corpusSpeakers(passage.text, seed) || !!corpusRooms(passage.text, seed) || !!corpusAddress(passage.text, seed) || !!corpusPhone(passage.text, seed) || !!corpusStatedIntention(passage.text, seed) || startingPoint === 'A2' && !!corpusStatedOrigin(passage.text, seed) || !!corpusApartments(passage.text, seed)));
+  try { corpusEvidence(passage.text, passage.task, seed); return true; }
+  catch (error) {
+    if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return false;
+    throw error;
+  }
+}
+
+export function automaticReadingFocus(seed: number, attributionCycle: number, startingPoint: Preferences['reading'],
+  hasPair: (kind: CorpusQuestionKind, operation: string) => boolean, references: boolean) {
+  let rotation = corpusDefaultFocus(seed, attributionCycle, startingPoint);
+  if (rotation && (startingPoint === 'B2' || isAdvanced(startingPoint))) {
+    const cycle = startingPoint === 'B2' ? b2Focus : startingPoint === 'C1' ? c1Focus : c2Focus;
+    // Filter only within the selected kind to preserve the other rotation slots.
+    const available = cycle.filter(([kind, operation]) =>
+      kind !== rotation?.[0] || !operation || !pairedOperations.has(operation) || hasPair(kind, operation));
+    rotation = rotateFocus(available, seed, attributionCycle);
+  }
+  const reviewedFocusReady = rotation?.[1] && pairedOperations.has(rotation[1]) && hasPair(rotation[0], rotation[1]);
+  return !reviewedFocusReady && startingPoint !== 'A1' && startingPoint !== 'A2' && references ? ['choice', 'choice:reference'] as const : rotation;
+}
+
+export type ReadingPlan = {
+  count: number;
+  automatic?: ReturnType<typeof automaticReadingFocus>;
+  hasQuotes: boolean;
+  balanceTopics: boolean;
+  first: string;
+  second: string;
+  requestApplication: (kind: CorpusQuestionKind, operation: string) => boolean;
+};
+
 /** Apply the session source quota after ordinary material selection and generation. */
-function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw) {
+function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw, plan?: ReadingPlan) {
   // Wrap application seeds at the public seed's 32-bit boundary.
   const nextSeed = (seed + 1) >>> 0;
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
@@ -2219,19 +1811,13 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   const eligibleFor = (bank: Corpus) => ({ ...bank, records: bank.records.map(source => ({ ...source, passages: unseenCorpusPassages(source, seen).filter(passage => {
     if (beginner ? !passage.startingPoints?.includes(startingPoint) : passage.startingPoints) return false;
     if (seen.has(passage.id) || passage.wordCount > maxWords || (startingPoint === 'C1' || startingPoint === 'C2') && passage.wordCount < 120) return false;
-    if (!passage.task) return startingPoint === 'C2' && disagreementSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDisagreementSynthesis(passage.text, seed) || startingPoint === 'C2' && faithfulParaphraseScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusFaithfulParaphrase(passage.text, seed) || startingPoint === 'C2' && complexPragmaticsScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComplexPragmatics(passage.text, seed) || startingPoint === 'C2' && layeredPositionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusLayeredPosition(passage.text, seed) || startingPoint === 'C2' && rhetoricalFunctionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRhetoricalFunction(passage.text, seed) || startingPoint === 'C2' && nuancedMeaningScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusNuancedMeaning(passage.text, seed) || startingPoint === 'C1' && informationDensityScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationDensity(passage.text, seed) || startingPoint === 'C1' && indirectStanceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusIndirectStance(passage.text, seed) || startingPoint === 'C1' && argumentBoundariesScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusArgumentBoundaries(passage.text, seed) || startingPoint === 'C1' && registerAudienceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRegisterAudience(passage.text, seed) || startingPoint === 'C1' && discourseOrganizationScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDiscourseOrganization(passage.text, seed) || startingPoint === 'C1' && implicitIntentionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusImplicitIntention(passage.text, seed) || startingPoint === 'B2' && b2ViewAttributionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusViewAttribution(passage.text, seed) || startingPoint === 'B2' && b2InformationSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationSynthesis(passage.text, seed) || startingPoint === 'B2' && b2SpeakerAttitudeScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusSpeakerAttitude(passage.text, seed) || startingPoint === 'B2' && b2QualifiedConcessionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusQualifiedConcession(passage.text, seed) || startingPoint === 'B2' && b2ComparisonScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComparison(passage.text, seed) || startingPoint === 'B2' && b2ClaimExampleScopes.records.some(scope => scope.passageId === passage.id) && !!corpusClaimExamples(passage.text, seed) || startingPoint === 'B1' && b1ProcedureScopes.records.some(scope => scope.passageId === passage.id) && !!corpusProceduralPlan(passage.text, seed) || startingPoint === 'B1' && b1IntentionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusSpecificIntention(passage.text, seed) || startingPoint === 'B1' && b1MotiveScopes.records.some(scope => scope.passageId === passage.id) && !!corpusNarrativeMotive(passage.text, seed) || startingPoint === 'B1' && b1ReferenceScopes.records.some(scope => scope.passageId === passage.id) && !!corpusB1Reference(passage.text, seed) || startingPoint === 'B1' && b1ConditionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusConditionalMeaning(passage.text, seed) || startingPoint === 'B1' && b1MainPointScopes.records.some(scope => scope.passageId === passage.id) && !!corpusMainPoint(passage.text, seed) || hasRestoration(passage.text, passage.language, beginner) || !!corpusSequence(passage.text, seed) || !!corpusQualification(passage.text, seed) || (!beginner && !!corpusAttribution(passage.text, seed)) || (!beginner && (!!corpusDates(passage.text, seed) || !!corpusRequests(passage.text, seed) || !!corpusRoleActions(passage.text, seed) || !!corpusAttributionPairs(passage.text, seed) || !!corpusEvaluation(passage.text, seed) || !!corpusCondition(passage.text, seed) || !!corpusAssignment(passage.text, seed) || !!corpusConcession(passage.text, seed) || !!corpusActionSelection(passage.text, seed) || !!corpusQualifiedCause(passage.text, seed) || isAdvanced(startingPoint) && (!!corpusNegatedNecessity(passage.text, seed) || !!corpusConcessiveRelation(passage.text, seed) || !!corpusQualifiedTiming(passage.text, seed) || !!corpusPoliteRequest(passage.text, seed)) || startingPoint === 'B2' && !!corpusExplicitContrast(passage.text, seed))) || (beginner && (!!corpusSpeakers(passage.text, seed) || !!corpusRooms(passage.text, seed) || !!corpusAddress(passage.text, seed) || !!corpusPhone(passage.text, seed) || !!corpusStatedIntention(passage.text, seed) || startingPoint === 'A2' && !!corpusStatedOrigin(passage.text, seed) || !!corpusApartments(passage.text, seed)));
-    try { corpusEvidence(passage.text, passage.task, seed); return true; }
-    catch (error) {
-      if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return false;
-      throw error;
-    }
+    return corpusPassageEligible(passage, seed, startingPoint);
   }) })) });
   const eligible = eligibleFor(corpus);
   const canFocus = (passage: Corpus['records'][number]['passages'][number], value: number, preferred = focus, preferredOperation = focusOperation) => corpusCanFocus(passage, value, startingPoint, preferred, preferredOperation);
   // Cycle operations separately from passages so all candidates remain reachable.
-  const attributionCycle = Math.max(1, eligible.records.reduce((count, source) => count + source.passages.length, 0));
+  const attributionCycle = plan?.count ?? Math.max(1, eligible.records.reduce((count, source) => count + source.passages.length, 0));
   const referenceRoots = new Set(eligible.records.filter(source => source.passages.some(passage => admittedLongText(passage.text))).map(source => source.rootId));
-  let rotation = !focus ? corpusDefaultFocus(seed, attributionCycle, startingPoint) : undefined;
   // Count distinct originals once per operation, stopping at the required pair.
   const supported = new Map<string, boolean>();
   function hasPair(kind: CorpusQuestionKind, operation: string) {
@@ -2246,21 +1832,21 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
     supported.set(operation, roots.size === 2);
     return roots.size === 2;
   }
-  if (rotation && (startingPoint === 'B2' || isAdvanced(startingPoint))) {
-    const cycle = startingPoint === 'B2' ? b2Focus : startingPoint === 'C1' ? c1Focus : c2Focus;
-    // Filter only within the selected kind to preserve the other rotation slots.
-    const available = cycle.filter(([kind, operation]) =>
-      kind !== rotation?.[0] || !operation || !pairedOperations.has(operation) || hasPair(kind, operation));
-    rotation = rotateFocus(available, seed, attributionCycle);
-  }
-  const reviewedFocusReady = rotation?.[1] && pairedOperations.has(rotation[1]) && hasPair(rotation[0], rotation[1]);
-  const automatic = !focus ? (reviewedFocusReady ? rotation : !beginner && referenceRoots.size >= 2 ? ['choice', 'choice:reference'] as const : rotation) : undefined;
+  const automatic = focus ? undefined : plan?.automatic ?? automaticReadingFocus(seed, attributionCycle, startingPoint, hasPair, referenceRoots.size >= 2);
   const focused = { ...eligible, records: eligible.records.map(source => ({ ...source, passages: source.passages.filter(passage => canFocus(passage, seed, focus ?? automatic?.[0], focusOperation ?? automatic?.[1])) })) };
-  let first = selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
+  // The index nominates IDs only. The actual verified source must still pass all lesson checks.
+  const nominated = (id: string) => {
+    for (const source of eligible.records) {
+      const passage = source.passages.find(item => item.id === id);
+      if (passage) return { source, passage };
+    }
+  };
+  let first = plan ? nominated(plan.first) : selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
   if (!first) return;
   const materialFor = (item: NonNullable<ReturnType<typeof selectCorpusPassage>>, index: number, preferred = focus, preferredOperation = focusOperation) => corpusMaterial(item, (seed + index) >>> 0, startingPoint, preferred, preferredOperation, attributionCycle, includeResponse);
   let taught = materialFor(first, 0, focus ?? automatic?.[0], focusOperation ?? automatic?.[1]);
   if (focusOperation && corpusOperation(taught?.questions[0]) !== focusOperation) {
+    if (plan) return;
     const replacement = eligible.records.flatMap(source => source.passages.map(passage => ({ source, passage })))
       .find(item => canFocus(item.passage, seed) && corpusOperation(materialFor(item, 0)?.questions[0]) === focusOperation);
     if (replacement) { first = replacement; taught = materialFor(first, 0); }
@@ -2277,11 +1863,15 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   const applicationSources = (bank: Corpus) => bank.records.map(source => ({ ...source, passages: source.passages.filter(passage =>
     corpusMaterialRoot(source, passage) !== firstRoot && (!(first!.passage.quoteProvenance || passage.quoteProvenance) || textKey(passage.text) !== firstText),
   ) })).filter(source => source.passages.length);
-  let second = selectCorpusPassage({ ...focused, records: applicationSources(focused) }, seen, nextSeed, maxWords, interests, startingPoint)
+  let second = plan ? nominated(plan.second) : selectCorpusPassage({ ...focused, records: applicationSources(focused) }, seen, nextSeed, maxWords, interests, startingPoint)
     ?? selectCorpusPassage({ ...applicationEligible, records: applicationSources(applicationEligible) }, seen, nextSeed, maxWords, interests, startingPoint);
-  if (!second) return;
+  if (!second || plan && corpusMaterialRoot(second.source, second.passage) === firstRoot) return;
   let applied = materialFor(second, 1, target, taughtOperation);
-  if (corpusOperation(applied?.questions[0]) !== taughtOperation) {
+  const mismatch = corpusOperation(applied?.questions[0]) !== taughtOperation;
+  if (mismatch && plan) {
+    // The exact operation is known only after generating the first question.
+    if (!target || !taughtOperation || plan.requestApplication(target, taughtOperation)) return;
+  } else if (mismatch) {
     const application = { ...applicationEligible, records: applicationSources(applicationEligible).map(source => ({ ...source,
       passages: source.passages.filter(passage => canFocus(passage, nextSeed, target, taughtOperation)
         && (target !== 'matching' && target !== 'evidence' && target !== 'choice' || corpusOperation(materialFor({ source, passage }, 1, target, taughtOperation)?.questions[0]) === taughtOperation)) })) };
@@ -2291,7 +1881,7 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   if (!applied) return;
   if ([disagreementSynthesisOperation, faithfulParaphraseOperation, complexPragmaticsOperation, layeredPositionOperation, rhetoricalFunctionOperation, nuancedMeaningOperation, informationDensityOperation, indirectStanceOperation, argumentBoundariesOperation, registerAudienceOperation, discourseOrganizationOperation, implicitIntentionOperation, viewAttributionOperation, informationSynthesisOperation, speakerAttitudeOperation, qualifiedConcessionOperation, comparisonOperation, claimExampleOperation, 'choice:procedural-plan', 'choice:specific-intention', 'choice:narrative-motive', 'choice:condition-outcome', 'choice:main-point', 'choice:personal-need', 'choice:personal-preference', 'choice:personal-update', 'choice:personal-reason', 'choice:personal-rule', 'choice:personal-integration', 'choice:planned-order', 'choice:stated-time', 'choice:small-quantity', 'choice:detail-verification', 'choice:stated-location', 'choice:basic-instruction', `matching:${peopleMatchingPrompt}`, 'choice:reference'].includes(taughtOperation ?? '') && corpusOperation(applied.questions[0]) !== taughtOperation) return;
   // Pair automatic drills without changing standalone tasks or authored evidence.
-  const automaticPair = draw && !focus && !first.passage.task && !second.passage.task;
+  const automaticPair = (plan?.balanceTopics ?? !!draw) && !focus && !first.passage.task && !second.passage.task;
   if ((automaticPair || startingPoint === 'A2' && taughtOperation === 'choice:requested-address' || ['choice:stated-intention', 'choice:explicit-contrast', 'choice:concessive-relation', 'choice:qualified-timing', 'choice:polite-request', `matching:${attributionMatchingPrompt}`].includes(taughtOperation ?? '')) && corpusOperation(applied.questions[0]) !== taughtOperation) {
     if (focus) return;
     const fallback = materialFor(first, 0, 'completion'), application = materialFor(second, 1, 'completion');
@@ -2316,27 +1906,40 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
 }
 
 // Shared eligibility per 16 seeds limits Wikiquote to slot zero: at most 1/16 with uniform seeds.
-export function corpusLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw) {
-  const hasQuotes = startingPoint !== 'A1' && startingPoint !== 'A2' && [corpus, applicationCorpus].some(bank => bank?.records.some(source => source.passages.some(passage => passage.quoteProvenance)));
-  if (!hasQuotes) return corpusCandidateLesson(corpus, seen, seed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus, includeResponse, draw);
+export function corpusLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw, plan?: ReadingPlan) {
+  const hasQuotes = plan?.hasQuotes ?? (startingPoint !== 'A1' && startingPoint !== 'A2' && [corpus, applicationCorpus].some(bank => bank?.records.some(source => source.passages.some(passage => passage.quoteProvenance))));
+  if (!hasQuotes) return corpusCandidateLesson(corpus, seen, seed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus, includeResponse, draw, plan);
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('INVALID_CORPUS_SELECTION');
   const ordinary = (bank: Corpus): Corpus => ({ ...bank, records: bank.records.map(source => ({ ...source,
     passages: source.passages.filter(passage => !passage.quoteProvenance),
   })).filter(source => source.passages.length) });
   const baseSeed = Math.floor(seed / 16);
-  const baseline = corpusCandidateLesson(ordinary(corpus), seen, baseSeed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus && ordinary(applicationCorpus), includeResponse, draw);
+  const baseline = corpusCandidateLesson(ordinary(corpus), seen, baseSeed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus && ordinary(applicationCorpus), includeResponse, draw, plan);
   if (!baseline) return;
   const savedSeed = { ...baseline, generation: { ...baseline.generation!, seed } };
-  if (seed % 16) return savedSeed;
-  const primary = baseline.materials[0], operation = corpusOperation(primary.questions[0]);
-  const target = 'gaps' in primary.questions[0] ? 'completion' : 'kind' in primary.questions[0] ? primary.questions[0].kind : 'choice';
-  if (target === 'response' || !operation) return savedSeed;
-  const textKey = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
-  const primaryText = textKey(primary.blocks.map(block => block.text).join('\n'));
+  if (seed % 16 || plan) return savedSeed;
   const sources = [...new Map([...(applicationCorpus?.records ?? []), ...corpus.records].map(source => [source.rootId, source])).values()];
+  return applyReadingQuotes(savedSeed, sources, seen, maxWords, startingPoint, includeResponse);
+}
+
+export const readingQuoteText = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+export function readingQuoteTarget(lesson: Lesson, point: Preferences['reading']) {
+  const primary = lesson.materials[0], operation = corpusOperation(primary.questions[0]);
+  const target = 'gaps' in primary.questions[0] ? 'completion' : 'kind' in primary.questions[0] ? primary.questions[0].kind : 'choice';
+  if (target === 'response' || !operation) return;
+  const key = readingCapabilityKey(target, point, operation);
+  return { primary, target, operation, primaryText: readingQuoteText(primary.blocks.map(block => block.text).join('\n')),
+    capability: readingOperations.has(key) ? key : undefined } as const;
+}
+
+export function applyReadingQuotes(savedSeed: Lesson, sources: Corpus['records'], seen: ReadonlySet<string>, maxWords: number, startingPoint: Preferences['reading'], includeResponse: boolean) {
+  const focus = readingQuoteTarget(savedSeed, startingPoint);
+  if (!focus || !savedSeed.generation || savedSeed.generation.seed % 16) return savedSeed;
+  const baseSeed = Math.floor(savedSeed.generation.seed / 16);
+  const { primary, target, operation, primaryText } = focus;
   const candidates = sources.flatMap(source => unseenCorpusPassages(source, seen).filter(passage => passage.quoteProvenance
     && passage.wordCount <= maxWords && (startingPoint !== 'C1' && startingPoint !== 'C2' || passage.wordCount >= 120)
-    && corpusMaterialRoot(source, passage) !== primary.rootId && textKey(passage.text) !== primaryText).map(passage => ({ source, passage })));
+    && corpusMaterialRoot(source, passage) !== primary.rootId && readingQuoteText(passage.text) !== primaryText).map(passage => ({ source, passage })));
   for (let offset = 0; offset < candidates.length; offset++) {
     const candidate = candidates[(baseSeed + offset) % candidates.length];
     const application = corpusMaterial(candidate, baseSeed + 1, startingPoint, target, operation, 1, includeResponse);
@@ -2410,7 +2013,6 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
       `示例：“${quote}” → ${example.answer}。“:”前的名字说明谁说了“${example.label}”。`,
       `示例：「${quote}」 → ${example.answer}。「:」前的名字說明誰說了「${example.label}」。`);
   }
-  const sentences = sentenceSegments(text);
   if (question.kind === 'table') {
     if (question.prompt.includes('apartment code')) {
       if (text.length > 12000) return;
@@ -2433,6 +2035,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     return english(`Example: “${row.label}” → “${row.answer}”. ${listening ? 'The speaker' : 'The passage'} says “${sentence}”. Copy the year into the matching row.`);
   }
   if (question.kind === 'sequence') {
+    const sentences = sentenceSegments(text);
     const candidates = sentences.flatMap((_, index) => {
       const parts = sentences.slice(index, index + 3);
       const ordered = parts.map(part => part.segment.trim());
@@ -2446,19 +2049,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
       `示例：${quote}。按句子顺序排列。`,
       `示例：${quote}。按句子順序排列。`);
   }
-  const candidates = sentences.flatMap(part => {
-    const sentence = part.segment.trim();
-    if (sentence.length < 20 || sentence.length > 180 || overlaps(part.index, part.index + part.segment.length)
-      || sentence.toLowerCase().includes(question.answer.toLowerCase())) return [];
-    const task = corpusRestoration(sentence, seed, undefined, beginner);
-    return task ? [{ sentence, task }] : [];
-  });
-  const example = candidates[seed % candidates.length];
-  if (!example) return;
-  const { sentence, task } = example;
-  return exampleText(`Example: “${task.text}” → “${task.answer}”. ${listening ? 'The speaker says' : 'The passage says'} “${sentence}”. Check the spelling and word ending.`,
-    `示例：“${task.text}” → “${task.answer}”。${listening ? '说话者说' : '材料中写着'}“${sentence}”。核对拼写和词尾。`,
-    `示例：「${task.text}」 → 「${task.answer}」。${listening ? '說話者說' : '材料中寫著'}「${sentence}」。核對拼寫和詞尾。`);
+  return completionExample(text, question.answer, seed, beginner, listening, overlaps);
 }
 
 /** Keep chosen support separate from source difficulty and proficiency. */

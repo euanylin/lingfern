@@ -3,15 +3,16 @@ import { useTaskDialog } from './useTaskDialog';
 import { contentLanguage, contentText, messages } from '../locales';
 import { GutenbergLicence } from './GutenbergLicence';
 import { materialPackageId, practiceLocale } from '../shared/content';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Lesson, Locale } from '../shared/content';
 import { communityPacks, type CommunityPackageRecord } from '../data/db';
 import { communityCacheName } from '../data/communityInstall';
+import { stagedRecording } from '../data/exerciseRecording';
 
 const labels = messages('taskDetail');
 export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, onCheck, onClose, startError, available, practiceReason, additionalLesson, heading }: { additionalLesson?: Lesson; heading?: string; practiceReason?: 'reteach' | 'retry' | 'review'; available: boolean; startError: string; lesson: Lesson; locale: Locale; profileId: string; action: string; busy: boolean; onStart: (lesson: Lesson) => Promise<void>; onCheck?: (lesson: Lesson) => Promise<void>; onClose: () => void }) {
-  const { open, close, dialogProps, bodyProps } = useTaskDialog(lesson.id, onClose), t = labels[locale];
+  const t = labels[locale];
   const [source, setSource] = useState<{ title: string; author: string; license: string }>();
   const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'failed'>(() => {
     const previews = additionalLesson ? [lesson, additionalLesson] : [lesson];
@@ -31,6 +32,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
     let disposed = false;
     const controller = new AbortController();
     const owners = new Map<string, Promise<CommunityPackageRecord | undefined>>();
+    const stores = new Map<string, Promise<Cache>>();
     const readOwner = (hash: string) => {
       const pending = owners.get(hash) ?? communityPacks.get([profileId, hash]);
       owners.set(hash, pending);
@@ -39,7 +41,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
     void (async () => {
       const builtin = !lesson.communityPackageId && !lesson.generation ? (await import('../../content/sources.json')).default.find(item => item.id === lesson.sourceId) : undefined;
       const pack = lesson.communityPackageId ? await readOwner(lesson.communityPackageId) : undefined;
-      const record = pack?.sources.find(item => `community:${pack.hash}:${item.id}` === lesson.sourceId) ?? (pack?.spoken && (lesson.generation?.generator === 'corpus-v1' || lesson.generation?.generator === 'corpus-check-v1') ? { title: lesson.materials.map(material => material.title).join(' · '), author: [...new Set(lesson.materials.map(material => material.audio!.author))].join('; '), license: [...new Set(lesson.materials.map(material => material.credit!.license))].join('; ') } : undefined);
+      const record = pack?.sources.find(item => `community:${pack.hash}:${item.id}` === lesson.sourceId) ?? ((pack?.spoken || pack?.preview) && (lesson.generation?.generator === 'corpus-v1' || lesson.generation?.generator === 'corpus-check-v1') ? { title: lesson.materials.map(material => material.title).join(' · '), author: [...new Set(lesson.materials.map(material => material.audio!.author))].join('; '), license: [...new Set(lesson.materials.map(material => material.credit!.license))].join('; ') } : undefined);
       if (lesson.communityPackageId && !record) throw new Error('MISSING_SOURCE');
       controller.signal.throwIfAborted();
       // Credits are independent of the potentially much slower media check.
@@ -53,9 +55,17 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
         }
         const owner = await readOwner(hash);
         controller.signal.throwIfAborted();
+        if (owner?.state === 'staged' && material.audio?.src === path) {
+          await stagedRecording(owner, material.audio);
+          return;
+        }
+        if (owner?.state !== 'ready') throw new Error('MISSING_MEDIA');
         const name = communityCacheName(hash);
-        if (!owner || owner.state !== 'ready' || !await caches.has(name)) throw new Error('MISSING_MEDIA');
-        const response = await (await caches.open(name)).match(path);
+        if (!stores.has(name)) stores.set(name, caches.has(name).then(present => {
+          if (!present) throw new Error('MISSING_MEDIA');
+          return caches.open(name);
+        }));
+        const response = await (await stores.get(name)!).match(path);
         if (!response) throw new Error('MISSING_MEDIA');
         await response.blob();
       }))));
@@ -66,6 +76,16 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
     })().catch(() => { controller.abort(); if (!disposed) setResourceState('failed'); });
     return () => { disposed = true; controller.abort(); };
   }, [lesson, additionalLesson, profileId, retry]);
+  // Start media reads before the native dialog lays out its focus target.
+  const { open, close, dialogProps, bodyProps } = useTaskDialog(lesson.id, onClose);
+  const warmPlayer = !!lesson.communityPackageId && lesson.skill === 'listening' ||
+    !!additionalLesson?.communityPackageId && additionalLesson.skill === 'listening';
+  useEffect(() => {
+    if (!warmPlayer || !available || !open || resourceState !== 'ready') return;
+    // Let the preview controls render before the player requests its dependencies.
+    const frame = requestAnimationFrame(() => { void import('./Learning').catch(() => {}); });
+    return () => cancelAnimationFrame(frame);
+  }, [warmPlayer, available, open, resourceState]);
   const contentLocale = practiceLocale(lesson, locale);
   const mediaReady = resourceState === 'ready';
   const preparing = useBriefReferenceWait(available && !retry && resourceState === 'loading');
@@ -87,7 +107,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       }}>{messages('app')[locale].retry}</button>}
       {startError && <p className="error" role="alert">{startError}</p>}
       <div data-awaiting-controls={preparing || undefined} className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
-        {available ? <button ref={practiceButton} type="button" className={`opening-feedback ${chooseMode ? 'button' : 'primary'}`} data-mode="practice"
+        {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice"
           aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>
           {chooseMode ? messages('taskDetail_practice')[locale] : action}
         </button> : <a className="button primary" href="/library">{action}</a>}

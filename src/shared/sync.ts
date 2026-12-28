@@ -9,7 +9,7 @@ import { profileIdSchema } from './repository';
 import { preferencesSchema } from './preferences';
 import { levelSchema } from './content';
 import { readPracticeSelection } from './practiceSelection';
-import { lookupBaseSchema, lookupKey, lookupRecordSchema } from './lookupHistory';
+import { lookupBaseSchema, lookupHistoryLimit, lookupKey, lookupRecordSchema } from './lookupHistory';
 import { treePresetChange } from './treePreset';
 import { aiKeySetting, aiVaultBlob, vaultIterations } from './aiVault';
 
@@ -235,9 +235,8 @@ export function mergeSyncEvents(existing: readonly SyncEvent[], incoming: readon
   return [...events.values()].sort(compareSyncEvents);
 }
 
-export function projectLookupHistory(raw: readonly SyncEvent[]) {
+function latestLookups(events: readonly SyncEvent[], limit = Infinity) {
   // Clear observed versions without erasing concurrent or later lookups.
-  const events = mergeSyncEvents([], raw);
   const cleared = new Map<string, SyncCounter>(), removed = new Map<string, Map<string, SyncCounter>>();
   for (const event of events) {
     if (event.type !== 'lookup_clear' && event.type !== 'lookup_remove') continue;
@@ -250,14 +249,35 @@ export function projectLookupHistory(raw: readonly SyncEvent[]) {
   for (const event of events) if (event.type === 'lookup') {
     const key = lookupKey(event.payload);
     if (compareSyncCounters(event.counter, maxSyncCounter(cleared.get(event.deviceId) ?? 0, removed.get(key)?.get(event.deviceId) ?? 0)) > 0) latest.set(key, event);
+    if (latest.size === limit) break;
   }
+  return latest;
+}
+
+// Growth only needs the bounded count. The store already validated and merged these events.
+export function countMergedLookups(events: readonly SyncEvent[]) {
+  return latestLookups(events, lookupHistoryLimit).size;
+}
+
+export function projectLookupHistory(raw: readonly SyncEvent[]) {
+  return mergedLookupHistory(mergeSyncEvents([], raw));
+}
+
+export function mergedLookupHistory(events: readonly SyncEvent[]) {
+  const latest = latestLookups(events);
   return [...latest.values()].sort((a, b) => b.payload.lookedUpAt.localeCompare(a.payload.lookedUpAt) || compareSyncEvents(b, a))
-    .slice(0, 100).map(event => ({ ...event.payload, id: event.id }));
+    .slice(0, lookupHistoryLimit).map(event => ({ ...event.payload, id: event.id }));
 }
 
 export const exposureContactKey = (value: { rootId: string; sessionId: string; questionId: string }) => canonicalJson([value.rootId, value.sessionId, value.questionId]);
 
 export function projectSyncEvents(raw: readonly SyncEvent[]) {
+  return syncSnapshot(raw).merged;
+}
+
+// Keep the validated sequence and its projection together for consumers that need both.
+export type SyncSnapshot = ReturnType<typeof syncSnapshot>;
+export function syncSnapshot(raw: readonly SyncEvent[]) {
   const events = mergeSyncEvents([], raw);
   const deletedRecords = new Set<string>();
   const deletedExposures = new Set<string>();
@@ -280,5 +300,5 @@ export function projectSyncEvents(raw: readonly SyncEvent[]) {
       case 'preferences': preferences = event; break;
     }
   }
-  return { completions, exposures, savedItems, settings, preferences, deletedRecords, deletedExposures, deletedContacts, counter: events.at(-1)?.counter ?? 0 };
+  return { events, merged: { completions, exposures, savedItems, settings, preferences, deletedRecords, deletedExposures, deletedContacts, counter: events.at(-1)?.counter ?? 0 } };
 }

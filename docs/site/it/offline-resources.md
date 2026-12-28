@@ -8,6 +8,8 @@ description: "Installa testi, registrazioni e dizionari dalla Biblioteca o da un
 3. Se hai uno ZIP compatibile, scegli **Importa ZIP** in **Importazione risorse**. Se l’importazione di più pacchetti si interrompe, riprova solo quelli incompleti.
 4. Disconnettiti e riapri il dizionario, la tabella o l’esercizio installato. Per l’ascolto riproduci anche l’audio.
 
+Negli esercizi di ascolto generati automaticamente vengono scaricate prima le registrazioni necessarie. Quando compare **Salvato in parte**, puoi iniziare l’esercizio. Per usare l’intero pacchetto offline, attendi lo stato **Installato**. Se il download si interrompe, seleziona il pacchetto e scegli **Scarica** o **Rimuovi**.
+
 ![La risorsa IPA è selezionata nella biblioteca ed è pronta per il download](/docs-media/it/offline-resources.webp)
 
 ## Pacchetti di risorse e backup del profilo {#check}

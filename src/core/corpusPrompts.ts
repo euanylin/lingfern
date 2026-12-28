@@ -1,0 +1,25 @@
+// History and selection need the operation names, not the full question banks.
+export { disagreementSynthesisPrompt, disagreementSynthesisOperation } from './corpusDisagreementSynthesis';
+export { faithfulParaphrasePrompt, faithfulParaphraseOperation } from './corpusFaithfulParaphrase';
+export { complexPragmaticsPrompt, complexPragmaticsOperation } from './corpusComplexPragmatics';
+export { layeredPositionPrompt, layeredPositionOperation } from './corpusLayeredPosition';
+export { rhetoricalFunctionPrompt, rhetoricalFunctionOperation } from './corpusRhetoricalFunction';
+export { nuancedMeaningPrompt, nuancedMeaningOperation } from './corpusNuancedMeaning';
+export { informationDensityPrompt, informationDensityOperation } from './corpusInformationDensity';
+export { indirectStancePrompt, indirectStanceOperation } from './corpusIndirectStance';
+export { argumentBoundariesPrompt, argumentBoundariesOperation } from './corpusArgumentBoundaries';
+export { registerAudiencePrompt, registerAudienceOperation } from './corpusRegisterAudience';
+export { discourseOrganizationPrompt, discourseOrganizationOperation } from './corpusDiscourseOrganization';
+export { implicitIntentionPrompt, implicitIntentionOperation } from './corpusImplicitIntention';
+export { viewAttributionPrompt, viewAttributionOperation } from './corpusViewAttribution';
+export { informationSynthesisPrompt, informationSynthesisOperation } from './corpusInformationSynthesis';
+export { speakerAttitudePrompt, speakerAttitudeOperation } from './corpusSpeakerAttitude';
+export { qualifiedConcessionPrompt, qualifiedConcessionOperation } from './corpusQualifiedConcession';
+export { comparisonPrompt, comparisonOperation } from './corpusComparison';
+export { claimExampleOperation } from './corpusClaimExamples';
+export { proceduralPlanPrompt } from './corpusProceduralPlan';
+export { specificIntentionPrompt } from './corpusSpecificIntention';
+export { narrativeMotivePrompt } from './corpusNarrativeMotive';
+export { conditionalMeaningPrompt } from './corpusConditionalMeaning';
+export { mainPointPrompt } from './corpusMainPoint';
+export { referencePrompt } from './corpusReference';

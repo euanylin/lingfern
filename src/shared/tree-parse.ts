@@ -12,6 +12,7 @@ import {
 import { artifactNouns, bareActivityHomographs, directObjectFrames, fallbackLemmas, fallbackAdjectives, fallbackAdverbs, fallbackHeadword, fallbackNouns, fallbackPos, fallbackVerbs, fallbackVerbReadings, feelingNouns, finiteActivitySelectors, particleVerbs, perceptionCompounds, pluralModifiers, temporalEventNouns } from './tree-lexicon';
 import { isTraceLabel, labelIndex, normalizeTreeInput, subscript, withIndex, withoutIndex } from './tree-movement';
 import { lemmaCandidates, loadWordNetPos, type PosLookup, type WordNetPos } from './wordnet-pos';
+import { commonTreeWords, crossLetterPos } from './tree-common-words';
 import { discourseComment, isPunctuation, liftFinalStop, pairedMarks, prepareQuotations, separatePunctuation } from './tree-punctuation';
 import { adverbialPP, compoundParts, currencyAmount, currencyRange, numericRange } from './tree-dependency-words';
 import { describesMotion, selectChartTree, type CandidatePreference, type ChartCandidate } from './tree-ranking';
@@ -1118,10 +1119,42 @@ function tokenize(input: string, dependencyWords = false) {
   });
 }
 
+function sentenceWords(source: string) {
+  const tokens = tokenize(normalizeTreeInput(source).trim(), true);
+  return tokens.flatMap(token => token.split(' '));
+}
+
 // Load the buckets for the chart's words, including contractions and words beside punctuation.
 export function loadSentencePos(source: string) {
-  const tokens = tokenize(normalizeTreeInput(source).trim(), true);
-  return loadWordNetPos(tokens.flatMap(token => token.split(' ')));
+  return loadWordNetPos(sentenceWords(source));
+}
+
+// Common positive readings are checked against the complete index at build time.
+// A chart can also ask about a compound or a different tokenization. In that case
+// repeat with all original buckets so the extra lookup has exactly the usual data.
+export async function withSentencePos<T>(source: string, draw: (pos?: PosLookup) => T) {
+  const words = sentenceWords(source);
+  const all = () => loadWordNetPos(words).catch(() => undefined);
+  const keys = new Set(words.map(word => word.toLowerCase()));
+  const missing = [...keys].filter(key => !commonTreeWords.has(key));
+  if (keys.size === missing.length || words.some(word => !/^(?:[a-zA-Z]+|[.,!?;:]+)$/.test(word))) return draw(await all());
+  const lookup = await loadWordNetPos(missing, crossLetterPos).catch(() => undefined);
+  if (!lookup && missing.some(word => /[a-z]/.test(word))) return draw();
+  let complete = true;
+  try {
+    const result = draw(word => {
+      const key = word.toLowerCase();
+      if (!keys.has(key)) {
+        complete = false;
+        throw new Error('TREE_POS_INCOMPLETE');
+      }
+      return commonTreeWords.has(key) ? fallbackPos(key) : lookup?.(word);
+    });
+    if (complete) return result;
+  } catch (error) {
+    if (complete) throw error;
+  }
+  return draw(await all());
 }
 
 // Prepositions that can stand without an object. Subordinators such as "that" and "because" cannot.

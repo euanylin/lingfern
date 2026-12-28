@@ -15,9 +15,11 @@ type Transfer = { id: string; progress: number; error?: ReturnType<typeof downlo
 const Sources = createContext<Lookup>(() => undefined);
 export function useHistorySource() { return useContext(Sources); }
 
-const Downloads = createContext<{
-  locale: Locale; online: boolean; installed?: Set<string>; resources: Map<string, Resource>;
-  onPractice: Props['onPractice'];
+type Inventory = Pick<Props, 'locale' | 'installed'> & { resources: Map<string, Resource> };
+// Collapsed summaries need replay availability, never individual progress ticks.
+const Practice = createContext<Inventory & Pick<Props, 'onPractice'> | null>(null);
+const Downloads = createContext<Inventory & {
+  online: boolean;
   transfer?: Transfer; start: (resource: Resource) => Promise<void>; cancel: () => void;
 } | null>(null);
 
@@ -61,13 +63,16 @@ export function HistoryResources({ locale, profileId, online, installed, onInsta
       setTransfer(controller.signal.aborted ? undefined : { id, progress: 0, error: downloadError(cause) });
     } finally { request.current = null; }
   }
-  return <Sources.Provider value={lookup}><Downloads.Provider value={{ locale, online, installed, resources, transfer, start, onPractice, cancel: () => request.current?.abort() }}>
-    {children}
-  </Downloads.Provider></Sources.Provider>;
+  const practice = useMemo(() => ({ locale, installed, resources, onPractice }), [locale, installed, resources, onPractice]);
+  return <Sources.Provider value={lookup}><Practice.Provider value={practice}>
+    <Downloads.Provider value={{ locale, online, installed, resources, transfer, start, cancel: () => request.current?.abort() }}>
+      {children}
+    </Downloads.Provider>
+  </Practice.Provider></Sources.Provider>;
 }
 
 export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, pack?: string) {
-  const context = useContext(Downloads);
+  const context = useContext(Practice);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mounted = useRef(false);
   useEffect(() => {
@@ -88,7 +93,7 @@ export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, p
   }
   const resource = pack && context?.resources.get(pack);
   const available = !!context && (!pack || !!resource && !!context.installed?.has(resource.id));
-  const action = available && <div className="history-download">
+  const action = () => available && <div className="history-download">
     <button className="button history-practice" type="button" disabled={busy} onClick={practice}>
       {busy ? messages('practiceOptions')[context.locale].loading : messages('app_practice')[context.locale]}
     </button>

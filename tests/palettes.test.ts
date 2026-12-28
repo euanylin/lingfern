@@ -26,6 +26,58 @@ it.each([null, '{}', '{"palette":"unknown","mode":"invalid"}', '{broken', '{"pal
   expect(dataset.palette).toBe(saved?.includes('original') ? 'original' : 'basic');
 });
 
+it('reveals public content early only after ruling out an existing local profile', async () => {
+  for (const databases of [[], [{ name: 'lingfern' }], undefined]) {
+    const dataset: Record<string, string> = {};
+    const result = databases ? Promise.resolve(databases) : Promise.reject(new Error('unavailable'));
+    runInNewContext(readFileSync('public/appearance.js', 'utf8'), {
+      document: { documentElement: { dataset }, currentScript: { dataset: { prerendered: '' } } },
+      localStorage: { getItem: () => null }, indexedDB: { databases: () => result },
+      window: { addEventListener() {} }, setTimeout() {},
+    });
+    expect(dataset).toHaveProperty('appearancePending');
+    await result.catch(() => {});
+    expect('appearancePending' in dataset).toBe(databases?.length !== 0);
+  }
+});
+
+it('preloads the introduction only on a fresh root visit with no local database', async () => {
+  for (const [seen, databases, welcome] of [
+    [false, [], true], [true, [], false], [false, [{ name: 'lingfern' }], false], [false, undefined, false],
+  ] as const) {
+    const links: string[] = [];
+    const entryModules = JSON.stringify({ en: ['assets/en.js'], '/introduction': ['assets/Welcome.js'] });
+    runInNewContext(readFileSync('public/appearance.js', 'utf8'), {
+      document: {
+        documentElement: { lang: 'en', dataset: {} }, currentScript: { dataset: { entryModules } },
+        createElement: () => ({}), head: { appendChild: (link: { href: string }) => links.push(link.href) },
+      },
+      location: { pathname: '/', search: '' },
+      localStorage: { getItem: (key: string) => seen && key === 'lingfern.onboarding.seen' ? '1' : null },
+      indexedDB: { databases: databases && (() => Promise.resolve(databases)) },
+      window: { addEventListener() {} }, setTimeout() {},
+    });
+    await Promise.resolve();
+    expect(links).toEqual(welcome ? ['/assets/en.js', '/assets/Welcome.js'] : ['/assets/en.js']);
+  }
+});
+
+it('preloads only the board and locale on private tree links, independently of the query', () => {
+  const entryModules = JSON.stringify({ en: ['assets/en.js'], '/library/trees': ['assets/TreeDiagram.js'], '/writing': ['assets/Writing.js'] });
+  for (const [pathname, search] of [['/library/trees','?q=private'],['/library/trees','?%5BS%20private%5D'],['/writing','?q=private']]) {
+    const links: string[] = [];
+    runInNewContext(readFileSync('public/appearance.js','utf8'), {
+      document: {
+        documentElement: { lang:'en', dataset:{} }, currentScript: {dataset:{entryModules}},
+        createElement: () => ({}), head: { appendChild: (link: {href:string}) => links.push(link.href) },
+      },
+      location: {pathname, search}, localStorage: { getItem: () => null }, performance: { getEntriesByType: () => [] },
+      window: { addEventListener() {} }, setTimeout() {},
+    });
+    expect(links).toEqual(pathname === '/library/trees' ? ['/assets/TreeDiagram.js','/assets/en.js'] : []);
+  }
+});
+
 it('keeps Basic and Fern first and groups muted alternatives within their color families', () => {
   expect(paletteOrder.slice(0, 2)).toEqual(['basic', 'original']);
   expect([...paletteOrder].sort()).toEqual([...paletteIds].sort());

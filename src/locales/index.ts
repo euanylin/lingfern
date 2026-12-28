@@ -43,12 +43,18 @@ function interpolate<T>(value: T, parameters: Record<string, string | number>): 
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, interpolate(item, parameters)])) as T;
 }
 
-export function messages<K extends keyof typeof en>(namespace: K, parameters?: Record<string, string | number>): Record<Locale, typeof en[K]> {
+type Labels<K extends keyof typeof en> = Record<Locale, typeof en[K]>;
+const namespaces = new Map<keyof typeof en, Labels<keyof typeof en>>();
+export function messages<K extends keyof typeof en>(namespace: K, parameters?: Record<string, string | number>): Labels<K> {
+  const cached = !parameters && namespaces.get(namespace);
+  if (cached) return cached as Labels<K>;
   // Resolve labels lazily so existing references see newly loaded languages.
-  return Object.defineProperties({}, Object.fromEntries(localeSchema.options.map(locale => [locale, { enumerable: true, get: () => {
+  const labels = Object.defineProperties({}, Object.fromEntries(localeSchema.options.map(locale => [locale, { enumerable: true, get: () => {
     const value = (loaded[locale] ?? en)[namespace];
     return parameters ? interpolate(value, parameters) : value;
-  } }]))) as Record<Locale, typeof en[K]>;
+  } }]))) as Labels<K>;
+  if (!parameters) namespaces.set(namespace, labels);
+  return labels;
 }
 
 /** Translate display only without changing saved snapshots or hashes. */

@@ -1263,6 +1263,7 @@
     "removeAction": "Rimuovi",
     "actions": "Azioni sui contenuti selezionati",
     "removeTitle": "Rimuovere i contenuti scaricati?",
+    "partiallySaved": "Salvato in parte",
     "retained": "Versione precedente salvata",
     "removeRetainedDetail": "Rimuovi {count} pacchetti scaricati da questo dispositivo, comprese le versioni precedenti. Puoi scaricarli di nuovo.",
     "noZip": "Solo download diretto, senza ZIP",

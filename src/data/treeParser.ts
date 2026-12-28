@@ -1,9 +1,9 @@
 import { normalizeTreeInput } from '../shared/tree-movement';
-import { glossParts, refineDictionaryAttachments } from '../shared/tree-udpipe';
+import { glossParts } from '../shared/tree-notation';
 import { lookupDictionary } from '../shared/dictionary';
 import { offlineGroupReady, offlineGroups } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
-import { dependencyModelInput, projectTreeModel, type EnglishParser, type ModelAnalysis, type ProjectedTree, type TreeForm } from '../shared/tree';
+import type { EnglishParser, ModelAnalysis, ProjectedTree, TreeForm } from '../shared/tree';
 import { separatePunctuation } from '../shared/tree-punctuation';
 import { supportsAj, ajPack, enginesFor, type Engine, type TreeEngineIssue, type TreeEngineOptions } from './treeEngines';
 
@@ -58,6 +58,7 @@ function requestParse(worker: Worker, source: string, signal: AbortSignal, deadl
 
 async function finishDependency(result: ProjectedTree, signal: AbortSignal) {
   // Dictionary corrections outside the ambiguous phrase belong to every reading.
+  const {refineDictionaryAttachments} = await import('../shared/tree-udpipe');
   const trees = result.readings?.length ? result.readings : [result];
   await Promise.all(trees.map(({diagram}) =>
     refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary)));
@@ -65,7 +66,7 @@ async function finishDependency(result: ProjectedTree, signal: AbortSignal) {
 }
 
 export function createTreeParser(
-  project: (input: ModelAnalysis, signal: AbortSignal) => Promise<ProjectedTree> = async input => projectTreeModel(input),
+  project: (input: ModelAnalysis, signal: AbortSignal) => Promise<ProjectedTree> = async input => (await import('../shared/tree')).projectTreeModel(input),
   { mode: choice, report }: TreeEngineOptions = { mode: 'auto' },
 ) {
   const modeFor = (form: TreeForm) => typeof choice === 'function' ? choice(form) : choice;
@@ -135,7 +136,6 @@ export function createTreeParser(
         outputs.clear();
         sentence = source;
       }
-      const modelInput = dependency ? dependencyModelInput(source) : separatePunctuation(source);
       try { await loadCachedRuntimeResources(); } catch {
         if (!signal.aborted && mode === 'aj' && form === 'constituency') report?.('missing');
         return;
@@ -198,6 +198,8 @@ export function createTreeParser(
             if (aj) { report?.(); idleRelease(); }
             return finish(result, signal);
           }
+          const modelInput = dependency ? (await import('../shared/tree')).dependencyModelInput(source) : separatePunctuation(source);
+          if (signal.aborted) return;
           clearTimeout(idle);
           idle = undefined;
           if (active?.engine !== engine || active.pending) {

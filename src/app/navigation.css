@@ -55,9 +55,9 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
     & a > :is(svg,.nav-label){transition:scale 140ms var(--nav-ease),transform 160ms var(--nav-ease)}
     @media(hover:hover) and (pointer:fine){
       :where(:root:not([data-touch-input])) & a:hover > .nav-label{scale:1.04}
-      :where(:root:not([data-touch-input])) & a:hover > svg{scale:1.06}
+      :where(:root:not([data-touch-input])) & a:hover > .nav-icon{scale:1.06}
     }
-    :where(:root[data-pointer-input]) & a:is(:active,[data-touch-active]) > :is(svg,.nav-label){scale:.96;transition-duration:100ms}
+    :where(:root[data-pointer-input]) & a:is(:active,[data-touch-active]) > :is(.nav-icon,.nav-label){scale:.96;transition-duration:100ms}
     &[data-sliding]{--interactive-hover:transparent}
     &[data-sliding] > .nav-highlight{background:var(--nav-current)}
     &[data-sliding] a{transition-property:color}
@@ -65,17 +65,18 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
     &[data-sliding="/writing"] a[aria-current]{color:var(--muted)}
     &[data-sliding="/writing"] a[href="/writing"]{color:var(--nav-current-ink,var(--ink))}
   }
+  /* A generic #root descendant here also invalidates links in long lists on press. */
   @media(max-width:767px) and (pointer:coarse){
-    #root>.mobile-nav a{touch-action:manipulation;transition-property:color}
-    #root>.mobile-nav a[data-touch-active]:not([aria-current]){background:transparent;color:var(--nav-current-ink)}
-    #root>.mobile-nav a[data-touch-active] svg{transform:none;scale:.91}
+    #root>.mobile-nav .nav-link{touch-action:manipulation;transition-property:color}
+    #root>.mobile-nav .nav-link[data-touch-active]:not([aria-current]){background:transparent;color:var(--nav-current-ink)}
+    #root>.mobile-nav .nav-link[data-touch-active] svg{transform:none;scale:.91}
   }
 }
 @media(prefers-reduced-transparency:reduce){#root>header::before,.welcome-site-header::before,.mobile-nav::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}:is(.desktop-nav,.mobile-nav){--nav-current:var(--button-surface);--interactive-hover:var(--button-hover)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:is(.desktop-nav,.mobile-nav){--nav-current:var(--button-surface);--interactive-hover:var(--button-hover)}}
 :root[data-touch-input] header>a:is(.home-mark,.mobile-brand){background:transparent;transform:none}
 .mobile-nav a[data-touch-active] svg{transform:translateY(-2px) rotate(-3deg)}
-:root[data-pointer-input] .mobile-nav a[href]:focus-visible{outline:none}
+:root[data-pointer-input] .mobile-nav a.nav-link:focus-visible{outline:none}
 nav:is(.desktop-nav,.mobile-nav) a[href]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;background:var(--nav-current);box-shadow:none;text-decoration:none}
 @media(forced-colors:active){
   :is(.desktop-nav,.mobile-nav) a[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText}

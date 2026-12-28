@@ -172,6 +172,8 @@ Lange Dateinamen kürzt Lingfern im Vorschlag und ergänzt eine kurze Kennung. D
 
 Suche unter **Offline-Inhalte** oder stöbere in **Lesen**, **Hören** und **Nachschlagewerke**. Wähle die gewünschten Pakete und dann **Herunterladen**. Um Speicher freizugeben, wähle installierte Pakete und dann **Entfernen**. Installierte Pakete stehen auf diesem Gerät offline zur Verfügung.
 
+Bei automatisch erstellten Hörübungen werden die benötigten Aufnahmen zuerst geladen. Bei **Teilweise gespeichert** kannst du schon mit der Übung beginnen. Warte auf **Installiert**, bevor du das ganze Paket offline verwendest. Bei einem Abbruch wähle das Paket und dann **Herunterladen** oder **Entfernen**.
+
 Englische Modelle findest du unter **Offline-Inhalte → Nachschlagewerke → Syntaxbaum**. Für Konstituentenbäume prüft die Automatik die installierten Modelle in der Reihenfolge **AJ-BERT · Hohe Genauigkeit** (auf kompatiblen Smartphones, Tablets und Computern), Stanza und Charniak. Bei Dependenzbäumen hat Stanza Vorrang vor UDPipe. AJ-BERT und beide Stanza-Pakete brauchen UDPipe. Für CCG gibt es Hol-CCG. Als Rückfall dienen die integrierten Regeln, auch offline. Prüfe das Ergebnis.
 
 Die manuelle Auswahl unter **Parser** gilt pro Baumtyp und Profil auf diesem Gerät, bis du die Automatik wieder aktivierst. **Integrierte Regeln** überspringt die Modelle. Installation und Wechsel lassen den Baum unverändert. Bei einem noch unbearbeiteten generierten Baum kannst du **Erneut analysieren** wählen. Unter **Aktueller Baum** siehst du den tatsächlich verwendeten Parser.

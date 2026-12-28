@@ -3,11 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Corpus } from '../src/core/corpus';
 import { corpusLesson } from '../src/core/corpus';
 import { prepareCorpusPractice } from '../src/app/CorpusPractice';
-import { loadReadingCorpus, loadSpokenCorpora } from '../src/data/corpus';
+import { loadReadingCorpus } from '../src/data/corpus';
+import { loadSpokenCorpora } from '../src/data/spokenCorpora';
 import { installedSourcePacks, installSourcePack, sourcePacks } from '../src/data/sourcePacks';
 
 vi.mock('../src/core/corpus', async importOriginal => ({ ...await importOriginal<typeof import('../src/core/corpus')>(), corpusLesson: vi.fn() }));
-vi.mock('../src/data/corpus', async importOriginal => ({ ...await importOriginal<typeof import('../src/data/corpus')>(), loadReadingCorpus: vi.fn(), loadSpokenCorpora: vi.fn() }));
+vi.mock('../src/data/corpus', async importOriginal => ({ ...await importOriginal<typeof import('../src/data/corpus')>(), loadReadingCorpus: vi.fn() }));
+vi.mock('../src/data/spokenCorpora', () => ({ loadSpokenCorpora: vi.fn() }));
 vi.mock('../src/data/sourcePacks', async importOriginal => ({ ...await importOriginal<typeof import('../src/data/sourcePacks')>(), installedSourcePacks: vi.fn(async () => new Set()), installSourcePack: vi.fn() }));
 // Test actual offline audio installation in browsers, not Node fixtures.
 vi.mock('../src/data/offline', async importOriginal => ({ ...await importOriginal<typeof import('../src/data/offline')>(), offlineGroupReady: vi.fn(async () => false) }));
@@ -794,7 +796,9 @@ it('reaches C1 implicit-purpose listening from its actual installed pair at cold
   const banks = await Promise.all(['115022507', '159833654'].map(async id => { const pack = await inspectCommunityPack(new Uint8Array(readFileSync(`tests/fixtures/c1-implicit-${id}.zip`))); return { ...pack.spoken!, records: await Promise.all(pack.spoken!.records.map(async r => ({ ...r, clips: await data.reviewedExcerpts(r, r.clips) }))) }; }));
   vi.mocked(spokenCorpusLesson).mockImplementation(heard.spokenCorpusLesson); vi.mocked(loadSpokenCorpora).mockResolvedValue(banks); vi.spyOn(crypto, 'getRandomValues').mockImplementation(a => { (a as Uint32Array).set([0, 0]); return a; });
   const profileId = 'heard-implicit-ordinary', base = { profileId, locale: 'zh-Hans' as const, skill: 'listening' as const, online: false, preferences: { reading: 'C1' as const, listening: 'C1' as const, interests: [], step: 4, completed: true } };
-  const lesson = (await prepareCorpusPractice({ ...base, history: [], records: [] })).lesson!; expect(lesson?.goalId).toBe('implicit-intention-in-context'); expect(spokenCorpusLesson).toHaveBeenCalledWith(expect.anything(), expect.anything(), 0, 196, 'C1', expect.anything(), undefined, undefined, expect.anything());
+  const lesson = (await prepareCorpusPractice({ ...base, history: [], records: [] })).lesson!; expect(lesson?.goalId).toBe('implicit-intention-in-context');
+  expect(spokenCorpusLesson).toHaveBeenCalledWith(expect.anything(), expect.anything(), 0, 196, 'C1', expect.anything(), undefined, undefined, expect.anything(), true,
+    expect.objectContaining({ matches: expect.any(Map), scores: expect.any(Map) }));
   const at = new Date(Date.now() - 1000).toISOString(), session: Session = { id: 'heard-implicit-retry', profileId, lesson, status: 'completed', position: 1, startedAt: at, contentHash: 'isolated-heard-history', assistance: { hintLevel: 0 }, leaseUntil: 0 };
   const records: Attempt[] = lesson.materials.map(m => { const q = m.questions[0]; if ('kind' in q) throw Error('Expected choice'); return { id: m.id, profileId, sessionId: session.id, questionId: q.id, rootId: m.rootId, answer: (q.answer + 1) % q.options.length, correct: false, rule: 'isolated-heard-implicit-route-only', assistance: { hintLevel: 0, audioCompleted: true, playbackRequests: 1 }, submittedAt: at }; });
   expect((await prepareCorpusPractice({ ...base, history: [session], records })).lesson).toBeUndefined();

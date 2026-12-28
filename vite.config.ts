@@ -1,14 +1,18 @@
 import { wordEngineFile, wordEngineSource } from './scripts/word-layout.ts';
 import { historySourceModule } from './scripts/history-sources.ts';
+import { readingMaterialModule } from './scripts/reading-materials.ts';
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { resourceCatalogueSchema } from './src/shared/resourceCatalogue.ts';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { pageSeo, renderPageHtml } from './src/shared/seo.ts';
 import { lessonCatalogues, lessonFiles } from './scripts/lesson-credits.ts';
 import { generatorInputs } from './scripts/generator-inputs.ts';
 import { publicPrerender } from './scripts/prerender.ts';
+import { quoteIndexModule } from './scripts/quote-index.ts';
 import { documentation } from './scripts/docs/build.ts';
 import { browserChunks, buildModules, featureChunks } from './scripts/build-chunks.ts';
 import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
@@ -59,9 +63,24 @@ function generatorHash() {
   return hash.digest('hex');
 }
 
+// Recognize the published catalogue and the two JSON encodings kept by
+// offline readers. Never trust raw input if parsing adds or alters a field.
+function catalogueDigests() {
+  const text = readFileSync('public/resources/catalogue.json', 'utf8');
+  const raw = JSON.parse(text);
+  const checked = resourceCatalogueSchema.parse(raw);
+  const copies = new Set([JSON.stringify(checked)]);
+  if (isDeepStrictEqual(raw, checked)) { copies.add(text); copies.add(JSON.stringify(raw)); }
+  return [...copies].map(copy => createHash('sha256').update(copy).digest('hex'));
+}
+
 const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfern-offline-fixtures-resources' : '/tmp/lingfern-test-fixtures-resources';
 
 const workerBuild = serviceWorkerBuild();
+const topics = sourceTopics();
+const reviewRoots: { rootId: string }[] = JSON.parse(readFileSync('content/corpus/text-review-rules.json', 'utf8')).records;
+const reviewedIds = reviewRoots.map(row => row.rootId);
+if (new Set(reviewedIds).size !== reviewedIds.length) throw new Error('CORPUS_REVIEW_CONFLICT');
 
 // Dev serves public files verbatim. Expose the same reviewed inputs as modules
 // without duplicating the downloadable manifests or changing their URLs.
@@ -81,10 +100,12 @@ export default defineConfig(({ mode, command }) => ({
     }] },
   },
   define: {
+    ...(command === 'build' && mode !== 'test-fixtures' && { __LINGFERN_CATALOGUE_DIGESTS__: JSON.stringify(catalogueDigests()) }),
     __LINGFERN_DEV_WORKER__: JSON.stringify(command==='serve' ? developmentWorker : ''),
     __LINGFERN_AGENT_DIGEST__: JSON.stringify(createHash('sha256').update(readFileSync('scripts/lingfern-agent.py')).digest('hex')),
     __LINGFERN_AGENT_CONNECTOR__: JSON.stringify(agentConnector),
-    __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
+    __LINGFERN_SOURCE_TOPICS__: JSON.stringify(topics),
+    __LINGFERN_TEXT_REVIEW_ROOTS__: JSON.stringify(reviewedIds),
     __LINGFERN_AUDIO_CREDITS__: JSON.stringify({
       lessons: lessonCatalogues,
       lessonCount: lessonFiles.size,
@@ -95,7 +116,7 @@ export default defineConfig(({ mode, command }) => ({
     __LINGFERN_IPA_AUDIO_INDEX__: ipaAudioIndex(),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
     __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
-  plugins: [historySourceModule(), buildModules(), publicPrerender(), documentation(), {
+  plugins: [historySourceModule(), readingMaterialModule(topics), quoteIndexModule(), buildModules(), publicPrerender(), documentation(), {
     name: 'public-inputs', apply: 'serve', enforce: 'pre',
     resolveId(source, importer) {
       if (!importer || !source.startsWith('.')) return;
@@ -130,7 +151,7 @@ export default defineConfig(({ mode, command }) => ({
       buildPlugins: { vite: [workerBuild.worker] },
       // The offline quotation catalogue is larger than Workbox's default per-file limit.
       maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, globIgnores: ['prerender/**', 'assets/sw-runtime-*.js', 'assets/sw-precache-*.js'], globPatterns: [
-        '**/*.{html,js,mjs,css,svg,png,ico,webmanifest,woff2}', 'svg-frame', 'assets/harfbuzz-*.wasm', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md',
+        '**/*.{html,js,mjs,css,svg,png,ico,webmanifest,woff2}', 'svg-frame', 'assets/harfbuzz-*.wasm', 'assets/reading-meta-*.bin', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md',
         'ipa/CC-BY-SA-*.txt', 'ipa/entries.json', 'ipa/full-sounds.json', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}',
         'grammar/README.md', 'ipa/README.md', 'tree-parser/{README.md,LICENSE-engine.txt}', 'resources/tree-*/{README.md,NOTICE.txt,LICENSE-*.txt}',
       ],
@@ -149,8 +170,8 @@ export default defineConfig(({ mode, command }) => ({
   build: {
     sourcemap: true,
     rolldownOptions: {
-      input: ['index.html', '404.html', 'src/docs/reader.ts'],
-      output: { codeSplitting: { groups: browserChunks } },
+      input: ['index.html', '404.html', 'src/docs/reader.ts', 'src/app/prepareDailyQuote.ts'],
+      output: { strictExecutionOrder: true, codeSplitting: { groups: browserChunks } },
     },
   },
   server: {

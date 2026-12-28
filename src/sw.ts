@@ -4,11 +4,12 @@ import { PrecacheController, PrecacheRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { createPartialResponse } from 'workbox-range-requests';
 import { catalogueCacheName, cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
-import { readResourceBytes } from './data/resourceBytes';
+import { verifiedResourceBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 import { reusableChunks, type ChunkEntry } from './workerChunkReuse';
+import { packedNotices } from './workerNotices';
 import { ensureShell, startupAssets, usableAsset, verifiedAsset } from './workerShell';
 import { publicDocRequest, serveDocument } from './docs/service';
 import { savedAsset } from './shared/docCache';
@@ -40,9 +41,7 @@ const communityMedia = /^\/(?:audio\/community-([a-f0-9]{64})\/[a-z0-9-]+\.mp3|i
 async function verifiedResource(response: Response | undefined, file: { bytes: number; sha256: string }) {
   if (response?.status !== 200 || !response.body) return;
   try {
-    const bytes = await readResourceBytes(response.body, file.bytes, 'RESOURCE_SIZE');
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
-    if (hash !== file.sha256) return;
+    const bytes = await verifiedResourceBytes(response.body, file, 'RESOURCE_INTEGRITY');
     const headers = new Headers(response.headers);
     headers.delete('Content-Encoding');
     headers.set('Content-Length', String(file.bytes));
@@ -122,6 +121,8 @@ sw.addEventListener('install', event => {
     const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => key === shellKey || !cached.has(key));
     const reuse = reusableChunks(sw.lingfernPrecache, cached, sw.registration.scope);
     const downloads = new AbortController();
+    const notice = !sw.registration.active && !cached.size
+      ? packedNotices(sw.lingfernPrecache, sw.registration.scope, downloads.signal) : undefined;
     let lastReport = -Infinity;
     const report = (done: number) => {
       const now = performance.now();
@@ -140,7 +141,7 @@ sw.addEventListener('install', event => {
         if (cacheKey === shellKey && shellRevision) return ensureShell(cache, cacheKey, shellRevision, downloads.signal);
         // Check cached chunks in parallel. Preserve size order when dispatching
         // downloads so small misses cannot jump ahead of a large chunk being checked.
-        const check = reuse(cache, cacheKey, downloads.signal);
+        const check = notice?.(url) ?? reuse(cache, cacheKey, downloads.signal);
         prepared = Promise.all([prepared, check]).then(([, response]) => response);
         const rebuilt = await prepared;
         downloads.signal.throwIfAborted();

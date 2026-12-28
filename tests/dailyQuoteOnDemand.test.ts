@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import pages from 'virtual:daily-quote-pages';
+import ids from 'virtual:daily-quote-ids';
 import catalogue from '../content/daily-quotes-runtime.json';
 import index from '../content/daily-quote-index.json';
 import calendar from '../content/quote-calendar.json';
@@ -16,6 +19,28 @@ it('retains every full display record exactly once and derives the same eligibil
   expect(new Set(index.map(quote => quote.id)).size).toBe(index.length);
   expect(index.every(quote => /^[a-f0-9]{16}$/.test(quote.id))).toBe(true);
   expect(index).toEqual(catalogue.quotes.map((quote, position) => ({ id: quote.id.slice(-16), pageTitle: quote.pageTitle, chunk: String(Math.floor(position / 64)).padStart(3, '0'), eligible: readableQuotation(quote.text) && !exclusions.some(exclusion => quote.id === exclusion.id || normalize(quote.text) === normalize(exclusion.text)) })));
+});
+
+it('keeps every eligible position, previous ID and chunk in the compact index', () => {
+  expect(ids).toEqual(index.map(item => item.id));
+  const available = pages.ranges.flatMap(([pageTitle, start, count]) =>
+    Array.from({ length: count }, (_, offset) => [pageTitle, start + offset]));
+  expect(available).toEqual(index.flatMap((item, position) => item.eligible ? [[item.pageTitle, position]] : []));
+  const chunks = readdirSync('content/daily-quote-chunks').sort();
+  expect(pages.digests).toHaveLength(chunks.length);
+  for (const [i, name] of chunks.entries()) {
+    const entries: { id: string }[] = JSON.parse(readFileSync('content/daily-quote-chunks/' + name, 'utf8'));
+    const sequence = entries.map(entry => entry.id.slice(-16)).join('');
+    expect(createHash('sha256').update(sequence).digest('hex')).toBe(pages.digests[i]);
+  }
+});
+
+it('checks exact IDs when the browser does not expose SubtleCrypto', async () => {
+  const date = new Date(2026, 2, 1, 12);
+  vi.stubGlobal('crypto', {});
+  try {
+    expect(await dailyQuoteOnDemand(date, undefined, () => .63)).toEqual(dailyQuote(date, undefined, () => .63));
+  } finally { vi.unstubAllGlobals(); }
 });
 
 describe('on-demand selection preserves current calendar, random draws, previous exclusion and complete credits', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import type { TreeDiagram } from '../../shared/tree-diagram';
-import { regroupBrackets } from '../../shared/tree';
+import { regroupBrackets } from '../../shared/tree-notation';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import { defaultTreeStyle, treeFontSizes, type TreeDisplay, type TreeStyle } from '../../shared/tree-theory';

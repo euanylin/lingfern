@@ -4,11 +4,11 @@ import { validateReadingAnnotations, type ReadingAnnotation } from '../shared/re
 import { communityLessonReady } from './communityInstall';
 import { preferencesSchema, type Preferences } from '../shared/preferences';
 import { exposureSchema, type Exposure } from '../shared/exposure';
-import { appendSyncEvent, boundedReferences, readSyncEvents, syncReference, type NewEvent } from './sync';
+import { appendSyncEvent, boundedReferences, readSyncEvents, readSyncSnapshot, syncReference, type NewEvent } from './sync';
 import { questionSlots } from '../shared/practiceQuantity';
 import { migrateLookupHistory } from './lookupHistory';
 import { migrateTreePresets } from './treePreferences';
-import { activityPageSize, canonicalJson, exposureContactKey, projectSyncEvents, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
+import { activityPageSize, canonicalJson, exposureContactKey, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
 import Dexie, { type Table } from 'dexie';
 import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
 import type { SpokenCorpus } from '../core/spokenCorpus';
@@ -39,7 +39,9 @@ export type Profile = { id: string; name: string; nameIsCustom?: true; createdAt
 export const maxBookmarkIdLength = 4096;
 export type Memory = { profileId: string; memoryId: string; term: string; definition: string; savedAt: string };
 export type FeedbackNote = { id: string; profileId: string; attemptId: string; kind: 'text' | 'structured'; content: string; unknownReferences: boolean; createdAt: string };
-export type CommunityPackageRecord = { profileId: string; hash: string; id: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary?: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; state: 'staged' | 'ready'; installedAt: string };
+export type CommunityPackageRecord = { profileId: string; hash: string; id: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary?: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; state: 'staged' | 'ready'; installedAt: string;
+  preview?: { token: string; recordings: Record<string, Blob> };
+};
 export const db = new Dexie('lingfern');
 db.version(9).stores({
   sessions: 'id, profileId, status', attempts: 'id, sessionId, profileId', exposures: '[profileId+rootId]', settings: 'key', profiles: 'id',
@@ -64,6 +66,9 @@ db.version(13).stores({ apiSettings: 'profileId' }).upgrade(async tx => {
     await writing.put({ profileId, ...view });
   }
 });
+// Generated variants are unique per profile and mode. A non-unique index also
+// covers legacy and imported sessions that legitimately share a lesson ID.
+db.version(14).stores({ sessions: 'id, profileId, status, [profileId+lesson.id]' });
 export const syncEvents = db.table('syncEvents');
 export const syncClocks = db.table('syncClocks');
 export const sessions = db.table('sessions') as Table<Session, string>;
@@ -128,8 +133,10 @@ async function prepareSession(raw: unknown, profileId: string): Promise<Session>
     if (!await communityLessonReady(lesson, profileId)) throw new Error('MISSING_MEDIA');
   }
   const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)))), b => b.toString(16).padStart(2, '0')).join('');
-  const contentHash = await digest(lesson);
-  const itemHashes = Object.fromEntries(await Promise.all(questions(lesson).map(async item => [item.question.id, await digest(item)])));
+  const [contentHash, entries] = await Promise.all([
+    digest(lesson), Promise.all(questions(lesson).map(async item => [item.question.id, await digest(item)] as const)),
+  ]);
+  const itemHashes = Object.fromEntries(entries);
   const session: Session = {
     id: crypto.randomUUID(), profileId, lesson, contentHash, itemHashes,
     ruleHashes: { scoring: __LINGFERN_RULE_HASHES__.scoring, ...(lesson.generation ? { generator: __LINGFERN_RULE_HASHES__.generator } : {}) },
@@ -154,7 +161,8 @@ async function practiceChanged(session: Session) {
 async function addSession(session: Session) {
   if ((await syncClocks.get(session.profileId))?.deleted) throw new Error('PROFILE_DELETED');
   if (session.lesson.generation) {
-    const previous = await sessions.where('profileId').equals(session.profileId).filter(item => item.lesson.id === session.lesson.id && item.lesson.mode === session.lesson.mode).first();
+    const previous = await sessions.where('[profileId+lesson.id]').equals([session.profileId, session.lesson.id])
+      .filter(item => item.lesson.mode === session.lesson.mode).first();
     if (previous) throw new Error('VARIANT_ALREADY_SAVED');
   }
   await sessions.add(session);
@@ -190,7 +198,7 @@ export async function createCombinedCheck(readingRaw: unknown, listeningRaw: unk
   if (reading.mode !== 'check' || listening.mode !== 'check' || reading.skill !== 'reading' || listening.skill !== 'listening'
     || listening.materials.some(material => roots.has(material.rootId))) throw new Error('CHECK_RESTRICTED');
   // Hash before the transaction; save both snapshots atomically.
-  const pair: [Session, Session] = [await prepareSession(reading, profileId), await prepareSession(listening, profileId)];
+  const pair = await Promise.all([prepareSession(reading, profileId), prepareSession(listening, profileId)]);
   const checkGroupId = crypto.randomUUID();
   pair.forEach(session => { session.checkGroupId = checkGroupId; });
   await db.transaction('rw', sessions, settings, syncClocks, async () => { for (const session of pair) await addSession(session); });
@@ -200,7 +208,7 @@ export async function createCombinedCheck(readingRaw: unknown, listeningRaw: unk
 export async function createCombinedPractice(readingRaw: unknown, listeningRaw: unknown, profileId = 'local-guest'): Promise<[Session, Session]> {
   const reading = lessonSchema.parse(readingRaw), listening = lessonSchema.parse(listeningRaw);
   if (reading.mode === 'check' || listening.mode === 'check' || reading.mode !== listening.mode || reading.skill !== 'reading' || listening.skill !== 'listening') throw new Error('PRACTICE_RESTRICTED');
-  const pair: [Session, Session] = [await prepareSession(reading, profileId), await prepareSession(listening, profileId)];
+  const pair = await Promise.all([prepareSession(reading, profileId), prepareSession(listening, profileId)]);
   const practiceGroupId = crypto.randomUUID();
   pair.forEach(session => { session.practiceGroupId = practiceGroupId; });
   await db.transaction('rw', sessions, settings, syncClocks, async () => { for (const session of pair) await addSession(session); });
@@ -293,7 +301,7 @@ export async function beginCheck(id: string, owner: string) {
     const roots = new Set(session.lesson.materials.map(material => material.rootId));
     const prior = await sessions.where('profileId').equals(session.profileId).filter(other => other.id !== session.id
       && (other.lesson.mode !== 'check' || !!other.checkStartedAt) && other.lesson.materials.some(material => roots.has(material.rootId))).first();
-    const synced = projectSyncEvents(await readSyncEvents(session.profileId));
+    const { merged: synced } = await readSyncSnapshot(session.profileId);
     if (prior || synced.exposures.some(event => roots.has(event.payload.rootId))
       || (await exposures.bulkGet([...roots].map(root => [session.profileId, root]))).some(Boolean)) throw new Error('CHECK_EXPOSED');
     session.checkStartedAt = new Date().toISOString();
@@ -572,17 +580,21 @@ export async function saveLanguage(profileId: string, value: string) {
   });
 }
 
+// Avoid deserializing tree drafts, writing state and unrelated sync metadata.
+const preferenceKeys = syncSettingSchema.options.flatMap<string>(({ shape: { key } }) =>
+  'options' in key ? key.options : [...key.values]);
+
 // Apply received preferences without emitting events or switching the active profile.
 export async function projectPreferences(profileId: string) {
   return db.transaction('rw', profiles, settings, syncEvents, async () => {
     const profile = await profiles.get(profileId);
     if (!profile) throw new Error('NOT_FOUND');
-    const merged = projectSyncEvents(await readSyncEvents(profileId, db, ['preferences', 'setting']));
+    const { merged } = await readSyncSnapshot(profileId, db, ['preferences', 'setting']);
     const preferences = merged.preferences?.payload ?? profile.preferences;
     if (merged.preferences && canonicalJson(preferences) !== canonicalJson(profile.preferences ? preferencesSchema.parse(profile.preferences) : null)) await profiles.update(profileId, { preferences });
     const values = new Map<string, string>();
     const prefix = `profile:${profileId}:`;
-    const rows = await settings.where('key').startsWith(prefix).toArray();
+    const rows = (await settings.bulkGet([...preferenceKeys, 'followBrowser'].map(key => prefix + key))).filter(row => row !== undefined);
     const stored = new Map(rows.map(row => [row.key, row.value]));
     for (const row of rows) {
       const key = row.key.slice(prefix.length);
@@ -609,9 +621,8 @@ export async function bootstrapSyncEvents(profileId: string) {
     // Upgrade old profiles without rewriting sealed completion events or
     // replaying other bootstrap operations (notably deleted preferences).
     const localSessions = await sessions.where('profileId').equals(profileId).toArray();
-    const events = await readSyncEvents(profileId, db, bootstrapped ? ['completion', 'deletion', 'growth_activity'] : undefined);
+    const { events, merged } = await readSyncSnapshot(profileId, db, bootstrapped ? ['completion', 'deletion', 'growth_activity'] : undefined);
     const recorded = new Set(events.filter(row => row.type === 'growth_activity').map(row => activityKey(row.payload)));
-    const merged = projectSyncEvents(events);
     if (bootstrapped) {
       const known = new Set(merged.completions.map(row => row.payload.contentHash));
       for (const session of localSessions) if (session.status === 'completed' && known.has(session.contentHash))

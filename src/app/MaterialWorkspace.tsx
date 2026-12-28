@@ -9,7 +9,7 @@ import { isImeKey } from './SingleLineField';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { contentText, contentLanguage, messages } from '../locales';
 import { answerText, correctAnswerText, explanationText, practiceLocale, questions, scoreParts, materialPackageId, type Answer, type Locale } from '../shared/content';
-import { afterListeningQuestion } from '../shared/practiceQuantity';
+import { afterListeningQuestion, quantityBudget } from '../shared/practiceQuantity';
 import { questionSlots, sameAudio, slotAnswered } from '../shared/practiceWorkspace';
 import { attempts, endCheck, markExposure, recordDictionaryUse, recordPlayback, revealHint, saveWorkspaceDraft, skipWorkspaceQuestion, selectWorkspaceQuestion, sessions, submitWorkspace, type Attempt, type Session } from '../data/db';
 import { ReadingMaterial, readingAnnotationCopy } from './ReadingMaterial';
@@ -17,11 +17,29 @@ import { copy } from './i18n';
 import { PlaybackIcon } from './PlaybackIcon';
 import QuestionInputs from './QuestionInputs';
 import { SelfAssessment } from './SelfAssessment';
-import { usePracticeGrading } from './api/PracticeGrading';
-import { AiHandoff } from './AiHandoff';
+import type { ReviewProps } from './api/PracticeGrading';
+import { exerciseRecording } from '../data/exerciseRecording';
 import { installSourcePack, listeningSourcePack } from '../data/sourcePacks';
 import type { OnlineDictionaryId } from './onlineDictionaries';
 import { downloadTextFile } from './downloadTextFile';
+
+// Warm the optional feedback code after the workspace paints. Tests and checks never need it.
+let feedback: typeof import('./api/PracticeGrading').default | undefined;
+export async function loadFeedback() {
+  return feedback ??= (await import('./api/PracticeGrading')).default;
+}
+function Review(props: ReviewProps) {
+  const [Tools, setTools] = useState<typeof feedback | null>(() => feedback);
+  useEffect(() => {
+    if (Tools !== undefined || props.session.lesson.mode) return;
+    let live = true;
+    void loadFeedback().then(view => { if (live) setTools(() => view); }, () => { if (live) setTools(null); });
+    return () => { live = false; };
+  }, [Tools, props.session.lesson.mode]);
+  // Show answers immediately. Mount the editable assessment only once, even on a slow or failed import.
+  if (props.session.lesson.mode || !Tools) return props.children(undefined, undefined, Tools === undefined);
+  return <Tools {...props}/>;
+}
 
 export default function MaterialWorkspace({ session, initialAttempts, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, audioCompletion, confirmLeave }: { session: Session; initialAttempts?: Attempt[]; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; audioCompletion: RefObject<Promise<void>>; confirmLeave: RefObject<(reason?: 'profile') => boolean> }) {
   const t = copy[locale], w = messages('workspace')[locale], lesson = session.lesson, all = questions(lesson), instructionLocale = practiceLocale(lesson, locale);
@@ -40,14 +58,11 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   const sheet = useQuestionSheetLayout(`${material.id}:${locale}`, true, mobile && !listening, pane === 'question');
   const [hintLevels, setHintLevels] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState<Attempt[]>(initialAttempts ?? []), [error, setError] = useState(''), [busy, setBusy] = useState(false), [saving, setSaving] = useState(false);
-  const grading = usePracticeGrading({
-    session, owner, locale, online, attempts: saved,
-    enabled: session.status === 'completed' && !lesson.mode && saved.some(attempt => attempt.correct === null),
-    onSaved: rows => setSaved(previous => previous.map(attempt => {
-      const graded = rows.find(row => row.id === attempt.id);
-      return graded ? { ...attempt, aiGrade: graded.aiGrade } : attempt;
-    })),
-  });
+  useEffect(() => {
+    if (lesson.mode || finished || feedback) return;
+    const frame = requestAnimationFrame(() => { void loadFeedback().catch(() => {}); });
+    return () => cancelAnimationFrame(frame);
+  }, [lesson.mode, finished]);
   const submitting = useRef(false), retrySubmission = useRef(false);
   const pendingVersions = useRef(new Map<string, number>());
   const unsaved = useRef(new Map<string, { questionId: string; answer?: Answer; skipped?: boolean }>()), version = useRef(0), annotationDirty = useRef(false);
@@ -56,6 +71,21 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   live.current = session;
   const [audioStarting, setAudioStarting] = useState(false), [playing, setPlaying] = useState(false), [elapsed, setElapsed] = useState(0), [duration, setDuration] = useState(0), [audioError, setAudioError] = useState<'failed' | 'timeout'>();
   const playbackMaterial = listening ? lesson.materials.find(item => sameAudio(item, material))! : material;
+  const briefRecording = listening && quantityBudget('listening', playbackMaterial.audio?.duration).baseline <= 1;
+  const { src: path, sha256 } = playbackMaterial.audio ?? {}, recordingPack = materialPackageId(lesson, playbackMaterial);
+  const [resolved, setResolved] = useState<{ profile: string; path: string; src: string }>();
+  const recordingSource = !recordingPack ? path : resolved?.profile === profileId && resolved.path === path ? resolved.src : undefined;
+  useEffect(() => {
+    if (!recordingPack || !path || !sha256) return;
+    let live = true, url: string | undefined;
+    const ready = (blob?: Blob) => {
+      if (!live) return;
+      if (blob) url = URL.createObjectURL(blob);
+      setResolved({ profile: profileId, path, src: url ?? path });
+    };
+    void exerciseRecording(profileId, recordingPack, { src: path, sha256 }).then(ready, () => ready());
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [profileId, recordingPack, path, sha256]);
   const previousMaterial = useRef(playbackMaterial.id);
   const positions = useRef(new Map<string, number>());
   const questionCard = useRef<HTMLDetailsElement>(null), questionContent = useRef<HTMLDivElement>(null), validationDialog = useRef<HTMLDialogElement>(null);
@@ -255,29 +285,38 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   async function play() {
     const player = audio.current;
     if (!player) return;
-    if (audioStart.current) { audioStart.current.abort(); player.pause(); return; }
+    if (audioStart.current) {
+      audioStart.current.abort(); audioStart.current = undefined;
+      player.pause(); setPlaying(false); setAudioStarting(false); return;
+    }
     if (!player.paused) { player.pause(); setPlaying(false); return; }
     const start = new AbortController(); audioStart.current = start;
     setAudioStarting(true); setAudioError(undefined);
     try {
-      const ready = await new Promise<boolean>(resolve => {
-        const timer = window.setTimeout(() => resolve(true), 1500);
-        start.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(false); }, { once: true });
-      });
-      if (!ready || audio.current !== player) return;
+      // Keep the cancellable lead-in for single-point listening drills only.
+      if (briefRecording) {
+        await new Promise<void>(resolve => {
+          const timer = window.setTimeout(resolve, 1500);
+          start.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+        });
+        if (start.signal.aborted || audio.current !== player) return;
+      }
       await recordPlayback(session.id, owner, all[live.current.position].question.id, false);
       if (start.signal.aborted || audio.current !== player) return;
       if (audioError) player.load();
       if (player.ended || audioError) player.currentTime = 0;
       await startAudio(player, start.signal);
-      if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
+      if (start.signal.aborted || audio.current !== player) return;
+      if (!briefRecording) setAudioStarting(false);
       const exposure = markExposure(live.current); playback.current = exposure; await exposure;
-      if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
+      if (start.signal.aborted || audio.current !== player) return;
       // Native media events own the play state: a short recording may already have ended during the save.
       await refresh();
     } catch (error) {
+      // A cancelled start may reject after the next click has resumed the same element.
+      if (start.signal.aborted || audio.current !== player) return;
       player.pause();
-      if (!start.signal.aborted) setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
+      setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
     }
     finally { if (audioStart.current === start) { audioStart.current = undefined; setAudioStarting(false); } }
   }
@@ -360,8 +399,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
         <button className="question-sheet-toggle" type="button" inert={pane === 'question'} aria-controls="workspace-sheet-content" aria-expanded={pane === 'question'} onClick={() => switchPane('question')}><span className="question-sheet-label"><span>{t.question} <bdi dir="ltr">{currentNumber}/{number - 1}</bdi></span><span className="question-sheet-preview" lang="en" dir="ltr">{active.question.prompt}</span></span></button>
         <div className="question-progress" inert={mobile && !listening && pane !== 'question'}>{!listening && <div className="question-number">{jumpHidden && <button type="button" className="question-jump" aria-label={w.card} title={w.card} aria-controls="workspace-question-nav" onClick={openQuestionCard}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h4v4H3zM10 4h4v4h-4zM17 4h4v4h-4zM3 11h4v4H3zM10 11h4v4h-4zM17 11h4v4h-4zM3 18h4v3H3zM10 18h4v3h-4zM17 18h4v3h-4z"/></svg></button>}<span>{t.question} <bdi dir="ltr">{displayedNumber}/{number - 1}</bdi></span>{mobile && !listening && <button type="button" className="question-close" onClick={() => switchPane('material')}>{t.material}</button>}</div>}
       {listening && material.audio && <div className="workspace-player-bar">
-          <audio key={playbackMaterial.id} ref={audio} src={material.audio.src} preload="metadata" onLoadedMetadata={() => setDuration(audio.current?.duration ?? 0)} onTimeUpdate={() => setElapsed(audio.current?.currentTime ?? 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => void ended()} onError={() => { setAudioError(current => current ?? 'failed'); setPlaying(false); }}/>
-          <div className="audio-player" dir="ltr"><button ref={audioPlayButton} type="button" className="audio-play" aria-label={audioStarting ? t.cancelPlayback : playing ? t.pause : t.play} disabled={busy} onClick={event => { event.currentTarget.dataset.operated = ''; void play(); }}><PlaybackIcon state={audioStarting ? 'stop' : playing ? 'pause' : 'play'}/></button><div className="audio-timeline" dir="ltr">{lesson.mode === 'check' ? <progress aria-label={t.playbackProgress} max={duration || material.audio.duration} value={Math.min(elapsed, duration || material.audio.duration)}/> : <input type="range" aria-label={t.playbackProgress} min={0} max={duration || material.audio.duration} step="0.1" value={Math.min(elapsed, duration || material.audio.duration)} aria-valuetext={`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')} / ${Math.floor((duration || material.audio.duration) / 60)}:${String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}`} disabled={!duration || busy || !!audioError} style={{ backgroundImage: `linear-gradient(to right, var(--accent) ${elapsed / (duration || material.audio.duration) * 100}%, var(--progress-rail) 0%)` }} onChange={event => { if (audio.current) { audio.current.currentTime = Number(event.target.value); setElapsed(Number(event.target.value)); } }}/>}<div className="audio-times"><span>{Math.floor(elapsed / 60)}:{String(Math.floor(elapsed % 60)).padStart(2, '0')}</span><span>{Math.floor((duration || material.audio.duration) / 60)}:{String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}</span></div></div></div>
+          <audio key={playbackMaterial.id} ref={audio} src={recordingSource} preload={recordingPack && !briefRecording ? 'auto' : 'metadata'} onLoadedMetadata={() => setDuration(audio.current?.duration ?? 0)} onTimeUpdate={() => setElapsed(audio.current?.currentTime ?? 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => void ended()} onError={() => { setAudioError(current => current ?? 'failed'); setPlaying(false); }}/>
+          <div className="audio-player" dir="ltr"><button ref={audioPlayButton} type="button" className="audio-play" aria-label={audioStarting ? t.cancelPlayback : playing ? t.pause : t.play} disabled={busy || !recordingSource} onClick={event => { event.currentTarget.dataset.operated = ''; void play(); }}><PlaybackIcon state={audioStarting ? 'stop' : playing ? 'pause' : 'play'}/></button><div className="audio-timeline" dir="ltr">{lesson.mode === 'check' ? <progress aria-label={t.playbackProgress} max={duration || material.audio.duration} value={Math.min(elapsed, duration || material.audio.duration)}/> : <input type="range" aria-label={t.playbackProgress} min={0} max={duration || material.audio.duration} step="0.1" value={Math.min(elapsed, duration || material.audio.duration)} aria-valuetext={`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')} / ${Math.floor((duration || material.audio.duration) / 60)}:${String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}`} disabled={!duration || busy || !!audioError} style={{ backgroundImage: `linear-gradient(to right, var(--accent) ${elapsed / (duration || material.audio.duration) * 100}%, var(--progress-rail) 0%)` }} onChange={event => { if (audio.current) { audio.current.currentTime = Number(event.target.value); setElapsed(Number(event.target.value)); } }}/>}<div className="audio-times"><span>{Math.floor(elapsed / 60)}:{String(Math.floor(elapsed % 60)).padStart(2, '0')}</span><span>{Math.floor((duration || material.audio.duration) / 60)}:{String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}</span></div></div></div>
       </div>}
         </div>
         <div ref={questionContent} id="workspace-sheet-content" className="question-sheet-content" inert={mobile && !listening && pane !== 'question'} onScroll={!listening ? event => followVisibleQuestion(event.currentTarget) : undefined}>
@@ -397,11 +436,20 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           {!finished && (nextMaterial ? <button className="button" type="button" onClick={() => void navigate(nextMaterial.questions[0].id)} disabled={busy || saving}>{t.next}</button> : <button className="primary" disabled={busy || saving} type="submit">{busy ? t.saving : w.submitAll}</button>)}
         </form>
         {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || saving} onClick={async () => { setBusy(true); try { await pending.current; await audioCompletion.current; if (unsaved.current.size) throw new Error('SAVE'); publishSession(await endCheck(session.id, owner)); } catch { setError(saveErrorMessage); } finally { setBusy(false); } }}>{t.endCheck}</button>}
-        {finished && <section className="feedback" data-restored={restoredResult || undefined}><h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2><p className="muted">{w.groups}: {all.length} · {w.blank}: {all.reduce((sum, item) => sum + ('gaps' in item.question ? item.question.gaps.length : 'rows' in item.question ? item.question.rows.length : 'kind' in item.question && item.question.kind === 'completion' ? 1 : 0), 0)} · {w.slots}: {number - 1}</p>{session.status === 'completed' && points.length > 0 && <p>{scoredPoints.length > 0 && <>{w.score}: {scoredPoints.filter(point => point.correct).length}/{scoredPoints.length} · </>}{points.length - scoredPoints.length} {t.unscored}</p>}{grading.controls}{numbered.map(item => {
+        {finished && <section className="feedback" data-restored={restoredResult || undefined}><h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2><p className="muted">{w.groups}: {all.length} · {w.blank}: {all.reduce((sum, item) => sum + ('gaps' in item.question ? item.question.gaps.length : 'rows' in item.question ? item.question.rows.length : 'kind' in item.question && item.question.kind === 'completion' ? 1 : 0), 0)} · {w.slots}: {number - 1}</p>{session.status === 'completed' && points.length > 0 && <p>{scoredPoints.length > 0 && <>{w.score}: {scoredPoints.filter(point => point.correct).length}/{scoredPoints.length} · </>}{points.length - scoredPoints.length} {t.unscored}</p>}
+        <Review session={session} owner={owner} locale={locale} online={online} attempts={saved}
+          enabled={session.status === 'completed' && !lesson.mode && saved.some(attempt => attempt.correct === null)}
+          onSaved={rows => setSaved(previous => previous.map(attempt => {
+            const graded = rows.find(row => row.id === attempt.id);
+            return graded ? { ...attempt, aiGrade: graded.aiGrade } : attempt;
+          }))}>
+          {(grading, AiHandoff, pending) => <>{grading?.controls}{numbered.map(item => {
           const record = saved.find(record => record.questionId === item.question.id);
           if (!record && session.workspace?.skipped?.includes(item.question.id)) return <article className="workspace-review" key={item.question.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{w.skipped}</p></article>;
-          return record && <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer, record).map((part, index) => <li key={part.id}><span className="slot-result result-status" data-result={part.correct === null ? undefined : part.correct ? 'correct' : 'incorrect'}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{item.question.gaps[index].answer}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={contentLanguage('explanation' in item.question ? item.question.explanation : item.question.explanations[0], instructionLocale)}>{explanationText(item.question, record.answer, instructionLocale)}</p>{!lesson.mode && <>{grading.review(record)}{'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? { ...record, selfAssessment: updated.selfAssessment } : record))}/>}<AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/></>}</article>;
-        })}{lesson.nextStep && <p lang={contentLanguage(lesson.nextStep, instructionLocale)}>{contentText(lesson.nextStep, instructionLocale)}</p>}<a className={`button primary${next ? '' : ' back-button'}`} href={next ? `/learn/${next.id}` : '/today'} aria-label={next ? undefined : t.finish}>{next ? t.startListening : <span dir="ltr" aria-hidden="true">←</span>}</a></section>}
+          return record && <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer, record).map((part, index) => <li key={part.id}><span className="slot-result result-status" data-result={part.correct === null ? undefined : part.correct ? 'correct' : 'incorrect'}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{item.question.gaps[index].answer}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={contentLanguage('explanation' in item.question ? item.question.explanation : item.question.explanations[0], instructionLocale)}>{explanationText(item.question, record.answer, instructionLocale)}</p>{!lesson.mode && <>{grading?.review(record)}{!pending && 'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? { ...record, selfAssessment: updated.selfAssessment } : record))}/>}{AiHandoff && <AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/>}</>}</article>;
+          })}</>}
+        </Review>
+        {lesson.nextStep && <p lang={contentLanguage(lesson.nextStep, instructionLocale)}>{contentText(lesson.nextStep, instructionLocale)}</p>}<a className={`button primary${next ? '' : ' back-button'}`} href={next ? `/learn/${next.id}` : '/today'} aria-label={next ? undefined : t.finish}>{next ? t.startListening : <span dir="ltr" aria-hidden="true">←</span>}</a></section>}
         </div>
       </section>
     </div>

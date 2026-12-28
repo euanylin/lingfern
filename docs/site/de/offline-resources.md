@@ -8,6 +8,8 @@ description: "Installiere Texte, Aufnahmen und Wörterbücher aus der Bibliothek
 3. Für eine passende ZIP-Datei wähle unter **Ressourcen importieren** die Option **ZIP importieren**. Nach einem Abbruch musst du nur die noch offenen Pakete erneut importieren.
 4. Trenne die Verbindung und öffne das installierte Wörterbuch, die Lauttabelle oder eine Übung. Spiele bei Hörmaterial auch die Aufnahme ab.
 
+Bei automatisch erstellten Hörübungen werden die benötigten Aufnahmen zuerst geladen. Bei **Teilweise gespeichert** kannst du schon mit der Übung beginnen. Warte auf **Installiert**, bevor du das ganze Paket offline verwendest. Bei einem Abbruch wähle das Paket und dann **Herunterladen** oder **Entfernen**.
+
 ![Die IPA-Ressource ist in der Bibliothek zum Herunterladen ausgewählt](/docs-media/de/offline-resources.webp)
 
 ## Lernpakete und Profilsicherungen {#check}

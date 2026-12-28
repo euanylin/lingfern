@@ -73,7 +73,7 @@ function TreePackageList({ locale, list, installed, current, disabled, children 
       const label = prefix + '-' + id, info = label + '-info';
       return <Fragment key={id}><label className="package-row tree-package" title={fullName}
         data-installed={ready || undefined} data-required={included || undefined} data-selected={checked(id) || undefined}>
-        <input type="checkbox" aria-labelledby={label} aria-describedby={tagging || !model || model.requires ? label + '-usage ' + info : info} checked={locked || checked(id)}
+        <input className="tree-engine-input" type="checkbox" aria-labelledby={label} aria-describedby={tagging || !model || model.requires ? label + '-usage ' + info : info} checked={locked || checked(id)}
           disabled={disabled || locked || included} onChange={event => onToggle(id, event.currentTarget.checked, event.currentTarget)}/>
         <span className="sr-only" id={label}>{fullName}</span>
         <span className="package-title">
@@ -188,7 +188,7 @@ export function TreeEngineChoice({ locale, profileId, online, disabled, form, on
         }}/>
       <label className="tree-engine-auto">
         {ui.automatic}
-        <input type="checkbox" role="switch" checked={automatic} disabled={disabled}
+        <input className="tree-engine-input" type="checkbox" role="switch" checked={automatic} disabled={disabled}
           onChange={event => choose(event.target.checked ? 'auto' : mode)}/>
       </label>
     </div>

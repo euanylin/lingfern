@@ -1264,6 +1264,7 @@ test('keeps a review read-only, locates findings and applies one compatible grou
   await generate(page,'blackboards');
   const original = await tree(page);
   await page.locator('.writing-agent-trigger').click();
+  await expect(agent(page).locator('textarea')).toBeVisible();
   await expect(page.locator('.writing-agent-trigger')).toHaveCount(0);
   await expect(agent(page).locator('input[type=file]')).toHaveCount(0);
   const ask = async (value:string) => {
@@ -1314,6 +1315,7 @@ test('keeps a review read-only, locates findings and applies one compatible grou
   await button(page,'重做').click();
   expect(await tree(page)).toEqual(edited);
   await button(page,'AI 助手').click();
+  await expect(agent(page).locator('.writing-chat-message[data-role=assistant]')).toHaveCount(4);
   await ask('复查现在的树');
   await button(page,'采用这个版本').click();
   await expect(board(page).locator('[data-tree-node=n3]')).toContainText('modifier');
@@ -2223,6 +2225,14 @@ test('Enter does not send offline and a changed input supersedes a pending analy
   const source=field(page);
   await context.setOffline(true);
   await source.fill('读书');
+  await source.press('Enter');
+  await expect(page.locator('.tree-page [role=alert]')).toContainText(languagePacks['zh-Hans'].structure.connectionError);
+  await expect(source).toBeFocused();
+  await context.setOffline(false);
+  await button(page,'AI 助手').click();
+  await expect(agent(page).locator('textarea')).toBeVisible();
+  expect(count).toBe(0);
+  await context.setOffline(true);
   await source.press('Enter');
   await expect(agent(page)).toContainText(languagePacks['zh-Hans'].structure.connectionError);
   expect(count).toBe(0);

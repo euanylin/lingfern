@@ -3,19 +3,23 @@ import { DisclosurePanel } from './DisclosurePanel';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Attempt, Session } from '../data/db';
 import { liveQuery } from 'dexie';
+import { watchResourceChanges } from '../data/resourceChanges';
+import { loadRuntimeResources } from '../data/runtimeResources';
 import { useTaskDialog } from './useTaskDialog';
 import { createPortal } from 'react-dom';
 import { messages } from '../locales';
 import { corpusQuestionKindSchema, topicSchema, type Locale } from '../shared/content';
-import { practiceSelectionSchema, type PracticeSelection } from '../shared/practiceSelection';
+import { materialPageSize, practiceSelectionSchema, type PracticeSelection } from '../shared/practiceSelection';
 import type { Preferences } from '../shared/preferences';
 import { firstRunCopy } from './FirstRun';
 import { SettingsPicker } from './SettingsPicker';
+import type { ListeningChoice as Material } from '../data/listeningPicker';
 
+const loadMaterials = () => import('./practiceMaterials');
 type Props = { locale: Locale; profileId: string; skill: 'reading' | 'listening'; preferences?: Preferences; history: Session[]; records: Attempt[]; value: PracticeSelection; disabled: boolean; onChange: (value: PracticeSelection) => Promise<void> };
-type Material = { value: string; label: string; group: string };
 type MaterialGroup = { group: string; items: Material[] };
-const resourceEvents = ['lingfern-resources-installed', 'focus', 'online', 'offline'];
+type Check = NonNullable<Material['verify']>;
+const resourceEvents = ['focus', 'online', 'offline'];
 
 export function PracticeOptions(props: Props) {
   const { locale, profileId, skill, preferences, history, records, value, disabled } = props, t = messages('practiceOptions')[locale];
@@ -23,46 +27,71 @@ export function PracticeOptions(props: Props) {
   const [materials, setMaterials] = useState<Material[]>(), [loadError, setLoadError] = useState('');
   const opening = open && !materials;
   const [resources, setResources] = useState(0);
+  const initialSelection = useRef<readonly string[] | undefined>(undefined);
+  const prepare = () => {
+    if (open) return;
+    if (import.meta.env.PROD) {
+      if (skill === 'reading') void import('virtual:reading-materials').catch(() => {});
+      else if (preferences?.listening && ['A1', 'A2', 'B1'].includes(preferences.listening)) void import('virtual:listening-materials').catch(() => {});
+    }
+    void loadMaterials().then(module => {
+      if (skill === 'listening' && preferences?.listening !== 'A1') return module.warmListeningPicker();
+    }).catch(() => {});
+  };
+  const refreshAll = useCallback(() => {
+    initialSelection.current = undefined;
+    setResources(value => value + 1);
+  }, []);
+  // Pin newly saved choices on the next resource change without rescanning on each edit.
+  useLayoutEffect(() => {
+    if (initialSelection.current) initialSelection.current = value.materials;
+  }, [value.materials]);
   useEffect(() => {
     if (!open) return;
     const refresh = () => setResources(value => value + 1);
-    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lingfern-resources') : undefined;
-    if (channel) channel.onmessage = refresh;
+    const stop = watchResourceChanges(refresh);
     for (const event of resourceEvents) window.addEventListener(event, refresh);
     document.addEventListener('visibilitychange', refresh);
-    return () => { channel?.close(); for (const event of resourceEvents) window.removeEventListener(event, refresh); document.removeEventListener('visibilitychange', refresh); };
+    return () => { stop(); for (const event of resourceEvents) window.removeEventListener(event, refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [open]);
   useLayoutEffect(() => {
     if (!open) return;
-    let current = true, dispose = () => {};
+    let current = true;
     const failed = () => {
       if (!current) return;
       setMaterials(previous => previous ?? []);
       setLoadError(t.failed);
     };
-    void import('./prepareCorpusPractice').then(module => {
+    let subscription: { unsubscribe(): void } | undefined;
+    void loadMaterials().then(({ materialChoices }) => {
       if (!current) return;
-      const subscription = liveQuery(() => module.practiceMaterials(profileId, skill, preferences, history, records)).subscribe({
+      subscription = liveQuery(() => materialChoices(profileId, skill, preferences, history, records, initialSelection.current)).subscribe({
         next: items => { if (current) { setMaterials(items); setLoadError(''); } },
         error: failed,
       });
-      dispose = () => subscription.unsubscribe();
     }).catch(failed);
-    return () => { current = false; dispose(); };
+    return () => { current = false; subscription?.unsubscribe(); };
   }, [open, profileId, skill, preferences, history, records, t.failed, resources]);
   return <>
-    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger opening-feedback" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
+    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
       aria-busy={opening || undefined} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled}
-      onBlur={() => { if (opening) setOpen(false); }} onKeyDown={event => { if (opening && event.key === 'Escape') setOpen(false); }}
+      onBlur={() => { if (opening) setOpen(false); }}
+      onPointerDown={event => { if (event.isPrimary && event.button === 0) prepare(); }}
+      onKeyDown={event => {
+        if (opening && event.key === 'Escape') setOpen(false);
+        if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) prepare();
+      }}
       onClick={event => {
         if (opening) { setOpen(false); return; }
         event.currentTarget.focus({ preventScroll: true });
+        initialSelection.current = value.materials;
+        if (skill === 'reading' || !navigator.onLine) void loadRuntimeResources().catch(() => {});
         setMaterials(undefined);
         setOpen(true);
       }}><span>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</span><span className="setting-chevron" aria-hidden="true">›</span></button>
       {opening && <span className="sr-only" role="status">{t.loading}</span>}
     </div>
-    {open && materials && <PracticeOptionsPanel {...props} materials={materials} loadError={loadError} onRefresh={() => setResources(value => value + 1)} onClose={() => { setOpen(false); requestAnimationFrame(() => invoker.current?.focus({ preventScroll: true })); }}/>}
+    {open && materials && <PracticeOptionsPanel {...props} materials={materials} loadError={loadError} onRefresh={refreshAll} onClose={() => { setOpen(false); setMaterials(undefined); requestAnimationFrame(() => invoker.current?.focus({ preventScroll: true })); }}/>}
   </>;
 }
 
@@ -76,8 +105,14 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
   const [collapsedMatches, setCollapsedMatches] = useState(new Set<string>());
   const searching = !!query.trim();
-  const [expanded, setExpanded] = useState(() => new Set(['general', 'unavailable', 'community',
-    ...materials.filter(item => initialMaterials.current.includes(item.value)).map(item => item.group)]));
+  const [expanded, setExpanded] = useState(() => {
+    const groups = new Set(['general', 'unavailable', 'community']);
+    if (initialMaterials.current.length) {
+      const chosen = new Set(initialMaterials.current);
+      for (const item of materials) if (chosen.has(item.value)) groups.add(item.group);
+    }
+    return groups;
+  });
   const change = useCallback((next: PracticeSelection) => {
     setDraft(next);
     const request = ++revision.current;
@@ -116,16 +151,27 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
     // A newer edit cancels this close request.
     void saveQueue.current.then(saved => { if (saved && request === revision.current) motion.close(); });
   }
-  const known = useMemo(() => new Map(materials.map(item => [item.value, item])), [materials]);
+  const pinned = !!(draft.materials.length || initialMaterials.current.length);
+  const known = useMemo(() => pinned ? new Map(materials.map(item => [item.value, item])) : undefined, [materials, pinned]);
   const missing = useCallback((value: string) => ({ value, label: `${t.unavailable} · ${value}`, group: 'unavailable' }), [t.unavailable]);
-  const groups = useMemo(() => {
-    const selected = new Set(draft.materials), search = query.trim().toLocaleLowerCase(locale);
+  const indexed = useMemo(() => {
+    if (!known) return materials;
+    const selected = new Set(draft.materials);
     const unavailable = initialMaterials.current.filter(value => !known.has(value)).map(missing);
     const items = [...draft.materials.map(value => known.get(value) ?? missing(value)), ...[...unavailable, ...materials].filter(item => !selected.has(item.value))];
+    return items;
+  }, [draft.materials, known, materials, missing]);
+  // All supported interface languages use the default Unicode lowercase rules.
+  const searchText = useMemo(() => searching ? indexed.map(item => item.label.toLowerCase()) : undefined, [indexed, searching]);
+  const groups = useMemo(() => {
+    const search = query.trim().toLowerCase();
     const buckets = new Map(['unavailable', 'community', 'general', ...topicSchema.options].map(group => [group, [] as Material[]]));
-    for (const item of items) if (!search || item.label.toLocaleLowerCase(locale).includes(search)) buckets.get(item.group)?.push(item);
+    for (let i = 0; i < indexed.length; i++) {
+      const item = indexed[i];
+      if (!searchText || searchText[i].includes(search)) buckets.get(item.group)?.push(item);
+    }
     return [...buckets].filter(([, items]) => items.length).map(([group, items]) => ({ group, items }));
-  }, [draft.materials, known, locale, materials, missing, query]);
+  }, [indexed, query, searchText]);
   const selected = draft.materials.length;
   return createPortal(<dialog {...motion.dialogProps} className="task-detail practice-options-dialog" aria-labelledby={id}>
     <div className="task-detail-body practice-options-body" {...motion.bodyProps}>
@@ -136,9 +182,9 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
       </div>
       <fieldset><legend className="sr-only">{t.materials}</legend><div className="practice-material-heading"><span aria-hidden="true">{t.materials}</span>{selected > 0 && <small role="status">{t.selected.replace('{count}', String(selected))}</small>}</div>
         <div className="practice-material-search"><button ref={automaticButton} className="button" type="button" aria-pressed={!selected} onClick={() => { if (selected) change({ ...draft, materials: [] }); }}>{automatic}{!selected ? ' ✓' : ''}</button><label className="task-search"><span className="sr-only">{t.search}</span><SingleLineField enterKeyHint="search" placeholder={t.search} value={query} onChange={event => searchMaterials(event.target.value)}/></label></div>
-        {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={event => removeSelected(value, event.currentTarget)}><bdi className="practice-selected-label" lang="en">{known.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
+        {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={event => removeSelected(value, event.currentTarget)}><bdi className="practice-selected-label" lang="en">{known?.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
         {selected === 1 && <p className="muted" role="status">{t.materialHint}</p>}
-        <PracticeMaterialList groups={groups} selected={draft.materials} isOpen={groupOpen} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup}/>
+        <PracticeMaterialList source={materials} groups={groups} selected={draft.materials} isOpen={groupOpen} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup} onInvalid={onRefresh}/>
         {!loadError && !groups.length && <p>{t.empty}</p>}
       </fieldset>
       {(error || loadError) && <p className="error" role="alert">{error || loadError} <button className="button" type="button" disabled={saving} onClick={() => error ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
@@ -147,13 +193,45 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
   </dialog>, document.body);
 }
 
-const PracticeMaterialList = memo(function PracticeMaterialList({ groups, selected, isOpen, locale, id, onToggle, onExpand }: { groups: MaterialGroup[]; selected: string[]; isOpen: (group: string) => boolean; locale: Locale; id: string; onToggle: (value: string, checked: boolean) => void; onExpand: (group: string) => void }) {
+function useMaterialPages(source: Material[], groups: MaterialGroup[], isOpen: (group: string) => boolean, onInvalid: () => void) {
+  const [verified, setVerified] = useState<{ source: Material[]; checks: Set<Check> }>();
+  const ready = verified?.source === source ? verified.checks : undefined;
+  const pending = useMemo(() => {
+    const checks = new Set<Check>();
+    const pages = groups.map(({ group, items }) => {
+      const expanded = isOpen(group), page = items.slice(0, materialPageSize);
+      let limit = page.length;
+      for (const [index, { verify }] of page.entries()) if (verify && !ready?.has(verify)) {
+        limit = Math.min(limit, index);
+        if (expanded) checks.add(verify);
+      }
+      // Preserve ordering and focus. Never mount an unchecked row, even
+      // when search changes during the closing transition of a group.
+      return { group, count: items.length, rows: page.slice(0, limit), waiting: expanded && limit < page.length, open: expanded && limit > 0 };
+    });
+    return { checks, pages };
+  }, [groups, isOpen, ready]);
+  useEffect(() => {
+    if (!pending.checks.size) return;
+    let live = true;
+    void Promise.all([...pending.checks].map(check => check())).then(results => {
+      if (!live) return;
+      if (results.every(Boolean)) setVerified({ source, checks: new Set([...(ready ?? []), ...pending.checks]) });
+      else onInvalid();
+    }, () => { if (live) onInvalid(); });
+    return () => { live = false; };
+  }, [pending, onInvalid, ready, source]);
+  return pending.pages;
+}
+
+const PracticeMaterialList = memo(function PracticeMaterialList({ source, groups, selected, isOpen, locale, id, onToggle, onExpand, onInvalid }: { source: Material[]; groups: MaterialGroup[]; selected: string[]; isOpen: (group: string) => boolean; locale: Locale; id: string; onToggle: (value: string, checked: boolean) => void; onExpand: (group: string) => void; onInvalid: () => void }) {
   const t = messages('practiceOptions')[locale], ui = messages('offlineInstall_libraryLabels')[locale], checked = new Set(selected);
-  return <div className="practice-material-list">{groups.map(bucket => {
-          const open = isOpen(bucket.group), title = bucket.group === 'community' ? messages('communityImport')[locale].installed : bucket.group === 'general' ? ui.general : bucket.group === 'unavailable' ? t.unavailable : firstRunCopy[locale].themes[topicSchema.options.indexOf(topicSchema.parse(bucket.group))];
-          return <div className="offline-source-group" key={bucket.group}>
-            <div className="offline-source-group-heading"><button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-controls={`${id}-${bucket.group}`} onClick={() => onExpand(bucket.group)}><span>{title}</span><small>{ui.count.replace('{count}', String(bucket.items.length))}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button></div>
-            <DisclosurePanel id={`${id}-${bucket.group}`} open={open}>{() => <div className="package-list offline-group-items">{bucket.items.slice(0, 80).map(item => <label key={item.value} className="option"><input type="checkbox" checked={checked.has(item.value)} disabled={!checked.has(item.value) && selected.length >= 32} onChange={event => onToggle(item.value, event.target.checked)}/><span lang="en" dir="ltr">{item.label}</span></label>)}{bucket.items.length > 80 && <p className="muted">{t.refine}</p>}</div>}</DisclosurePanel>
-          </div>;
-        })}</div>;
+  const pages = useMaterialPages(source, groups, isOpen, onInvalid);
+  return <div className="practice-material-list">{pages.map(({ group, rows, count, open, waiting }) => {
+    const title = group === 'community' ? messages('communityImport')[locale].installed : group === 'general' ? ui.general : group === 'unavailable' ? t.unavailable : firstRunCopy[locale].themes[topicSchema.options.indexOf(topicSchema.parse(group))];
+    return <div className="offline-source-group" key={group}>
+      <div className="offline-source-group-heading"><button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-busy={waiting || undefined} aria-controls={`${id}-${group}`} onClick={() => onExpand(group)}><span>{title}</span><small>{ui.count.replace('{count}', String(count))}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button></div>
+      <DisclosurePanel id={`${id}-${group}`} open={open}>{() => <div className="package-list offline-group-items">{rows.map(item => <label key={item.value} className="option"><input type="checkbox" checked={checked.has(item.value)} disabled={!checked.has(item.value) && selected.length >= 32} onChange={event => onToggle(item.value, event.target.checked)}/><span lang="en" dir="ltr">{item.label}</span></label>)}{!waiting && count > materialPageSize && <p className="muted">{t.refine}</p>}</div>}</DisclosurePanel>
+    </div>;
+  })}</div>;
 });

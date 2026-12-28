@@ -8,6 +8,8 @@ description: "Install texts, recordings or dictionaries from the Library or a co
 3. If you have a compatible ZIP, go to **Resource import** and choose **Import ZIP**. If a batch stops partway through, retry only the unfinished packs.
 4. Disconnect and reopen the installed dictionary, chart or exercise. For listening, play the audio too.
 
+An automatic listening exercise can start as soon as its recordings are ready. **Partially saved** means you can do this exercise while the rest downloads. Wait for **Installed** before using the whole pack offline. If the download stops, select the pack and choose **Download** or **Remove**.
+
 ![The IPA resource is selected in Library and ready to download](/docs-media/en/offline-resources.webp)
 
 ## Resource packs and profile backups {#check}

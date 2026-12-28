@@ -7,10 +7,12 @@ import { pathToFileURL } from 'node:url';
 
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
 const codeFiles = [
-  'src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-confidence.ts',
+  'src/shared/tree.ts', 'src/shared/tree-edit.ts', 'src/shared/tree-notation.ts',
+  'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-confidence.ts',
   'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/tree-punctuation.ts',
   'src/shared/tree-dependency-words.ts', 'src/shared/tree-udpipe.ts', 'src/shared/tree-model-clauses.ts', 'src/shared/tree-ambiguity.ts', 'src/shared/tree-diagram.ts',
   'src/shared/theory-view.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts',
+  'src/shared/tree-common-words.ts',
   'content/tree-inflection-pos.json', 'content/tree-clause-frames.json', 'scripts/tree-benchmark.mjs',
 ];
 const dictionaryFiles = [...'abcdefghijklmnopqrstuvwxyz0'].map(letter => `public/dictionary/oewn-2025/pos-${letter}.json`).concat('public/dictionary/oewn-2025/forms.json');

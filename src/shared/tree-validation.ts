@@ -4,6 +4,14 @@ import { headDirection, localTheories, theoryConflict } from './tree-theory';
 import { isPunctuation } from './tree-punctuation';
 
 type Node = TreeDiagram['nodes'][number];
+export function dependencyIssue(tree:TreeDiagram) {
+  for (const [i,node] of orderedDependencyNodes(tree).entries()) {
+    const root=node.id===tree.root;
+    if (node.order!==i+1 || (root ? node.role && node.role!=='root' : !node.role || node.role.toLowerCase()==='root' || node.role==='_'))
+      return 'Node '+node.id+' — Use contiguous order from 1. Give every dependent a non-root role.';
+  }
+}
+
 export type Diagnostic = {
   node:string; kind:'data'|'constraint'|'interpretation'|'variant'|'notation'; code:string;
 };
@@ -39,6 +47,10 @@ export function surfaceNodes(tree: TreeDiagram) {
 }
 export function syntaxTerminals(tree:TreeDiagram) {
   return surfaceNodes(tree).map(n=>n.label);
+}
+export function diagramSample(tree:TreeDiagram) {
+  // Ignore movement suffixes when identifying the language of the terminals.
+  return syntaxTerminals(tree).map(label=>label.replace(columnArrow,'').split('|',1)[0]).join(' ');
 }
 export function copyLabel(tree:TreeDiagram, upper:Node, original:string) {
   const tokens=syntaxTerminals({...tree,root:upper.id});

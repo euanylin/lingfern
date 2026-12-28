@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,7 +40,7 @@ const dataPrefix = '\0lingfern-data:';
 const languageModel = /\/node_modules\/eld\/src\/ngrams\/extrasmall\.js$/;
 
 // Preserve the default JSON export and record order at the original lazy import boundary.
-export function dictionaryModule(text: string, name: string, files: Map<string, string>, namedExport?: string) {
+export function dictionaryModule(text: string, name: string, files: Map<string, string>) {
   const imports: string[] = [];
   function part(value: unknown) {
     const local = 'data' + imports.length;
@@ -50,10 +51,6 @@ export function dictionaryModule(text: string, name: string, files: Map<string, 
     return local;
   }
 
-  if (namedExport) {
-    const parts = text.match(/[\s\S]{1,350000}/gu)!.map(part);
-    return imports.join('\n') + '\nexport const ' + namedExport + ' = JSON.parse([' + parts.join(',') + '].join(""));';
-  }
   const properties = Object.entries(JSON.parse(text)).map(([key, value]) => {
     const field = JSON.stringify(key) + ': ';
     if (Array.isArray(value) && JSON.stringify(value).length > 350_000) {
@@ -81,6 +78,49 @@ export function dictionaryModule(text: string, name: string, files: Map<string, 
   return imports.join('\n') + '\nexport default {' + properties.join(',') + '};';
 }
 
+// ELD reads sparse rows by n-gram. Store the columns separately for compression,
+// then materialize just the rows requested by the detector.
+export function languageModelModule(data: { ngrams: Record<string, Record<string, number>> }, files: Map<string, string>) {
+  const { ngrams, ...metadata } = data;
+  const keys: string[] = [], languages: string[] = [], scores: string[] = [];
+  for (const [key, row] of Object.entries(ngrams)) {
+    if (key === '__proto__') throw Error('LANGUAGE_MODEL_KEY');
+    keys.push(key);
+    const ids: number[] = [];
+    // Offset both columns past the comma used to end each row.
+    for (const [id, score] of Object.entries(row)) {
+      if (!/^(0|[1-9]\d?)$/.test(id) || !Number.isInteger(score) || score < 0 || score > 255) throw Error('LANGUAGE_MODEL_ROW');
+      ids.push(Number(id) + 48);
+      scores.push(String.fromCharCode(score + 48));
+    }
+    languages.push(String.fromCharCode(...ids));
+  }
+  const column = (index: number, text: string) => {
+    const id = dataPrefix + 'tree-language-' + index;
+    files.set(id, 'export default ' + JSON.stringify(text) + ';');
+    return JSON.stringify(id);
+  };
+  return [
+    'import keyData from ' + column(0, JSON.stringify(keys)) + ';',
+    'import languageData from ' + column(1, languages.join(',') + ',') + ';',
+    'import scores from ' + column(2, scores.join('')) + ';',
+    'const keys = JSON.parse(keyData), table = {}, offsets = new Uint32Array(keys.length + 1);',
+    'for (let i = 0; i < keys.length; i++) {',
+    '  table[keys[i]] = i;',
+    '  offsets[i + 1] = languageData.indexOf(",", offsets[i]) + 1;',
+    '}',
+    'const ngrams = new Proxy(table, { get(target, key) {',
+    '  const i = target[key];',
+    '  if (typeof i !== "number") return i;',
+    '  const row = {};',
+    // The score column omits the i delimiters before row i.
+    '  for (let j = offsets[i]; j < offsets[i + 1] - 1; j++) row[languageData.charCodeAt(j) - 48] = scores.charCodeAt(j - i) - 48;',
+    '  return target[key] = row;',
+    '} });',
+    'export const ngramsData = { ...' + JSON.stringify(metadata) + ', ngrams };',
+  ].join('\n');
+}
+
 export function buildModules(): Plugin {
   const files = new Map<string, string>();
   let pdfNotice = '';
@@ -96,6 +136,16 @@ export function buildModules(): Plugin {
     resolveId: {
       filter: { id: [dataId, /\.json$/] },
       handler(source, importer) {
+        // Both the editor and its worker read the same three immutable columns.
+        // Emit plain ES modules so their different runtimes share one cached copy.
+        if (source.startsWith(dataPrefix + 'tree-language-')) {
+          const body = files.get(source)!;
+          // Match Vite's eight-character suffix for integrity checks and retained tabs.
+          const hash = createHash('sha256').update(body).digest('base64url').slice(0,8);
+          const fileName = 'assets/' + source.slice(dataPrefix.length) + '-' + hash + '.js';
+          this.emitFile({ type:'asset', fileName, source:body });
+          return { id:'/' + fileName, external:'absolute' };
+        }
         if (source.startsWith(dataPrefix)) return source;
         if (!importer) return;
         const file = normalizePath(resolve(dirname(importer), source));
@@ -109,7 +159,7 @@ export function buildModules(): Plugin {
         // Keep ELD's static model in the tree feature and under the offline chunk limit.
         if (languageModel.test(id)) {
           const { ngramsData } = await import(pathToFileURL(id).href);
-          return dictionaryModule(JSON.stringify(ngramsData),'tree-language',files,'ngramsData');
+          return languageModelModule(ngramsData, files);
         }
         if (id.endsWith('?dictionary')) {
           const file = id.split('?')[0];
@@ -156,7 +206,7 @@ export const featureChunks: Rolldown.CodeSplittingGroup[] = [
   { name: engineName, debugName: 'engines', test: partPattern, includeDependenciesRecursively: false },
   { name: id => id.slice(dataPrefix.length), debugName: 'dictionaries', test: dataId },
   // Split at static imports in both the offline analysis worker and the tree editor.
-  { name: 'tree-inflections', test: /content\/tree-inflection-pos\.json$/ },
+  { name: 'tree-inflections', test: /(?:content\/tree-inflection-pos\.json|src\/shared\/wordnet-pos\.ts)$/ },
   { name: 'tree-lexicon', test: /src\/shared\/tree-lexicon\.ts$/ },
   // The chart and model both use these rules. Keep them with the
   // shared forms so the worker entry remains within the asset budget.
@@ -171,7 +221,22 @@ export const browserChunks: Rolldown.CodeSplittingGroup[] = [
   { name: 'languages', test: /src\/shared\/languages\.ts$/, includeDependenciesRecursively: false },
   // Keep shared validation outside the entry to avoid its async catalogue cycle.
   { name: 'content', test: /src\/shared\/content\.ts$/ },
-  { name: 'app-shell', tags: ['$initial'], entriesAware: true },
+  // Share the small browser helpers without merging the reader's entry or styles into the app.
+  { name: (id, ctx) => ctx.getModuleInfo(id)?.importers.some(path => /\/src\/docs\/.*\.ts$/.test(path)) ? 'reader-helpers' : undefined,
+    debugName: 'reader-helpers', test: /\/src\/(?:app|data|shared)\/.*\.ts$/ },
+  { name: 'reader', test: /src\/docs\/reader\.ts$/, entriesAware: true },
+  // Editing labels and checking punctuation do not require the parser's lexicon.
+  { name: 'tree-notation', test: /src\/shared\/tree-(?:notation|edit|auxiliary|punctuation|dates)\.ts$/, includeDependenciesRecursively: false },
+  // These dependencies are always used together, independently of the active view.
+  { name: 'react', test: /node_modules\/(?:react|react-dom|scheduler)\// },
+  { name: 'quote-start', test: /src\/(?:app\/prepareDailyQuote|core\/dailyQuoteFormat|data\/resourceBytes)\.ts$/, includeDependenciesRecursively: false },
+  // Keep the usual route dependencies together without pulling in optional models or editors.
+  { name: 'growth-data', test: /src\/(?:growth\/(?:assets|limits|work)|data\/garden)\.ts$/, includeDependenciesRecursively: false },
+  { name: 'growth-library', test: /src\/growth\/(?:bostonFern|ink|library)\.ts$/, includeDependenciesRecursively: false },
+  { name: 'practice-dialogs', test: /src\/app\/(?:PracticeOptions|useTaskDialog)\.tsx?$/, includeDependenciesRecursively: false },
+  { name: 'source-licence', test: /(?:src\/(?:app\/GutenbergLicence|shared\/sourceLicence)\.tsx?|content\/corpus\/gutenberg-license\.txt\?raw)$/, includeDependenciesRecursively: false },
+  // Merge small shared imports instead of making every lazy route combination a startup request.
+  { name: 'app-shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 160_000 },
   { name: 'katex', test: /node_modules\/katex\/dist\/katex\.mjs$/ },
   // Mermaid's parser and mind-map layout stay out of the application shell.
   { name: 'diagram-layout', test: /node_modules\/cytoscape(?:-fcose|-cose-bilkent)?\//, includeDependenciesRecursively: false },

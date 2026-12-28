@@ -1263,6 +1263,7 @@
     "removeAction": "削除",
     "actions": "選択教材の操作",
     "removeTitle": "ダウンロード済み教材を削除しますか？",
+    "partiallySaved": "一部保存済み",
     "retained": "旧バージョンを保存済み",
     "removeRetainedDetail": "旧バージョンを含むダウンロード済みの {count} 個のパッケージをこの端末から削除します。再ダウンロードできます。",
     "noZip": "直接ダウンロードのみ（ZIP なし）",

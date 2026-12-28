@@ -1,7 +1,7 @@
 import type { PrecacheEntry } from 'workbox-precaching';
 
 // Renamed imports or source maps can change a Vite chunk. Record new names as manifest indices.
-export type ChunkEntry = PrecacheEntry & { refs?: number[] };
+export type ChunkEntry = PrecacheEntry & { refs?: number[]; notices?: { sha256: string; bytes: number } };
 export const chunkReference = /(?<=["'`/=])[\w.~-]{1,160}-[\w-]{8}\.(?:m?js|css)\b/g;
 export const scriptStem = (path: string) => /^assets\/([\w.~-]+)-[\w-]{8}\.m?js$/.exec(path)?.[1];
 

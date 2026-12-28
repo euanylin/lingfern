@@ -62,7 +62,9 @@ test('introduction reuses the startup catalogue while Library still revalidates 
   expect(catalogues).toBe(1);
   for (let visit = 2; visit <= 3; visit++) {
     await page.evaluate(() => { history.pushState(null, '', '/library'); dispatchEvent(new PopStateEvent('popstate')); });
-    await expect(page.locator('.library-page-heading')).toBeVisible();
+    // The introduction still has a preview heading while navigation loads.
+    await expect(page.locator('.library-page-heading h1')).toBeVisible();
+    await expect(page.locator('.offline-search textarea')).toBeEnabled();
     await expect.poll(() => catalogues).toBe(visit);
     await page.waitForLoadState('networkidle');
     expect(catalogues).toBe(visit);

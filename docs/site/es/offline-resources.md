@@ -8,6 +8,8 @@ description: "Instala lecturas, grabaciones o diccionarios desde la Biblioteca o
 3. Para un ZIP compatible, selecciona **Importar ZIP** en **Importar recursos**. Si un lote se interrumpe, vuelve a intentar solo los paquetes pendientes.
 4. Desconéctate y abre el diccionario, la tabla o el ejercicio instalado. Si es de escucha, reproduce el audio.
 
+En los ejercicios de escucha automáticos se descargan primero las grabaciones necesarias. Con **Guardado parcial** ya puedes hacer el ejercicio. Espera a que aparezca **Instalado** para usar todo el paquete sin conexión. Si la descarga se interrumpe, selecciona el paquete y pulsa **Descargar** o **Eliminar**.
+
 ![El recurso del AFI está seleccionado en la biblioteca y listo para descargar](/docs-media/es/offline-resources.webp)
 
 ## Paquetes de recursos y copias del perfil {#check}

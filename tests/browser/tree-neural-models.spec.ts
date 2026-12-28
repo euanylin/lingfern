@@ -53,7 +53,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   const treeGroup = page.getByRole('group', { name: '句法树', exact: true });
-  const toggle = treeGroup.getByRole('button');
+  const toggle = treeGroup.locator('.offline-source-group-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(treeGroup.getByRole('checkbox', { name: /Charniak/u })).toHaveCount(0);
   const search = page.locator('.offline-install').getByRole('textbox');
@@ -61,6 +61,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await expect(treeGroup.locator('.package-row')).toHaveCount(6);
   await search.clear();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(treeGroup.getByRole('button')).toHaveCount(1);
   await toggle.press('Enter');
   await expect(treeGroup.locator('.package-row')).toHaveCount(6);
   // Keep this suite on the original UDPipe dependency route.

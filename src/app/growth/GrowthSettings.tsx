@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
 import { readGarden, type Garden } from '../../data/garden';
-import { readLookupHistory } from '../../data/lookupHistory';
+import { readLookupCount } from '../../data/lookupHistory';
 import { fernActivity, type ActivityEntry } from '../../data/progress';
 import { isBuiltin } from '../../growth/catalogue';
 import { loadBuiltin } from '../../growth/library';
@@ -25,8 +25,8 @@ export function GrowthSettings({profileId,locale,entries,onApply}:Props){
   const state=useMemo(()=>growthFor(activity,lookups??0),[activity,lookups]);
   useEffect(()=>{
     let current=true;
-    const observer=liveQuery(()=>readLookupHistory(profileId)).subscribe({
-      next(items){setLookups(items.length);},error(){if(current)setFailed(true);},
+    const observer=liveQuery(()=>readLookupCount(profileId)).subscribe({
+      next(count){setLookups(count);},error(){if(current)setFailed(true);},
     });
     void readGarden(profileId).then(async library=>{
       if(isBuiltin(library.selected))await loadBuiltin(library.selected);

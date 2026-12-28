@@ -454,11 +454,12 @@ export async function learningUpgradeRecovery({ page, context, origin, startUpda
   const keep = await sessionData(page, id);
   await startUpdate();
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state), { timeout: 30000 }).toBe('installed');
-  assert.equal(await page.getByRole('button', { name: '立即更新', exact: true }).count(), 0);
+  const update = page.getByRole('button', { name: '立即更新', exact: true });
+  assert.equal(await update.count(), 0);
   await page.getByRole('link', { name: '离开任务' }).click();
   await page.waitForURL(/\/today$/);
-  await expect(page.locator('.update-action')).toBeVisible();
-  await page.locator('.update-action').click();
+  await expect(update).toBeVisible();
+  await update.click();
   const loaded = page.waitForEvent('load');
   await updateNow(page).click();
   await loaded;
@@ -506,7 +507,7 @@ export async function schemaConnectionRecovery({ page, browser, origin }) {
       const definitions = stores.map(name => {
         const store = tx.objectStore(name);
         return { name, keyPath: store.keyPath, autoIncrement: store.autoIncrement,
-          indexes: Array.from(store.indexNames, name => index(store.index(name))) };
+          indexes: Array.from(store.indexNames).filter(name => name !== '[profileId+lesson.id]').map(name => index(store.index(name))) };
       });
       tx.oncomplete = () => { db.close(); resolve(definitions); };
       tx.onabort = () => { db.close(); reject(tx.error); };
@@ -550,7 +551,7 @@ export async function schemaConnectionRecovery({ page, browser, origin }) {
     const current = await upgraded.newPage();
     await current.goto(origin + '/writing', { waitUntil: 'domcontentloaded' });
     await old.waitForFunction(() => window.migrationEvidence.changed !== null);
-    assert.deepEqual(await old.evaluate(() => window.migrationEvidence.changed), [120, 130]);
+    assert.deepEqual(await old.evaluate(() => window.migrationEvidence.changed), [120, 140]);
     assert.equal(await old.evaluate(() => window.migrationEvidence.committed), false);
     const editor = wordEditor(current);
     await expect(editor).toHaveCount(0);
@@ -564,5 +565,5 @@ export async function schemaConnectionRecovery({ page, browser, origin }) {
     await replaceWritingText(current, 'Later edit after migration.');
     await expect.poll(async () => (await readRows(current, ['writingDocuments'])).writingDocuments.find(row => row.id === doc.id).markdown.trim()).toEqual('Later edit after migration.');
   } finally { await upgraded.close(); }
-  console.log('PASS: Chromium IndexedDB delayed v12→v13 until the old write committed, migrated the model, and accepted a subsequent Writing edit.');
+  console.log('PASS: Chromium IndexedDB delayed v12→v14 until the old write committed, migrated the model, and accepted a subsequent Writing edit.');
 }

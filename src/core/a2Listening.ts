@@ -6,7 +6,7 @@ import reasonSources from '../../public/audio/a2-speech/REASON.json';
 import changeSources from '../../public/audio/a2-speech/UPDATE.json';
 import orderSources from '../../public/audio/a2-speech/ORDER.json';
 import { lessonSchema, recordingSchema, sourceCreditSchema, type Lesson } from '../shared/content';
-import { validateSentenceSegments } from './beginnerListening';
+import { validateSentenceSegments } from './spokenSegments';
 import { heardPersonalNeedPrompt, heardPersonalPreferencePrompt, heardActionOrderPrompt, heardChangePrompt, heardReasonPrompt, heardRulePrompt, heardIntegrationPrompt } from './corpusPractice';
 
 const sourceSchema = z.object({

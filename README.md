@@ -172,6 +172,8 @@ If the suggested filename is long, Lingfern shortens it and adds a short identif
 
 Under **Offline content**, search or browse **Reading**, **Listening** and **References**. Select the packs you need, then choose **Download**. To free space, select installed packs and choose **Remove**. Installed packs are available offline on this device.
 
+An automatic listening exercise can start as soon as its recordings are ready. **Partially saved** means you can do this exercise while the rest downloads. Wait for **Installed** before using the whole pack offline. If the download stops, select the pack and choose **Download** or **Remove**.
+
 Find optional English models under **Offline content → References → Syntax tree**. Automatic selection checks installed, compatible constituency parsers in order, from **AJ-BERT · High accuracy** on compatible phones, tablets and computers to Stanza and then Charniak. For dependency trees it prefers Stanza over UDPipe. AJ-BERT and both Stanza packs require UDPipe. CCG uses Hol-CCG. The editor can fall back to built-in rules, even offline. Check the result before using it.
 
 **Parser** saves a manual choice for this tree type and profile on this device until you switch back to automatic. Select **Built-in rules** to skip the models. Installing or switching parsers keeps the tree intact. Choose **Parse again** for an unedited generated tree. Check **Current tree** to see which parser supplied the result.

@@ -1376,11 +1376,20 @@ test('mobile typography browses without text focus and stays anchored when the k
       const style = getComputedStyle(field);
       return [style.backgroundColor, style.borderColor, style.boxShadow, style.outlineStyle];
     });
-    const restingStyle = await fieldStyle();
+    const [, ...restingEdges] = await fieldStyle();
+    const focusBackground = await font.evaluate(field => {
+      const sample = document.createElement('span');
+      sample.style.backgroundColor = 'var(--button-hover)';
+      field.parentElement!.appendChild(sample);
+      const color = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return color;
+    });
     await openFont();
     await custom.tap();
     await expect(font).toBeFocused();
-    expect(await fieldStyle()).toEqual(restingStyle);
+    // Touch uses the same focus tint as desktop. Wait for its transition to finish.
+    await expect.poll(fieldStyle).toEqual([focusBackground, ...restingEdges]);
     await page.evaluate(async () => {
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       Object.defineProperty(document.scrollingElement!, 'scrollTop', { value: 2, configurable: true });

@@ -31,10 +31,11 @@ export function showModal(dialog: HTMLDialogElement | null) {
   closing.get(dialog)?.();
   if (!document.querySelector('dialog:modal')) {
     const root = document.documentElement, gutter = innerWidth - root.clientWidth;
-    // Reserving a new gutter shifts pages with overlay scrollbars.
-    root.style.setProperty('--modal-gutter', gutter ? 'stable' : 'auto');
-    root.style.setProperty('--modal-left-gutter', `${root.clientLeft}px`);
-    root.style.setProperty('--modal-right-gutter', `${gutter - root.clientLeft}px`);
+    // Read geometry once. The CSS defaults already cover overlay scrollbars.
+    const left = root.clientLeft;
+    root.style.setProperty('--modal-gutter', gutter ? 'stable' : '');
+    root.style.setProperty('--modal-left-gutter', left ? `${left}px` : '');
+    root.style.setProperty('--modal-right-gutter', gutter !== left ? `${gutter - left}px` : '');
   }
   // A queued close event may arrive after this element has reopened.
   if (!dialog.open && !backdropPresses.has(dialog)) {

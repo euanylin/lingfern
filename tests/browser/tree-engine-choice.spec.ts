@@ -27,6 +27,7 @@ test('the parser card opens at its final height and reuses the catalogue on subs
   const dialog = page.locator('.tree-resources-dialog');
   try {
     await expect(trigger).toBeEnabled();
+    expect(requests).toBe(0);
     // Measure layout independently of the press and hover transforms.
     const layout = () => trigger.evaluate((el: HTMLElement) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
     const resting = await layout();
@@ -43,6 +44,7 @@ test('the parser card opens at its final height and reuses the catalogue on subs
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
   } finally { gate.resolve(); }
   await expect(dialog.locator('.package-row')).toHaveCount(5);
+  expect(requests).toBe(1);
   await close(page);
   const initialRequests = requests;
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {

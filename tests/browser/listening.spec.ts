@@ -96,6 +96,53 @@ test('listening answers share the player page and playback waits, cancels and st
 });
 
 
+test('long recordings start and resume without waiting for the short drill timer', async ({ page }) => {
+  const { id } = await openSnapshot(page, 'c2-listening', true);
+  const audio = page.locator('audio'), play = page.locator('.audio-play');
+  await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; });
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.duration)).toBeGreaterThan(90);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+  // Media and IndexedDB may advance. The JS clock cannot run a lead-in.
+  const press = () => play.evaluate((button: HTMLButtonElement) => button.click());
+  let at = 0;
+  for (const requests of [1, 2]) {
+    await press();
+    await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(at);
+    await expect(play).toHaveAccessibleName('暂停');
+    await press();
+    await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.paused)).toBe(true);
+    at = await audio.evaluate((element: HTMLAudioElement) => element.currentTime);
+    const support = await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance, id);
+    expect(support.playbackRequests).toBe(requests);
+    expect(support.audioCompleted ?? false).toBe(false);
+  }
+  await page.clock.resume();
+});
+
+test('a cancelled passage start cannot pause an immediate retry on the same player', async ({ page }) => {
+  await openSnapshot(page, 'c2-listening', true);
+  const audio = page.locator('audio'), button = page.locator('.audio-play');
+  await audio.evaluate((player: HTMLAudioElement) => {
+    player.muted = true;
+    const resume = player.play.bind(player);
+    player.play = () => {
+      player.play = resume;
+      return new Promise<void>((_, reject) => { Reflect.set(window, 'releaseStart', () => reject(new DOMException('Cancelled', 'AbortError'))); });
+    };
+  });
+  await button.click();
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseStart') === 'function');
+  await expect(button).toHaveAccessibleName('取消播放');
+  await button.evaluate((target: HTMLButtonElement) => { target.click(); target.click(); });
+  await expect(button).toHaveAccessibleName('暂停');
+  await page.evaluate(() => Reflect.get(window, 'releaseStart')());
+  const at = await audio.evaluate((player: HTMLAudioElement) => player.currentTime);
+  await expect.poll(() => audio.evaluate((player: HTMLAudioElement) => player.currentTime)).toBeGreaterThan(at + .1);
+  await expect(page.locator('.material-workspace [role=alert]')).toHaveCount(0);
+});
+
 test('cancels stalled media and offers replay after startup times out', async ({ page }) => {
   await openSnapshot(page, 'a1-listening', true);
   await page.clock.install();

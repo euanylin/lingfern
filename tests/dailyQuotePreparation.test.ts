@@ -47,6 +47,18 @@ it('prepares once without writing storage and hands the same selection to one ma
   expect(localStorage.setItem).not.toHaveBeenCalled();
 });
 
+it('can start a returning profile’s Today quote while the root is still merging records', async () => {
+  const { prepareDailyQuote, takePreparedDailyQuote } = await import('../src/app/DailyQuote');
+  address.pathname = '/';
+  prepareDailyQuote('/today');
+  await vi.waitFor(() => expect(choose).toHaveBeenCalledTimes(1));
+  address.pathname = '/today';
+  prepareDailyQuote();
+  expect(await takePreparedDailyQuote(new Date(), previous)).toBe(selection);
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
 it.each(['day', 'previous', 'route'])('discards an unmatched %s handoff instead of reusing it after returning', async mismatch => {
   const { prepareDailyQuote, takePreparedDailyQuote } = await import('../src/app/DailyQuote');
   prepareDailyQuote();

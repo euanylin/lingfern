@@ -18,10 +18,10 @@ test('lookup history recovers from a transient read error without leaving the pa
     await recordLookup('local-guest', 'dictionary', 'example');
     const table = db.table('syncEvents'), where = table.where.bind(table);
     table.where = (index: string) => {
-      const clause = where(index), anyOf = clause.anyOf.bind(clause);
-      clause.anyOf = (keys: string[][]) => {
-        if (keys.some(([, type]) => type === 'lookup')) throw new Error('TRANSIENT_READ_FAILURE');
-        return anyOf(keys);
+      const clause = where(index), equals = clause.equals.bind(clause);
+      clause.equals = (key: string[]) => {
+        if (index === '[profileId+type]' && key[1] === 'lookup') throw new Error('TRANSIENT_READ_FAILURE');
+        return equals(key);
       };
       return clause;
     };
@@ -64,6 +64,7 @@ test('reference history persists per profile and reopens dictionary, usage and I
   await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
   await page.goto('/library/grammar');
   await page.getByRole('textbox').fill('since / for');
+  await expect(page.locator('.grammar-results summary')).toHaveCount(1);
   await page.locator('.grammar-results summary').click();
   await expect(page.getByText('I have lived here since 2020.', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => (await (await import('/src/data/lookupHistory.ts' as string)).readLookupHistory('local-guest')).some((row: {kind: string}) => row.kind === 'grammar'))).toBe(true);

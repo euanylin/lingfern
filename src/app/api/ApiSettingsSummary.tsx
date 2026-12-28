@@ -7,7 +7,6 @@ import type { Locale } from '../../shared/locale';
 import { writingProviderLabel } from '../../shared/writingAi';
 import { copy } from '../i18n';
 import { McpSettings } from '../McpSettings';
-import { SettingsEntry } from '../SettingsNavigation';
 import { agentChoices, modelName } from './agent';
 import { useAgentDiscovery } from './agentDiscovery';
 import { apiCopy } from './copy';
@@ -60,7 +59,7 @@ function Overview({ summary, discovery, locale, online }: {
 }
 
 export function ApiSettingsSummary({ profileId, locale, online, accountId }: Props) {
-  const { assistant, error } = messages('writing')[locale];
+  const { error } = messages('writing')[locale];
   const [snapshot, setSummary] = useState<SettingsSummary>();
   const [failed, setFailed] = useState(false);
   const summary = !failed && snapshot?.profileId === profileId ? snapshot : undefined;
@@ -75,13 +74,10 @@ export function ApiSettingsSummary({ profileId, locale, online, accountId }: Pro
   }, [profileId]);
 
   const showOverview = summary && (summary.unavailable || summary.providers.length > 0 || summary.models.length > 0 || discovery.watching);
-  return <section className="api-settings-summary mcp-settings" id="mcp" aria-labelledby="api-settings-title">
-    <h2 id="api-settings-title">
-      <SettingsEntry className="settings-assistant-link" href="/settings/assistant" title={assistant}/>
-    </h2>
+  return <>
     {failed ? <p className="muted" role="status">{error}</p>
       : !summary ? <p className="sr-only" role="status">{copy[locale].loading}</p>
       : showOverview && <Overview summary={summary} discovery={discovery} online={online} locale={locale}/>}
     <McpSettings locale={locale} accountId={accountId}/>
-  </section>;
+  </>;
 }

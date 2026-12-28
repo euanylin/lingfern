@@ -8,11 +8,30 @@ export async function removeResources<T>(items: readonly T[], remove: (item: T) 
   } finally { notifyResourceChange(); }
 }
 
+const event = 'lingfern-resources-installed';
+const announce = () => window.dispatchEvent(new Event(event));
+let channel: BroadcastChannel | undefined, watchers = 0;
+
+// A shared sender does not receive its own broadcast. Each tab scans once per change.
+export function watchResourceChanges(changed: () => void) {
+  if (!channel && typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel('lingfern-resources');
+    channel.onmessage = announce;
+  }
+  watchers++;
+  window.addEventListener(event, changed);
+  return () => {
+    window.removeEventListener(event, changed);
+    if (--watchers === 0) { channel?.close(); channel = undefined; }
+  };
+}
+
 export function notifyResourceChange() {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new Event('lingfern-resources-installed'));
-  if (typeof BroadcastChannel !== 'undefined') {
-    const channel = new BroadcastChannel('lingfern-resources');
-    channel.postMessage(null); channel.close();
+  announce();
+  if (channel) channel.postMessage(null);
+  else if (typeof BroadcastChannel !== 'undefined') {
+    const sender = new BroadcastChannel('lingfern-resources');
+    sender.postMessage(null); sender.close();
   }
 }

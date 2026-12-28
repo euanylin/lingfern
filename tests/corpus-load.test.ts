@@ -295,6 +295,23 @@ it('aborts the other parallel shard when corpus integrity fails', async () => {
   expect(signal?.aborted).toBe(true);
 });
 
+it('bounds small shard batches and cancels every pending read on an integrity failure', async () => {
+  vi.resetModules();
+  const { loadCorpus: load } = await import('../src/data/corpus');
+  const signals: AbortSignal[] = [];
+  vi.stubGlobal('fetch', vi.fn((path: string, options: RequestInit) => {
+    if (path.endsWith('bulk.json')) return Promise.resolve(new Response('{}'));
+    const signal = options.signal!;
+    signals.push(signal);
+    return new Promise<Response>((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    });
+  }));
+  await expect(load('topic-expansion-bulk')).rejects.toThrow('CORPUS_INTEGRITY');
+  expect(signals).toHaveLength(5);
+  expect(signals.every(signal => signal.aborted)).toBe(true);
+});
+
 
 it('revalidates cached reading shards when a refreshed catalogue changes their hash', async () => {
   vi.resetModules();

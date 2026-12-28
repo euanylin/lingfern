@@ -190,11 +190,15 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const panelsReady = !assistantPending;
   useLayoutEffect(() => {
     if (profileError || data.loadError || draft || pageDirty || (panelsReady && !loading && (!row || stats !== null))) {
+      delete document.documentElement.dataset.writingEntryEmpty;
       document.getElementById('writing-refresh-chrome')?.remove();
       onEntryReady();
     }
   }, [profileError, data.loadError, draft, pageDirty, panelsReady, loading, row, stats, onEntryReady]);
-  useEffect(() => () => { document.getElementById('writing-refresh-chrome')?.remove(); }, []);
+  useEffect(() => () => {
+    delete document.documentElement.dataset.writingEntryEmpty;
+    document.getElementById('writing-refresh-chrome')?.remove();
+  }, []);
 
   useLayoutEffect(() => {
     const shell = workspace.current?.closest<HTMLElement>('main.writing-workspace');

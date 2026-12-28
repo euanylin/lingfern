@@ -12,7 +12,9 @@ function crc32(data: Uint8Array) {
   return ~crc >>> 0;
 }
 
-export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; maxExpanded: number; maxFiles: number; validCounts?: number[]; allowDirectories?: boolean; officeNames?: boolean; writingNames?: boolean; allowName: (name: string, directory: boolean) => boolean; error: string }) {
+export type ZipEntry = { start: number; compressed: number; size: number; method: number; directory: boolean; crc: number };
+
+export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; maxExpanded: number; maxFiles: number; validCounts?: number[]; allowDirectories?: boolean; officeNames?: boolean; writingNames?: boolean; allowName: (name: string, directory: boolean) => boolean; error: string; onEntry?: (name: string, entry: Readonly<ZipEntry>, bytes: Uint8Array) => void }) {
   const invalid = () => new Error(`${options.error}_ZIP`);
   const oversized = () => new Error(`${options.error}_SIZE`);
   if (bytes.length > options.maxCompressed || bytes.length < 22) throw oversized();
@@ -28,7 +30,7 @@ export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; m
   if (count > options.maxFiles || (options.validCounts && !options.validCounts.includes(count)) || count !== view.getUint16(end + 8, true) || start + size !== end) throw invalid();
   const namePattern = options.writingNames ? /^[^\\:*?"<>|\x00-\x1f\x7f]+$/
     : options.officeNames ? /^[A-Za-z0-9_\[\]][A-Za-z0-9./_\[\] -]*$/ : /^[A-Za-z0-9][A-Za-z0-9./_-]*$/;
-  const entries = new Map<string, { start: number; compressed: number; size: number; method: number; directory: boolean; crc: number }>();
+  const entries = new Map<string, ZipEntry>();
   const ranges: [number, number][] = [];
   let offset = start, total = 0;
   for (let i = 0; i < count; i++) {
@@ -92,5 +94,6 @@ export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; m
     if (length !== output.length || crc32(output) !== entry.crc) throw invalid();
     files[name] = output;
   }
+  if (options.onEntry) for (const [name, entry] of entries) if (!entry.directory) options.onEntry(name, entry, files[name]);
   return files;
 }

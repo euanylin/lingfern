@@ -131,20 +131,36 @@ export function posLookup(loaded: Map<string, Record<string, number>>, forms: Re
 }
 
 // Returns undefined when no bucket could be loaded, so callers fall back to built-in guesses.
-export async function loadWordNetPos(words: readonly string[]): Promise<PosLookup | undefined> {
+export async function loadWordNetPos(words: readonly string[], extraHeadwords?: ReadonlyMap<string, number>): Promise<PosLookup | undefined> {
   const terms = words.map(word => normalizeTerm(word).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
   const letters = [...new Set(terms.map(word => /^[a-z]$/.test(word[0]) ? word[0] : '0'))];
   if (!letters.length) return undefined;
+  // Start independent downloads together. Offline, first check that a
+  // surface bucket is installed before asking for its irregular forms.
+  const readForms = () => inflections().catch(() => ({}));
+  const pendingForms = globalThis.navigator?.onLine === false ? undefined : readForms();
   const results = await Promise.allSettled(letters.map(letter => bucket(letter)));
   const loaded = new Map<string, Record<string, number>>();
   results.forEach((result, index) => { if (result.status === 'fulfilled') loaded.set(letters[index], result.value); });
   if (!loaded.size) return undefined;
+  const forms = await (pendingForms ?? readForms());
   // Resolve irregulars alongside direct entries, including cross-bucket forms like "went" to "go".
-  const forms = await inflections().catch(() => ({}));
-  const extra = new Set<string>();
-  for (const word of terms) for (const reading of lemmaReadings(word, forms)) extra.add(/^[a-z]$/.test(reading.candidate[0] ?? '') ? reading.candidate[0] : '0');
-  const missing = [...extra].filter(letter => !loaded.has(letter));
-  const additional = await Promise.allSettled(missing.map(letter => bucket(letter)));
+  const extra = new Map<string, Set<string>>();
+  for (const word of terms) for (const { candidate } of lemmaReadings(word, forms)) {
+    const letter = /^[a-z]$/.test(candidate[0] ?? '') ? candidate[0] : '0';
+    if (loaded.has(letter)) continue;
+    if (!extra.has(letter)) extra.set(letter, new Set());
+    extra.get(letter)!.add(candidate);
+  }
+  const missing = [...extra.keys()];
+  const additional = await Promise.allSettled(missing.map(letter => {
+    // Never replace a surface bucket or supply just part of a lemma request.
+    const needed = [...extra.get(letter)!];
+    if (extraHeadwords && !letters.includes(letter) && needed.every(word => extraHeadwords.has(word))) {
+      return Object.fromEntries(needed.map(word => [word, extraHeadwords.get(word)!]));
+    }
+    return bucket(letter);
+  }));
   additional.forEach((result, index) => { if (result.status === 'fulfilled') loaded.set(missing[index], result.value); });
   return posLookup(loaded, forms);
 }

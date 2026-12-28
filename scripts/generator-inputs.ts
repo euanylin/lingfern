@@ -30,7 +30,7 @@ const originalInputs = [
   'src/core/beginnerListening.ts',
 ];
 const ruleFiles = globSync([
-  'src/core/{a2Listening,b1Listening,beginnerListening,corpus*,heard*,pairedInterpretation,practiceOrganization,spoken*,wordListening}.ts',
+  'src/core/{a2Listening,b1Listening,beginnerListening,corpus*,heard*,pairedInterpretation,practiceAssembly,practiceOrganization,spoken*,wordListening}.ts',
   'content/corpus/{a2,b1,b2,c1,c2}-*-scopes.json',
   'public/audio/{a1-sentences,a2-speech,b1-speech}/*.json',
 ]).map(path => path.replaceAll('\\', '/')).sort();
@@ -38,7 +38,9 @@ const ruleFiles = globSync([
 export const generatorInputs = [...new Set([
   ...originalInputs,
   ...ruleFiles,
-  'src/data/corpus.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
+  'src/data/corpus.ts', 'src/data/corpusReview.ts', 'src/data/spokenCorpora.ts', 'src/data/practicePacks.ts', 'src/data/materialTopics.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
+  'src/data/historyPractice.ts', 'src/data/readingDraw.ts', 'src/data/readingIndex.ts', 'src/data/readingArchive.ts', 'src/shared/readingDraw.ts', 'scripts/reading-draw.ts', 'scripts/reading-supplements.ts', 'scripts/reading-materials.ts',
+  'src/data/spokenDraw.ts', 'scripts/spoken-draw.ts', 'src/data/listeningStart.ts', 'src/data/listeningPlan.ts', 'src/data/listeningPicker.ts', 'src/shared/listeningRanges.ts',
   'src/shared/content.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts',
   'content/corpus/beginner-meaning-scopes.json', 'content/corpus/short-reading-scopes.json',
   'content/corpus/short-listening-overlaps.json', 'content/corpus/retained-listening-packs.json',

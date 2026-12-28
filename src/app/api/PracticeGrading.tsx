@@ -1,7 +1,8 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { AiHandoff } from '../AiHandoff';
 import type { Attempt, Session } from '../../data/db';
-import { agentLabel } from '../../shared/apiSettings';
-import { gradeScore, type SavedGrade } from '../../shared/aiGrading';
+import { GradeDetails } from './GradeDetails';
+import { gradeScore } from '../../shared/aiGrading';
 import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
 import { copy } from '../i18n';
@@ -14,18 +15,15 @@ import { useAssistantMcp } from './AssistantMcp';
 import { useAssistantRequests } from './request';
 import { SettingsPicker } from '../SettingsPicker';
 
-export function GradeDetails({ grade, locale }: { grade: SavedGrade; locale: Locale }) {
-  const t = apiCopy[locale], app = copy[locale], score = gradeScore(grade);
-  const agent = agentLabel(grade.model);
-  const verdict = score.points === score.total ? app.correct : score.points === 0 ? app.incorrect : t.partial;
-  return <div className="api-grade-result">
-    <p><strong>{t.gradeScore} {score.points}/{score.total} · {verdict}</strong> <bdi>{agent ? agent+(grade.model.startsWith('mcp/external/')?'':' · MCP') : grade.model}</bdi></p>
-    <ol>{grade.criteria.map((criterion, index) => <li key={index}>({criterion.points}/1) {criterion.reason}</li>)}</ol>
-    {grade.advice && <p>{grade.advice}</p>}
-  </div>;
+export type ReviewProps = Parameters<typeof usePracticeGrading>[0] & {
+  children: (grading?: ReturnType<typeof usePracticeGrading>, handoff?: typeof AiHandoff, pending?: boolean) => ReactNode;
+};
+
+export default function PracticeGrading({ children, ...props }: ReviewProps) {
+  return children(usePracticeGrading(props), AiHandoff);
 }
 
-export function usePracticeGrading({ session, owner, locale, online, attempts, onSaved, enabled }: {
+function usePracticeGrading({ session, owner, locale, online, attempts, onSaved, enabled }: {
   session: Session; owner: string; locale: Locale; online: boolean; attempts: Attempt[]; onSaved: (rows: Attempt[]) => void; enabled: boolean;
 }) {
   const t = apiCopy[locale], w = messages('writing')[locale];

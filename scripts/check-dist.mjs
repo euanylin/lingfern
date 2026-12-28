@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildManifest } from './deploy-verified.mjs';
@@ -36,6 +37,17 @@ export async function checkDist(directory = 'dist', source = 'public') {
   assert.equal(entries.find(item => item.url === 'index.html')?.revision, byPath.get('index.html').sha256,
     'Service Worker shell does not match index.html');
   const cached = new Set(entries.map(item => item.url));
+  const notices = entries.find(item => item.notices)?.notices;
+  if (notices) {
+    const path = 'assets/notices-' + notices.sha256 + '.json';
+    const file = byPath.get(path);
+    assert(file && file.sha256 === notices.sha256 && file.bytes === notices.bytes, 'Mismatched offline notices');
+    const texts = JSON.parse(await readFile(join(directory, path), 'utf8'));
+    for (const { url, revision } of entries) {
+      if (!url.startsWith('licenses/') || !Object.hasOwn(texts, revision)) continue;
+      assert.equal(createHash('sha256').update(texts[revision]).digest('hex'), byPath.get(url)?.sha256, 'Changed notice: ' + url);
+    }
+  }
   for (const { url, refs, integrity } of entries) {
     if (!refs && !integrity && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
     const file = byPath.get(url);

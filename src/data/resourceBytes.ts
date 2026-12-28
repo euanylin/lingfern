@@ -31,3 +31,18 @@ export async function readResourceBytes(stream: ReadableStream<Uint8Array>, size
     reader.releaseLock();
   }
 }
+
+export async function verifiedResourceBytes(stream: ReadableStream<Uint8Array>, file: { bytes: number; sha256: string }, error: string) {
+  const bytes = await readResourceBytes(stream, file.bytes, error);
+  await verifyBytes(bytes, file.sha256, error);
+  return bytes;
+}
+
+export async function resourceDigest(bytes: Uint8Array<ArrayBuffer>) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyBytes(bytes: Uint8Array<ArrayBuffer>, sha256: string, error: string) {
+  if (await resourceDigest(bytes) !== sha256) throw new Error(error);
+}

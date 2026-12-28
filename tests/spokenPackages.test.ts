@@ -1,7 +1,7 @@
 import { readSourcePackFixture } from './fixtures/source-pack-regression';
 import { afterEach, expect, it, vi } from 'vitest';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
+import { spokenApplications, spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
 import { spokenConditionPrompt } from '../src/core/spokenCondition';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { lessonPackageIds, lessonSchema, materialPackageId, score } from '../src/shared/content';
@@ -16,6 +16,22 @@ async function actualPractice() {
   const lesson = spokenCorpusLesson(primary.spoken!, new Set(), 0, 91, 'C2', [], 'evidence', `evidence:${spokenConditionPrompt}`, [application.spoken!])!;
   return { primary, application, lesson };
 }
+
+it('reuses application checks within a draw without changing prompts, answers, credits or exclusions', async () => {
+  const { primary, application } = await actualPractice();
+  const banks = [primary.spoken!, application.spoken!];
+  const exposed = banks[0].records[0].clips[0].id;
+  for (const [seed, focus] of [[0, 'evidence'], [907, 'completion'], [50503, undefined]] as const) {
+    for (const seen of [new Set<string>(), new Set([exposed])]) {
+      const scan = spokenApplications();
+      for (const bank of banks) {
+        const args = [bank, seen, seed, 91, 'C2', ['science'] as ['science'], focus, undefined, banks, true] as const;
+        const fresh = spokenCorpusLesson(...args);
+        expect(spokenCorpusLesson(...args, scan)).toEqual(fresh);
+      }
+    }
+  }
+});
 
 it('retains two actual package owners and the taught operation, rejecting forged ownership and exposed application', async () => {
   const { primary, application, lesson } = await actualPractice();

@@ -27,6 +27,8 @@ try {
   await search.fill('WordNet');
   await expect(page.locator('.package-title')).toHaveText(['英英词典']);
   await search.fill('');
+  // Wait for the unfiltered groups to return before enumerating collapsed topics.
+  await expect(page.locator('.offline-category h3')).toHaveText(['阅读', '听力', '参考资料']);
   const closed = page.locator('.offline-source-group-toggle[aria-expanded=false]');
   while (await closed.count()) await closed.first().click();
   await expect(page.locator('.package-row')).toHaveCount(total);

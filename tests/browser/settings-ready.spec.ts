@@ -124,7 +124,7 @@ test('a cached Library catalogue keeps its rows while installation status is pen
   await expect(dictionary).toBeVisible();
   await page.route(/\/src\/data\/offline\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: `${await response.text()}\nconst pendingScan = new Promise(resolve => window.finishInstallScan = resolve); installedOfflineGroups = async () => { await pendingScan; return new Set(['dictionary']); };` });
+    await route.fulfill({ response, body: `${await response.text()}\nconst pendingScan = new Promise(resolve => window.finishInstallScan = resolve); offlineInventory = async () => { await pendingScan; return { installed: new Set(['dictionary']), stored: new Set(['dictionary']), retained: new Set() }; };` });
   });
   await page.reload();
   const checkbox = dictionary.getByRole('checkbox');

@@ -8,6 +8,8 @@ description: "Pasang teks, rekaman, atau kamus dari Pustaka atau berkas ZIP yang
 3. Jika punya ZIP yang sesuai, pilih **Impor ZIP** di **Impor sumber daya**. Jika impor beberapa paket terhenti, ulangi hanya paket yang belum selesai.
 4. Putuskan koneksi dan buka kembali kamus, tabel atau latihan yang terpasang. Untuk latihan menyimak, putar juga rekamannya.
 
+Saat latihan menyimak dibuat otomatis, rekaman yang diperlukan diunduh lebih dahulu. Jika statusnya **Tersimpan sebagian**, Anda sudah bisa memulai latihan. Tunggu hingga statusnya **Terpasang** untuk memakai seluruh paket secara luring. Jika unduhan terhenti, pilih paket lalu tekan **Unduh** atau **Hapus**.
+
 ![Sumber IPA di pustaka sudah dipilih dan siap diunduh](/docs-media/id/offline-resources.webp)
 
 ## Paket sumber daya dan cadangan profil {#check}

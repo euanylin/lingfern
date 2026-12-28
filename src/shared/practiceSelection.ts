@@ -3,6 +3,8 @@ import { corpusQuestionKindSchema, topicSchema, type Lesson, type CorpusQuestion
 import { exposureRootIdSchema } from './exposure';
 import { corpusInterestMatch } from './topicMatch';
 
+export const materialPageSize = 80;
+
 export const practiceSelectionSchema = z.preprocess(value => {
   if (value && typeof value === 'object' && 'kind' in value && !('kinds' in value)) {
     const { kind, ...rest } = value;

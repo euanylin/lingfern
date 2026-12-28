@@ -21,9 +21,13 @@ for (const name of files.filter(name => name.endsWith('.js'))) {
 assert(locales.every(locale => [...interfaceChunks.values()].some(included => included.includes(locale))), 'Every built interface package must be identifiable');
 const size = async name => compressed(await readFile('dist/assets/' + name));
 const maximum = async pattern => Math.max(...await Promise.all(files.filter(name => pattern.test(name)).map(size)));
-const maxQuote = await maximum(/^\d{3}-.*\.js$/);
+const quoteIds = (await readdir('content/daily-quote-chunks')).filter(name => /^\d{3}\.json$/.test(name)).map(name => name.slice(0, 3)).sort();
+assert.equal(quoteIds.length, 51);
+// Numeric entry points such as 404.js are independent of the quotation catalogue.
+const quotePattern = new RegExp('^(?:' + quoteIds.join('|') + ')-.*\\.js$');
+assert.deepEqual(files.filter(name => quotePattern.test(name)).map(name => name.slice(0, 3)).sort(), quoteIds);
+const maxQuote = await maximum(quotePattern);
 const maxTeaching = await maximum(/^teaching-.*\.js$/);
-assert.equal(files.filter(name => /^\d{3}-.*\.js$/.test(name)).length, 51);
 assert.equal(files.filter(name => /^teaching-.*\.js$/.test(name)).length, 11);
 const catalogueBytes = await readFile('public/resources/catalogue.json');
 const report = { resourceCatalogue: { path: '/resources/catalogue.json', bytes: catalogueBytes.length, gzip: compressed(catalogueBytes), sha256: sha(catalogueBytes) }, passed: false, budgetBytes: 1024 * 1024, includes: 'All page-requested JS/CSS through settled translated Today and complete visible first quotation; plus conservative largest quote and teaching chunks. Resource catalogue is listed separately; background SW installation traffic is excluded. This is the Plan16 essential page JS/CSS metric, not total network transfer.', maxQuote, maxTeaching, runs: [] };
@@ -54,9 +58,12 @@ try {
     const interfaceLocales = [...new Set(resources.flatMap(file => interfaceChunks.get(file.path) ?? []))];
     assert(interfaceLocales.includes(locale));
     assert(interfaceLocales.every(value => value === locale || value === 'en'), `${locale}: unrelated interface languages downloaded: ${interfaceLocales}`);
-    assert(!resources.some(file => /\/(?:corpus|sources|prepareCorpusPractice|text-review|Learning|Dictionary|GrammarLookup|SavedWords|ProfileBackup|GithubIdentity|ProgressRecords|CompletionTiming|SessionHistory|SyncConflicts|OfflineInstall|CommunityImport|LookupHistory|UnsavedDemo)-/.test(file.path)), 'Unopened views, source credits and generation modules are not first-screen work');
+    assert(!resources.some(file => /\/(?:corpus|sources|source-licence|TaskDetail|prepareCorpusPractice|text-review|Learning|Dictionary|GrammarLookup|SavedWords|ProfileBackup|GithubIdentity|ProgressRecords|CompletionTiming|SessionHistory|SyncConflicts|OfflineInstall|CommunityImport|LookupHistory|UnsavedDemo)-/.test(file.path)), 'Unopened views, source credits and generation modules are not first-screen work');
     const total = resources.reduce((sum, file) => sum + file.gzip, 0);
-    const shared = resources.filter(file => !/\/(?:\d{3}|teaching)-/.test(file.path)).reduce((sum, file) => sum + file.gzip, 0);
+    const isQuote = file => quotePattern.test(file.path.slice('/assets/'.length));
+    assert.equal(resources.filter(isQuote).length, 1, 'A first visit loads just the selected quotation chunk');
+    assert(!resources.some(file => file.path.includes('daily-quote-ids-')), 'A first visit needs no previous quotation ID lookup');
+    const shared = resources.filter(file => !isQuote(file) && !/\/teaching-/.test(file.path)).reduce((sum, file) => sum + file.gzip, 0);
     const worstCase = shared + maxTeaching + maxQuote;
     assert(total <= report.budgetBytes, `${locale}: ${total}`);
     assert(worstCase <= report.budgetBytes, `${locale} conservative bound: ${worstCase}`);

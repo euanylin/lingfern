@@ -23,9 +23,7 @@ import { applySuggestions, inputTreePlan, treePlan, type TreeIssue, type TreeTas
 import { treeDiff } from '../shared/structure-edits';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from './api/AssistantModels';
 import { needsProviderSettings, replyFailureText } from './api/provider';
-import { cycleModalFocus } from './modal';
 import { SettingsPicker } from './SettingsPicker';
-import { useExitPresence } from './DisclosurePanel';
 import { isImeKey } from './SingleLineField';
 import { treeSkillContext, treeSkillPack, treeSkillRun, treeSkillTask } from './structure/skills';
 import { AssistantHeader } from './writing/AssistantHeader';
@@ -37,6 +35,7 @@ import { WritingIcon } from './writing/WritingIcon';
 import './writing/assistant.css';
 
 type Props = {
+  panel: RefObject<HTMLDialogElement | null>; present: boolean;
   profileId: string; locale: Locale; workId: string; snapshotId?: string; tree: TreeDiagram; selected: string; disabled: boolean;
   prompts: Map<string,string>; sessionTheories: Map<string,TreeTheory>;
   source: string; guidance:TreeGuidance; candidates:string[]; onCandidate:(choice:number)=>boolean;
@@ -99,7 +98,7 @@ function usePanelViewport(panel: RefObject<HTMLDialogElement | null>, open: bool
   }, [panel,open,mobile]);
 }
 
-export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, selected, disabled, prompts, revision, draftSave, chat = empty, chatId, chatUpdated, onChat, onApply,
+export function TreeAgent({ panel, present, profileId, locale, workId, snapshotId, tree:board, selected, disabled, prompts, revision, draftSave, chat = empty, chatId, chatUpdated, onChat, onApply,
   onLocate, source, guidance, canUndo, canRedo, onTravel, sessionTheories, candidates, onCandidate, onTheory, auto, onAuto, trigger, inputTarget, parseTrigger, onParseDone, blank, open, opening, onReady, onClose, mobile }: Props) {
   const t = messages('structure')[locale], w = messages('writing')[locale], api = messages('api')[locale];
   // A triangle is a display choice. Check the underlying syntax and compare
@@ -130,8 +129,6 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
   const mcp = useAssistantMcp(locale,profileId,settings,w,workId + '/' + chatId,() => requests.cancel());
   const local = useAssistantRequests(profileId);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const panel = useRef<HTMLDialogElement>(null);
-  const present = useExitPresence(open, panel);
   const { thread, pinThread, jump } = useChatScroll(open && !setup, !!busy, chat.at(-1));
   const menuButton = useRef<HTMLButtonElement>(null);
   const modelTrigger = useRef<HTMLButtonElement>(null);
@@ -182,7 +179,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
     else if (previous) (previous === 'picker' ? modelTrigger : menuButton).current?.focus({ preventScroll: true });
     else if (mobile || matchMedia('(pointer: coarse)').matches) menuButton.current?.focus({ preventScroll: true });
     else if (trigger !== revision.current && !parseTrigger) composer.current?.focus({ preventScroll: true });
-  }, [open,present,mobile,setup]);
+  }, [open,present,mobile,setup,panel]);
   usePanelViewport(panel,open,mobile);
   useEffect(() => {
     if (!open && !opening) return;
@@ -542,9 +539,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
       <span>{reviewOnly ? t.review : skill.task === 'review' ? t.reviewAction : t.fixAction}</span>
     </button>);
   const changed = <ChatFeedback t={w} status={t.stale}>{shortcuts(true)}</ChatFeedback>;
-  return <dialog ref={panel} className="structure-agent writing-panel writing-assistant" id="structure-assistant"
-    aria-label={w.assistant} open={present} inert={!open} onKeyDown={mobile ? event => cycleModalFocus(event, event.currentTarget) : undefined}>
-    <div className="writing-chat">
+  return <div className="writing-chat">
       {mcp.panel}
       {present && <AssistantHeader t={w} title={setup === 'history' ? w.chatHistory : setup === 'mcp' ? w.mcp : setup ? t.apiSettings : w.assistant} menuButton={menuButton} viewSwitch={viewSwitch}
         busy={!!busy || changing || disabled} jump={jump} onNew={() => void switchChat()} onHistory={() => setSetup('history')}
@@ -641,6 +636,5 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
           modelPicker={picker}
           submitButton={<ChatSubmit t={w} stop={busy ? stop : undefined} disabled={!canSend}/>}/>
       </form>
-    </div>
-  </dialog>;
+  </div>;
 }

@@ -1,12 +1,13 @@
+import { forPackageFiles } from './packageFiles';
 import { openReadingLicenceUrl, openReadingLicenceSha256 } from '../shared/openReading';
 import { z } from 'zod';
 import { lessonSchema, levelSchema, type Lesson } from '../shared/content';
 import { normaliseTerm } from '../shared/dictionary';
 import { unpackZip } from './zip';
-import { spokenCorpusSchema, type SpokenCorpus } from '../core/spokenCorpus';
+import { spokenCorpusSchema, type SpokenCorpus } from '../core/spokenSchema';
 import longAdmission from '../../content/corpus/long-listening-admission.json';
 import { exposureQuestionIdSchema, exposureRootIdSchema } from '../shared/exposure';
-import { corpusSchema, type Corpus } from '../core/corpus';
+import { corpusSchema, type Corpus } from '../core/corpusSchema';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -42,8 +43,9 @@ function validPng(bytes: Uint8Array) {
   return false;
 }
 
-export async function inspectCommunityPack(bytes: Uint8Array): Promise<CommunityPack> {
+export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Parameters<typeof unpackZip>[1]['onEntry']): Promise<CommunityPack> {
   const files = unpackZip(bytes, {
+    onEntry,
     maxCompressed: 100 * 1024 * 1024, maxExpanded: 300 * 1024 * 1024, maxFiles: 2000,
     allowName: name => ['manifest.json', 'lessons.json', 'sources.json', 'dictionary.json', 'corpus.json', 'spoken.json', 'gutenberg-license.txt', 'gutenberg-terms.txt', 'wikiquote-CC-BY-SA-4.0.txt', 'wikiquote-README.md', wikimediaReadingNotice, 'open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md', 'librispeech-CC-BY-4.0.txt', 'librispeech-NOTICE.md', 'fleurs-CC-BY-4.0.txt', 'fleurs-CC-BY-SA-4.0.txt', 'fleurs-NOTICE.md', ...longAdmission.notices.map(notice => notice.name), ...longAdmission.records.flatMap(entry => 'notices' in entry ? (entry.notices ?? []).map(notice => notice.name) : [])].includes(name) || /^media\/[a-z0-9-]+\.(mp3|png)$/.test(name), error: 'COMMUNITY',
   });
@@ -58,12 +60,12 @@ export async function inspectCommunityPack(bytes: Uint8Array): Promise<Community
   }
   const names = Object.keys(files).filter(name => name !== 'manifest.json');
   if (!files['lessons.json'] || !files['sources.json'] || names.length !== Object.keys(manifest.files).length || names.some(name => !manifest.files[name])) throw new Error('COMMUNITY_MANIFEST');
-  for (const name of names) {
+  await forPackageFiles(names, async name => {
     const info = manifest.files[name];
     if (!info || files[name].length !== info.bytes || await digest(files[name]) !== info.sha256) throw new Error('COMMUNITY_INTEGRITY');
     if (name.endsWith('.mp3') && (info.bytes > 20 * 1024 * 1024 || !((files[name][0] === 0x49 && files[name][1] === 0x44 && files[name][2] === 0x33) || (files[name][0] === 0xff && (files[name][1] & 0xe0) === 0xe0)))) throw new Error('COMMUNITY_MEDIA');
     if (name.endsWith('.png') && !validPng(files[name])) throw new Error('COMMUNITY_MEDIA');
-  }
+  });
   const sources = z.array(sourceSchema).min(1).max(100).parse(parseJson('sources.json', 1024 * 1024));
   const sourceIds = new Set(sources.map(source => source.id));
   if (sourceIds.size !== sources.length) throw new Error('COMMUNITY_SOURCE');

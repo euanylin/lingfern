@@ -172,6 +172,8 @@ Jika nama berkas yang disarankan terlalu panjang, Lingfern memendekkannya dan me
 
 Di **Konten luring**, cari atau jelajahi **Membaca**, **Menyimak**, dan **Referensi**. Pilih paket yang dibutuhkan, lalu pilih **Unduh**. Untuk mengosongkan ruang, pilih paket terpasang dan pilih **Hapus**. Paket terpasang dapat digunakan secara luring di perangkat ini.
 
+Saat latihan menyimak dibuat otomatis, rekaman yang diperlukan diunduh lebih dahulu. Jika statusnya **Tersimpan sebagian**, Anda sudah bisa memulai latihan. Tunggu hingga statusnya **Terpasang** untuk memakai seluruh paket secara luring. Jika unduhan terhenti, pilih paket lalu tekan **Unduh** atau **Hapus**.
+
 Model bahasa Inggris tersedia di **Konten luring → Referensi → Pohon sintaksis**. Untuk pohon konstituen, pemilihan otomatis memeriksa model terpasang yang kompatibel mulai dari **AJ-BERT · Akurasi tinggi** (di ponsel, tablet, dan komputer yang kompatibel), lalu Stanza dan Charniak. Untuk dependensi, Stanza didahulukan dari UDPipe. AJ-BERT dan kedua paket Stanza memerlukan UDPipe. CCG menggunakan Hol-CCG. Jika model gagal, aturan bawaan tetap tersedia secara luring. Periksa hasilnya.
 
 Pilihan manual di **Pengurai** disimpan per jenis pohon dan profil di perangkat ini hingga Anda mengaktifkan kembali pemilihan otomatis. Pilih **Aturan bawaan** untuk melewati model. Memasang atau mengganti model tidak mengubah pohon. Pilih **Urai ulang** jika pohon yang dibuat otomatis belum Anda edit. **Pohon saat ini** menunjukkan pengurai yang digunakan.

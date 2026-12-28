@@ -14,6 +14,48 @@ it('installs the real source-only package through the existing validated install
   await installSourcePack(entry.id, 'isolated-profile');
   expect(installCommunityPack).toHaveBeenCalledWith(expect.objectContaining({ hash: entry.sha256, lessons: [], corpus: expect.any(Object) }), 'isolated-profile', undefined);
 });
+
+it('starts a large verifier during the download, releases it on cancellation and never installs a late result', async () => {
+  const large = sourcePacks.find(pack => pack.skill === 'listening' && pack.bytes >= 512 * 1024)!;
+  const started = vi.fn(), stopped = vi.fn(), controller = new AbortController();
+  vi.stubGlobal('Worker', class {
+    constructor() { started(); }
+    postMessage(value: Uint8Array) {
+      expect(value.byteLength).toBe(large.bytes);
+      controller.abort();
+    }
+    terminate = stopped;
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(large.bytes))));
+  const progress = vi.fn(() => expect(started).toHaveBeenCalledTimes(1));
+  await expect(installSourcePack(large.id, 'isolated-download', controller.signal, progress)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(progress).toHaveBeenCalled();
+  expect(stopped).toHaveBeenCalledTimes(1);
+  expect(installCommunityPack).not.toHaveBeenCalled();
+});
+
+it('recovers a blocked module worker with the same verifier but never retries a rejected archive', async () => {
+  const large = sourcePacks.filter(pack => pack.skill === 'listening' && pack.bytes >= 512 * 1024).sort((a, b) => a.bytes - b.bytes)[0];
+  const input = readFileSync('public' + large.path);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(input))));
+  const stopped = vi.fn();
+  let blocked = true;
+  vi.stubGlobal('Worker', class {
+    onerror?: (event: Event) => void;
+    onmessage?: (event: MessageEvent) => void;
+    postMessage() {
+      if (blocked) this.onerror?.(new Event('error'));
+      else this.onmessage?.(new MessageEvent('message', { data: { error: 'COMMUNITY_INTEGRITY' } }));
+    }
+    terminate = stopped;
+  });
+  const installed = await installSourcePack(large.id, 'isolated-download');
+  expect(installed.hash).toBe(large.sha256);
+  blocked = false;
+  await expect(installSourcePack(large.id, 'isolated-download')).rejects.toThrow('COMMUNITY_INTEGRITY');
+  expect(stopped).toHaveBeenCalledTimes(2);
+  expect(installCommunityPack).toHaveBeenCalledTimes(1);
+});
 it('rejects missing, truncated, oversized and altered source downloads before installation', async () => {
   const altered = bytes.slice(); altered[100] ^= 1;
   for (const response of [new Response(null, { status: 404 }), new Response(bytes.slice(0, -1)), new Response(new Uint8Array(bytes.length + 1)), new Response(altered)]) {

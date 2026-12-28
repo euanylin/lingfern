@@ -31,11 +31,11 @@ export function practiceCardProgress(sessions: readonly Session[], records: read
 
 type PracticeCardProps = {
   title: string; locale: Locale; sessions?: readonly Session[]; records: readonly Attempt[];
-  recommended?: boolean; busy?: boolean; onStart: () => void; onRestart?: () => Promise<void>;
+  recommended?: boolean; busy?: boolean; onStart: () => void; onPrepare?: () => void; onRestart?: () => Promise<void>;
   children?: ReactNode; dataSkill?: 'reading' | 'listening' | 'combined';
 };
 
-export function PracticeCard({ title, locale, sessions = [], records, recommended = false, busy = false, onStart, onRestart, children, dataSkill }: PracticeCardProps) {
+export function PracticeCard({ title, locale, sessions = [], records, recommended = false, busy = false, onStart, onPrepare, onRestart, children, dataSkill }: PracticeCardProps) {
   const { answered, total } = practiceCardProgress(sessions, records);
   const t = messages('practiceCard', { p0: answered, p1: total })[locale];
   const completed = total > 0 && answered === total && sessions.length > 0 && sessions.every(session => !session.recordsDeleted && session.status === 'completed');
@@ -58,7 +58,10 @@ export function PracticeCard({ title, locale, sessions = [], records, recommende
     {(answered > 0 || completed) && total > 0 && <div className="practice-card-progress" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><span className="practice-card-progress-fill" style={{ transform: `scaleX(${answered / total})` }}/></div>}
     <div className="practice-card-actions">
       <div className="practice-card-topics">{children}</div>
-      <button type="button" ref={action} className={`${recommended && answered > 0 && !completed ? 'primary' : 'button'} practice-card-action`} disabled={busy || restarting} onClick={onStart}>{completed ? t.again : answered > 0 ? t.resume : t.start}</button>
+      <button type="button" ref={action} className={`${recommended && answered > 0 && !completed ? 'primary' : 'button'} practice-card-action`} disabled={busy || restarting}
+        onPointerDown={event => { if (event.isPrimary && event.button === 0) onPrepare?.(); }}
+        onKeyDown={event => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) onPrepare?.(); }}
+        onClick={onStart}>{completed ? t.again : answered > 0 ? t.resume : t.start}</button>
     </div>
     {confirming && createPortal(<dialog ref={dialog} className="practice-restart-dialog" aria-labelledby={confirmId} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (isBackdropClick(event)) close(); }}><h2 id={confirmId}>{t.confirm}</h2><p>{t.clear}</p>{error && <p className="error" role="alert">{error}</p>}<div className="practice-restart-actions"><button className="button" type="button" ref={cancel} disabled={restarting} onClick={close}>{t.cancel}</button><button type="button" className="primary" disabled={restarting || busy} onClick={() => void restart()}>{t.restart}</button></div></dialog>, document.body)}
   </section>;

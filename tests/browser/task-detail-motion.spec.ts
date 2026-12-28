@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, webkit, type Page } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
 
@@ -33,6 +33,27 @@ const sample = (page: Page) => page.evaluate(() => new Promise<{ present: boolea
   };
   requestAnimationFrame(frame);
 }));
+
+test('WebKit runs the entrance transition on practice options and previews', async ({ baseURL }) => {
+  const browser = await webkit.launch({ channel: '' });
+  try {
+    const page = await browser.newPage({ baseURL, locale: 'zh-CN', reducedMotion: 'no-preference' });
+    await page.goto('/today');
+    // Observe native events without reading styles and accidentally starting a transition.
+    await page.evaluate(() => document.addEventListener('transitionend', event => {
+      const target = event.target;
+      if (target instanceof HTMLDialogElement && target.matches('.task-detail[data-open=true]')
+        && !event.pseudoElement && event.propertyName === 'opacity') target.dataset.entranceMs = String(Math.round(event.elapsedTime * 1000));
+    }));
+    const dialog = page.locator('dialog.task-detail[open]');
+    for (const button of [page.locator('[data-practice-skill=reading]').first(), page.locator('.task-row').first().getByRole('button')]) {
+      await button.click();
+      await expect(dialog).toHaveAttribute('data-entrance-ms', '260');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+  } finally { await browser.close(); }
+});
 
 for (const width of [1440, 900, 375]) test(`task backdrop follows the mouse across the entire card at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });

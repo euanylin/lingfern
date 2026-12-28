@@ -78,7 +78,7 @@
 }
 .structure-candidate [role=option] { white-space:normal; overflow-wrap:anywhere; }
 .structure-candidate [role=option] > bdi { min-width:0; }
-.tree-page:has(.tree-actions[data-morph]) .tree-node > span:not(:first-child) { color:var(--muted); font-size:14px; line-height:18px; }
+.tree-board[data-morph] .tree-node > span:not(:first-child) { color:var(--muted); font-size:14px; line-height:18px; }
 
 /* Use the Writing rail and composer without loading its document workspace. */
 .structure-workspace { position:relative; min-width:0; }
@@ -183,7 +183,7 @@
 @container tree-assistant (height < 400px) {
   .structure-agent .writing-chat { --assistant-inset:6px; }
   .structure-agent .writing-chat-thread { padding-block:0; }
-  .structure-agent .writing-chat .writing-chat-compose > textarea { max-height:clamp(42px,100cqh - 246px,80px); }
+  .structure-agent[open] .writing-chat .writing-chat-compose > textarea { max-height:clamp(42px,100cqh - 246px,80px); }
   .structure-agent .writing-selected-skills { max-block-size:44px; }
   .structure-agent .writing-skill-menu { max-block-size:calc(100cqh - 20px); inset-block:auto 0; }
   .structure-agent :is(.structure-scope,[data-keyboard] .writing-compose-options) .setting-trigger > .setting-field-label { display:block; white-space:normal; }
@@ -250,15 +250,16 @@
     display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
   }
   .tree-toolbar .tree-actions button { padding-inline:6px; font-size:.875rem; }
-  .tree-toolbar .tree-movement-actions:has(button:nth-child(4)) button { font-size:.8125rem; }
+  .tree-toolbar .tree-movement-actions:has(button:nth-child(4)) :is(.button,.primary) { font-size:.8125rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Changing input mode must not invalidate every node label on the board. */
+  .tree-page .tree-node:enabled > span { transition:scale 140ms var(--writing-ease); }
+  .tree-page .tree-node:enabled:is(:active:not(:focus-visible), [data-touch-active]) > span { scale:.94; transition-duration:100ms; }
   :root[data-pointer-input] .tree-page {
-    & :is(.tree-history, .tree-zoom) button:enabled > svg,
-    & .tree-node:enabled > span { transition:scale 140ms var(--writing-ease); }
-    & :is(.tree-history, .tree-zoom) button:enabled:is(:active, [data-touch-active]) > svg,
-    & .tree-node:enabled:is(:active, [data-touch-active]) > span { scale:.94; transition-duration:100ms; }
+    & :is(.tree-history, .tree-zoom) button:enabled > svg { transition:scale 140ms var(--writing-ease); }
+    & :is(.tree-history, .tree-zoom) button:enabled:is(:active, [data-touch-active]) > svg { scale:.94; transition-duration:100ms; }
     /* Fade the picker itself so its open-menu z-index also applies during entry. */
     & :is(.structure-candidate > .setting, .tree-movement-actions button[aria-keyshortcuts="6"]) {
       transition:opacity 160ms var(--writing-ease);

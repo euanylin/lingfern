@@ -44,6 +44,20 @@ export const resourceCatalogueSchema = z.object({
 });
 export type ResourceCatalogue = z.infer<typeof resourceCatalogueSchema>;
 
+export const readingFamilies = ['voa', 'gutenberg', 'additional', 'wikiquote', 'open-reading', 'topic-expansion', 'topic-expansion-bulk'] as const;
+const comparePaths = new Intl.Collator('en', { numeric: true }).compare;
+export function readingFiles(catalogue: ResourceCatalogue, family?: typeof readingFamilies[number]) {
+  const files = catalogue.offline.groups.filter(group => group.id === 'corpus' || group.id === 'corpus-open-reading')
+    .flatMap(group => group.files);
+  // Equal titles retain the same order in the picker and the full practice resolver.
+  return (family ? [family] : readingFamilies).flatMap(source => {
+    const base = '/corpus/' + source + '.json';
+    const shard = new RegExp('^/corpus/' + source + '-[1-9]\\d*\\.json$');
+    return files.filter(file => file.path === base || shard.test(file.path))
+      .sort((a, b) => Number(b.path === base) - Number(a.path === base) || comparePaths(a.path, b.path));
+  });
+}
+
 // The window and service worker must agree about whether a publish completed.
 export async function completedOfflineMarker(marker: Response | undefined, version: string): Promise<boolean> {
   return marker?.ok === true && await marker.text().catch(() => undefined) === version;

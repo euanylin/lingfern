@@ -11,7 +11,7 @@ import { newId, WorkError, type Work } from '../../growth/work';
 import { SettingsPicker } from '../SettingsPicker';
 import { SettingsHeading } from '../SettingsNavigation';
 import { keyboardClick } from '../cardInteraction';
-import { preloadLookupCount } from '../Fern';
+import { preloadTodayArt } from '../Fern';
 import { WritingIcon } from '../writing/WritingIcon';
 import { growthCopy, localWork, problem, workColors } from './copy';
 import { allWorks, Gallery } from './Gallery';
@@ -204,7 +204,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
           chat:draft.history?.length?{id:draft.chatId??crypto.randomUUID(),messages:draft.history,updated:Date.now()}:undefined});
       if(request!==revision.current)return;
       if(kind==='apply'){
-        await preloadLookupCount(profileId);
+        await preloadTodayArt(profileId);
         if(request===revision.current)onApply(keyboard);
         return;
       }

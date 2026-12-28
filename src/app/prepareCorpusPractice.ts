@@ -1,28 +1,23 @@
-import { organizePractice } from '../core/practiceOrganization';
+import { listeningSpacingValid, singlePointListening } from '../core/practiceAssembly';
+export { practiceReady } from '../core/practiceAssembly';
+import { canExtendListening, selectableReading } from '../core/corpusBounds';
 import type { SpokenCorpus } from '../core/spokenCorpus';
-import { qualifiedKnownRoots, qualifiedLongSeconds } from '../core/spokenLongAdmission';
-import { mainPointListeningLesson, mainPointListeningSources, conditionListeningLesson, conditionListeningSources, referenceListeningLesson, referenceListeningSources, motiveListeningLesson, motiveListeningSources, intentionListeningLesson, intentionListeningSources, procedureListeningLesson, procedureListeningSources } from '../core/b1Listening';
-import ruleListeningSources from '../../public/audio/a2-speech/RULE.json';
-import { personalListeningLesson, actionOrderListeningLesson, stateChangeListeningLesson, statedReasonListeningLesson, statedRuleListeningLesson, shortIntegrationListeningLesson, integrationListeningSources } from '../core/a2Listening';
-import reasonListeningSources from '../../public/audio/a2-speech/REASON.json';
-import changeListeningSources from '../../public/audio/a2-speech/UPDATE.json';
-import orderListeningSources from '../../public/audio/a2-speech/ORDER.json';
-import personalListeningSources from '../../public/audio/a2-speech/PERSONAL.json';
 import { sourcePacks, installedSourcePacks, installSourcePack } from '../data/sourcePacks';
+import type { ReadingRequest } from '../data/readingDraw';
 import { goalReviews } from '../data/goalReview';
-import { relatedListeningRoots, spokenCorpusLesson } from '../core/spokenCorpus';
-import { filterCorpusRoots, corpusLesson } from '../core/corpus';
-import { topicPool, beginnerSentenceReady, corpusInterestMatch, corpusPreferenceScore, corpusOperation, corpusPracticeHistory } from '../core/corpusPractice';
-import { wordListeningLesson, wordListeningWords } from '../core/wordListening';
-import { sentenceListeningLesson, sentencePolarityLesson, sentenceDescriptionLesson, sentenceMeaningLesson, sentenceNumericLesson } from '../core/beginnerListening';
+import { topicPool, beginnerSentenceReady, corpusInterestMatch, corpusPreferenceScore, corpusOperation, corpusPracticeHistory, corpusPracticeLimits } from '../core/corpusPractice';
+import { wordListeningLesson } from '../core/wordListening';
 import sentenceSources from '../../public/audio/a1-sentences/SENTENCES.json';
 import wordSources from '../../public/ipa/SOURCES.json';
 import meaningSources from '../../public/audio/a1-sentences/MEANING.json';
 import numericSources from '../../public/audio/a1-sentences/NUMERIC.json';
 import { offlineGroupReady } from '../data/offline';
+import { loadRuntimeResources } from '../data/runtimeResources';
 import { communityPackageReady } from '../data/communityInstall';
-import { exposures, communityPacks } from '../data/db';
-import { loadReadingCorpus, loadSpokenCorpora } from '../data/corpus';
+import { exposures } from '../data/db';
+import type { listeningPlan } from '../data/listeningPlan';
+import { readyPracticePacks } from '../data/practicePacks';
+import { selectedReadingFiles, withReadingDraw } from '../data/readingIndex';
 import type { Attempt, Session } from '../data/db';
 import type { Lesson, Locale, CorpusQuestionKind } from '../shared/content';
 import { topicSchema } from '../shared/content';
@@ -31,33 +26,38 @@ import { automaticQuestionKinds, practiceSelectionMatches, practiceSelectionSche
 
 const unfamiliarGoals = new Set(["argument-boundaries-in-context", "attributed-views-in-context", "claim-example-link", "complex-pragmatics", "contextual-comparison", "disagreement-synthesis", "discourse-organization-in-context", "explicit-basic-instruction", "explicit-detail-verification", "explicit-person-description", "explicit-personal-update", "explicit-place-relation", "explicit-planned-order", "explicit-small-count", "explicit-stated-need", "explicit-stated-preference", "explicit-stated-reason", "explicit-stated-time", "faithful-paraphrase", "implicit-intention-in-context", "indirect-stance-in-context", "information-density-in-context", "integrated-source-information", "layered-positions", "nuanced-meaning-in-context", "qualified-concession-meaning", "register-audience-in-context", "rhetorical-function-in-context", "speaker-attitude-in-context"]);
 
-const sourceTopics = new Map(__LINGFERN_SOURCE_TOPICS__.map(record => [record.rootId, record]));
-
-function readingTopic({ source }: { source: { rootId: string; sourceHash: string; id: string } }) {
-  const label = sourceTopics.get(source.rootId);
-  // Unlabelled collections retain their previous source-family draw.
-  return label?.sourceHash === source.sourceHash ? label.topic : source.id.split('-')[0];
-}
-
+type Plan = Promise<Awaited<ReturnType<typeof listeningPlan>> | undefined>;
 type PracticeReason = 'reteach' | 'retry' | 'review';
 
-function shortSources(level: Preferences['listening']) {
-  const groups: { level: string; kind: 'choice' | 'completion'; group: string; sources: { rootId: string; title: string; audio: { duration: number } }[]; generate: (input: unknown, seen: ReadonlySet<string>, seed: number) => Lesson | undefined }[] = [];
-  const add = (level: string, kind: 'choice' | 'completion', group: string, sources: typeof groups[number]['sources'], generate: typeof groups[number]['generate']) => groups.push({ level, kind, group, sources, generate });
-  add('A1', 'completion', 'ipa', wordSources.filter(source => wordListeningWords.has(source.word)).map(source => ({ ...source, rootId: `ipa-word-${source.word}`, title: source.word, audio: { duration: source.duration } })), (input, seen, seed) => wordListeningLesson((input as typeof groups[number]['sources']).map(source => { return wordSources.find(word => `ipa-word-${word.word}` === source.rootId)!; }), seen, seed));
-  add('A1', 'completion', 'audio-beginner', sentenceSources, sentenceListeningLesson);
-  add('A1', 'choice', 'audio-beginner', sentenceSources, sentencePolarityLesson);
-  add('A1', 'choice', 'audio-beginner', sentenceSources, sentenceDescriptionLesson);
-  for (const kind of ['location', 'instruction', 'verification'] as const) add('A1', 'choice', 'audio-beginner', meaningSources[kind], (input, seen, seed) => sentenceMeaningLesson(input, seen, seed, kind));
-  for (const kind of ['count', 'time'] as const) add('A1', 'choice', 'audio-beginner', numericSources[kind], (input, seen, seed) => sentenceNumericLesson(input, seen, seed, kind));
-  for (const kind of ['need', 'preference'] as const) add('A2', 'choice', 'audio-a2', personalListeningSources[kind], (input, seen, seed) => personalListeningLesson(input, seen, seed, kind));
-  for (const [sources, generate] of [[orderListeningSources, actionOrderListeningLesson], [changeListeningSources, stateChangeListeningLesson], [reasonListeningSources, statedReasonListeningLesson], [ruleListeningSources, statedRuleListeningLesson], [integrationListeningSources, shortIntegrationListeningLesson]] as const) add('A2', 'choice', 'audio-a2', [...sources], generate);
-  for (const [sources, generate] of [[mainPointListeningSources, mainPointListeningLesson], [conditionListeningSources, conditionListeningLesson], [referenceListeningSources, referenceListeningLesson], [motiveListeningSources, motiveListeningLesson], [intentionListeningSources, intentionListeningLesson], [procedureListeningSources, procedureListeningLesson]] as const) add('B1', 'choice', 'audio-b1', [...sources], generate);
-  return groups.filter(group => group.level === level);
+async function organize(lesson: Lesson, banks: SpokenCorpus[], kinds: readonly CorpusQuestionKind[]) {
+  if (!banks.length) {
+    const ready = singlePointListening(lesson, kinds);
+    if (ready) return ready;
+  }
+  return (await import('../core/practiceOrganization')).organizePractice(lesson, banks, kinds);
+}
+
+async function loadReadingCorpus(...args: Parameters<typeof import('../data/corpus').loadReadingCorpus>) {
+  return (await import('../data/corpus')).loadReadingCorpus(...args);
+}
+
+async function loadSpokenCorpora(...args: Parameters<typeof import('../data/spokenCorpora').loadSpokenCorpora>) {
+  return (await import('../data/spokenCorpora')).loadSpokenCorpora(...args);
+}
+
+function tryIndexedReading(input: ReadingRequest) {
+  // An A1 sentence needs no catalogue. Start all three reads together for a book.
+  if (input.point === 'A1') void loadRuntimeResources().catch(() => {});
+  return withReadingDraw((manifest, draw) => draw.indexedReading(manifest, input));
+}
+
+async function shortSources(level: Preferences['listening']) {
+  if (level !== 'A1' && level !== 'A2' && level !== 'B1') return [];
+  return (await import('../core/spokenShort')).shortSources(level);
 }
 
 async function importedPracticeLessons(profileId: string, skill: 'reading' | 'listening') {
-  const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && pack.lessons.some(lesson => lesson.skill === skill)).toArray();
+  const packs = await readyPracticePacks(profileId, pack => pack.lessons.some(lesson => lesson.skill === skill), 'lessons');
   const ready = await Promise.all(packs.map(async pack => await communityPackageReady(pack) ? pack.lessons.filter(lesson => lesson.skill === skill && !lesson.mode) : []));
   return ready.flat();
 }
@@ -69,14 +69,27 @@ function emptyIfUnavailable(error: unknown) {
   throw error;
 }
 
+async function practiceReading(profileId: string, maxWords: number, point?: Preferences['reading'], materials: readonly string[] = [], online = true) {
+  if (import.meta.env.PROD && materials.length) {
+    const selected = await withReadingDraw((manifest, draw) => draw.selectedBooks(manifest, profileId, maxWords, materials, online, { point }));
+    if (selected) return selected;
+  }
+  const paths = await selectedReadingFiles(materials, point);
+  return paths ? loadReadingCorpus(profileId, maxWords, paths) : loadReadingCorpus(profileId, maxWords);
+}
+
 // Share reads only within one preparation, so later starts still see resource changes.
-function practiceResources(profileId: string, maxWords: number) {
+function practiceResources(profileId: string, maxWords: number, read = () => loadReadingCorpus(profileId, maxWords),
+  selection?: Parameters<typeof loadSpokenCorpora>[1], draw?: Awaited<ReturnType<typeof listeningPlan>>['draw']) {
   let reading: ReturnType<typeof loadReadingCorpus> | undefined;
   let spoken: ReturnType<typeof loadSpokenCorpora> | undefined;
+  let short: ReturnType<typeof shortSources> | undefined;
   const groups = new Map<string, Promise<boolean>>();
   return {
-    reading: () => reading ??= loadReadingCorpus(profileId, maxWords),
-    spoken: () => spoken ??= loadSpokenCorpora(profileId),
+    profileId, draw,
+    reading: () => reading ??= read(),
+    spoken: () => spoken ??= loadSpokenCorpora(profileId, selection),
+    short: (level: Preferences['listening']) => short ??= shortSources(level),
     ready: (group: string) => {
       if (!groups.has(group)) groups.set(group, offlineGroupReady(group));
       return groups.get(group)!;
@@ -84,25 +97,43 @@ function practiceResources(profileId: string, maxWords: number) {
   };
 }
 
+// Short tasks can satisfy a manual choice without consulting installed recordings.
+// Keep short labels last in the full picker, including shared roots.
+async function listeningMaterials(resources: ReturnType<typeof practiceResources>, level: Preferences['listening'], maxSeconds: number,
+  online: boolean, sentencesReady: boolean, add: (root: string, title: string, hash?: string) => void, required?: readonly string[]) {
+  const short = [], missing = required && new Set(required);
+  for (const group of await resources.short(level)) {
+    if (group.group === 'audio-beginner' && !sentencesReady || !online && !await resources.ready(group.group)) continue;
+    for (const source of group.sources) if (source.audio.duration <= maxSeconds) {
+      short.push(source);
+      missing?.delete(source.rootId);
+    }
+  }
+  if (level !== 'A1' && (!missing || missing.size)) {
+    const [banks, { qualifiedLongSeconds }] = await Promise.all([resources.spoken(), import('../core/spokenLongAdmission')]);
+    const seconds = qualifiedLongSeconds(banks, level, maxSeconds);
+    for (const bank of banks) for (const record of bank.records) {
+      if (record.clips.some(clip => clip.audio.duration <= seconds)) add(record.rootId, record.title, record.sourceHash);
+    }
+  }
+  for (const source of short) add(source.rootId, source.title);
+}
+
 export async function practiceMaterials(profileId: string, skill: 'reading' | 'listening', preferences?: Preferences, history: Session[] = [], records: Attempt[] = [], online = typeof navigator === 'undefined' || navigator.onLine, resources?: ReturnType<typeof practiceResources>) {
-  const { maxWords, maxSeconds } = corpusPracticeHistory(history, records, profileId, skill, 'all', preferences?.[skill]);
+  const { maxWords, maxSeconds } = corpusPracticeLimits(history, records, profileId, skill, preferences?.[skill]);
   resources ??= practiceResources(profileId, maxWords);
-  const point = preferences?.[skill] ?? 'B2', beginner = point === 'A1' || point === 'A2';
-  const imported = await importedPracticeLessons(profileId, skill);
+  const point = preferences?.[skill] ?? 'B2';
+  const [imported, { materialTopic }] = await Promise.all([importedPracticeLessons(profileId, skill), import('../data/materialTopics')]);
   const choices = new Map<string, { label: string; group: string }>();
   for (const lesson of imported) for (const material of lesson.materials) choices.set(material.rootId, { label: `${material.title} · ${lesson.title.en}`, group: 'community' });
-  const add = (root: string, title: string, hash?: string) => { const source = sourceTopics.get(root); choices.set(root, { label: title, group: source && source.sourceHash === hash && topicSchema.safeParse(source.topic).success ? source.topic : 'general' }); };
+  const add = (root: string, title: string, hash?: string) => choices.set(root, { label: title, group: materialTopic(root, hash) });
   if (skill === 'reading') {
     const corpus = await resources.reading().catch(emptyIfUnavailable);
-    for (const record of corpus.records) if (record.passages.some(passage => !passage.quoteProvenance && passage.wordCount <= maxWords && (beginner ? passage.startingPoints?.includes(point) : !passage.startingPoints) && (!['C1', 'C2'].includes(point) || passage.wordCount >= 120))) add(record.rootId, record.title, record.sourceHash);
+    for (const record of corpus.records) if (selectableReading(record, maxWords, point)) add(record.rootId, record.title, record.sourceHash);
     if (preferences?.reading === 'A1') for (const source of sentenceSources) add(source.rootId, source.title);
   } else {
-    if (point !== 'A1') {
-      const banks = await resources.spoken(), seconds = qualifiedLongSeconds(banks, preferences?.listening, maxSeconds);
-      for (const bank of banks) for (const record of bank.records) if (record.clips.some(clip => clip.audio.duration <= seconds)) add(record.rootId, record.title, record.sourceHash);
-    }
-    const sentencesReady = beginnerSentenceReady(history, records, profileId);
-    for (const group of shortSources(preferences?.listening)) if ((online || await resources.ready(group.group)) && (group.group !== 'audio-beginner' || sentencesReady)) for (const source of group.sources) if (source.audio.duration <= maxSeconds) add(source.rootId, source.title);
+    const sentencesReady = point === 'A1' && beginnerSentenceReady(history, records, profileId);
+    await listeningMaterials(resources, preferences?.listening, maxSeconds, online, sentencesReady, add);
   }
   return [...choices].map(([value, item]) => ({ value, ...item })).sort((a, b) => a.label.localeCompare(b.label, 'en'));
 }
@@ -112,36 +143,80 @@ async function selectedPractice(selection: PracticeSelection, input: { preferenc
   const allowed = (root: string, text: string, dailyLife = false) => (!selection.materials.length || selection.materials.includes(root)) && !previewRoots.has(root) && (!selection.topics.length || (dailyLife ? selection.topics.includes('daily-life') : corpusInterestMatch(text, selection.topics)));
   let lesson: Lesson | undefined;
   const banks: SpokenCorpus[] = [];
+  let seconds = maxSeconds;
+  const drawInstalled = async (excluded: ReadonlySet<string>) => {
+    const { spokenApplications, spokenCorpusLesson } = await import('../core/spokenCorpus');
+    const scan = spokenApplications();
+    for (const bank of banks) {
+      const candidate = spokenCorpusLesson(bank, excluded, seed, seconds, preferences?.listening, interests, kind, undefined, banks, !selection.kinds.length, scan);
+      if (candidate) return candidate;
+    }
+  };
   if (skill === 'reading') {
-    if (preferences?.reading === 'A1' && (!kind || kind === 'choice')) lesson = sentencePolarityLesson(sentenceSources.filter(source => !seenRoots.has(source.rootId) && allowed(source.rootId, source.title + '\n' + source.text, true)), seen, seed, 'reading');
+    if (preferences?.reading === 'A1' && (!kind || kind === 'choice')) {
+      const { sentencePolarityLesson } = await import('../core/beginnerListening');
+      lesson = sentencePolarityLesson(sentenceSources.filter(source => !seenRoots.has(source.rootId) && allowed(source.rootId, source.title + '\n' + source.text, true)), seen, seed, 'reading');
+    }
+    if (!lesson && (online || import.meta.env.PROD) && kind && !selection.materials.length) {
+      lesson = await tryIndexedReading({ profileId: resources.profileId, point: preferences?.reading, maxWords, seed, packSeed: 0,
+        seen, excluded: previewRoots, interests, topics: selection.topics, focus: kind, includeResponse: false, offline: !online });
+    }
     if (!lesson) {
-      const loaded = await resources.reading();
+      const [loaded, { corpusLesson }] = await Promise.all([resources.reading(), import('../core/corpus')]);
       const corpus = { ...loaded, records: loaded.records.map(record => ({ ...record, passages: record.passages.filter(passage => allowed(record.rootId, record.title + '\n' + passage.text)) })).filter(record => record.passages.length) };
       lesson = corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, kind, undefined, undefined, !selection.kinds.length);
     }
   } else {
-    for (const group of shortSources(preferences?.listening)) {
+    for (const group of await resources.short(preferences?.listening)) {
       if (kind && group.kind !== kind || group.group === 'audio-beginner' && !input.sentencesReady || !online && !await resources.ready(group.group)) continue;
       lesson = group.generate(group.sources.filter(source => source.audio.duration <= maxSeconds && !seenRoots.has(source.rootId) && allowed(source.rootId, source.title + '\n' + ('text' in source ? source.text : source.title), group.level === 'A1')), seen, seed);
       if (lesson) break;
     }
+    if (!lesson && kind && !selection.materials.length && resources.draw) {
+      const draw = await resources.draw;
+      const result = await draw?.({ profileId: resources.profileId, point: preferences?.listening, maxSeconds, seed,
+        packSeed: 0, interests, topics: selection.topics, seen, seenRoots, previewRoots, focus: { kind },
+        preferNew: false, unfamiliar: unfamiliarGoals, selected: true });
+      if (result === null) return;
+      if (result) { lesson = result.lesson; seconds = result.seconds; banks.push(...result.banks); }
+    }
     if (!lesson && preferences?.listening !== 'A1') {
-      for (const bank of await resources.spoken()) banks.push({ ...bank, records: bank.records.map(record => ({ ...record, clips: record.clips.filter(clip => allowed(record.rootId, record.title + '\n' + clip.text)) })).filter(record => record.clips.length) });
-      const seconds = qualifiedLongSeconds(banks, preferences?.listening, maxSeconds);
-      for (const bank of banks) {
-        lesson = spokenCorpusLesson(bank, seen, seed, seconds, preferences?.listening, interests, kind, undefined, banks, !selection.kinds.length);
-        if (lesson) break;
-      }
+      const [installed, { qualifiedLongSeconds }] = await Promise.all([
+        resources.spoken(), import('../core/spokenLongAdmission'),
+      ]);
+      for (const bank of installed) banks.push({ ...bank, records: bank.records.map(record => ({ ...record, clips: record.clips.filter(clip => allowed(record.rootId, record.title + '\n' + clip.text)) })).filter(record => record.clips.length) });
+      seconds = qualifiedLongSeconds(banks, preferences?.listening, maxSeconds);
+      lesson = await drawInstalled(seen);
     }
   }
-  if (!lesson || unfamiliarGoals.has(lesson.goalId) && lesson.materials.some(material => seenRoots.has(material.rootId))) return;
-  const result = organizePractice(lesson, banks, automaticQuestionKinds(seed, selection.kinds));
-  return practiceSelectionMatches(result, selection) ? result : undefined;
+  let excluded: Set<string> | undefined;
+  while (lesson) {
+    if (unfamiliarGoals.has(lesson.goalId) && lesson.materials.some(material => seenRoots.has(material.rootId))) return;
+    try {
+      const result = await organize(lesson, banks, automaticQuestionKinds(seed, selection.kinds));
+      return practiceSelectionMatches(result, selection) ? result : undefined;
+    } catch (error) {
+      if (skill !== 'listening' || !banks.length || kind !== 'matching' && kind !== 'table' ||
+        !(error instanceof Error) || error.message !== 'NO_USABLE_QUESTIONS') throw error;
+      // Keep the requested kind and pacing. Exclude only failed recordings
+      // from this draw, without adding them to the learner's history.
+      excluded ??= new Set(seen);
+      const before = excluded.size;
+      for (const material of lesson.materials) {
+        if (!listeningSpacingValid([material.questions[0]], preferences?.listening ?? lesson.targetLevel)) {
+          excluded.add(material.id.slice('corpus-'.length));
+        }
+      }
+      if (excluded.size === before) return;
+      lesson = await drawInstalled(excluded);
+    }
+  }
 }
 
 export async function prepareCorpusPractice({ profileId, preferences, history, records, online, skill, topic, selection, previewIds = [], previewRoots: previousPreviewRoots = new Set<string>() }: {
   locale: Locale; profileId: string; preferences?: Preferences; history: Session[]; records: Attempt[]; online: boolean; skill: 'reading' | 'listening'; topic?: Preferences['interests'][number]; selection?: PracticeSelection; previewIds?: string[]; previewRoots?: ReadonlySet<string>;
-}): Promise<{ lesson?: Lesson; reason?: PracticeReason; downloadFailed: boolean }> {
+}, prepared?: Plan | (() => Plan)): Promise<{ lesson?: Lesson; reason?: PracticeReason; downloadFailed: boolean }> {
+  const prepareListening = () => typeof prepared === 'function' ? prepared() : prepared;
   if (selection) selection = practiceSelectionSchema.parse(selection);
   const topics = topic !== undefined ? [topicSchema.parse(topic)] : selection?.topics ?? [];
   if (topics.length && skill === 'listening' && preferences?.listening === 'A1' && !topics.includes('daily-life')
@@ -149,102 +224,107 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
   // Topic matches use keywords and may miss relevant excerpts.
   const interests = topics.length ? topics : preferences?.interests;
   const ownHistory = history.filter(session => session.profileId === profileId);
-  const reviews = goalReviews(ownHistory.map(session => session.lesson), ownHistory, records.filter(record => record.profileId === profileId));
+  const reviews = goalReviews([], ownHistory.filter(session => session.lesson.skill === skill), records.filter(record => record.profileId === profileId));
   const { seen: reserved, maxWords, maxSeconds, focus } = corpusPracticeHistory(history, records, profileId, skill, 'all', preferences?.[skill], reviews);
   const matchesFocus = (lesson: Lesson) => !!focus && corpusOperation(lesson.materials[0].questions[0]) === focus.operation;
   const requestedFocus = focus?.kind;
   const freshReview = focus?.reason === 'review';
   const contacts = await exposures.where('profileId').equals(profileId).toArray();
+  // A cold offline Today visit may not have populated the audio group catalogue yet.
+  if (!online && skill === 'listening' && ['A1', 'A2', 'B1'].includes(preferences?.listening ?? '')) {
+    await loadRuntimeResources().catch(() => undefined);
+  }
   const seen = new Set([...reserved, ...previewIds, ...contacts.flatMap(exposure => (exposure.contacts ?? []).map(contact => contact.materialId)).filter(id => id.startsWith('corpus-')).map(id => id.slice('corpus-'.length))]);
-  const knownRoots = qualifiedKnownRoots([...ownHistory.flatMap(session => session.lesson.materials.map(material => material.rootId)), ...contacts.map(contact => contact.rootId)], ownHistory.flatMap(session => session.lesson.materials));
-  const seenRoots = skill === 'listening' ? relatedListeningRoots(knownRoots) : knownRoots;
-  const previewRoots = skill === 'listening' ? relatedListeningRoots(previousPreviewRoots) : previousPreviewRoots;
+  const previous = ownHistory.flatMap(session => session.lesson.materials);
+  const admission = previous.length || contacts.length || skill === 'listening' && previousPreviewRoots.size
+    ? await import('../core/spokenLongAdmission') : undefined;
+  const knownRoots = admission?.qualifiedKnownRoots([...previous.map(material => material.rootId), ...contacts.map(contact => contact.rootId)], previous) ?? new Set<string>();
+  const seenRoots = skill === 'listening' && admission ? admission.relatedListeningRoots(knownRoots) : knownRoots;
+  const previewRoots = skill === 'listening' && admission ? admission.relatedListeningRoots(previousPreviewRoots) : previousPreviewRoots;
   const [packSeed, seed] = crypto.getRandomValues(new Uint32Array(2));
   if (selection && (selection.kinds.length || selection.materials.length)) {
-    const resources = practiceResources(profileId, maxWords);
-    if (selection.materials.length) {
-      const available = new Set((await practiceMaterials(profileId, skill, preferences, history, records, online, resources)).map(item => item.value));
-      if (selection.materials.some(root => !available.has(root))) return { downloadFailed: false };
-    }
-    if (selection.materials.some(root => root.startsWith('community:'))) {
+    const { materials } = selection;
+    const resources = practiceResources(profileId, maxWords, () => practiceReading(profileId, maxWords, preferences?.reading, materials, online),
+      { materials, extend: canExtendListening(preferences?.listening, maxSeconds) }, (await prepareListening())?.draw);
+    const community = materials.filter(root => root.startsWith('community:'));
+    if (community.length) {
       const imported = await importedPracticeLessons(profileId, skill);
+      const available = new Set(imported.flatMap(lesson => lesson.materials.map(material => material.rootId)));
+      if (community.some(root => !available.has(root))) return { downloadFailed: false };
+      if (materials.length !== community.length) {
+        for (const item of await practiceMaterials(profileId, skill, preferences, history, records, online, resources)) available.add(item.value);
+        if (materials.some(root => !available.has(root))) return { downloadFailed: false };
+      }
       const selected = imported.find(lesson => practiceSelectionMatches(lesson, selection));
-      return { lesson: selected ? organizePractice(selected, [], selection.kinds) : undefined, downloadFailed: false };
+      return { lesson: selected ? await organize(selected, [], selection.kinds) : undefined, downloadFailed: false };
+    }
+    const sentencesReady = skill === 'listening' && preferences?.listening === 'A1' && beginnerSentenceReady(history, records, profileId);
+    if (materials.length) {
+      // Starting a selection needs membership, not localized labels, groups or sorting.
+      const available = new Set<string>();
+      if (skill === 'reading') {
+        const point = preferences?.reading ?? 'B2';
+        if (point === 'A1') for (const source of sentenceSources) available.add(source.rootId);
+        if (materials.some(root => !available.has(root))) {
+          for (const record of (await resources.reading().catch(emptyIfUnavailable)).records) {
+            if (selectableReading(record, maxWords, point)) available.add(record.rootId);
+          }
+        }
+      } else {
+        await listeningMaterials(resources, preferences?.listening, maxSeconds, online, sentencesReady, root => available.add(root), materials);
+      }
+      if (materials.some(root => !available.has(root))) return { downloadFailed: false };
     }
     for (let offset = 0; offset < Math.max(1, selection.kinds.length); offset++) {
       const kind = selection.kinds.length ? selection.kinds[(seed + offset) % selection.kinds.length] : undefined;
-      const lesson = await selectedPractice({ ...selection, topics }, { preferences, online, skill, interests, maxWords, maxSeconds, seen, seenRoots, previewRoots, seed, sentencesReady: beginnerSentenceReady(history, records, profileId) }, resources, kind);
+      const lesson = await selectedPractice({ ...selection, topics }, { preferences, online, skill, interests, maxWords, maxSeconds, seen, seenRoots, previewRoots, seed, sentencesReady }, resources, kind);
       if (lesson) return { lesson, downloadFailed: false };
     }
     return { downloadFailed: false };
   }
   let next: Lesson | undefined;
   const alignmentBanks: SpokenCorpus[] = [];
-  const availableShortSource = (source: { audio: { duration: number }; rootId: string; title: string; text: string }) => source.audio.duration <= maxSeconds && !previewRoots.has(source.rootId) && !seenRoots.has(source.rootId) && (!topics.length || corpusInterestMatch(source.title + '\n' + source.text, topics));
-  const personalKinds = ['need', 'preference'] as const;
-  const personalKind = skill === 'listening' && preferences?.listening === 'A2'
-    ? requestedFocus === 'choice' ? personalKinds.find(kind => focus?.operation === `choice:heard-personal-${kind}`)
-      : !requestedFocus ? personalKinds[seed % 12 - 5] : undefined
-    : undefined;
-  if (personalKind && (online || await offlineGroupReady('audio-a2'))) next = personalListeningLesson(personalListeningSources[personalKind].filter(availableShortSource), seen, seed, personalKind);
-  if (personalKind && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const actionOrderRequested = skill === 'listening' && preferences?.listening === 'A2'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:heard-action-order' : !requestedFocus && seed % 12 === 7);
-  if (actionOrderRequested && (online || await offlineGroupReady('audio-a2'))) next = actionOrderListeningLesson(orderListeningSources.filter(availableShortSource), seen, seed);
-  if (actionOrderRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const stateChangeRequested = skill === 'listening' && preferences?.listening === 'A2'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:heard-state-change' : !requestedFocus && seed % 12 === 8);
-  if (stateChangeRequested && (online || await offlineGroupReady('audio-a2'))) next = stateChangeListeningLesson(changeListeningSources.filter(availableShortSource), seen, seed);
-  if (stateChangeRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const statedReasonRequested = skill === 'listening' && preferences?.listening === 'A2'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:heard-stated-reason' : !requestedFocus && seed % 12 === 9);
-  if (statedReasonRequested && (online || await offlineGroupReady('audio-a2'))) next = statedReasonListeningLesson(reasonListeningSources.filter(availableShortSource), seen, seed);
-  if (statedReasonRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const statedRuleRequested = skill === 'listening' && preferences?.listening === 'A2'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:heard-stated-rule' : !requestedFocus && seed % 12 === 10);
-  if (statedRuleRequested && (online || await offlineGroupReady('audio-a2'))) next = statedRuleListeningLesson(ruleListeningSources.filter(availableShortSource), seen, seed);
-  if (statedRuleRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const shortIntegrationRequested = skill === 'listening' && preferences?.listening === 'A2'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:heard-short-integration' : !requestedFocus && seed % 12 === 11);
-  if (shortIntegrationRequested && (online || await offlineGroupReady('audio-a2'))) next = shortIntegrationListeningLesson(integrationListeningSources.filter(availableShortSource), seen, seed);
-  if (shortIntegrationRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const mainPointRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:main-point' : !requestedFocus && seed % 12 === 6);
-  if (mainPointRequested && (online || await offlineGroupReady('audio-b1'))) next = mainPointListeningLesson(mainPointListeningSources.filter(availableShortSource), seen, seed);
-  if (mainPointRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const conditionRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:condition-outcome' : !requestedFocus && seed % 12 === 7);
-  if (conditionRequested && (online || await offlineGroupReady('audio-b1'))) next = conditionListeningLesson(conditionListeningSources.filter(availableShortSource), seen, seed);
-  if (conditionRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const referenceRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:reference' : !requestedFocus && seed % 12 === 8);
-  if (referenceRequested && (online || await offlineGroupReady('audio-b1'))) next = referenceListeningLesson(referenceListeningSources.filter(availableShortSource), seen, seed);
-  if (referenceRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const motiveRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:narrative-motive' : !requestedFocus && seed % 12 === 9);
-  if (motiveRequested && (online || await offlineGroupReady('audio-b1'))) next = motiveListeningLesson(motiveListeningSources.filter(availableShortSource), seen, seed);
-  if (motiveRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const intentionRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:specific-intention' : !requestedFocus && seed % 12 === 10);
-  if (intentionRequested && (online || await offlineGroupReady('audio-b1'))) next = intentionListeningLesson(intentionListeningSources.filter(availableShortSource), seen, seed);
-  if (intentionRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
-  const procedureRequested = skill === 'listening' && preferences?.listening === 'B1'
-    && (requestedFocus === 'choice' ? focus?.operation === 'choice:procedural-plan' : !requestedFocus && seed % 12 === 11);
-  if (procedureRequested && (online || await offlineGroupReady('audio-b1'))) next = procedureListeningLesson(procedureListeningSources.filter(availableShortSource), seen, seed);
-  if (procedureRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
+  if (skill === 'listening' && (preferences?.listening === 'A2' || preferences?.listening === 'B1')) {
+    const groups = await shortSources(preferences.listening);
+    const selected = groups.find(group => requestedFocus === 'choice' ? group.operation === focus?.operation : !requestedFocus && group.slot === seed % 12);
+    if (selected && (online || await offlineGroupReady(selected.group))) {
+      const available = selected.sources.filter(source => source.audio.duration <= maxSeconds && !previewRoots.has(source.rootId)
+        && !seenRoots.has(source.rootId) && (!topics.length || corpusInterestMatch(source.title + '\n' + source.text, topics)));
+      next = selected.generate(available, seen, seed);
+    }
+    if (selected && requestedFocus === 'choice' && !next) return { downloadFailed: false };
+  }
 
   const balanceTopics = !focus && !interests?.length;
+  if (!next && skill === 'listening' && (preferences?.listening === 'A2' || preferences?.listening === 'B1')) {
+    // A longer recording needs the catalogue. Start it alongside the installed-bank lookup.
+    void loadRuntimeResources().catch(() => {});
+  }
+  const plan = !next && skill === 'listening' ? await prepareListening() : undefined;
+  const draw = await plan?.draw;
+  if (draw) {
+    const result = await draw({
+      profileId, point: preferences?.listening, maxSeconds, seed, packSeed, interests, topics, seen, seenRoots, previewRoots, focus,
+      preferNew: freshReview || (!focus && seenRoots.size > 0), unfamiliar: unfamiliarGoals,
+    });
+    if (result) { next = result.lesson; alignmentBanks.push(...result.banks); }
+  }
   let downloadedFallback: Lesson | undefined;
   let downloadFailed = false;
   // Use eligible local text/audio before putting a new package download on the Start path.
   async function* sources() {
     yield undefined;
     if (online && (skill === 'listening' && preferences?.listening !== 'A1' || skill === 'reading' && !['A1', 'A2'].includes(preferences?.reading ?? 'B2'))) {
-      const installedPacks = await installedSourcePacks(profileId);
+      const installedPacks = await installedSourcePacks(profileId, skill);
       const available = sourcePacks.filter(pack => pack.skill === skill && (!topics.length || topics.some(topic => topic === pack.topic)) && !installedPacks.has(pack.id) && (skill === 'listening' ? pack.minSeconds !== null && pack.minSeconds <= maxSeconds : pack.minWords !== null && pack.minWords <= maxWords));
       if (available.length) {
         const chosen = interests?.length ? available[packSeed % available.length]
           : topicPool(available, { seed: packSeed, group: pack => pack.topic }, 'download').pick!;
+        if (plan?.starter && !focus && !alignmentBanks.length) {
+          const start = await plan.starter();
+          const candidate = await start?.(chosen, profileId).catch(() => undefined);
+          if (candidate) yield candidate;
+        }
         try { yield await installSourcePack(chosen.id, profileId); }
         catch { downloadFailed = true; }
         if (skill === 'listening') yield undefined;
@@ -257,13 +337,24 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       const polarityRequested = requestedFocus === 'choice' && focus?.operation === 'choice:stated-polarity';
       if (preferences?.reading === 'A1' && (polarityRequested || !requestedFocus && seed % 2 === 1)
         && (!topics.length || topics.includes('daily-life')) && (!interests?.length || interests.includes('daily-life'))) {
+        const { sentencePolarityLesson } = await import('../core/beginnerListening');
         next = sentencePolarityLesson(sentenceSources.filter(source => !previewRoots.has(source.rootId) && !seenRoots.has(source.rootId)), seen, seed, 'reading');
       }
       if (!next && polarityRequested) return { downloadFailed };
+      if (!next && (online || import.meta.env.PROD) && !source) {
+        const excluded = freshReview || balanceTopics && !['A1', 'A2'].includes(preferences?.reading ?? 'B2')
+          ? new Set([...previewRoots, ...seenRoots]) : previewRoots;
+        next = await tryIndexedReading({ profileId, point: preferences?.reading, maxWords, seed, packSeed, seen, excluded, interests, topics, offline: !online,
+          focus: requestedFocus, operation: requestedFocus ? focus?.operation : undefined });
+        if (next && unfamiliarGoals.has(next.goalId) && next.materials.some(material => seenRoots.has(material.rootId))) next = undefined;
+      }
       if (!next) {
-        const loaded = await loadReadingCorpus(profileId, maxWords).catch(emptyIfUnavailable);
+        const [loaded, { filterCorpusRoots, corpusLesson }] = await Promise.all([
+          practiceReading(profileId, maxWords, preferences?.reading).catch(emptyIfUnavailable), import('../core/corpus'),
+        ]);
         const corpus = filterCorpusRoots(topics.length ? { ...loaded, records: loaded.records.map(record => ({ ...record, passages: record.passages.filter(passage => corpusInterestMatch(record.title + '\n' + passage.text, topics)) })).filter(record => record.passages.length) } : loaded, previewRoots);
-        const draw = balanceTopics && !['A1', 'A2'].includes(preferences?.reading ?? 'B2') ? { seed: packSeed, group: readingTopic } : undefined;
+        const draw = balanceTopics && !['A1', 'A2'].includes(preferences?.reading ?? 'B2')
+          ? { seed: packSeed, group: (await import('../data/materialTopics')).readingTopic } : undefined;
         if (freshReview || draw && seenRoots.size) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, undefined, true, draw);
         next ??= corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, undefined, true, draw);
         if (next && unfamiliarGoals.has(next.goalId) && next.materials.some(material => seenRoots.has(material.rootId))) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, ['explicit-person-description', 'claim-example-link', 'discourse-organization-in-context', 'register-audience-in-context', 'argument-boundaries-in-context', 'indirect-stance-in-context'].includes(next.goalId) ? 'matching' : 'choice', corpusOperation(next.materials[0].questions[0]));
@@ -276,6 +367,7 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
     }
     else if (preferences?.listening === 'A1') {
       if (beginnerSentenceReady(history, records, profileId) && (online || await offlineGroupReady('audio-beginner'))) {
+        const { sentenceListeningLesson, sentencePolarityLesson, sentenceDescriptionLesson, sentenceMeaningLesson, sentenceNumericLesson } = await import('../core/beginnerListening');
         const available = sentenceSources.filter(source => !previewRoots.has(source.rootId) && !seenRoots.has(source.rootId));
         const numericKinds = ['count', 'time'] as const;
         const numericKind = requestedFocus === 'choice' ? numericKinds.find(kind => focus?.operation === `choice:heard-${kind}`) : !requestedFocus ? numericKinds[seed % 11 - 6] : undefined;
@@ -296,7 +388,10 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       }
       if (!next && requestedFocus !== 'choice' && (online || await offlineGroupReady('ipa'))) next = wordListeningLesson(wordSources, seen, seed);
     } else {
-      const loadedBanks = await loadSpokenCorpora(profileId);
+      const first = source && 'prepare' in source ? source : undefined;
+      const [loadedBanks, { spokenApplications, spokenCorpusLesson }, { qualifiedLongSeconds }] = await Promise.all([
+        first ? [first.spoken] : loadSpokenCorpora(profileId), import('../core/spokenCorpus'), import('../core/spokenLongAdmission'),
+      ]);
       alignmentBanks.push(...loadedBanks, ...(source?.spoken ? [source.spoken] : []));
       const installedBanks = topics.length ? loadedBanks.map(bank => ({ ...bank, records: bank.records.map(record => ({ ...record, clips: record.clips.filter(clip => corpusInterestMatch(record.title + '\n' + clip.text, topics)) })).filter(record => record.clips.length) })).filter(bank => bank.records.length) : loadedBanks;
       const qualifiedSeconds = qualifiedLongSeconds(installedBanks, preferences?.listening, maxSeconds);
@@ -315,9 +410,10 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
           const { pick } = topicPool(available, { seed: packSeed, group: bank => packTopics.get(bank.communityPackageId!) ?? bank.communityPackageId! });
           start = candidates.indexOf(pick!);
         }
+        const scan = spokenApplications();
         for (let offset = 0; offset < candidates.length; offset++) {
           const eligible = candidates[(start + offset) % candidates.length];
-          let candidate = spokenCorpusLesson(eligible, seen, seed, qualifiedSeconds, preferences?.listening, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, applicationBanks);
+          let candidate = spokenCorpusLesson(eligible, seen, seed, qualifiedSeconds, preferences?.listening, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, applicationBanks, true, scan);
           if (candidate && unfamiliarGoals.has(candidate.goalId) && candidate.materials.some(material => seenRoots.has(material.rootId))) {
             const unseen = { ...eligible, records: eligible.records.filter(record => !seenRoots.has(record.rootId)) };
             const unseenApplications = applicationBanks.map(other => ({ ...other, records: other.records.filter(record => !seenRoots.has(record.rootId)) }));
@@ -331,6 +427,13 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
         }
         if (next) break;
       }
+      if (first) {
+        if (next && await first.prepare(next).catch(() => false)) break;
+        // No pair, stale manifest or older Worker. Install the same archive normally.
+        next = undefined;
+        alignmentBanks.length = 0;
+        continue;
+      }
     }
     // Unrelated new tasks must not hide installed focused practice.
     if (source && next && focus && !matchesFocus(next)) {
@@ -343,6 +446,6 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
   if (downloadedFallback && (!next || !matchesFocus(next))) next = downloadedFallback;
   if (next && requestedFocus && focus?.operation && next.materials.some(material => corpusOperation(material.questions[0]) !== focus.operation)) next = undefined;
   const reason = next && focus && matchesFocus(next) && (focus.reason !== 'review' || next.materials.every(material => !seenRoots.has(material.rootId))) ? focus.reason : undefined;
-  return { lesson: next ? organizePractice(next, alignmentBanks, automaticQuestionKinds(seed)) : undefined, reason, downloadFailed };
+  return { lesson: next ? await organize(next, alignmentBanks, automaticQuestionKinds(seed)) : undefined, reason, downloadFailed };
 }
 

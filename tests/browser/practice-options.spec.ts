@@ -3,44 +3,107 @@ import { languagePacks } from '../../src/locales';
 
 test.use({ hasTouch: true });
 
+test('pressing then leaving Start only warms code, without choosing a lesson or installing a pack', async ({ page }) => {
+  await page.goto('/today');
+  // The fixture catalogue supplies a standalone lesson. Combined practice always uses the generator.
+  const start = page.locator('.practice-card[data-skill=combined] .practice-card-action:enabled');
+  await expect(start).toBeVisible();
+  const requested: string[] = [];
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
+  await start.hover();
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect.poll(() => requested.some(path => path.includes('prepareCorpusPractice'))).toBe(true);
+  await page.evaluate(async () => { await import('/src/app/prepareCorpusPractice.ts' as string); });
+  expect(requested.filter(path => /^\/(corpus|resources)\/|\.zip$|\.mp3$/.test(path))).toEqual([]);
+  await expect(page.locator('dialog[open], .practice-status')).toHaveCount(0);
+  await expect(start).toBeEnabled();
+});
+
+test('listening settings keep checked rows usable while the rest of a large page is verified', async ({ page }) => {
+  await page.route(/\/src\/app\/practiceMaterials\.ts(?:\?.*)?$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      export const materialPageSize = 80;
+      export async function warmListeningPicker() {}
+      export async function materialChoices(_profile, _skill, _prefs, _history, _records, selected) {
+        const first = { value: 'ready-work', label: 'Ready work', group: 'general' };
+        if (!selected) return [first];
+        const gate = new Promise(resolve => window.finishCheck = resolve);
+        return [first, { value: 'later-work', label: 'Later work', group: 'general', verify: () => gate }];
+      }
+    `,
+  }));
+  await page.goto('/today');
+  const trigger = page.locator('[data-practice-skill=listening]').first();
+  await trigger.click();
+  const dialog = page.locator('.practice-options-dialog'), group = dialog.locator('.offline-source-group-toggle');
+  const first = dialog.getByRole('checkbox', { name: 'Ready work' }), later = dialog.getByRole('checkbox', { name: 'Later work' });
+  await expect(group).toHaveAttribute('aria-busy', 'true');
+  await expect(first).toBeEnabled();
+  await expect(later).toHaveCount(0);
+  await first.focus();
+  await page.evaluate(() => Reflect.get(window, 'finishCheck')(true));
+  await expect(later).toBeEnabled();
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await trigger.click();
+  await expect(group).toHaveAttribute('aria-busy', 'true');
+  const search = dialog.getByRole('textbox');
+  await search.fill('Later');
+  await expect(first).toHaveCount(0);
+  await expect(later).toHaveCount(0);
+  await page.evaluate(() => Reflect.get(window, 'finishCheck')(false));
+  await expect(group).toHaveCount(0);
+  await search.fill('');
+  await expect(first).toBeEnabled();
+  await expect(later).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
 test('a slow first material read stays cancellable and the drawer enters with its list', async ({ page }) => {
   const gate = Promise.withResolvers<void>();
-  await page.route('**/corpus/voa.json', async route => {
+  const passages: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/corpus/') && path.endsWith('.json')) passages.push(path);
+  });
+  await page.route(/\/[^/]*reading-materials(?:-[\w-]+\.js)?(?:\?.*)?$/, async route => {
     await gate.promise;
     await route.continue();
   });
   await page.goto('/today');
-  const trigger = page.locator('.reading-task [data-practice-skill=reading]');
+  const picker = page.locator('.reading-task .topic-picker');
+  const trigger = picker.locator('[data-practice-skill=reading]');
+  const status = picker.getByRole('status');
   const drawer = page.locator('.practice-options-dialog');
-  const cue = () => trigger.evaluate(button => {
-    const style = getComputedStyle(button, '::after');
-    return style.content !== 'none' && style.opacity === '1';
-  });
+  const afterContent = () => trigger.evaluate(button => getComputedStyle(button, '::after').content);
   try {
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
-    expect(await cue()).toBe(false);
+    expect(await afterContent()).toBe('none');
+    await expect(status).toHaveText(languagePacks['zh-Hans'].practiceOptions.loading);
     expect(await trigger.evaluate(button => button.getAnimations({ subtree: true })
       .some(animation => animation.effect?.getTiming().iterations === Infinity))).toBe(false);
     await expect(trigger.locator('.setting-chevron')).toHaveText('›');
     await expect(drawer).toBeHidden();
     await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' });
-    await expect.poll(cue).toBe(true);
-    expect(await trigger.evaluate(button => {
-      const dots = getComputedStyle(button, '::after');
-      return dots.backgroundColor !== getComputedStyle(button).backgroundColor && dots.boxShadow !== 'none';
-    })).toBe(true);
+    expect(await afterContent()).toBe('none');
     await trigger.press('Escape');
     await expect(trigger).not.toHaveAttribute('aria-busy');
-    expect(await cue()).toBe(false);
+    await expect(status).toHaveCount(0);
     await trigger.tap();
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
-    expect(await cue()).toBe(false);
+    expect(await afterContent()).toBe('none');
   } finally { gate.resolve(); }
   await expect(drawer.locator('.offline-source-group-toggle').first()).toBeVisible();
+  expect(passages).toEqual([]);
   await expect(drawer.getByText(languagePacks['zh-Hans'].practiceOptions.loading)).toHaveCount(0);
   await expect(drawer.locator('header button')).toBeFocused();
-  expect(await cue()).toBe(false);
+  await expect(trigger).not.toHaveAttribute('aria-busy');
+  await expect(status).toHaveCount(0);
 });
 
 for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'dark'], [1440, 'ar', 'dark']] as const) test(`practice choices reuse controls and persist at ${width}/${locale}/${theme}`, async ({ page }) => {
@@ -59,10 +122,16 @@ for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'da
   const t = languagePacks[locale].practiceOptions;
   const card = page.locator('.primary-task:not(.reading-task):not(.combined-training)').first();
   const button = card.getByRole('button', { name: t.listeningSettings, exact: true });
+  // Measure the picker action once the route's own modules have finished loading.
+  await expect(button).toBeEnabled();
+  const requested: string[] = [];
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
   if (width < 768) await button.tap(); else { await button.focus(); await page.keyboard.press('Enter'); }
   const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: new RegExp(t.listeningSettings) }) });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('opacity', '1');
+  expect(requested.filter(path => /prepareCorpusPractice|spokenShort|\/corpus\/|\/audio\/|\/ipa\//.test(path))).toEqual([]);
+  expect(await button.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
   const topic = dialog.locator('.practice-option-fields .setting-trigger').first();
   await expect(dialog.getByRole('button', { name: languagePacks[locale].taskDetail.close, exact: true })).toBeFocused();
   await topic.click();
@@ -138,7 +207,11 @@ for (const width of [1440, 900, 375]) test(`settings keep full-card mouse hover 
   await page.goto('/today');
   await page.mouse.move(-10, -10);
   const trigger = page.locator('[data-practice-skill=reading]').first();
-  await trigger.focus(); await trigger.press('Enter');
+  // The narrow first frame waits briefly for the daily quote.
+  await expect(trigger).toBeVisible();
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  await trigger.press('Enter');
   const dialog = page.locator('.practice-options-dialog');
   await expect(dialog).toHaveCSS('opacity', '1');
   await expect(dialog).toHaveAttribute('data-blur', 'false');

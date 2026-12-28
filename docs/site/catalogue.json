@@ -157,7 +157,7 @@
     "slug": "offline-resources",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-24",
+    "updated": "2026-12-26",
     "related": [
       "install",
       "parsers",

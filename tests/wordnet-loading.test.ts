@@ -37,6 +37,19 @@ it('retains direct readings when the optional inflection resource fails', async 
   expect(lookup?.('sat')).toEqual([['noun', 1]]);
 });
 
+it('avoids requesting forms without an offline bucket and still uses an installed index', async () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  const missing = vi.fn(async () => new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', missing);
+  const { loadWordNetPos } = await import('../src/shared/wordnet-pos');
+  expect(await loadWordNetPos(['sat'])).toBeUndefined();
+  expect(missing).toHaveBeenCalledTimes(1);
+  const requested = dictionary();
+  const lookup = await loadWordNetPos(['sat']);
+  expect(requested.some(url => url.endsWith('forms.json'))).toBe(true);
+  expect(lookup?.('sat')).toEqual([['noun', 1], ['verb', 10]]);
+});
+
 it.each(['They paused—went home.', 'They paused — went home.', 'They paused (went home).'])('loads the same irregular behind sentence punctuation in %s', async source => {
   const requested = dictionary();
   const { loadSentencePos } = await import('../src/shared/tree-parse');

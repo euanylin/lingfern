@@ -4,13 +4,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { cardInteraction } from './cardInteraction';
 
 export function useTaskDialog(id: string, onClose: () => void, historyKey = 'practicePreview', onRequestClose?: () => void) {
-  const dialog = useRef<HTMLDialogElement>(null), enterFrame = useRef(0), closeTimer = useRef<number | undefined>(undefined), touchInput = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null), closeTimer = useRef<number | undefined>(undefined), touchInput = useRef(false);
   const closing = useRef(false);
   const [open, setOpen] = useState(false), [contact, setContact] = useState(false), [hovered, setHovered] = useState(false);
   function finishClose() { clearTimeout(closeTimer.current); closeTimer.current = undefined; dialog.current?.close(); }
   function dismiss() {
     closing.current = true;
-    cancelAnimationFrame(enterFrame.current);
     if (closeTimer.current !== undefined || !dialog.current?.open) return;
     setOpen(false);
     const duration = parseFloat(getComputedStyle(dialog.current, '::backdrop').transitionDuration) * 1000;
@@ -37,16 +36,14 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     dialog.current?.querySelector('header button')?.setAttribute('autofocus', '');
     showModal(dialog.current);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    // WebKit can defer the initial style past autofocus. Establish the start
+    // opacity before opening, without scheduling an extra frame.
+    if (dialog.current && !reduced.matches) void getComputedStyle(dialog.current).opacity;
+    if (!closing.current) setOpen(true);
     const settle = () => {
-      if (!reduced.matches) return;
-      cancelAnimationFrame(enterFrame.current);
-      if (closeTimer.current !== undefined) finishClose();
-      else if (!closing.current) setOpen(true);
+      if (reduced.matches && closeTimer.current !== undefined) finishClose();
     };
     reduced.addEventListener('change', settle);
-    if (reduced.matches) settle();
-    // showModal has already laid out the closed position for focus.
-    else enterFrame.current = requestAnimationFrame(() => { if (!closing.current) setOpen(true); });
     const query = matchMedia('(max-width:1199px)');
     let interaction: ReturnType<typeof cardInteraction> | undefined;
     const leave = () => setHovered(false);
@@ -56,7 +53,7 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     window.addEventListener('blur', leave);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
-    return () => { reduced.removeEventListener('change', settle); cancelAnimationFrame(enterFrame.current); clearTimeout(closeTimer.current); interaction?.dispose(); query.removeEventListener('change', update); window.removeEventListener('blur', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', visibility); };
+    return () => { reduced.removeEventListener('change', settle); clearTimeout(closeTimer.current); interaction?.dispose(); query.removeEventListener('change', update); window.removeEventListener('blur', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', visibility); };
   }, []);
   const requestClose = onRequestClose ?? close;
   return {

@@ -1263,6 +1263,7 @@
     "removeAction": "删除",
     "actions": "已选内容操作",
     "removeTitle": "删除已下载的内容？",
+    "partiallySaved": "部分已保存",
     "retained": "保留了旧版",
     "removeRetainedDetail": "从此设备删除 {count} 个已下载的资源包（包括保留的旧版）。你可以重新下载。",
     "noZip": "仅支持直接下载，无 ZIP 包",

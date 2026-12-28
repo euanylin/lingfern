@@ -140,6 +140,22 @@ it.each(['failed', 'cancelled', 'stalled'])('releases the first installation wai
   } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
 
+it('checks local media during first activation without writing or leaving a worker timer on failure', async () => {
+  vi.useFakeTimers();
+  const hash = 'b'.repeat(64), storage = { has: async () => false, open: vi.fn() }, persist = vi.fn();
+  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { ready: new Promise(() => {}) }, storage: { persist } });
+  try {
+    const pack = { id: 'invalid-media', hash, lessons: [], sources: [], dictionary: [], media: { 'extra.mp3': new Uint8Array(1) } };
+    const result = expect(installCommunityPack(pack, 'isolated-early-check')).rejects.toThrow('COMMUNITY_MEDIA');
+    await vi.advanceTimersByTimeAsync(1);
+    await result;
+    expect(storage.open).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
 it('does not block a community import on the optional storage prompt', async () => {
   const profileId = 'pending-persist', hash = '2'.repeat(64);
   const storage = { has: async () => true, open: async () => ({

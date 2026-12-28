@@ -1,4 +1,4 @@
-import { readResourceBytes } from './resourceBytes';
+import { verifiedReadingJson } from './readingArchive';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import faithfulParaphraseScopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
 import complexPragmaticsScopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
@@ -11,7 +11,6 @@ import argumentBoundariesScopes from '../../content/corpus/c1-argument-boundarie
 import registerAudienceScopes from '../../content/corpus/c1-register-audience-scopes.json';
 import discourseOrganizationScopes from '../../content/corpus/c1-discourse-organization-scopes.json';
 import implicitIntentionScopes from '../../content/corpus/c1-implicit-intention-scopes.json';
-import { admittedLongClip, qualifiedSourceReviews } from '../core/spokenLongAdmission';
 import b2ViewAttributionScopes from '../../content/corpus/b2-view-attribution-scopes.json';
 import b2InformationSynthesisScopes from '../../content/corpus/b2-information-synthesis-scopes.json';
 import b2SpeakerAttitudeScopes from '../../content/corpus/b2-speaker-attitude-scopes.json';
@@ -27,81 +26,24 @@ import b1MainPointScopes from '../../content/corpus/b1-main-point-scopes.json';
 import personalGoalScopes from '../../content/corpus/a2-personal-goal-scopes.json';
 import orderScopes from '../../content/corpus/a2-order-scopes.json';
 import meaningScopes from '../../content/corpus/beginner-meaning-scopes.json';
-import retainedListeningPacks from '../../content/corpus/retained-listening-packs.json';
-import { corpusMaterialRoot, corpusSchema, maxCorpusWords, registerCorpusSeenText, type Corpus, type corpusLanguageSchema } from '../core/corpus';
-import type { z } from 'zod';
-import { offlineGroups } from './offline';
-import { spokenCorpusSchema, maxInstalledSpokenBanks } from '../core/spokenCorpus';
-import { communityPackageReady } from './communityInstall';
-import { communityPacks, sessions } from './db';
+import { corpusSchema, maxCorpusWords, type Corpus } from '../core/corpusSchema';
+import { loadReviews, reviewedExcerpts, textDigest } from './corpusReview';
+export { reviewedExcerpts } from './corpusReview';
+// Keep listening schemas and their source lists out of a reading-only draw.
+export async function loadSpokenCorpora(...args: Parameters<typeof import('./spokenCorpora').loadSpokenCorpora>) {
+  return (await import('./spokenCorpora')).loadSpokenCorpora(...args);
+}
+import { sessions } from './db';
+import { readyPracticePacks } from './practicePacks';
 import shortReadingScopes from '../../content/corpus/short-reading-scopes.json';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
-type TextReview = typeof import('../../content/corpus/text-review-rules.json')['records'][number];
-let reviews: Promise<Map<string, TextReview>> | undefined;
-const loadReviews = () => reviews ??= import('../../content/corpus/text-review-rules.json')
-  .then(({ default: rules }) => {
-    const records = [...rules.records, ...qualifiedSourceReviews];
-    if (new Set(records.map(record => record.rootId)).size !== records.length) throw new Error('CORPUS_REVIEW_CONFLICT');
-    return new Map(records.map(record => [record.rootId, record]));
-  })
-  .catch(error => { reviews = undefined; throw error; });
-const textDigest = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(value => value.toString(16).padStart(2, '0')).join('');
-// Apply later editorial holds to new starts without rewriting published packs or saved lessons.
-const orthodoxyRoot = 'gutenberg-book-130';
-const heldListeningClips = new Map([
-  ['gutenberg-book-6933', 'fd432cd61ee7b163cb2990dc84085e46a458618caa4527334d8abb2666c841bd'],
-  ['gutenberg-book-22775', 'bf73ffd490b9862f901035623d1fe08d7956beb799296b1361391261d489eb32'],
-]);
-export async function reviewedExcerpts<T extends { id?: string; text: string; language?: z.infer<typeof corpusLanguageSchema>; audioSourceId?: string; quoteProvenance?: { rightsEvidence: { workId: string } } }>(source: Pick<Corpus['records'][number], 'rootId' | 'sourceHash' | 'originalText'>, excerpts: T[]): Promise<T[]> {
-  if (source.rootId === orthodoxyRoot) return [];
-  if (source.rootId === 'gutenberg-book-43585') excerpts = excerpts.filter(excerpt => !excerpt.audioSourceId?.startsWith('librispeech-8506-293168-'));
-  const held = heldListeningClips.get(source.rootId);
-  if (held) excerpts = excerpts.filter(excerpt => excerpt.id !== held);
-  if (excerpts.some(excerpt => excerpt.quoteProvenance)) excerpts = excerpts.filter(excerpt => corpusMaterialRoot(source, excerpt) !== orthodoxyRoot);
-  const review = (await loadReviews()).get(source.rootId);
-  if (!review) {
-    const originalHash = source.originalText && excerpts.some(excerpt => admittedLongClip(excerpt)) ? await textDigest(source.originalText) : undefined;
-    return excerpts.filter(excerpt => {
-      const admitted = admittedLongClip(excerpt);
-      if (!admitted) return true;
-      // Keep new window reviews scene-bound without replacing earlier short-bank evidence.
-      return !('spokenTranscript' in admitted) && admitted.rootId === source.rootId && admitted.sourceHash === source.sourceHash
-        && !!source.originalText && originalHash === admitted.originalTextSha256
-        && source.originalText.slice(admitted.originalWindow[0], admitted.originalWindow[1]) === excerpt.text;
-    });
-  }
-  if (review.decision === 'withheld-text' || source.sourceHash !== review.articleSha256 || !source.originalText) return [];
-  const original = source.originalText;
-  if (await textDigest(original) !== review.textSha256) return [];
-  const spans = review.excludedSpans;
-  if ((await Promise.all(spans.map(async span => span.start < 0 || span.end <= span.start || span.end > original.length || await textDigest(original.slice(span.start, span.end)) !== span.sha256))).some(Boolean)) return [];
-  const targets = new Set(('excludedTargets' in review ? review.excludedTargets ?? [] : []).map(word => word.toLowerCase()));
-  return excerpts.filter(excerpt => {
-    const admitted = admittedLongClip(excerpt);
-    if (admitted && 'spokenTranscript' in admitted && admitted.spokenTranscript) {
-      // Retain recorded headings/captions and all holds on the bound written source.
-      return admitted.rootId === source.rootId && admitted.sourceHash === source.sourceHash
-        && admitted.originalTextSha256 === review.textSha256 && admitted.spokenTranscript.sourceRanges.length > 0
-        && admitted.spokenTranscript.sourceRanges.every(range => Number.isSafeInteger(range.start) && Number.isSafeInteger(range.end)
-          && range.start >= 0 && range.end > range.start && range.end <= original.length
-          && original.slice(range.start, range.end) === range.text
-          && !spans.some(span => range.start < span.end && range.end > span.start));
-    }
-    let start = original.indexOf(excerpt.text);
-    if (!excerpt.text || start < 0) return false;
-    while (start >= 0) {
-      if (spans.some(span => start < span.end && start + excerpt.text.length > span.start)) return false;
-      start = original.indexOf(excerpt.text, start + 1);
-    }
-    return true;
-  }).map(excerpt => !targets.size || !excerpt.language ? excerpt : { ...excerpt, language: { ...excerpt.language,
-    tokens: excerpt.language.tokens.filter(token => !targets.has(excerpt.text.slice(token.start, token.end).toLowerCase())) } });
-}
+import { readingFamilies, readingFiles } from '../shared/resourceCatalogue';
+
 // Preserve the first matching review when a passage has several teaching scopes.
 const readingScopes = new Map([...personalGoalScopes.need, ...personalGoalScopes.preference, ...personalGoalScopes.update, ...personalGoalScopes.reason, ...personalGoalScopes.rule, ...personalGoalScopes.integration, ...b1MainPointScopes.records, ...b1ConditionScopes.records, ...b1ReferenceScopes.records, ...b1MotiveScopes.records, ...b1IntentionScopes.records, ...b1ProcedureScopes.records, ...rhetoricalFunctionScopes.reading, ...disagreementSynthesisScopes.reading, ...faithfulParaphraseScopes.reading, ...complexPragmaticsScopes.reading, ...layeredPositionScopes.reading, ...nuancedMeaningScopes.reading, ...informationDensityScopes.reading, ...indirectStanceScopes.reading, ...argumentBoundariesScopes.reading, ...registerAudienceScopes.reading, ...discourseOrganizationScopes.reading, ...implicitIntentionScopes.reading, ...b2ViewAttributionScopes.reading, ...b2InformationSynthesisScopes.reading, ...b2SpeakerAttitudeScopes.reading, ...b2QualifiedConcessionScopes.reading, ...b2ComparisonScopes.reading, ...b2ClaimExampleScopes.records, ...orderScopes.records, ...meaningScopes.people, ...meaningScopes.location, ...meaningScopes.instruction, ...meaningScopes.quantity, ...meaningScopes.verification, ...meaningScopes.time].toReversed().map(scope => [scope.passageId, scope]));
 export async function reviewedReading(records: Corpus['records'], maxWords = 700) {
   if (!Number.isInteger(maxWords) || maxWords < 120 || maxWords > maxCorpusWords) throw new Error('INVALID_CORPUS_SELECTION');
-  const reviews = await loadReviews();
+  const reviews = await loadReviews(records);
   return (await Promise.all(records.map(async record => {
     const reviewed = [...await reviewedExcerpts(record, record.passages)];
     for (const passage of reviewed) {
@@ -193,34 +135,30 @@ export function mergeReadingRecords(records: Corpus['records']): Corpus['records
 }
 
 const loading = new Map<string, { signature: string; request: Promise<Corpus> }>();
-export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'additional' | 'wikiquote' | 'open-reading' | 'topic-expansion' | 'topic-expansion-bulk' = 'gutenberg', profileId?: string) {
+export async function loadCorpus(source: typeof readingFamilies[number] | 'wikipedia' = 'gutenberg', profileId?: string, selected?: ReadonlySet<string>) {
   if (source === 'wikipedia') {
     if (!profileId) throw new Error('MISSING_PROFILE');
-    const banks = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
+    const banks = await readyPracticePacks(profileId, pack => !!pack.corpus, 'reading');
     const records = await reviewedReading(banks.flatMap(pack => corpusSchema.parse(pack.corpus).records).filter(record => record.id.startsWith('wikipedia-')));
     if (!records.length || records.length > 3000) throw new Error('MISSING_CORPUS');
     return { version: 1 as const, records: mergeReadingRecords(records), failures: [] };
   }
   await loadRuntimeResources();
-  const files = offlineGroups.filter(group => group.id === 'corpus' || group.id === 'corpus-open-reading').flatMap(group => group.files).filter(file => file.path === `/corpus/${source}.json`
-    || file.path.startsWith(`/corpus/${source}-`) && new RegExp(`^/corpus/${source}-[1-9]\\d*\\.json$`).test(file.path))
-    .sort((a, b) => Number(b.path === `/corpus/${source}.json`) - Number(a.path === `/corpus/${source}.json`) || a.path.localeCompare(b.path, 'en', { numeric: true }));
-  if (!files.some(file => file.path === `/corpus/${source}.json`)) { loading.delete(source); throw new Error('MISSING_CORPUS'); }
+  const family = readingFiles(runtimeResources, source);
+  if (!family.some(file => file.path === `/corpus/${source}.json`)) { loading.delete(source); throw new Error('MISSING_CORPUS'); }
+  const files = selected ? family.filter(file => selected.has(file.path)) : family;
+  if (!files.length) return { version: 1 as const, records: [], failures: [] };
   const signature = files.map(file => `${file.path}:${file.bytes}:${file.sha256}`).join('|');
   const existing = loading.get(source);
   if (existing?.signature === signature) return existing.request;
   const controller = new AbortController();
   const request = (async () => {
     const banks: Corpus[] = [];
-    // Bound parallel shard reads to limit memory while avoiding serial network waits.
-    for (let offset = 0; offset < files.length; offset += 2) {
-      banks.push(...await Promise.all(files.slice(offset, offset + 2).map(async file => {
-        const response = await fetch(file.path, { credentials: 'omit', signal: controller.signal });
-        if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('MISSING_CORPUS'); }
-        const bytes = await readResourceBytes(response.body, file.bytes, 'CORPUS_INTEGRITY');
-        const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
-        if (digest !== file.sha256) throw new Error('CORPUS_INTEGRITY');
-        return corpusSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    // Small shards can share a 3 MiB batch. Keep large files in pairs.
+    const batch = files.length >= 6 && files.every(file => file.bytes <= 512 * 1024) ? 6 : 2;
+    for (let offset = 0; offset < files.length; offset += batch) {
+      banks.push(...await Promise.all(files.slice(offset, offset + batch).map(async file => {
+        return corpusSchema.parse(await verifiedReadingJson(file, controller.signal));
       })));
     }
     const records = banks.flatMap(bank => bank.records);
@@ -232,34 +170,32 @@ export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'ad
     if (loading.get(source)?.request === request) loading.delete(source);
     throw error;
   });
+  // Cache at most one exact set of files per family, including partial selections.
   loading.set(source, { signature, request });
   return request;
 }
 
-
-export async function loadSpokenCorpora(profileId: string) {
-  await loadRuntimeResources();
-  const banks = await communityPacks.where('profileId').equals(profileId).filter(pack => {
-    const current = runtimeResources.sources.packs.find(entry => entry.skill === 'listening' && entry.id === pack.id);
-    return pack.state === 'ready' && !!pack.spoken && (!current || current.sha256 === pack.hash);
-  }).toArray();
-  const siteIds = new Set(runtimeResources.sources.packs.filter(pack => pack.skill === 'listening').map(pack => pack.id));
-  if (banks.length > maxInstalledSpokenBanks || banks.filter(pack => !siteIds.has(pack.id) && !retainedListeningPacks.records.some(entry => entry.id === pack.id && entry.sha256 === pack.hash)).length > 100) throw new Error('CORPUS_LIMIT');
-  const ready = await Promise.all(banks.map(async pack => {
-    if (!await communityPackageReady(pack)) return;
-    const spoken = spokenCorpusSchema.parse(pack.spoken);
-    if (spoken.communityPackageId !== pack.hash) throw new Error('CORPUS_INTEGRITY');
-    const records = (await Promise.all(spoken.records.map(async record => ({ ...record,
-      clips: await reviewedExcerpts(record, record.clips) })))).filter(record => record.clips.length);
-    if (!records.length) return;
-    return { ...spoken, records };
-  }));
-  return ready.filter((bank): bank is NonNullable<typeof bank> => !!bank);
+// Reuse only immutable, hash-verified bundles. Never cache installed packs or profile-specific ranges.
+const reviewedBundles = new WeakMap<Corpus, { maxWords: number; request: Promise<Corpus['records']> }>();
+async function bundledReading(source: typeof readingFamilies[number], maxWords: number, selected?: ReadonlySet<string>) {
+  const bank = await loadCorpus(source, undefined, selected).catch(error => {
+    if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return;
+    throw error;
+  });
+  if (!bank?.records.length) return [];
+  const previous = reviewedBundles.get(bank);
+  if (previous?.maxWords === maxWords) return previous.request;
+  const request = reviewedReading(bank.records, maxWords).catch(error => {
+    if (reviewedBundles.get(bank)?.request === request) reviewedBundles.delete(bank);
+    throw error;
+  });
+  reviewedBundles.set(bank, { maxWords, request });
+  return request;
 }
 
 /** Combine verified installed text; bundled sources may be unavailable offline. */
-export async function loadReadingCorpus(profileId: string, maxWords = 700): Promise<Corpus> {
-  const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
+export async function loadReadingCorpus(profileId: string, maxWords = 700, selected?: ReadonlySet<string>): Promise<Corpus> {
+  const packs = await readyPracticePacks(profileId, pack => !!pack.corpus, 'reading');
   if (packs.length > 512) throw new Error('CORPUS_LIMIT');
   if (packs.length > 100) {
     await loadRuntimeResources().catch(error => { if (!(error instanceof TypeError)) throw error; });
@@ -267,18 +203,24 @@ export async function loadReadingCorpus(profileId: string, maxWords = 700): Prom
     if (packs.filter(pack => trusted.get(pack.id) !== pack.hash).length > 100) throw new Error('CORPUS_LIMIT');
   }
   const installed = packs.flatMap(pack => corpusSchema.parse(pack.corpus).records);
-  const bundledSources = [loadCorpus('voa'), loadCorpus('gutenberg'), loadCorpus('additional'),
-    loadCorpus('wikiquote'), loadCorpus('open-reading'), loadCorpus('topic-expansion')];
-  if (maxWords >= 120) bundledSources.push(loadCorpus('topic-expansion-bulk'));
-  const bundled = await Promise.allSettled(bundledSources);
-  for (const result of bundled) if (result.status === 'rejected' && result.reason instanceof Error && !(result.reason instanceof TypeError) && result.reason.message !== 'MISSING_CORPUS') throw result.reason;
-  const records = await reviewedReading([...bundled.flatMap(result => result.status === 'fulfilled' ? result.value.records : []), ...installed], maxWords);
+  const sourcesToLoad = selected?.size === 0 ? [] : readingFamilies.map(source => bundledReading(source, maxWords, selected));
+  const [bundled, local] = await Promise.all([Promise.all(sourcesToLoad), reviewedReading(installed, maxWords)]);
+  // A fresh wrapper keeps the session's seen-text offsets local to this call.
+  const records = [...bundled.flat().map(record => ({ ...record })), ...local];
   if (!records.length) throw new Error('MISSING_CORPUS');
-  const sources = new Map(mergeReadingRecords(records).map(record => [record.rootId, record]));
+  return withReadingHistory(profileId, mergeReadingRecords(records));
+}
+
+export async function withReadingHistory(profileId: string, records: Corpus['records']): Promise<Corpus> {
+  if (!records.some(record => record.originalText)) return { version: 1, failures: [], records };
+  const sources = new Map(records.map(record => [record.rootId, record]));
   const history = await sessions.where('profileId').equals(profileId).filter(session => session.lesson.skill === 'reading'
     && session.lesson.mode !== 'check' && session.lesson.generation?.generator === 'corpus-v1'
     && session.lesson.materials.some(material => material.blocks.length === 1 && material.blocks[0].text.trim().split(/\s+/).length > 700)).toArray();
   if (history.length > 50000) throw new Error('CORPUS_LIMIT');
+  // Reviewing an imported source for the picker does not require the lesson generator.
+  if (!history.length) return { version: 1, failures: [], records: [...sources.values()] };
+  const { registerCorpusSeenText } = await import('../core/corpus');
   for (const session of history) {
     if (await textDigest(JSON.stringify(session.lesson)) !== session.contentHash) continue;
     for (const material of session.lesson.materials) {

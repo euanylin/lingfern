@@ -41,6 +41,23 @@ for (const mobile of [false, true]) test.describe(`practice races mobile=${mobil
     await expect(page.locator('.material-workspace [role=alert]')).toHaveCount(0);
   });
 
+  test('pausing and resuming a passage while its first exposure saves keeps the new playback active', async ({ page }) => {
+    await holdFirstExposure(page);
+    const { id } = await start(page, 'listening');
+    await page.evaluate(() => { Reflect.set(window, 'holdExposure', true); });
+    const player = page.locator('audio'), play = page.locator('.audio-play');
+    await player.evaluate((audio: HTMLAudioElement) => { audio.muted = true; });
+    await play.click();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'exposureHeld'))).toBe(true);
+    await expect(play).toHaveAccessibleName('暂停');
+    await play.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await expect(play).toHaveAccessibleName('暂停');
+    await page.evaluate(() => Reflect.get(window, 'releaseExposure')());
+    await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance.playbackRequests, id)).toBe(2);
+    await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => !audio.paused && audio.currentTime > .1)).toBe(true);
+    await expect(page.locator('.material-workspace [role=alert]')).toHaveCount(0);
+  });
+
   test('changing audio releases the old preparation before its delayed exposure finishes', async ({ page }) => {
     await holdFirstExposure(page);
     const { id, lesson } = await start(page, 'listening');

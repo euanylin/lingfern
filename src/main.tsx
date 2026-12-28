@@ -6,9 +6,10 @@ import './app/style.css';
 import { loadUiLocale } from './locales';
 import { copy, initialLocale } from './app/i18n';
 import { db } from './data/db';
+import { loadRuntimeResources } from './data/runtimeResources';
 import { publicPageStateSchema } from './shared/prerender';
 import { isPublicDocument } from './shared/seo';
-import { prepareDailyQuote } from './app/DailyQuote';
+import { prepareDailyQuote } from './app/prepareDailyQuote';
 import { applyInterfaceDisplay, defaultInterface, readInitialInterface } from './app/initialInterface';
 import { localeDirection, localeSchema } from './shared/locale';
 import { restoreUpdateReload } from './app/serviceWorkerUpdate';
@@ -50,6 +51,8 @@ void openStorage();
 // Route chunks import this shell; finish module evaluation before awaiting them.
 async function boot() {
   const sections = prepareEntrySections(location.pathname);
+  const initialLibraryCheck = location.pathname === '/library' ? loadRuntimeResources('verify') : undefined;
+  void initialLibraryCheck?.catch(() => {}); // The resource list owns errors and retry.
   prepareDailyQuote();
   const locale = initialLocale();
   const treeEntry = location.pathname === '/library/trees';
@@ -71,7 +74,12 @@ async function boot() {
   document.documentElement.dir = localeDirection(initialInterface.locale);
   if (initial) {
     try {
-      const state = publicPageStateSchema.parse(JSON.parse(initial));
+      const reference = document.querySelector<HTMLTemplateElement>('template[data-public-reference]');
+      const state = publicPageStateSchema.parse({
+        ...JSON.parse(initial),
+        ...JSON.parse(reference?.dataset.publicReference ?? '{}'),
+      });
+      reference?.remove();
       if (state.path !== location.pathname || !isPublicDocument(state.path, location.search)) throw new Error('PUBLIC_PAGE_MISMATCH');
       await Promise.all([sections, loadUiLocale(state.locale ?? 'en')]);
       for (const element of root.querySelectorAll<HTMLElement>('[data-public-style]')) {
@@ -80,11 +88,11 @@ async function boot() {
         for (const name of [...element.classList]) if (name.startsWith('public-style-')) element.classList.remove(name);
         if (!element.classList.length) element.removeAttribute('class');
       }
-      hydrateRoot(root, <App initialPage={state} initialInterface={initialInterface}/>);
+      hydrateRoot(root, <App initialPage={state} initialInterface={initialInterface} initialLibraryCheck={initialLibraryCheck}/>);
       return;
     } catch { /* Ordinary rendering retains the existing load error and retry UI. */ }
   }
   delete root.dataset.publicPage;
-  createRoot(root).render(<App initialInterface={initialInterface}/>);
+  createRoot(root).render(<App initialInterface={initialInterface} initialLibraryCheck={initialLibraryCheck}/>);
 }
 void boot();

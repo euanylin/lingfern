@@ -4,7 +4,7 @@ export { localDay, quoteSourceUrl } from './dailyQuoteFormat';
 
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000;
 
-export function selectDailyQuote<T extends { id: string; pageTitle: string }>(available: T[], date: Date, draw = random) {
+export function selectDailyQuote<T extends { pageTitle: string }>(available: T[], date: Date, draw = random) {
   const pick = <U,>(items: U[]) => items[Math.min(items.length - 1, Math.max(0, Math.floor(draw() * items.length)))];
   const today = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const exact = calendar.filter(event => event.date === today).map(event => ({ event, quotes: available.filter(quote => event.pages.includes(quote.pageTitle)) })).filter(item => item.quotes.length);

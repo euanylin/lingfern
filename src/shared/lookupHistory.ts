@@ -12,7 +12,8 @@ export const lookupRecordSchema = lookupBaseSchema.superRefine((record, ctx) => 
   if (record.kind === 'tree' && !record.diagram) ctx.addIssue({ code: 'custom', message: 'Tree lookups require a diagram' });
   if (record.kind !== 'tree' && record.diagram) ctx.addIssue({ code: 'custom', message: 'Only tree lookups include a diagram' });
 });
-export const lookupHistorySchema = z.array(lookupRecordSchema).max(100);
+export const lookupHistoryLimit = 100;
+export const lookupHistorySchema = z.array(lookupRecordSchema).max(lookupHistoryLimit);
 export type LookupRecord = z.infer<typeof lookupRecordSchema>;
 
 export function lookupKey(record: Pick<LookupRecord, 'kind' | 'term'>) {

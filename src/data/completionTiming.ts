@@ -1,4 +1,4 @@
-import { canonicalJson, compareSyncEvents, eventHash, projectSyncEvents, type SyncEvent } from '../shared/sync';
+import { canonicalJson, compareSyncEvents, eventHash, projectSyncEvents, syncSnapshot, type SyncEvent, type SyncSnapshot } from '../shared/sync';
 import { db, settings, syncEvents, syncClocks } from './db';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
@@ -6,10 +6,14 @@ export type CompletionTime = { id: string; recordId: string; deviceId: string; o
 const clockTolerance = 5 * 60_000;
 const validTime = (time: number, now: number) => time >= 0 && time <= now + clockTolerance;
 
-export async function completionTiming(events: SyncEvent[], now = Date.now()) {
-  const sources = projectSyncEvents(events).completions;
+export async function completionTiming(input: SyncEvent[] | SyncSnapshot, now = Date.now()) {
+  const { events, merged } = Array.isArray(input) ? syncSnapshot(input) : input;
+  const sources = merged.completions;
   const latest = new Map<string, Extract<SyncEvent, { type: 'completion_timing' }>>();
-  for (const event of [...events].sort(compareSyncEvents)) if (event.type === 'completion_timing') latest.set(event.payload.sourceId, event);
+  for (const event of events) if (event.type === 'completion_timing') {
+    const prior = latest.get(event.payload.sourceId);
+    if (!prior || compareSyncEvents(prior, event) < 0) latest.set(event.payload.sourceId, event);
+  }
   const times = new Map<string, string>(), invalidRecords = new Set<string>(), rows: CompletionTime[] = [];
   for (const source of sources) {
     const confirmation = latest.get(source.id);
@@ -29,7 +33,7 @@ export async function completionTiming(events: SyncEvent[], now = Date.now()) {
     recordTimes.set(source.payload.recordId, time);
   }
   for (const row of rows) if (invalidRecords.has(row.recordId)) row.invalid = true;
-  return { times, recordTimes, invalidRecords, rows };
+  return { events, merged, times, recordTimes, invalidRecords, rows };
 }
 
 export async function confirmCompletionTime(profileId: string, sourceId: string, sourceHash: string, time: string) {

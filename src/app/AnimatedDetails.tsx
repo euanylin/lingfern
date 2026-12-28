@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useImperativeHandle, useRef, type ComponentPropsWithRef } from 'react';
+import { useEffect, useLayoutEffect, useImperativeHandle, useRef, type ComponentPropsWithRef, type RefObject } from 'react';
+import { settleListMotion } from './motion';
 
 type Props = ComponentPropsWithRef<'details'> & {
   onExpandedChange?: (expanded: boolean) => void;
@@ -6,6 +7,7 @@ type Props = ComponentPropsWithRef<'details'> & {
   /** Keep the summary visible while the first body is being prepared. */
   pendingContent?: boolean;
 };
+type Motion = { animation?: Animation; frame?: number; target?: boolean; reported?: boolean; settled: boolean; restore?: () => void };
 
 // Remeasure nested panels, moving siblings and dialog constraints together. Resume from the
 // visible height.
@@ -40,10 +42,8 @@ function measureTargets(element: HTMLDetailsElement, fixed: number | undefined, 
   return { end, resize };
 }
 
-export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChange, resizeDialog, pendingContent, className = '', ...props }: Props) {
-  const root = useRef<HTMLDetailsElement>(null);
-  const motion = useRef<{ animation?: Animation; frame?: number; target?: boolean; reported?: boolean; settled: boolean; restore?: () => void }>({ settled: !!props.open });
-  useImperativeHandle(ref, () => root.current!, []);
+function disclosure(root: RefObject<HTMLDetailsElement | null>, motion: RefObject<Motion>,
+  { onToggle, onClickCapture, onExpandedChange, resizeDialog }: Props, staticBody = false) {
   function cancel() {
     const state = motion.current;
     cancelAnimationFrame(state.frame ?? 0);
@@ -55,7 +55,8 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
     const element = root.current, expanded = motion.current.target;
     if (!element || expanded === undefined) return;
     cancel(); motion.current.target = undefined; motion.current.settled = expanded;
-    element.open = expanded; delete element.dataset.expanded;
+    if (element.open !== expanded) element.open = expanded;
+    delete element.dataset.expanded;
     const summary = element.querySelector('summary');
     if (summary?.hasAttribute('aria-expanded')) summary.setAttribute('aria-expanded', String(expanded));
   }
@@ -101,8 +102,13 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
     };
     const startBox = columns.length === 2 ? gridBox(nativeOpened) : undefined;
     if (nativeOpened && startBox) start = startBox.height;
-    cancel(); motion.current.target = expanded;
+    // List entries have no outer spacing inside details. The body keeps its
+    // natural height even while clipped. Read it before changing any styles.
     const summary = element.querySelector('summary')!;
+    const mountedHeight = staticBody && element.open && !reduced.matches
+      ? summary.getBoundingClientRect().height + (expanded ? element.lastElementChild!.getBoundingClientRect().height : 0)
+      : undefined;
+    cancel(); motion.current.target = expanded;
     if (!expanded && element.contains(document.activeElement) && !summary.contains(document.activeElement)) summary.focus({ preventScroll: true });
     if (!resuming) onExpandedChange?.(expanded);
     if (reduced.matches) { finish(); return; }
@@ -115,7 +121,7 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
     if (!expanded) {
       for (const child of contents) { child.inert = true; child.setAttribute('aria-hidden', 'true'); }
     }
-    const additions = !expanded ? new MutationObserver(() => {
+    const additions = !expanded && !staticBody ? new MutationObserver(() => {
       for (const child of element.children) if (child instanceof HTMLElement && child.tagName !== 'SUMMARY' && !states.some(state => state.child === child)) {
         states.push({ child, inert: child.inert, hidden: child.getAttribute('aria-hidden') });
         child.inert = true; child.setAttribute('aria-hidden', 'true');
@@ -134,8 +140,10 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       for (const state of states) { state.child.inert = state.inert; if (state.hidden === null) state.child.removeAttribute('aria-hidden'); else state.child.setAttribute('aria-hidden', state.hidden); }
     };
     // Clip height transitions without trimming the summary's horizontal feedback.
-    element.style.height = `${start}px`; element.style.overflow = startBox ? 'clip' : 'visible clip';
-    element.dataset.expanded = String(expanded); summary.setAttribute('aria-expanded', String(expanded)); element.open = true;
+    if (mountedHeight === undefined) element.style.height = `${start}px`;
+    element.style.overflow = startBox ? 'clip' : 'visible clip';
+    element.dataset.expanded = String(expanded); summary.setAttribute('aria-expanded', String(expanded));
+    if (!element.open) element.open = true;
     // Hold the current grid position while lazy content mounts in the full-width row.
     let startOffset: ReturnType<typeof offsetTo> | undefined;
     if (startBox) {
@@ -149,15 +157,16 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       clearShifts();
       const timing = dialog ? { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)' }
         : startBox ? { duration: 280, easing: 'ease-in-out' } : { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' };
-      element.style.height = height;
+      if (mountedHeight === undefined) element.style.height = height;
       let endBox;
       if (startBox) {
         element.style.width = width; element.style.translate = translate;
         endBox = gridBox(!expanded);
         element.style.width = `${endBox.width}px`;
       }
-      const fixed = endBox?.height ?? (expanded ? undefined : collapsedHeight(element));
-      const { end, resize } = measureTargets(element, fixed, timing, dialog, shellHeight);
+      const { end, resize } = mountedHeight === undefined
+        ? measureTargets(element, endBox?.height ?? (expanded ? undefined : collapsedHeight(element)), timing, dialog, shellHeight)
+        : { end: mountedHeight, resize: undefined };
       element.style.height = `${end}px`;
       if (resize) shifts.push(resize);
       const keyframes: PropertyIndexedKeyframes = { height: [`${start}px`, `${end}px`] };
@@ -173,12 +182,61 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       }
       const animation = element.animate(keyframes, startBox ? timing : { ...timing, id: 'details-height' });
       motion.current.animation = animation; animation.onfinish = finish;
+      void settleListMotion(element, [animation], staticBody ? end - start : undefined);
     };
-    // Static dialog sections can start immediately, including mid-flight reversals.
-    // Other details may mount lazy contents from native toggle handlers.
-    if (dialog) run();
+    // Known endpoints need no extra frame. Other disclosures may still
+    // need to show their press feedback and mount lazy content.
+    if (dialog || mountedHeight !== undefined) run();
     else motion.current.frame = requestAnimationFrame(run);
   }
+  const click: NonNullable<Props['onClickCapture']> = event => {
+    onClickCapture?.(event);
+    const target = event.target instanceof Element ? event.target : null, summary = target?.closest('summary');
+    if (event.defaultPrevented || summary?.parentElement !== root.current || target?.closest('a,button,input,select,textarea,label')) return;
+    event.preventDefault(); animate(!(motion.current.target ?? root.current!.open), root.current!.getBoundingClientRect().height);
+  };
+  const toggle: NonNullable<Props['onToggle']> = event => {
+    if (event.target !== event.currentTarget) return;
+    const element = event.currentTarget, state = motion.current;
+    if (state.target !== undefined && !element.open) { const height = element.getBoundingClientRect().height; element.open = true; animate(false, height); return; }
+    if (element.open !== state.reported && (element.open || state.target === undefined && !state.settled)) { state.reported = element.open; onToggle?.(event); }
+    if (state.target !== undefined || element.open === state.settled) return;
+    if (element.open) animate(true, collapsedHeight(element), true);
+    else { element.open = true; animate(false, element.getBoundingClientRect().height); }
+  };
+  return { click, toggle, animate, cancel, collapsedHeight };
+}
+
+// Open list entries have a single, always-mounted body without outer margins.
+// Share the handlers and allocate animation state only for an interacted row.
+const listMotions = new WeakMap<HTMLDetailsElement, ReturnType<typeof disclosure>>();
+function listMotion(element: HTMLDetailsElement) {
+  let control = listMotions.get(element);
+  if (!control) {
+    control = disclosure({ current: element }, { current: { settled: true } }, {}, true);
+    listMotions.set(element, control);
+  }
+  return control;
+}
+export const openListDetails = {
+  className: 'animated-details',
+  open: true,
+  ref(element) {
+    if (element) return () => { listMotions.get(element)?.cancel(); listMotions.delete(element); };
+  },
+  onClickCapture(event) { listMotion(event.currentTarget).click(event); },
+  onToggle(event) {
+    const element = event.currentTarget;
+    // The browser also sends a toggle when each initially open row mounts.
+    if (!element.open || listMotions.has(element)) listMotion(element).toggle(event);
+  },
+} satisfies ComponentPropsWithRef<'details'>;
+
+export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChange, resizeDialog, pendingContent, className = '', ...props }: Props) {
+  const root = useRef<HTMLDetailsElement>(null);
+  const motion = useRef<Motion>({ settled: !!props.open });
+  useImperativeHandle(ref, () => root.current!, []);
+  const { animate, cancel, collapsedHeight, click, toggle } = disclosure(root, motion, { onToggle, onClickCapture, onExpandedChange, resizeDialog });
   useLayoutEffect(() => {
     const element = root.current!, state = motion.current;
     if (props.open === undefined || props.open === (state.target ?? state.settled)) return;
@@ -197,18 +255,5 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
     animate(true, state.animation ? element.getBoundingClientRect().height : collapsedHeight(element), false, true);
   }, [pendingContent]);
   useEffect(() => cancel, []);
-  return <details {...props} ref={root} className={`animated-details ${className}`.trim()} onClickCapture={event => {
-    onClickCapture?.(event);
-    const target = event.target instanceof Element ? event.target : null, summary = target?.closest('summary');
-    if (event.defaultPrevented || summary?.parentElement !== root.current || target?.closest('a,button,input,select,textarea,label')) return;
-    event.preventDefault(); animate(!(motion.current.target ?? root.current!.open), root.current!.getBoundingClientRect().height);
-  }} onToggle={event => {
-    if (event.target !== event.currentTarget) return;
-    const element = event.currentTarget, state = motion.current;
-    if (state.target !== undefined && !element.open) { const height = element.getBoundingClientRect().height; element.open = true; animate(false, height); return; }
-    if (element.open !== state.reported && (element.open || state.target === undefined && !state.settled)) { state.reported = element.open; onToggle?.(event); }
-    if (state.target !== undefined || element.open === state.settled) return;
-    if (element.open) animate(true, collapsedHeight(element), true);
-    else { element.open = true; animate(false, element.getBoundingClientRect().height); }
-  }}/>;
+  return <details {...props} ref={root} className={`animated-details ${className}`.trim()} onClickCapture={click} onToggle={toggle}/>;
 }

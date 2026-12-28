@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { messages } from '../locales';
-import { readLookupHistory } from '../data/lookupHistory';
+import { readLookupCount } from '../data/lookupHistory';
 import { fernActivity, type ActivityEntry } from '../data/progress';
 import { activeGarden, emptyGarden, type Garden } from '../data/garden';
 import { isBuiltin } from '../growth/catalogue';
@@ -11,45 +11,66 @@ import { Artwork } from './growth/Artwork';
 import { growthCopy, progressText, workName } from './growth/copy';
 import type { Locale } from '../shared/locale';
 
-// A decoded custom work can be large. Keep only the current profile's preview.
-type Preview={profileId:string;count?:number;garden?:Garden;loading?:Promise<void>};
-let initial:Preview|undefined;
-function previewFor(profileId:string) {
-  if(initial?.profileId!==profileId)initial={profileId};
-  return initial;
-}
 async function selection(id:string) {
   const garden=await activeGarden(id);
   if(isBuiltin(garden.selected))await loadBuiltin(garden.selected);
   return garden;
 }
-// Preload the selected artwork and progress before Today's first paint.
-export function preloadLookupCount(profileId:string) {
-  const preview=previewFor(profileId);
-  return preview.loading??=Promise.allSettled([
-    readLookupHistory(profileId).then(rows=>{preview.count=rows.length;}),
-    selection(profileId).then(garden=>{preview.garden=garden;}),
-  ]).then(()=>{preview.loading=undefined;});
+// Share the first live result with the mounted view, including changes during navigation.
+type Snapshot={lookups:number;failed:boolean;garden:Garden};
+function createPreview(profileId:string) {
+  let snapshot:Snapshot={lookups:0,failed:false,garden:emptyGarden()};
+  const listeners=new Set<()=>void>(), stops:(()=>void)[]=[];
+  let ready:Promise<void>|undefined;
+  function watch<T>(read:()=>Promise<T>, result:(value:T)=>Partial<Snapshot>, failure:()=>Partial<Snapshot>) {
+    return new Promise<void>(resolve=>{
+      const update=(values:Partial<Snapshot>)=>{
+        snapshot={...snapshot,...values};
+        resolve();
+        for(const notify of listeners)notify();
+      };
+      const subscription=liveQuery(read).subscribe({
+        next(value){update(result(value));},
+        error(){update(failure());},
+      });
+      stops.push(()=>{subscription.unsubscribe();resolve();});
+    });
+  }
+  function subscribe(notify:()=>void) {
+    listeners.add(notify);
+    ready??=Promise.all([
+      watch(()=>readLookupCount(profileId),lookups=>({lookups,failed:false}),()=>({failed:true})),
+      watch(()=>selection(profileId),garden=>({garden}),()=>({garden:{...snapshot.garden,damaged:true}})),
+    ]).then(()=>{});
+    return ()=>{
+      listeners.delete(notify);
+      if(listeners.size)return;
+      for(const stop of stops.splice(0))stop();
+      ready=undefined;
+    };
+  }
+  return {profileId,subscribe,current:()=>snapshot,preload(signal?:AbortSignal) {
+    const release=subscribe(()=>{});
+    if(!signal)return ready!.finally(release);
+    signal.addEventListener('abort',release,{once:true});
+    return ready;
+  }};
+}
+
+// A decoded custom work can be large. Keep only the current profile's preview.
+let initial:ReturnType<typeof createPreview>|undefined;
+function previewFor(profileId:string) {
+  if(initial?.profileId!==profileId)initial=createPreview(profileId);
+  return initial;
+}
+export function preloadTodayArt(profileId:string, signal?:AbortSignal) {
+  if(!signal?.aborted)return previewFor(profileId).preload(signal);
 }
 
 type FernProps={profileId:string;entries:ActivityEntry[];locale:Locale};
 export function Fern({profileId,entries,locale}:FernProps) {
-  const preview=initial?.profileId===profileId?initial:undefined;
-  const [lookups,setLookups]=useState(()=>preview?.count??0);
-  const [failed,setFailed]=useState(false);
-  const [garden,setGarden]=useState(()=>preview?.garden??emptyGarden());
-  useEffect(()=>{
-    const snapshot=previewFor(profileId);
-    const history=liveQuery(()=>readLookupHistory(profileId)).subscribe({
-      next(rows){setLookups(rows.length);snapshot.count=rows.length;setFailed(false);},
-      error(){setFailed(true);},
-    });
-    const works=liveQuery(()=>selection(profileId)).subscribe({
-      next(value){setGarden(value);snapshot.garden=value;},
-      error(){setGarden(previous=>({...previous,damaged:true}));},
-    });
-    return ()=>{history.unsubscribe();works.unsubscribe();};
-  },[profileId]);
+  const [preview]=useState(()=>previewFor(profileId));
+  const {lookups,failed,garden}=useSyncExternalStore(preview.subscribe,preview.current,preview.current);
   const {reading,listening,activity}=useMemo(()=>({
     reading:new Set(entries.filter(e=>e.session.lesson.skill==='reading').map(e=>e.session.id)).size,
     listening:new Set(entries.filter(e=>e.session.lesson.skill==='listening').map(e=>e.session.id)).size,

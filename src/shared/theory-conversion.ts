@@ -1,4 +1,5 @@
-import { treeDiagramSchema, treeView, type TreeDiagram } from './tree-diagram';
+import { convertible, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
+export { convertible } from './tree-diagram';
 import { drawTree, treeText, writtenTreeInputHint } from './tree';
 import { projectionBuilder } from './projection';
 import { morphologyProjection } from './morphology-projection';
@@ -250,10 +251,6 @@ function basisFor(tree: TreeDiagram) {
     if (!same(node.morph,before.morph)) entry.morph = node.morph;
   }
   return source;
-}
-
-export function convertible(tree: TreeDiagram) {
-  return tree.kind !== 'dependency' && (!tree.form || ['constituency','xbar','bare'].includes(treeView(tree.form)));
 }
 
 export function convertConstituent(input:TreeDiagram, id:string, config:TreeTheory) {

@@ -1,8 +1,11 @@
 import { catalogueCacheName, catalogueMaxBytes, cataloguePath, resourceCatalogueSchema, type ResourceCatalogue } from '../shared/resourceCatalogue';
 import { notifyResourceChange } from './resourceChanges';
+import { resourceDigest } from './resourceBytes';
 
 export const runtimeResources: ResourceCatalogue = { version: 1, offline: { version: '', groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] } };
 let loaded: 'cache' | 'current' | undefined;
+// Catalogue arrays retain their identity for existing readers.
+export let catalogueRevision = 0;
 let inflight: { request: Promise<ResourceCatalogue>; forceWrite: boolean } | undefined;
 let cachedLoad: Promise<void> | undefined;
 async function readCatalogue(response: Response) {
@@ -19,13 +22,19 @@ async function readCatalogue(response: Response) {
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   const body = new Uint8Array(size); let offset = 0;
   for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
-  return resourceCatalogueSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)));
+  // Build-time validation covers only byte-identical copies. Future updates,
+  // custom catalogues and damaged caches always go through the full schema.
+  const matches = typeof __LINGFERN_CATALOGUE_DIGESTS__ !== 'undefined' && globalThis.crypto?.subtle
+    && __LINGFERN_CATALOGUE_DIGESTS__.includes(await resourceDigest(body).catch(() => ''));
+  const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
+  return matches ? value as ResourceCatalogue : resourceCatalogueSchema.parse(value);
 }
 function applyCatalogue(value: ResourceCatalogue, source: 'cache' | 'current' = 'current') {
   runtimeResources.offline.version = value.offline.version;
   runtimeResources.offline.groups.splice(0, runtimeResources.offline.groups.length, ...value.offline.groups);
   runtimeResources.sources.packs.splice(0, runtimeResources.sources.packs.length, ...value.sources.packs);
   runtimeResources.downloads.packs.splice(0, runtimeResources.downloads.packs.length, ...value.downloads.packs);
+  catalogueRevision++;
   loaded = source; return runtimeResources;
 }
 export function applyRuntimeCatalogue(input: unknown) {
@@ -65,6 +74,7 @@ async function fetchCatalogue() {
     }
     if (reuse) return runtimeResources;
     const changed = loaded && serialized !== JSON.stringify(runtimeResources);
+    if (loaded && !changed) { loaded = 'current'; return runtimeResources; }
     applyCatalogue(value);
     if (changed) notifyResourceChange();
     return runtimeResources;
@@ -77,6 +87,9 @@ async function fetchCatalogue() {
   }
 }
 export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 'verify' = false): Promise<ResourceCatalogue> {
+  if (!refresh && !loaded && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    await loadCachedRuntimeResources().catch(() => {});
+  }
   if (loaded && !refresh) return runtimeResources;
   if (refresh === 'await-refresh' && loaded && !inflight) return runtimeResources;
   const update = inflight ??= { request: fetchCatalogue().finally(() => { inflight = undefined; }), forceWrite: false };

@@ -4,7 +4,8 @@ export function scrollbarVisibility(regions = appRegions) {
   let frame = 0, task = 0;
   const observed = new Set<Element>();
   let containers: HTMLElement[] | undefined;
-  const active = new Map<HTMLElement, number>();
+  const scrolling = new Map<HTMLElement, { until: number; timer: number }>();
+  let deferred = false;
   const touch = matchMedia('(pointer:coarse)');
   let inputUntil = 0;
   const resize = new ResizeObserver(schedule);
@@ -17,10 +18,23 @@ export function scrollbarVisibility(regions = appRegions) {
   function scrolled(event: Event) {
     if (!touch.matches) return;
     const element = event.target === document ? document.documentElement : event.target;
-    if (!(element instanceof HTMLElement) || performance.now() > inputUntil && !active.has(element)) return;
-    clearTimeout(active.get(element));
-    if (!element.hasAttribute('data-scrollbar-active')) element.dataset.scrollbarActive = '';
-    active.set(element, window.setTimeout(() => { delete element.dataset.scrollbarActive; active.delete(element); }, 700));
+    if (!(element instanceof HTMLElement)) return;
+    const now = performance.now(), current = scrolling.get(element);
+    // Automatic scrolling also defers page measurements, but only a real
+    // gesture can reveal the thumb, including during an automatic scroll.
+    if (now <= inputUntil && !element.hasAttribute('data-scrollbar-active')) element.dataset.scrollbarActive = '';
+    if (current) { current.until = now + 700; return; }
+    if (now > inputUntil && (element !== document.documentElement || containers?.length !== 1)) return;
+    const state = { until: now + 700, timer: 0 };
+    const fade = () => {
+      const remaining = state.until - performance.now();
+      if (remaining > 0) { state.timer = window.setTimeout(fade, remaining); return; }
+      delete element.dataset.scrollbarActive;
+      scrolling.delete(element);
+      if (element === document.documentElement && deferred) schedule();
+    };
+    state.timer = window.setTimeout(fade, 700);
+    scrolling.set(element, state);
   }
   // A disclosure or panel resize can change the document height every frame.
   // Discover scroll regions and their direct children only when the tree changes.
@@ -37,6 +51,7 @@ export function scrollbarVisibility(regions = appRegions) {
   }
   const extent = (size: number) => Math.min(96, Math.max(48, size * .1));
   function update() {
+    deferred = false;
     containers ??= discover();
     const states = containers.map(element => {
       const width = element.clientWidth, height = element.clientHeight;
@@ -48,14 +63,28 @@ export function scrollbarVisibility(regions = appRegions) {
     }
   }
   // Measure optional scroll thumbs after paint to avoid blocking layout.
-  function schedule() { if (!frame && !task) frame = requestAnimationFrame(() => { frame = 0; task = window.setTimeout(() => { task = 0; update(); }, 0); }); }
-  function hasElements(nodes: NodeList) {
-    for (const node of nodes) if (node instanceof Element) return true;
+  function schedule() {
+    if (frame || task) return;
+    // A moving page with no inner scroll regions needs only the final extent.
+    if (containers?.length === 1 && scrolling.has(document.documentElement)) { deferred = true; return; }
+    frame = requestAnimationFrame(() => { frame = 0; task = window.setTimeout(() => { task = 0; update(); }, 0); });
+  }
+  function changesRegions(records: MutationRecord[]) {
+    let checked = 0;
+    for (const record of records) {
+      if (record.type !== 'childList') continue;
+      for (const nodes of [record.addedNodes, record.removedNodes]) for (const node of nodes) {
+        if (!(node instanceof Element)) continue;
+        // A large rerender is cheaper to scan once. Small editor and status
+        // updates only need rediscovery if a scroll region or its children change.
+        if (++checked > 8 || record.target instanceof Element && record.target.matches(regions) ||
+          node.matches(regions) || node.firstElementChild && node.querySelector(regions)) return true;
+      }
+    }
     return false;
   }
   const mutations = new MutationObserver(records => {
-    if (containers && records.some(record => record.type === 'childList' &&
-      (hasElements(record.addedNodes) || hasElements(record.removedNodes)))) containers = undefined;
+    if (containers && changesRegions(records)) containers = undefined;
     schedule();
   });
   mutations.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -81,7 +110,7 @@ export function scrollbarVisibility(regions = appRegions) {
     document.removeEventListener('touchmove', input, true);
     document.removeEventListener('keydown', input, true);
     document.removeEventListener('scroll', scrolled, true);
-    for (const [element, timer] of active) { clearTimeout(timer); delete element.dataset.scrollbarActive; }
+    for (const [element, { timer }] of scrolling) { clearTimeout(timer); delete element.dataset.scrollbarActive; }
     for (const element of [document.documentElement, ...document.querySelectorAll<HTMLElement>(regions)]) {
       delete element.dataset.scrollbarX; delete element.dataset.scrollbarY;
     }

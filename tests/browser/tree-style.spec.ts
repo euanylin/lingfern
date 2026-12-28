@@ -390,9 +390,9 @@ test('the projected copula points at was across the editor, clipboard and downlo
       expect(saved.analysis.display.style.numbering).toBe(true);
     }
     if(format==='LaTeX') {
-      expect(bytes.toString()).toMatch(/was\{\\color\[HTML\]\{\w+\}\\textsubscript\{2\}/u);
+      expect(bytes.toString()).toMatch(/was\{\\color\[HTML\]\{\w+\}\\LFtext\{2082\}\{\\textsubscript\{2\}\}\}/u);
       expect(bytes.toString()).toMatch(/T\{\\color\[HTML\]\{\w+\}\\textsubscript\{4\}/u);
-      expect(bytes.toString()).not.toMatch(/T\{\\color\[HTML\]\{\w+\}\\textsubscript\{2\}/u);
+      expect(bytes.toString()).not.toMatch(/T\{\\color\[HTML\]\{\w+\}(?:\\LFtext\{2082\}\{)?\\textsubscript\{2\}/u);
     }
   }
   await source(page,text);

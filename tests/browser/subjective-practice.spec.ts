@@ -12,6 +12,29 @@ function mixedReading() {
   for (const material of lesson.materials) material.questions.push({ kind: 'response', id: `${material.id}-response`, blockId: material.blocks[0].id, prompt: 'Explain the source wording.', evidence: material.questions[0].evidence, criteria: [english('Use the source.'), english('Preserve meaning.')], hints: material.questions[0].hints, explanation: lesson.goal });
   lesson.organization = 'material-v1'; return lesson;
 }
+test('a delayed or unavailable grading module never blocks answers, submission or local review', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const request = page.waitForRequest(/\/src\/app\/api\/PracticeGrading\.tsx/);
+  await page.route(/\/src\/app\/api\/PracticeGrading\.tsx/, async route => {
+    await gate;
+    await route.abort('failed');
+  });
+  try {
+    const { lesson } = await openSnapshot(page, 'b1-summary-reading');
+    await request;
+    const questions = lesson.materials.flatMap(material => material.questions);
+    for (const [index, question] of questions.entries()) await fillQuestion(await focusQuestion(page, lesson, index), question);
+    await page.locator('form button[type=submit]').click();
+    await expect(page.locator('#workspace-result')).toBeVisible();
+    await expect(page.locator('.workspace-review')).toHaveCount(questions.length);
+    release();
+    await expect(page.locator('.self-assessment').first()).toBeVisible();
+    await expect(page.locator('.workspace-review')).toHaveCount(questions.length);
+    await expect(page.locator('.workspace-review .ai-handoff')).toHaveCount(0);
+  } finally { release(); }
+});
+
 test('reports only unscored responses for an open-response session', async ({ page }) => {
   const { lesson } = await openSnapshot(page, 'b1-summary-reading');
   const questions = lesson.materials.flatMap(material => material.questions);

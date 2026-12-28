@@ -7,6 +7,7 @@ export const maxChildren = maxNodes;
 export const maxDepth = 1000;
 export const maxLabel = 200;
 export const maxRole = 80;
+export const maxStructureLength = 4_000_000;
 export const maxTreeSourceLength = 200_000;
 
 // Permit internal joiners in words such as Persian verbs. Reject standalone joiners and other
@@ -141,6 +142,15 @@ export const treeDiagramSchema = graph.safeExtend({ basis:graph.optional(), phra
   !tree.basis || (tree.analysis?.mode === tree.basis.analysis?.mode && tree.analysis?.original === tree.basis.analysis?.original
     && tree.basis.kind !== 'dependency' && tree.kind !== 'dependency'), 'Invalid analysis basis');
 export type TreeDiagram = z.infer<typeof treeDiagramSchema>;
+export function readTreeJson(text:string) {
+  if (text.length > maxStructureLength) throw Error('TREE_TOO_BIG');
+  return treeDiagramSchema.parse(JSON.parse(text));
+}
+
+export function syntaxAnalysis(original:string, resolved:Pick<Analysis,'language'|'autoLanguage'>):Analysis {
+  return {mode:'syntax',original,...resolved,convention:'standard'};
+}
+
 export const treeFormRoot: Record<TreeForm, string> = {
   constituency: 'S',
   dependency: 'ROOT',
@@ -168,4 +178,12 @@ export function isClearedTree(diagram: TreeDiagram, source: string, form: TreeFo
 
 export function orderedDependencyNodes(diagram: TreeDiagram) {
   return [...diagram.nodes].sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id));
+}
+
+export function convertible(tree: TreeDiagram) {
+  return tree.kind !== 'dependency' && (!tree.form || ['constituency','xbar','bare'].includes(treeView(tree.form)));
+}
+
+export function selectedLanguage(info:Analysis) {
+  return info.autoLanguage ? 'auto' : info.language;
 }

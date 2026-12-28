@@ -49,10 +49,13 @@ export type MemoryProblem = { memoryId: string; code: 'DICTIONARY_UNAVAILABLE' }
 
 // Resolve public definitions outside IndexedDB without rewriting events.
 export async function projectMemories(profileId: string) {
-  const snapshot = await db.transaction('r', memories, syncEvents, async () => ({
-    items: await memories.where('profileId').equals(profileId).toArray(),
-    events: await readSyncEvents(profileId, db, ['saved_item']),
-  }));
+  const snapshot = await db.transaction('r', memories, syncEvents, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    const [items,events] = await Promise.all([
+      memories.where('profileId').equals(profileId).toArray(), readSyncEvents(profileId, db, ['saved_item']),
+    ]);
+    return { items, events };
+  });
   type SavedEvent = Extract<SyncEvent, { type: 'saved_item' }>;
   const aliases = await localSenseIds(snapshot.items.map(item => item.memoryId));
   const changes = new Map<string, { latest: SavedEvent; first?: SavedEvent; reset: boolean }>();
@@ -79,8 +82,12 @@ export async function projectMemories(profileId: string) {
       item = { profileId, memoryId, ...meaning, savedAt: firstSavedAt };
     }
     const savedAt = reset ? firstSavedAt : item.savedAt < firstSavedAt ? item.savedAt : firstSavedAt;
-    items.set(memoryId, { ...item, savedAt });
+    items.set(memoryId, item.savedAt === savedAt ? item : { ...item, savedAt });
   }
+  // A settled list needs only its consistent read snapshot. Keep the second
+  // transaction for asynchronous resolutions, changed rows and removals.
+  if (!aliases.size && !problems.length && items.size === snapshot.items.length
+    && snapshot.items.every(item => items.get(item.memoryId) === item)) return { items: snapshot.items, problems };
   await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const current = { items: await memories.where('profileId').equals(profileId).toArray(), events: await readSyncEvents(profileId, db, ['saved_item']) };

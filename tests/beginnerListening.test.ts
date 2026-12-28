@@ -6,7 +6,7 @@ import sources from '../public/audio/a1-sentences/SENTENCES.json';
 import words from '../public/ipa/SOURCES.json';
 import { sentenceListeningLesson, sentencePolarityLesson, sentenceDescriptionLesson } from '../src/core/beginnerListening';
 import { wordListeningLesson } from '../src/core/wordListening';
-import { beginnerSentenceReady, corpusPracticeHistory, corpusOperation } from '../src/core/corpusPractice';
+import { beginnerSentenceReady, corpusPracticeHistory, corpusPracticeLimits, corpusOperation } from '../src/core/corpusPractice';
 import { score, practiceLocale, asTestLesson } from '../src/shared/content';
 import type { Attempt, Session } from '../src/data/db';
 
@@ -70,6 +70,16 @@ it('requires two unfamiliar word applications and completed unassisted audio bef
   expect(beginnerSentenceReady(history, answers, 'sentence-policy')).toBe(true);
   const earlier: Session={...history[0],id:'earlier-other-goal',startedAt:'2026-08-01T00:00:00.000Z',lesson:{...first,skill:'reading',goalId:'other-goal'}};
   expect(beginnerSentenceReady([earlier,...history],answers,'sentence-policy')).toBe(false);
+  for (const [startedAt, independent] of [[history[0].startedAt, false], ['invalid', false], ['2999-01-01T00:00:00Z', false], [history[1].startedAt, true]] as const) {
+    const reservation: Session = { ...earlier, startedAt, status: 'active' };
+    for (const sessions of [[...history, reservation], [reservation, ...history.toReversed()]]) {
+      const result = corpusPracticeHistory(sessions, answers, 'sentence-policy', 'listening', 'all', 'A1');
+      expect(result.independent, startedAt).toBe(independent);
+      expect(corpusPracticeLimits(sessions, answers, 'sentence-policy', 'listening', 'A1'))
+        .toEqual({ maxWords: result.maxWords, maxSeconds: independent ? 12 : 8 });
+    }
+  }
+  expect(beginnerSentenceReady([{ ...earlier, profileId: 'other' }, ...history], answers, 'sentence-policy')).toBe(true);
   const shortLesson=sentenceListeningLesson(sources,new Set(),0)!;
   const shortSession: Session={...history[0],id:'sentence-policy-short',lesson:shortLesson,startedAt:'2026-09-03T00:00:00.000Z'};
   const shortAnswers: Attempt[]=shortLesson.materials.map((material,index)=>({...answers[0],id:`sentence-short-${index}`,sessionId:shortSession.id,questionId:material.questions[0].id,rootId:material.rootId,submittedAt:shortSession.startedAt}));

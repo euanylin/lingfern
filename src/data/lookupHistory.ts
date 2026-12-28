@@ -4,7 +4,7 @@ import { db } from './db';
 import { profileIdSchema } from '../shared/repository';
 import { lookupHistorySchema, lookupKey, lookupRecordSchema, type LookupRecord as Lookup } from '../shared/lookupHistory';
 import type { TreeDiagram } from '../shared/tree-diagram';
-import { canonicalJson, projectLookupHistory, type SyncEvent } from '../shared/sync';
+import { canonicalJson, countMergedLookups, mergedLookupHistory, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
 export type LookupRecord = Lookup & { id: string };
@@ -33,7 +33,12 @@ export async function migrateLookupHistory(profileId: string, database: Dexie = 
 
 export async function readLookupHistory(profileId: string, database: Dexie = db): Promise<LookupRecord[]> {
   profileIdSchema.parse(profileId);
-  return projectLookupHistory(await readSyncEvents(profileId, database, types));
+  return mergedLookupHistory(await readSyncEvents(profileId, database, types));
+}
+
+export async function readLookupCount(profileId: string, database: Dexie = db) {
+  profileIdSchema.parse(profileId);
+  return countMergedLookups(await readSyncEvents(profileId, database, types));
 }
 
 export async function recordLookup(profileId: string, kind: Exclude<Lookup['kind'], 'tree'>, term: string, database: Dexie = db) {
@@ -68,7 +73,7 @@ export async function removeLookup(profileId: string, recordId: string, database
     const active = await database.table('settings').get('activeProfile');
     if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const events = await readSyncEvents(profileId, database, types);
-    const record = projectLookupHistory(events).find(record => record.id === recordId);
+    const record = mergedLookupHistory(events).find(record => record.id === recordId);
     if (record) await appendSyncEvent(profileId, { type: 'lookup_remove', payload: { kind: record.kind, term: record.term, seen: observedLookups(events) } }, database);
   });
 }
@@ -77,7 +82,7 @@ export async function clearLookupHistory(profileId: string, database: Dexie = db
   await migrateLookupHistory(profileId, database);
   await database.transaction('rw', ['syncEvents', 'syncClocks'], async () => {
     const events = await readSyncEvents(profileId, database, types);
-    if (projectLookupHistory(events).length) await appendSyncEvent(profileId, { type: 'lookup_clear', payload: { seen: observedLookups(events) } }, database);
+    if (countMergedLookups(events)) await appendSyncEvent(profileId, { type: 'lookup_clear', payload: { seen: observedLookups(events) } }, database);
   });
 }
 

@@ -6,8 +6,10 @@ export function watchNavigationHeight() {
   let frame = 0;
   const measure = () => {
     frame = 0;
-    root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
-    if (nav) root.style.setProperty('--mobile-nav-height', `${nav.offsetHeight}px`);
+    // Read both boxes before changing inherited styles on the whole page.
+    const height = `${header.offsetHeight}px`, mobile = nav && `${nav.offsetHeight}px`;
+    if (root.style.getPropertyValue('--site-header-height') !== height) root.style.setProperty('--site-header-height', height);
+    if (mobile && root.style.getPropertyValue('--mobile-nav-height') !== mobile) root.style.setProperty('--mobile-nav-height', mobile);
   };
   measure();
   const observer = new ResizeObserver(() => {

@@ -116,7 +116,7 @@
   min-width:0; max-width:100%; text-align:start;
 }
 .tree-engine-repair .button > bdi { color:var(--muted); font-size:.8125rem; font-weight:400; }
-:root[data-keyboard-input] .offline-install .tree-engine-choice :is(input,button:not([role=option]),summary) {
+:root[data-keyboard-input] .offline-install .tree-engine-choice :is(.tree-engine-input,button:not([role=option]),summary) {
   scroll-margin-block:88px calc(var(--mobile-nav-height,0px) + var(--offline-action-height,64px) + 56px);
 }
 @container tree-engine (min-width:38rem) {
@@ -150,7 +150,7 @@
 .tree-engine-controls .setting .setting-trigger:enabled:is([data-touch-active],[aria-expanded=true]),
 :where(:root:not([data-pointer-input])) .tree-engine-controls .setting .setting-trigger:focus-visible { background:var(--button-hover); text-decoration:none; }
 .tree-engine-choice :is(.tree-engine-auto,.tree-package)[data-touch-active]:has(input:enabled) { background:var(--interactive-hover); }
-:where(:root:not([data-pointer-input])) .tree-engine-choice :is(.tree-engine-auto,.package-row.tree-package):has(input:focus-visible) {
+:where(:root:not([data-pointer-input])) .tree-engine-choice :is(.tree-engine-auto,.tree-packages .tree-package):has(input:focus-visible) {
   background:var(--selection);
 }
 .tree-engine-choice input[type=checkbox]:focus-visible { outline:0; }
@@ -159,8 +159,8 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .tree-engine-choice :is(.tree-engine-auto,.setting-trigger,.tree-package) { transition:background-color 160ms ease; }
-  :root[data-pointer-input] .tree-engine-auto input::before { transition:translate 180ms var(--motion-out); }
+  :root[data-pointer-input] .tree-engine-auto .tree-engine-input::before { transition:translate 180ms var(--motion-out); }
 }
-:root[data-keyboard-input] .tree-engine-choice :is(.tree-storage,.setting-chevron,.setting-menu,.setting-trigger,.tree-package,.tree-engine-auto,input) {
+:root[data-keyboard-input] .tree-engine-choice :is(.tree-storage,.setting-chevron,.setting-menu,.setting-trigger,.tree-package,.tree-engine-auto,.tree-engine-input) {
   transition:none;
 }

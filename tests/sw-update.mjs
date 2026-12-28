@@ -623,7 +623,13 @@ try {
     const check = installation.getByRole('button', { name: '检查更新' });
     await check.waitFor();
     const missing = await missingPrecache(installation);
-    const completedPath = missing[0], heldPath = missing.find(path => path !== completedPath);
+    // Renamed chunks can be rebuilt entirely from the previous cache. Interrupt
+    // a real transfer, after at least one earlier entry has been saved.
+    const reusable = new Set(entries.filter(item => item.refs && item.integrity && !item.revision)
+      .map(item => new URL(item.url, origin).pathname));
+    const completedPath = missing[0];
+    const heldPath = missing.find(path => path !== completedPath && !reusable.has(path))
+      ?? missing.find(path => path !== completedPath);
     assert(completedPath && heldPath, 'A real update needs two distinct missing revision paths for the interruption');
     const fence = { pathname: heldPath, responses: new Set(), offline: false };
     const disconnect = () => {

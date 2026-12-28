@@ -6,7 +6,7 @@ import { practiceLocale, type Locale } from '../shared/content';
 import { copy } from './i18n';
 import type { OnlineDictionaryId } from './onlineDictionaries';
 
-import MaterialWorkspace from './MaterialWorkspace';
+import MaterialWorkspace, { loadFeedback } from './MaterialWorkspace';
 
 const blockingErrors = ['CHECK_EXPOSED', 'CHECK_DEVICE', 'BUSY', 'NOT_FOUND', 'CONFLICT'];
 
@@ -68,6 +68,7 @@ export default function Learning({ ref, onEntryRead, onArchive, owner, id, profi
       if (!saved || saved.profileId !== profileId) throw new Error('NOT_FOUND');
       if (!mounted.current || archived.current) return;
       if (saved.recordsDeleted) { showArchive(saved); return; }
+      if (saved.status !== 'active' && !saved.lesson.mode) void loadFeedback().catch(() => {});
       if (navigator.locks && !lockRelease.current) {
         const release = await acquireSessionLock(id);
         if (!mounted.current || archived.current) { release?.(); return; }

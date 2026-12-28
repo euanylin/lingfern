@@ -172,6 +172,8 @@ Si el nombre de archivo sugerido es largo, Lingfern lo acorta y añade un identi
 
 En **Contenido sin conexión**, busca recursos o explora **Lectura**, **Comprensión auditiva** y **Referencias**. Selecciona los paquetes y pulsa **Descargar**. Para liberar espacio, selecciona los paquetes instalados y pulsa **Eliminar**. Los recursos instalados funcionan sin conexión en este dispositivo.
 
+En los ejercicios de escucha automáticos se descargan primero las grabaciones necesarias. Con **Guardado parcial** ya puedes hacer el ejercicio. Espera a que aparezca **Instalado** para usar todo el paquete sin conexión. Si la descarga se interrumpe, selecciona el paquete y pulsa **Descargar** o **Eliminar**.
+
 Los modelos para inglés están en **Contenido sin conexión → Referencias → Árbol sintáctico**. Para los árboles de constituyentes, la selección automática busca entre los modelos instalados y compatibles en el orden **AJ-BERT · Alta precisión** (en móviles, tabletas y ordenadores compatibles), Stanza y Charniak. Para dependencias da prioridad a Stanza sobre UDPipe. AJ-BERT y los dos paquetes de Stanza necesitan UDPipe. Para CCG se usa Hol-CCG. Si el modelo falla, se puede recurrir a las reglas integradas sin conexión. Comprueba el resultado.
 
 La selección manual en **Analizador** se guarda por tipo de árbol y perfil en este dispositivo hasta que vuelvas al modo automático. **Reglas integradas** omite los modelos. Instalar o cambiar de modelo conserva el árbol. Usa **Volver a analizar** si aún no has editado el árbol generado. **Árbol actual** indica qué analizador se usó.

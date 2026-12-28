@@ -56,37 +56,39 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
       const geometry = [innerWidth, innerHeight, viewport?.width, height, viewport?.scale].join(':');
       // Follow panning without resizing or moving focus.
       if (scrollOnly && mobile && geometry === fittedGeometry) {
-        if (main.style.getPropertyValue('--learning-bottom') !== `${bottom}px`) main.style.setProperty('--learning-bottom', `${bottom}px`);
+        main.style.setProperty('--learning-bottom', bottom ? `${bottom}px` : '');
         return;
       }
       fittedGeometry = geometry;
       const headerHeight = ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.getBoundingClientRect().height : 0;
-      const viewportChanged = !!main.style.getPropertyValue('--learning-viewport') && (parseFloat(main.style.getPropertyValue('--learning-viewport')) !== height || parseFloat(main.style.getPropertyValue('--learning-bottom')) !== bottom);
+      const viewportChanged = !!main.style.getPropertyValue('--learning-viewport') && (parseFloat(main.style.getPropertyValue('--learning-viewport')) !== height || (parseFloat(main.style.getPropertyValue('--learning-bottom')) || 0) !== bottom);
       if (mobile && viewportChanged && (constrained || bottom > 0 || parseFloat(main.style.getPropertyValue('--learning-bottom')) > 0)) {
         // Follow keyboard motion without restarting the animation.
         panel.dataset.viewportResizing = 'true'; clearTimeout(viewportMotion.current);
         viewportMotion.current = setTimeout(() => { delete panel.dataset.viewportResizing; viewportMotion.current = undefined; }, 160);
       }
-      main.style.setProperty('--learning-viewport', `${height}px`);
-      main.style.setProperty('--learning-header', `${headerHeight}px`);
-      // Anchor to the document to prevent scroll-driven resizing.
-      const bottomSpace = parseFloat(getComputedStyle(main).getPropertyValue('--page-bottom-space'));
-      main.style.setProperty('--learning-panels-height', `${Math.max(0, height - Math.max(headerHeight + 16, grid.getBoundingClientRect().top + scrollY - (viewport?.offsetTop ?? 0)) - bottomSpace)}px`);
-      // Compensate for editing or zoom beyond native fixed positioning.
-      main.style.setProperty('--learning-bottom', `${bottom}px`);
+      // Measure before updating inherited properties. Only side-by-side panes need the grid offset.
+      const desktop = !mobile && !grid.classList.contains('listening-layout');
+      const top = desktop ? grid.getBoundingClientRect().top + scrollY - (viewport?.offsetTop ?? 0) : 0;
+      const bottomSpace = desktop ? parseFloat(getComputedStyle(main).getPropertyValue('--page-bottom-space')) : 0;
       if (mobile && toggle) {
         clearance.current = toggle.offsetHeight;
         const headerBottom = constrained ? Math.max(headerHeight, header.getBoundingClientRect().bottom - (viewport?.offsetTop ?? 0)) : headerHeight;
-        const safeBottom = Math.max(0, (parseFloat(getComputedStyle(panel).bottom) || 0) - bottom);
-        // Use stable bounds for browser bars and visible bounds for keyboard or zoom.
-        const stableMaximum = parseFloat(getComputedStyle(panel).maxHeight);
-        const available = !constrained && Number.isFinite(stableMaximum) ? stableMaximum + headerHeight + 24 + safeBottom : height;
+        // Recover the stable viewport from the current CSS bounds before applying new insets.
+        const style = getComputedStyle(panel);
+        const safeBottom = Math.max(0, (parseFloat(style.bottom) || 0) - (parseFloat(style.getPropertyValue('--learning-bottom')) || 0));
+        const stableMaximum = parseFloat(style.maxHeight), previousHeader = parseFloat(style.getPropertyValue('--learning-header') || '64px');
+        const available = !constrained && Number.isFinite(stableMaximum) ? stableMaximum + previousHeader + 24 + safeBottom : height;
         if (!constrained || preferred.current === undefined) preferred.current = available * .7 - safeBottom;
         const next = questionSheetSize(available, headerBottom + safeBottom, requested.current ?? preferred.current);
         setSize(previous => previous.minimum === next.minimum && previous.maximum === next.maximum && previous.height === next.height ? previous : next);
         panel.style.setProperty('--question-sheet-height', `${open ? next.height : clearance.current}px`);
       }
-      main.style.setProperty('--question-sheet-clearance', `${clearance.current}px`);
+      main.style.setProperty('--learning-viewport', `${height}px`);
+      main.style.setProperty('--learning-header', `${headerHeight}px`);
+      main.style.setProperty('--learning-panels-height', desktop ? `${Math.max(0, height - Math.max(headerHeight + 16, top) - bottomSpace)}px` : '');
+      main.style.setProperty('--learning-bottom', bottom ? `${bottom}px` : '');
+      main.style.setProperty('--question-sheet-clearance', mobile ? `${clearance.current}px` : '');
       const field = document.activeElement;
       if (mobile && viewportChanged && field instanceof HTMLElement && textEntry(field) && panel.contains(field)) {
         const content = field.closest<HTMLElement>('.question-sheet-content');

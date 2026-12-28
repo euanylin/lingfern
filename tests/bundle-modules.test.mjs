@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { dictionaryModule } from '../scripts/build-chunks.ts';
+import { dictionaryModule, languageModelModule } from '../scripts/build-chunks.ts';
 import { splitModule } from '../scripts/bundle-modules.ts';
 
 async function execute(t, entry, parts) {
@@ -18,6 +18,29 @@ async function execute(t, entry, parts) {
   await Promise.all(modules);
   return import(pathToFileURL(join(root, 'part-' + parts.size + '.mjs')).href);
 }
+
+test('the compact language detector retains every n-gram, language and score in order', async t => {
+  const { ngramsData } = await import('../node_modules/eld/src/ngrams/extrasmall.js');
+  const files = new Map();
+  const entry = languageModelModule(ngramsData, files);
+  const result = await execute(t, entry, files);
+  const { createEld } = await import('../node_modules/eld/src/languageDetector.js');
+  const detector = data => {
+    const { instance, loadData } = createEld();
+    loadData(data);
+    return instance;
+  };
+  const baseline = detector(ngramsData), compact = detector(result.ngramsData);
+  for (const sample of ['The cat sleeps on the mat.', '这是一个例句。', 'Una oración de prueba.', 'أين المكتبة؟', '']) {
+    const expected = baseline.detect(sample), actual = compact.detect(sample);
+    assert.equal(actual.language, expected.language);
+    assert.deepEqual(actual.getScores(), expected.getScores());
+    assert.equal(actual.isReliable(), expected.isReliable());
+  }
+  assert.deepEqual(result.ngramsData, ngramsData);
+  assert.deepEqual(Object.keys(result.ngramsData.ngrams), Object.keys(ngramsData.ngrams));
+  for (const code of files.values()) assert(Buffer.byteLength(code) < 500_000);
+});
 
 test('split engines preserve initialization order, recursion and writable live bindings', async t => {
   const { entry, parts } = splitModule([

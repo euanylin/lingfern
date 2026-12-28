@@ -11,7 +11,7 @@ import { heardConditionalMeaning, heardConditionalSupport } from './heardConditi
 import{z}from'zod';
 import sources from'../../public/audio/b1-speech/MAINIDEA.json';
 import{lessonSchema,recordingSchema,sourceCreditSchema,type Lesson}from'../shared/content';
-import{validateAudioTextSegments}from'./beginnerListening';
+import{validateAudioTextSegments}from'./spokenSegments';
 import{corpusMainPoint,mainPointSupport}from'./corpusMainPoint';
 const sourceSchema=z.object({rootId:z.string().regex(/^(?:voa-article|gutenberg-book)-\d+$/),sourceHash:z.string().regex(/^[a-f0-9]{64}$/),title:z.string().min(1).max(300),text:z.string().min(40).max(2000),audio:recordingSchema.extend({src:z.string().regex(/^\/audio\/b1-speech\/[a-z0-9-]+\.mp3$/),duration:z.number().positive().max(60),synthetic:z.literal(false)}),credit:sourceCreditSchema,segments:z.array(z.object({start:z.number().int().nonnegative(),end:z.number().int().positive(),text:z.string().min(1),audioStart:z.number().nonnegative(),audioEnd:z.number().positive()}).strict()).min(1).max(100)}).strict().superRefine(validateAudioTextSegments);
 const admitted=sources.map(source=>sourceSchema.parse(source));

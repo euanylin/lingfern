@@ -1,12 +1,12 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
 import { lessonSchema, questions } from '../src/shared/content';
 import { db, settings, syncEvents } from '../src/data/db';
-import { appendSyncEvent, readSyncEvents } from '../src/data/sync';
+import { appendSyncEvent, readSyncEvents, readSyncSnapshot } from '../src/data/sync';
 import { completionTiming, confirmCompletionTime } from '../src/data/completionTiming';
 import { mergeLearningRecords } from '../src/data/progress';
 import { goalReviews } from '../src/data/goalReview';
-import { eventHash } from '../src/shared/sync';
+import { eventHash, syncEventSchema } from '../src/shared/sync';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
@@ -17,6 +17,20 @@ async function seed() {
   for (const [index, item] of questions(lesson).entries()) await appendSyncEvent('local-guest', { type: 'completion', payload: { recordId: `record-${index}`, sessionId: 'remote-session', questionId: item.question.id, rootId: item.material.rootId, goalId: lesson.goalId, skill: lesson.skill, level: lesson.targetLevel, mode: 'practice', contentHash, correct: true, assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 } } }, db, { occurredAt: '2099-01-01T00:00:00.000Z' });
   return readSyncEvents('local-guest');
 }
+
+it('projects a local learning snapshot in one validation pass and rejects damaged events', async () => {
+  const events = await seed();
+  const expected = await mergeLearningRecords([lesson], [], [], events);
+  const parse = vi.spyOn(syncEventSchema, 'parse');
+  try {
+    const snapshot = await readSyncSnapshot('local-guest', db, ['completion', 'deletion']);
+    expect(snapshot.events).toEqual(events);
+    expect(await mergeLearningRecords([lesson], [], [], snapshot)).toEqual(expected);
+    expect(parse).toHaveBeenCalledTimes(events.length);
+    await syncEvents.update(['local-guest', events[0].id], { occurredAt: 'broken' });
+    await expect(readSyncSnapshot('local-guest', db, ['completion'])).rejects.toThrow();
+  } finally { parse.mockRestore(); }
+});
 
 it('confirms effective completion times without rewriting sources and survives replay and backup', async () => {
   const originals = await seed(), now = new Date('2026-09-30T12:00:00.000Z');

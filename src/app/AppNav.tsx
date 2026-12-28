@@ -69,7 +69,7 @@ export function AppNav({ mobile, display, pending, active, labels }: {
 
   return <nav ref={bar} className={mobile ? 'mobile-nav' : 'desktop-nav'} dir="ltr" aria-label={labels.navigation}
     data-display={display ?? (mobile ? 'both' : 'text')} data-pending={pending ? '' : undefined}>
-    {pages.map(name => <a key={name} href={`/${name}`} aria-label={labels[name]} aria-current={active === name ? 'page' : undefined}>
+    {pages.map(name => <a key={name} className="nav-link" href={`/${name}`} aria-label={labels[name]} aria-current={active === name ? 'page' : undefined}>
       <NavIcon name={name}/><span className="nav-label" dir="auto">{labels[name]}</span>
     </a>)}
     <span className="nav-highlight" aria-hidden="true"/>

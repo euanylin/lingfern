@@ -1,6 +1,35 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { messages } from '../locales';
 import type { Locale } from '../shared/content';
+
+const todayLabel = messages('practiceCard_today');
+// Only the toggled row renders. Keep its last choice if a refresh moves it
+// across a block boundary and React has to mount it under another parent.
+export function useHistoryDisclosure(expanded: Set<string>, id: string) {
+  const [open, setOpen] = useState(() => expanded.has(id));
+  function toggle() {
+    if (open) expanded.delete(id); else expanded.add(id);
+    setOpen(!open);
+  }
+  return { open, toggle };
+}
+
+const formats = new Map<Locale, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
+function historyTime(timestamp: string, locale: Locale) {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return date.toString();
+  let format = formats.get(locale);
+  if (!format) {
+    const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+    format = {
+      time: new Intl.DateTimeFormat(locale, clock),
+      date: new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', ...clock }),
+    };
+    formats.set(locale, format);
+  }
+  return date.toDateString() === new Date().toDateString()
+    ? `${todayLabel[locale]} ${format.time.format(date)}` : format.date.format(date);
+}
 
 type Props = {
   title: string; english: boolean; timestamp: string; locale: Locale;
@@ -9,10 +38,7 @@ type Props = {
 
 export function HistoryHeading(props: Props) {
   const { title, english, timestamp, locale, label, panelId, open, toggle, children } = props;
-  const date = new Date(timestamp);
-  const time = date.toDateString() === new Date().toDateString()
-    ? `${messages('practiceCard_today')[locale]} ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-    : date.toLocaleString(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const time = historyTime(timestamp, locale);
   const content = <><span dir="auto" lang={english ? 'en' : undefined}>{title}</span><time dateTime={timestamp}>{time}</time></>;
   return <div className="history-entry-heading">
     {'href' in props

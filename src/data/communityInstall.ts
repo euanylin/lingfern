@@ -1,3 +1,4 @@
+import { forPackageFiles } from './packageFiles';
 import { cachedFilesPresent, waitForOfflineWorker } from './offline';
 import { communityPacks, db, syncClocks, type CommunityPackageRecord } from './db';
 import type { CommunityPack } from './communityPack';
@@ -11,23 +12,36 @@ export const communityMarker = (hash: string) => `/audio/community-${hash}/ready
 /** Validate immutable recordings before multi-package practice starts. */
 export async function communityLessonReady(lesson: Lesson, profileId: string) {
   if (!('caches' in window)) return false;
-  for (const material of lesson.materials) {
+  const openOwner = async (hash: string) => {
+    const name = communityCacheName(hash);
+    const [pack, present] = await Promise.all([communityPacks.get([profileId, hash]), caches.has(name)]);
+    if (!pack || pack.state !== 'ready' || !present) return;
+    const cache = await caches.open(name);
+    if (await cache.match(communityMarker(hash))) return { pack, cache };
+  };
+  const owners = new Map<string, ReturnType<typeof openOwner>>();
+  const check = async (material: Lesson['materials'][number]) => {
     const hash = materialPackageId(lesson, material);
     if (!hash || !material.audio) return false;
-    const pack = await communityPacks.get([profileId, hash]);
-    if (!pack || pack.state !== 'ready' || !await caches.has(communityCacheName(hash))) return false;
+    const pending = owners.get(hash) ?? openOwner(hash);
+    owners.set(hash, pending);
+    const owner = await pending;
+    if (!owner) return false;
+    const { pack, cache } = owner;
     const clip = pack.spoken?.records.find(record => record.rootId === material.rootId)?.clips.find(clip => clip.audio.src === material.audio!.src);
     if (!clip || clip.audio.sha256 !== material.audio.sha256 || clip.text !== material.blocks[0]?.text) return false;
-    const cache = await caches.open(communityCacheName(hash));
-    if (!await cache.match(communityMarker(hash))) return false;
     const response = await cache.match(material.audio.src);
     if (!response || !/audio\//i.test(response.headers.get('Content-Type') ?? '')) return false;
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength > 32 * 1024 * 1024) return false;
     const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
-    if (digest !== material.audio.sha256) return false;
-  }
-  return true;
+    return digest === material.audio.sha256;
+  };
+  let ready = true;
+  await forPackageFiles(lesson.materials, async material => {
+    if (ready && !await check(material)) ready = false;
+  });
+  return ready;
 }
 
 export async function communityDictionary(profileId: string, raw: string) {
@@ -82,7 +96,7 @@ async function checkIllustration(bytes: Uint8Array, signal?: AbortSignal) {
   } finally { finished = true; clearTimeout(timer); signal?.removeEventListener('abort', abort); bitmap?.close(); }
 }
 
-async function checkRecording(bytes: Uint8Array, expected: { duration: number; lastEvidence: number }[], signal?: AbortSignal) {
+export async function checkRecording(bytes: Uint8Array, expected: { duration: number; lastEvidence: number }[], signal?: AbortSignal) {
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' }));
   const audio = new Audio();
   try {
@@ -99,46 +113,75 @@ async function checkRecording(bytes: Uint8Array, expected: { duration: number; l
   } finally { audio.onloadedmetadata = null; audio.onerror = null; audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); }
 }
 
-export async function installCommunityPack(pack: CommunityPack, profileId: string, signal?: AbortSignal) {
+async function checkPackageMedia(pack: CommunityPack, signal?: AbortSignal) {
+  const checks = new Map<string, { duration: number; lastEvidence: number }[]>();
+  const add = (path: string, duration: number, lastEvidence: number) => {
+    const items = checks.get(path) ?? [];
+    items.push({ duration, lastEvidence });
+    checks.set(path, items);
+  };
+  for (const lesson of pack.lessons) for (const material of lesson.materials) if (material.audio) {
+    add(material.audio.src, material.audio.duration, Math.max(...material.questions.flatMap(question =>
+      [question.evidence.audioEnd ?? 0, ...(question.additionalEvidence ?? []).map(evidence => evidence.audioEnd ?? 0)])));
+  }
+  for (const record of pack.spoken?.records ?? []) for (const clip of record.clips) {
+    add(clip.audio.src, clip.audio.duration, clip.segments.at(-1)!.audioEnd);
+  }
+  await forPackageFiles(Object.entries(pack.media), async ([filename, data]) => {
+    if (filename.endsWith('.png')) return checkIllustration(data, signal);
+    const expected = checks.get(`/audio/community-${pack.hash}/${filename}`);
+    if (!expected?.length) throw new Error('COMMUNITY_MEDIA');
+    await checkRecording(data, expected, signal);
+  }, signal);
+}
+
+export async function installCommunityPack(pack: CommunityPack, profileId: string, signal?: AbortSignal, previewToken?: string) {
   if (!('caches' in window) || !('serviceWorker' in navigator)) throw new Error('UNSUPPORTED');
-  await waitForOfflineWorker(signal);
+  signal?.throwIfAborted();
+  // Metadata checks use local blobs. Wait for both checks and activation before writing anything.
+  const controller = new AbortController();
+  const checking = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  let verified = false;
+  try {
+    await Promise.all([waitForOfflineWorker(checking), (async () => {
+      if (await communityPackageReady(pack)) return;
+      await checkPackageMedia(pack, checking);
+      verified = true;
+    })()]);
+  } finally { controller.abort(); }
+  signal?.throwIfAborted();
   // An optional browser permission prompt must not block saving or cancellation.
   void navigator.storage?.persist?.().catch(() => false);
   const name = communityCacheName(pack.hash);
+  const checkPreview = (row?: CommunityPackageRecord) => {
+    if (previewToken && (row?.state !== 'staged' || row.preview?.token !== previewToken)) throw new Error('PREVIEW_REMOVED');
+  };
   const save = () => db.transaction('rw', communityPacks, syncClocks, async () => {
     signal?.throwIfAborted();
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    if (previewToken) checkPreview(await communityPacks.get([profileId, pack.hash]));
     await communityPacks.put({ profileId, hash: pack.hash, id: pack.id, lessons: pack.lessons, sources: pack.sources, dictionary: pack.dictionary, ...(pack.corpus ? { corpus: pack.corpus } : {}), ...(pack.spoken ? { spoken: pack.spoken } : {}), state: 'ready', installedAt: new Date().toISOString() });
     signal?.throwIfAborted();
   });
-  const ready = await communityPackageReady(pack);
-  signal?.throwIfAborted();
-  if (!ready) for (const [filename, data] of Object.entries(pack.media)) {
-    if (filename.endsWith('.png')) { await checkIllustration(data, signal); continue; }
-    const path = `/audio/community-${pack.hash}/${filename}`;
-    const expected = pack.lessons.flatMap(lesson => lesson.materials.filter(material => material.audio?.src === path).map(material => ({
-      duration: material.audio!.duration,
-      lastEvidence: Math.max(...material.questions.flatMap(question => [question.evidence.audioEnd ?? 0, ...(question.additionalEvidence ?? []).map(evidence => evidence.audioEnd ?? 0)])),
-    })));
-    expected.push(...(pack.spoken?.records ?? []).flatMap(record => record.clips.filter(clip => clip.audio.src === path).map(clip => ({ duration: clip.audio.duration, lastEvidence: clip.segments.at(-1)!.audioEnd }))));
-    if (!expected.length) throw new Error('COMMUNITY_MEDIA');
-    await checkRecording(data, expected, signal);
-  }
   let created = false;
   try {
     return await mutateResourceCache(name, async assertActive => {
       const previous = await communityPacks.get([profileId, pack.hash]);
+      if (previewToken && previous?.state === 'ready') return;
+      checkPreview(previous);
       const ready = await communityPackageReady(pack);
       signal?.throwIfAborted(); assertActive();
       if (ready) { if (previous?.state !== 'ready') await save(); return; }
+      // The previous installation could have been removed while waiting for the lock.
+      if (!verified) await checkPackageMedia(pack, signal);
       created = !await caches.has(name);
       signal?.throwIfAborted(); assertActive();
       const cache = await caches.open(name);
-      for (const [filename, data] of Object.entries(pack.media)) {
-        signal?.throwIfAborted(); assertActive();
+      await forPackageFiles(Object.entries(pack.media), async ([filename, data]) => {
+        assertActive();
         const image = filename.endsWith('.png');
         await cache.put(`/${image ? 'images' : 'audio'}/community-${pack.hash}/${filename}`, new Response(new Uint8Array(data), { headers: { 'Content-Type': image ? 'image/png' : 'audio/mpeg', 'Content-Length': String(data.length) } }));
-      }
+      }, signal);
       signal?.throwIfAborted(); assertActive();
       await cache.put(communityMarker(pack.hash), new Response('ready'));
       signal?.throwIfAborted(); assertActive();
@@ -148,7 +191,8 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
     }, signal);
   } catch (error) {
     if (created) await mutateResourceCache(name, async assertActive => {
-      const referenced = (await communityPacks.toCollection().primaryKeys()).some(key => key[1] === pack.hash);
+      const ownPreview = previewToken && (await communityPacks.get([profileId, pack.hash]))?.preview?.token === previewToken;
+      const referenced = (await communityPacks.toCollection().primaryKeys()).some(key => key[1] === pack.hash && (!ownPreview || key[0] !== profileId));
       assertActive();
       if (!referenced) await caches.delete(name);
     });

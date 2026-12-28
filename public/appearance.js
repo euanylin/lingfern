@@ -2,6 +2,8 @@
 (() => {
   let mode = 'system', palette = 'basic', cached = false, displayCached = false;
   const root = document.documentElement;
+  const entry = document.currentScript?.dataset;
+  let language = root.lang;
   try {
     const saved = JSON.parse(localStorage.getItem('lingfern-appearance-v1') || 'null');
     if (saved && ['system', 'light', 'dark'].includes(saved.mode)) { mode = saved.mode; cached = true; }
@@ -14,9 +16,35 @@
       root.dataset.desktopNav = display.desktop;
       root.dataset.mobileNav = display.mobile;
       displayCached = true;
+      if (!display.followBrowser && typeof display.locale === 'string' && !display.locale.startsWith('/')) language = display.locale;
       if (display.locale !== root.lang) root.dataset.localePending = '';
     }
   } catch { /* The application will read the saved interface directly. */ }
+  if (entry?.entryModules && (!location.search || treeEntry)) {
+    try {
+      const hints = JSON.parse(entry.entryModules);
+      const preload = key => {
+        if (!Object.hasOwn(hints, key) || !Array.isArray(hints[key])) return;
+        for (const file of hints[key]) {
+          if (!/^assets\/[\w.~@+-]+\.js$/.test(file)) continue;
+          const link = document.createElement('link');
+          link.rel = 'modulepreload';
+          if (file.startsWith('assets/dailyQuoteOnDemand-')) link.fetchPriority = 'high';
+          link.crossOrigin = 'anonymous';
+          link.href = '/' + file;
+          document.head.appendChild(link);
+        }
+      };
+      preload(location.pathname);
+      preload(language);
+      // Only warm the introduction for a fresh root visit. The app still chooses the destination.
+      if (location.pathname === '/' && !cached && !displayCached && localStorage.getItem('lingfern.onboarding.seen') !== '1') {
+        indexedDB.databases?.().then(databases => {
+          if (location.pathname === '/' && !databases.some(db => db.name === 'lingfern')) preload('/introduction');
+        }).catch(() => {});
+      }
+    } catch { /* Normal dynamic imports still load the active page. */ }
+  }
   if (typeof location !== 'undefined' && location.pathname === '/writing') {
     try {
       const rails = JSON.parse(sessionStorage.getItem('lingfern-writing-rails-v1') || 'null');
@@ -36,6 +64,17 @@
   if (treeEntry && cached) document.documentElement.dataset.treeRestorePending = '';
   if (!cached || !displayCached || treeEntry || 'localePending' in root.dataset) {
     if (!cached || !displayCached) root.dataset.appearancePending = '';
+    // New visitors can paint the public document as soon as styles arrive. Do not
+    // reveal defaults over an existing profile whose localStorage cache was cleared.
+    if (!cached && !displayCached && entry?.prerendered !== undefined) {
+      try {
+        indexedDB.databases?.().then(databases => {
+          if (databases.some(db => db.name === 'lingfern') || !('appearancePending' in root.dataset)) return;
+          if (typeof location !== 'undefined' && location.pathname === '/writing') root.dataset.writingEntryEmpty = '';
+          delete root.dataset.appearancePending;
+        }).catch(() => {});
+      } catch { /* Leave the normal storage and timeout fallback in place. */ }
+    }
     const reveal = () => { delete root.dataset.appearancePending; delete root.dataset.treeRestorePending; delete root.dataset.localePending; };
     window.addEventListener('error', reveal, { once: true });
     window.addEventListener('unhandledrejection', reveal, { once: true });
@@ -213,7 +252,6 @@
     if (!document.body || !document.getElementById('root')) return;
     observer.disconnect();
     try {
-      // The mobile viewport meta tag follows this script.
       if (saved.viewport?.[0] !== innerWidth || saved.viewport?.[1] !== innerHeight) return;
       const css = styleSheets();
       if (!css.length || !css.every(asset => saved.css.includes(asset))) return;

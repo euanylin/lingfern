@@ -1,44 +1,39 @@
 import { interestWords, validateInterests } from '../shared/topicMatch';
 export { corpusInterestMatch } from '../shared/topicMatch';
-import { disagreementSynthesisPrompt, disagreementSynthesisOperation } from './corpusDisagreementSynthesis';
-import { faithfulParaphrasePrompt, faithfulParaphraseOperation } from './corpusFaithfulParaphrase';
-import { complexPragmaticsPrompt, complexPragmaticsOperation } from './corpusComplexPragmatics';
-import { layeredPositionPrompt, layeredPositionOperation } from './corpusLayeredPosition';
-import { rhetoricalFunctionPrompt, rhetoricalFunctionOperation } from './corpusRhetoricalFunction';
-import { nuancedMeaningPrompt, nuancedMeaningOperation } from './corpusNuancedMeaning';
-import { informationDensityPrompt, informationDensityOperation } from './corpusInformationDensity';
-import { indirectStancePrompt, indirectStanceOperation } from './corpusIndirectStance';
-import { argumentBoundariesPrompt, argumentBoundariesOperation } from './corpusArgumentBoundaries';
-import { registerAudiencePrompt, registerAudienceOperation } from './corpusRegisterAudience';
-import { discourseOrganizationPrompt, discourseOrganizationOperation } from './corpusDiscourseOrganization';
-import { implicitIntentionPrompt, implicitIntentionOperation } from './corpusImplicitIntention';
-import { viewAttributionPrompt, viewAttributionOperation } from './corpusViewAttribution';
-import { informationSynthesisPrompt, informationSynthesisOperation } from './corpusInformationSynthesis';
-import { speakerAttitudePrompt, speakerAttitudeOperation } from './corpusSpeakerAttitude';
-import { qualifiedConcessionPrompt, qualifiedConcessionOperation } from './corpusQualifiedConcession';
-import { comparisonPrompt, comparisonOperation } from './corpusComparison';
-import { claimExampleOperation } from './corpusClaimExamples';
-import { proceduralPlanPrompt } from './corpusProceduralPlan';
-import { specificIntentionPrompt } from './corpusSpecificIntention';
-import { narrativeMotivePrompt } from './corpusNarrativeMotive';
-import { conditionalMeaningPrompt } from './corpusConditionalMeaning';
-import { mainPointPrompt } from './corpusMainPoint';
+import {
+  disagreementSynthesisPrompt, disagreementSynthesisOperation,
+  faithfulParaphrasePrompt, faithfulParaphraseOperation,
+  complexPragmaticsPrompt, complexPragmaticsOperation,
+  layeredPositionPrompt, layeredPositionOperation,
+  rhetoricalFunctionPrompt, rhetoricalFunctionOperation,
+  nuancedMeaningPrompt, nuancedMeaningOperation,
+  informationDensityPrompt, informationDensityOperation,
+  indirectStancePrompt, indirectStanceOperation,
+  argumentBoundariesPrompt, argumentBoundariesOperation,
+  registerAudiencePrompt, registerAudienceOperation,
+  discourseOrganizationPrompt, discourseOrganizationOperation,
+  implicitIntentionPrompt, implicitIntentionOperation,
+  viewAttributionPrompt, viewAttributionOperation,
+  informationSynthesisPrompt, informationSynthesisOperation,
+  speakerAttitudePrompt, speakerAttitudeOperation,
+  qualifiedConcessionPrompt, qualifiedConcessionOperation,
+  comparisonPrompt, comparisonOperation,
+  claimExampleOperation,
+  proceduralPlanPrompt,
+  specificIntentionPrompt,
+  narrativeMotivePrompt,
+  conditionalMeaningPrompt,
+  mainPointPrompt,
+  referencePrompt,
+} from './corpusPrompts';
 import shortListeningOverlaps from '../../content/corpus/short-listening-overlaps.json';
-import { referencePrompt } from './corpusReference';
 import type { Attempt, Session } from '../data/db';
 import type { GoalReview } from '../data/goalReview';
 import { teachingSupport, type Lesson, type CorpusQuestionKind } from '../shared/content';
 import type { Preferences } from '../shared/preferences';
 
-// Bound effort by chosen starting point without claiming source difficulty or ability.
-export const startingBounds = {
-  A1: { words: [120, 120, 160], seconds: [8, 8, 12] },
-  A2: { words: [120, 160, 220], seconds: [12, 20, 25] },
-  B1: { words: [160, 220, 300], seconds: [20, 35, 60] },
-  B2: { words: [220, 300, 500], seconds: [25, 60, 91] },
-  C1: { words: [500, 900, 1200], seconds: [35, 75, 91] },
-  C2: { words: [700, 1200, 1800], seconds: [60, 91, 91] },
-} as const;
+import { startingBounds } from './corpusBounds';
+export { startingBounds } from './corpusBounds';
 
 // Match transfer tasks by prompt so the same operation uses a new source.
 export const pairedReliancePrompt = 'In the paired statement, match each reliance to what needs it.';
@@ -134,35 +129,62 @@ export function corpusOperation(question: Lesson['materials'][number]['questions
   return question.prompt.startsWith(actionSelectionPrompt + ' if ') || question.prompt.startsWith(stageActionPrompt + ' ') ? 'choice:conditional-action' : undefined;
 }
 
-export function corpusPracticeHistory(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: 'voa' | 'gutenberg' | 'wikipedia' | 'all', startingPoint?: Preferences['reading'], reviews: ReadonlyMap<string, Pick<GoalReview, 'state' | 'nextSuggestedAt'>> = new Map(), goalId?: string) {
+type PracticeSource = 'voa' | 'gutenberg' | 'wikipedia' | 'all';
+
+// Only the first start in a different session can establish prior exposure. Keep ties,
+// interrupted reservations and invalid clocks conservative across both skills.
+function previousExposure(history: Session[], profileId: string, now: number) {
+  const first = new Map<string, { sessionId: string; start: number; other: number }>();
+  for (const session of history) {
+    if (session.profileId !== profileId) continue;
+    const time = Date.parse(session.startedAt);
+    const start = Number.isFinite(time) && time <= now + 300000 ? time : -Infinity;
+    for (const { rootId } of session.lesson.materials) {
+      const prior = first.get(rootId);
+      if (!prior) first.set(rootId, { sessionId: session.id, start, other: Infinity });
+      else if (prior.sessionId === session.id) prior.start = Math.min(prior.start, start);
+      else if (start < prior.start) first.set(rootId, { sessionId: session.id, start, other: prior.start });
+      else prior.other = Math.min(prior.other, start);
+    }
+  }
+  return (root: string, id: string, at: number) => {
+    const prior = first.get(root);
+    return prior && (prior.sessionId === id ? prior.other : prior.start) <= at;
+  };
+}
+
+function practiceSupport(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: PracticeSource, startingPoint?: Preferences['reading'], goalId?: string) {
   const point = startingPoint ?? 'B2';
   if (!Object.hasOwn(startingBounds, point)) throw new Error('INVALID_CORPUS_STARTING_POINT');
   const bounds = startingBounds[point];
-  const seen = new Set(history.filter(session => session.profileId === profileId && session.lesson.generation?.generator === 'corpus-v1')
-    .flatMap(session => session.lesson.materials.map(material => material.id))
-    .filter(id => id.startsWith('corpus-')).map(id => id.slice('corpus-'.length)));
-  // Exclude direct overlaps; transitive overlap would hide untouched clips.
-  const originalSeen = new Set(seen);
-  for (const scope of shortListeningOverlaps.records) {
-    if (originalSeen.has(scope.id)) for (const id of scope.overlappingIds) seen.add(id);
-    else if (scope.overlappingIds.some(id => originalSeen.has(id))) seen.add(scope.id);
-  }
   const originals = history.filter(session => session.profileId === profileId && session.lesson.skill === skill
     && session.lesson.generation?.generator === 'corpus-v1' && session.lesson.mode !== 'check' && (!goalId || session.lesson.goalId === goalId)
     && (source === 'all' || skill === 'listening' || session.lesson.materials.every(material => material.sourceId?.startsWith(source + '-'))));
   const grouped = new Map<string, Attempt[]>();
-  for (const record of records) if (record.profileId === profileId) {
+  const relevant = new Set(originals.map(session => session.id));
+  for (const record of records) if (record.profileId === profileId && relevant.has(record.sessionId)) {
     const group = grouped.get(record.sessionId) ?? [];
     group.push(record); grouped.set(record.sessionId, group);
   }
+  const answers = new Map<Session, Attempt[]>();
   const answersFor = (session: Session) => {
+    const known = answers.get(session);
+    if (known) return known;
     const expected = new Map(session.lesson.materials.flatMap(material => material.questions.map(question => [question.id, material.rootId] as const)));
-    return (grouped.get(session.id) ?? []).filter(answer => expected.get(answer.questionId) === answer.rootId);
+    const saved = (grouped.get(session.id) ?? []).filter(answer => expected.get(answer.questionId) === answer.rootId);
+    answers.set(session, saved);
+    return saved;
   };
   const lastSaved = (session: Session) => answersFor(session).reduce((last, answer) => answer.submittedAt > last ? answer.submittedAt : last, session.startedAt);
   const completed = originals.filter(session => session.status === 'completed' && !session.recordsDeleted);
-  const recent = completed.map(session => ({ session, at: lastSaved(session) }))
-    .sort((a, b) => b.at.localeCompare(a.at) || b.session.id.localeCompare(a.session.id))[0]?.session;
+  let recent: Session | undefined, recentSavedAt: string | undefined;
+  for (const session of completed) {
+    const at = lastSaved(session);
+    if (!recent || (at.localeCompare(recentSavedAt!) || session.id.localeCompare(recent.id)) > 0) {
+      recent = session;
+      recentSavedAt = at;
+    }
+  }
   const active = originals.find(session => session.status === 'active' && !session.recordsDeleted);
   const expected = new Set(recent?.lesson.materials.flatMap(material => material.questions
     .filter(question => !('kind' in question) || question.kind !== 'response').map(question => question.id)) ?? []);
@@ -179,7 +201,9 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
   const now = Date.now();
   const applicationRoots = new Set<string>();
   const targetOperation = recent && corpusOperation(recent.lesson.materials[0].questions[0]);
-  for (const session of completed) {
+  const exposed = targetOperation && expected.size >= 2 && distinct.size === expected.size && !needsSupport
+    ? previousExposure(history, profileId, now) : undefined;
+  if (exposed) for (const session of completed) {
     if (!recent || !targetOperation || session.lesson.goalId !== recent.lesson.goalId
       || corpusOperation(session.lesson.materials[0].questions[0]) !== targetOperation) continue;
     const startedAt = Date.parse(session.startedAt);
@@ -187,14 +211,7 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     for (const material of session.lesson.materials.slice(1)) {
       const scoredQuestions = material.questions.filter(question => !('kind' in question) || question.kind !== 'response');
       if (!scoredQuestions.length || scoredQuestions.some(question => corpusOperation(question) !== targetOperation)) continue;
-      // Count interrupted reservations as cross-skill exposure evidence.
-      if (history.some(other => {
-        if (other.profileId !== profileId || other.id === session.id
-          || !other.lesson.materials.some(prior => prior.rootId === material.rootId)) return false;
-        const priorStart = Date.parse(other.startedAt);
-        // Uncertain reservations cannot prove a source was unfamiliar.
-        return !Number.isFinite(priorStart) || priorStart > now + 300000 || priorStart <= startedAt;
-      })) continue;
+      if (exposed(material.rootId, session.id, startedAt)) continue;
       const required = new Set(scoredQuestions.map(question => question.id));
       const saved = answersFor(session).filter(answer => answer.rootId === material.rootId && required.has(answer.questionId));
       if (required.size && new Set(saved.map(answer => answer.questionId)).size === required.size && saved.every(answer => answer.correct === true
@@ -209,12 +226,36 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     && scored.every(answer => Number.isFinite(Date.parse(answer.submittedAt)) && Date.parse(answer.submittedAt) <= now + 300000
       && (skill !== 'listening' || answer.assistance.audioCompleted === true));
   const condition = needsSupport ? 0 : independent ? 2 : 1;
+  return { completed, answersFor, now, point, originals, active, recent, recentSavedAt, needsSupport, independent,
+    maxWords: bounds.words[condition], maxSeconds: bounds.seconds[condition] };
+}
+
+// Material pickers need effort limits only, without the full question and review rotation.
+export function corpusPracticeLimits(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', startingPoint?: Preferences['reading']) {
+  const { maxWords, maxSeconds } = practiceSupport(history, records, profileId, skill, 'all', startingPoint);
+  return { maxWords, maxSeconds };
+}
+
+export function corpusPracticeHistory(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: PracticeSource, startingPoint?: Preferences['reading'], reviews: ReadonlyMap<string, Pick<GoalReview, 'state' | 'nextSuggestedAt'>> = new Map(), goalId?: string) {
+  const { completed, answersFor, now, point, ...support } = practiceSupport(history, records, profileId, skill, source, startingPoint, goalId);
+  const seen = new Set(history.filter(session => session.profileId === profileId && session.lesson.generation?.generator === 'corpus-v1')
+    .flatMap(session => session.lesson.materials.map(material => material.id))
+    .filter(id => id.startsWith('corpus-')).map(id => id.slice('corpus-'.length)));
+  // Exclude direct overlaps; transitive overlap would hide untouched clips.
+  const originalSeen = new Set(seen);
+  for (const scope of shortListeningOverlaps.records) {
+    if (originalSeen.has(scope.id)) for (const id of scope.overlappingIds) seen.add(id);
+    else if (scope.overlappingIds.some(id => originalSeen.has(id))) seen.add(scope.id);
+  }
   const byOperation = new Map<string, Map<string, { kind: CorpusQuestionKind; correct: boolean; helped: boolean; at: string; goalKey: string }>>();
   const firstQuestions = new Set<string>();
-  const events = completed.flatMap(session => answersFor(session).map(answer => ({ session, answer })))
+  const events = completed.flatMap(session => {
+    const questions = session.lesson.materials.flatMap(material => material.questions);
+    return answersFor(session).map(answer => ({ session, answer, questions }));
+  })
     .sort((a, b) => a.answer.submittedAt.localeCompare(b.answer.submittedAt) || a.answer.id.localeCompare(b.answer.id));
-  for (const { session, answer } of events) {
-    const question = session.lesson.materials.flatMap(material => material.questions).find(item => item.id === answer.questionId);
+  for (const { session, answer, questions } of events) {
+    const question = questions.find(item => item.id === answer.questionId);
     const operation = corpusOperation(question);
     if (!question || !operation
       || typeof answer.correct !== 'boolean' || !Number.isFinite(Date.parse(answer.submittedAt)) || Date.parse(answer.submittedAt) > now + 300000) continue;
@@ -253,30 +294,45 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     const reteach = recent.length >= 2 && recent.slice(-2).every(answer => !answer.correct);
     return [{ kind: last.kind, operation, reason: reteach ? 'reteach' as const : due ? 'review' as const : 'retry' as const, at: due ? review!.nextSuggestedAt! : last.at }];
   }).sort((a, b) => Number(b.reason === 'reteach') - Number(a.reason === 'reteach') || Number(b.reason === 'review') - Number(a.reason === 'review') || (a.reason === 'review' && b.reason === 'review' ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
-  const focus = focusCandidates[0];
-  return { seen, originals, active, recent, recentSavedAt: recent ? lastSaved(recent) : undefined, needsSupport, independent, focus,
-    maxWords: bounds.words[condition], maxSeconds: bounds.seconds[condition] };
+  return { seen, ...support, focus: focusCandidates[0] };
 }
 
+
+export function interestHits(title: string, text: string, interest: Preferences['interests'][number]) {
+  const count = (value: string) => Math.min(3, new Set([...value.matchAll(interestWords[interest])].map(match => match[0].toLowerCase())).size);
+  return count(title) * 4 + count(text);
+}
+
+export function interestScore(interests: Preferences['interests'], seed: number, hits: (topic: Preferences['interests'][number]) => number) {
+  const desired = interests[seed % interests.length];
+  let best = 0;
+  for (const interest of interests) {
+    const count = hits(interest);
+    best = Math.max(best, count + (interest === desired && count > 0 ? 20 : 0));
+  }
+  return best;
+}
 
 export function corpusInterestScore(title: string, text: string, interests: Preferences['interests'], seed = 0) {
   validateInterests(interests);
-  const desired = interests[seed % interests.length];
-  return Math.max(0, ...interests.map(interest => {
-    const titleHits = new Set([...title.matchAll(interestWords[interest])].map(match => match[0].toLowerCase())).size;
-    const bodyHits = new Set([...text.matchAll(interestWords[interest])].map(match => match[0].toLowerCase())).size;
-    return Math.min(3, titleHits) * 4 + Math.min(3, bodyHits) + (interest === desired && titleHits + bodyHits > 0 ? 20 : 0);
-  }));
+  return interestScore(interests, seed, interest => interestHits(title, text, interest));
 }
 /** Estimate structural effort without CEFR or source-approval claims. */
-export function corpusPreferenceScore(title: string, text: string, interests: Preferences['interests'], seed: number, point?: Preferences['reading'], seconds?: number) {
+export function corpusEffort(text: string, seconds?: number) {
   const words = text.match(/[a-z]+(?:['’][a-z]+)?/gi) ?? [];
   const sentences = Math.max(1, (text.match(/[.!?](?=["'’”)]?(?:\s|$))/g) ?? []).length);
-  const load = words.length / sentences / 8 + words.filter(word => word.length >= 9).length / Math.max(1, words.length) * 8
+  return words.length / sentences / 8 + words.filter(word => word.length >= 9).length / Math.max(1, words.length) * 8
     + (seconds ? Math.max(0, words.length * 60 / seconds - 130) / 70 : 0);
+}
+
+export function preferenceScore(load: number, interest: number, point: Preferences['reading']) {
   const target = { A1: 1, A2: 1.5, B1: 2.5, B2: 3.5, C1: 4.5, C2: 5.5 };
   const distance = point ? Math.floor(Math.abs(load - target[point]) / 1.25) : 0;
-  return -distance * 100 + Math.min(40, corpusInterestScore(title, text, interests, seed));
+  return -distance * 100 + Math.min(40, interest);
+}
+
+export function corpusPreferenceScore(title: string, text: string, interests: Preferences['interests'], seed: number, point?: Preferences['reading'], seconds?: number) {
+  return preferenceScore(corpusEffort(text, seconds), corpusInterestScore(title, text, interests, seed), point);
 }
 // Give six sparse topics 60% of draws across all 18 topics. Cap extra turns for smaller sets.
 const sparseTopics = new Set(['travel', 'daily-life', 'language', 'food', 'environment', 'sport']);
@@ -305,14 +361,27 @@ export function topicPool<T>(items: T[], { seed, group }: TopicDraw<T>, mode: 'l
 export function corpusPreferencePool<T>(items: T[], describe: (item: T) => { title: string; text: string; seconds?: number }, interests: Preferences['interests'], seed: number, point?: Preferences['reading']): T[] {
   validateInterests(interests);
   if (!interests.length || !items.length) return items;
-  const ranked = items.map(item => { const value = describe(item); return { item, score: corpusPreferenceScore(value.title, value.text, interests, seed, point, value.seconds) }; });
-  const best = ranked.reduce((best, item) => Math.max(best, item.score), -Infinity);
-  return ranked.filter(item => item.score === best).map(item => item.item);
+  return bestCandidates(items, item => {
+    const value = describe(item);
+    return corpusPreferenceScore(value.title, value.text, interests, seed, point, value.seconds);
+  });
+}
+
+export function bestCandidates<T>(items: T[], rank: (item: T) => number) {
+  let best = -Infinity;
+  const selected: T[] = [];
+  for (const item of items) {
+    const score = rank(item);
+    if (score > best) { best = score; selected.length = 0; }
+    if (score === best) selected.push(item);
+  }
+  return selected;
 }
 
 /** Preserve completed word prerequisites while checking sentence support separately. */
 export function beginnerSentenceReady(history: Session[], records: Attempt[], profileId: string) {
-  const word = corpusPracticeHistory(history, records, profileId, 'listening', 'all', 'A1', undefined, 'heard-word-recognition');
-  const sentence = corpusPracticeHistory(history, records, profileId, 'listening', 'all', 'A1', undefined, 'heard-sentence-completion');
-  return word.independent && (!sentence.needsSupport || !!word.recentSavedAt && !!sentence.recentSavedAt && word.recentSavedAt > sentence.recentSavedAt);
+  const word = practiceSupport(history, records, profileId, 'listening', 'all', 'A1', 'heard-word-recognition');
+  if (!word.independent) return false;
+  const sentence = practiceSupport(history, records, profileId, 'listening', 'all', 'A1', 'heard-sentence-completion');
+  return !sentence.needsSupport || !!word.recentSavedAt && !!sentence.recentSavedAt && word.recentSavedAt > sentence.recentSavedAt;
 }

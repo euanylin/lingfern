@@ -9,6 +9,40 @@ import { selectPicker } from './picker';
 const origin = 'http://127.0.0.1:8787';
 const paths = Object.keys(publicPages);
 
+test('fresh mobile visitors see the public dictionary while application scripts wait', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route('**/assets/*.js', async route => { await waiting; await route.continue(); });
+    await page.goto(origin + '/library/dictionary', { waitUntil: 'commit' });
+    await expect(page.locator('.dictionary h1')).toBeVisible({ timeout: 2500 });
+    await expect(page.locator('#root')).toHaveAttribute('data-public-page', /dictionary/);
+    expect(await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === 'lingfern'))).toBe(false);
+    release();
+    await expect(page.locator('.dictionary textarea').first()).toBeEnabled();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+  } finally { release(); await context.close(); }
+});
+
+test('the mobile shell preloads only the active route and saved interface language', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(origin + '/settings');
+    await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await page.goto(origin + '/today');
+    await expect(page.locator('.today-hero .fern')).toBeVisible();
+    const files = await page.locator('link[rel="modulepreload"]').evaluateAll(links => links.map(link => link.getAttribute('href')!.split('/').pop()!));
+    expect(files.some(name => name.startsWith('messages-ar-'))).toBe(true);
+    expect(files.some(name => name.startsWith('dailyQuoteOnDemand-'))).toBe(true);
+    expect(files.some(name => /^(?:messages-zh-Hans|TreeAgent|ProfileBackup|SessionHistory)-/.test(name))).toBe(false);
+    expect(new Set(files).size).toBe(files.length);
+  } finally { await context.close(); }
+});
+
 for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable on first paint at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 820 });
   let releaseApp!: () => void;
@@ -18,6 +52,10 @@ for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable 
     await page.goto(origin + '/writing', { waitUntil: 'commit' });
     const workspace = page.locator('.writing-main');
     await expect(workspace).toHaveCSS('display', 'flex');
+    await expect(workspace).toBeVisible();
+    const controls = workspace.locator('.writing-editor-controls').last();
+    await expect(controls.locator('.writing-toolbar-toggle, .writing-history-trigger').filter({ visible: true })).toHaveCount(0);
+    const initialControls = await controls.boundingBox();
     const loading = await workspace.locator(':scope > [aria-busy=true]').boundingBox();
     expect(loading?.height).toBeGreaterThan(600);
     expect(await workspace.locator('.writing-paper-loading').evaluate(node => getComputedStyle(node, '::before').content)).toBe('none');
@@ -26,6 +64,8 @@ for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable 
     await expect(workspace.locator('.writing-empty-create')).toBeEnabled();
     await expect(workspace.locator('.writing-empty p')).toHaveCount(0);
     expect(await workspace.locator('.writing-empty').boundingBox()).toEqual(loading);
+    expect(await controls.boundingBox()).toEqual(initialControls);
+    await expect(page.locator('html')).not.toHaveAttribute('data-writing-entry-empty');
     const styles = await page.evaluate(() => Array.from(document.styleSheets, sheet => sheet.href));
     expect(styles.some(url => /\/assistant-[^/]+\.css$/.test(url ?? ''))).toBe(false);
   } finally { releaseApp(); }
@@ -519,6 +559,27 @@ test('both simple IPA controls wait for local storage and recover through its ex
   } finally { await context.close(); }
 });
 
+test('mobile Today starts one quote chunk before the app finishes downloading', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const scripts = Promise.withResolvers<void>();
+  let quotes = 0, waiting = false;
+  page.on('request', request => { if (/\/assets\/\d{3}-[^/]+\.js$/.test(request.url())) quotes++; });
+  await page.route('**/assets/react-*.js', async route => {
+    waiting = true;
+    await scripts.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto(origin + '/today', { waitUntil: 'commit' });
+    await expect.poll(() => waiting && quotes).toBe(1);
+    await expect(page.locator('.practice-card')).toHaveCount(0);
+    scripts.resolve();
+    await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
+    expect(quotes).toBe(1);
+  } finally { scripts.resolve(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
 test('narrow Today keeps practice and navigation usable when its first quotation stalls', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -568,6 +629,10 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
         await expect(page.locator('.offline-install, .community-import, .installed-resources')).toHaveCount(0);
       }
       if (path === '/library/dictionary') await expect(page.locator('.dictionary > p')).toHaveCount(0);
+      if (path === '/library/grammar' || path === '/library/ipa') {
+        expect((await page.locator('#root').getAttribute('data-public-page'))!.length).toBeLessThan(512);
+        await expect(page.locator('#root + template[data-public-reference]')).toHaveCount(1);
+      }
       if (path === '/library/grammar') expect(await page.locator('.grammar-results>details').count()).toBe(JSON.parse(readFileSync('public/grammar/entries.json', 'utf8')).entries.length);
       if (path === '/library/ipa') expect(await page.locator('.ipa-entry').count()).toBeGreaterThan(30);
       if (path === '/settings/about') await expect(page.locator('.about-projects')).toContainText('React');
@@ -748,11 +813,13 @@ test('the introduction hydrates in place with the MCP address of the serving ori
   const context = await browser.newContext({ baseURL, locale: 'zh-CN', serviceWorkers: 'block' });
   const page = await context.newPage();
   const scripts = Promise.withResolvers<void>();
+  const preview = Promise.withResolvers<void>();
   // Serve the local build under a different origin so a baked-in development URL cannot pass.
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== baseURL || route.request().method() !== 'GET') return route.abort();
     if (url.pathname.startsWith('/assets/') && url.pathname.endsWith('.js')) await scripts.promise;
+    if (url.pathname.startsWith('/assets/ApiSettingsSummary-')) await preview.promise;
     await route.fulfill({ response: await route.fetch({ url: origin + url.pathname + url.search }) });
   });
   try {
@@ -760,11 +827,15 @@ test('the introduction hydrates in place with the MCP address of the serving ori
     const card = page.locator('#mcp');
     const initial = await card.elementHandle();
     scripts.resolve();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    preview.resolve();
     await expect(card.locator('.sharing-endpoint')).toHaveText(baseURL + '/mcp');
+    await page.waitForLoadState('networkidle');
     expect(await page.pageErrors()).toEqual([]);
     expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
   } finally {
     scripts.resolve();
+    preview.resolve();
     await page.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
@@ -929,6 +1000,14 @@ for (const [entry, gate] of [['/introduction', 'messages-zh-Hans'], ['/introduct
     else await expect(page).toHaveURL(/\/introduction$/);
     await expect.poll(() => [...requested].sort()).toEqual(['chunk', 'gate', 'loader']);
     if (entry === '/introduction') await expect(page.locator('#root')).toHaveAttribute('data-public-page', /introduction/);
+    else {
+      // The URL is already /introduction, but Welcome cannot render yet.
+      await context.setOffline(true);
+      await expect(page.locator('.network-status')).toHaveAttribute('data-state', 'offline');
+      await expect(page.locator('#root > header, #root > .mobile-nav')).toHaveCount(0);
+      await expect(page.locator('#root .sr-only[role=status]').first()).toBeAttached();
+      await context.setOffline(false);
+    }
     expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull();
     releaseView();
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');

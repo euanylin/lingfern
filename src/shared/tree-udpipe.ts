@@ -12,6 +12,7 @@ import { calendarMonth } from './tree-dates';
 import { bracketPairs } from './tree-punctuation';
 import { numericRange } from './tree-dependency-words';
 import { refineModelClauses } from './tree-model-clauses';
+export { glossParts, proseListItem } from './tree-notation';
 
 export type ModelDependencyRow = { index: number; word: string; head: number; role: string; pos: string; lemma: string; tag: string };
 
@@ -695,37 +696,6 @@ export function reconcileModelClauses(rows: ModelDependencyRow[], markers: Model
     }
     if (role === 'obl') Object.assign(stranded, edge(stranded));
   }
-}
-
-// An enumerator belongs to the following sentence even when the model splits it off.
-export function proseListItem(source: string) {
-  return /^(\[\d{1,3}\]|\((?:\d{1,3}|[a-z]|[ivxlcdm]{2,7})\)|(?:\d{1,3}|[a-z]|[ivxlcdm]{2,7})\)|\d{1,2}\.)[ \t]+(?=(?:["“‘][ \t]*)?\p{L})/u.exec(source);
-}
-
-const usageLabel = /^(?:obsolete|archaic|dated|colloquial|figurative|poetic|slang|formal|informal|transitive|intransitive|collective|conjunctive|uncountable|countable|considered collectively)$/u;
-const regionLabel = /^(?:(?:US|UK|Canada|Australia|Ireland|New Zealand|(?:Northern|Southern) England)(?:, |$))+$/u;
-const simpleGlossList = /^\p{Ll}+(?:[ -]\p{Ll}+){0,3}(?:, \p{Ll}+(?:[ -]\p{Ll}+){0,3})+\.?$/u;
-
-// Require a full source span per qualifier. Cap standalone parses to protect the worker
-// deadline.
-export function glossParts(source: string) {
-  const qualifiers: string[] = [];
-  let body = source;
-  while (qualifiers.length < 4) {
-    const match = /^\(([^()\r\n]{1,120})\)(:?) +(?=[(\p{L}])/u.exec(body);
-    if (!match) break;
-    const [, label, colon] = match;
-    const following = body.slice(match[0].length);
-    const explicit = colon && /^[a-z]/u.test(label);
-    const usage = label.split(/ (?:and|or) /u).every(part => usageLabel.test(part))
-      || /^(?:chiefly|usually|especially) [a-z]+$/u.test(label) || /^(?:of|in|with) [a-z]/u.test(label);
-    const regional = regionLabel.test(label);
-    const list = /^[a-z][a-z -]*$/u.test(label) && simpleGlossList.test(following);
-    if (!explicit && !list && !((usage || regional) && /^[A-Z(]/u.test(following))) break;
-    qualifiers.push(match[0].trimEnd());
-    body = following;
-  }
-  return qualifiers.length && /^\p{L}/u.test(body) ? [...qualifiers, body] : undefined;
 }
 
 type Children = ModelDependencyRow[][];

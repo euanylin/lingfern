@@ -449,7 +449,8 @@ it('reopens the current database without losing snapshots, drafts, answers or se
   const savedAnswers = await attempts.toArray();
   const schemas = db.tables.map(table => ({ name: table.name, key: table.schema.primKey.src, indexes: table.schema.indexes.map(index => index.src) }));
   expect(schemas).toHaveLength(24);
-  expect(db.verno).toBe(13);
+  expect(db.verno).toBe(14);
+  expect(db.table('sessions').schema.indexes.map(index => index.src)).toContain('[profileId+lesson.id]');
   expect(schemas).toContainEqual({ name: 'apiSettings', key: 'profileId', indexes: [] });
   expect(db.table('syncEvents').schema.indexes.map(index => index.src)).toContain('[profileId+type]');
   db.close();

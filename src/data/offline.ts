@@ -8,10 +8,11 @@ import { completedOfflineMarker, previousOfflineCaches } from '../shared/resourc
 export const offlineGroups = runtimeResources.offline.groups;
 type OfflineGroup = (typeof offlineGroups)[number];
 const group = (id: string | OfflineGroup) => typeof id === 'string' ? offlineGroups.find(item => item.id === id) : id;
+const publicCachePrefix = 'lingfern-public-';
 export const offlineCacheName = (id: string | OfflineGroup) => {
   const item = group(id);
   if (!item) throw new Error('UNKNOWN_PACKAGE');
-  return `lingfern-public-${item.id}-${item.version}`;
+  return `${publicCachePrefix}${item.id}-${item.version}`;
 };
 export const offlineMarker = (id: string | OfflineGroup) => {
   const item = group(id);
@@ -26,42 +27,63 @@ export async function offlineGroupReady(id: string | OfflineGroup) {
   if (!item || !('caches' in window) || !('serviceWorker' in navigator) || !(await navigator.serviceWorker.getRegistration('/'))?.active) return false;
   const name = offlineCacheName(item);
   if (!await caches.has(name)) return false;
-  const cache = await caches.open(name);
-  if (!await completedOfflineMarker(await cache.match(offlineMarker(item)), item.version)) return false;
-  const ready = await cachedFilesPresent(cache, item.files.map(file => file.path));
-  return ready && group(item.id)?.version === item.version;
+  return inspectGroup(item, await caches.open(name), true);
+}
+
+async function cachedUrls(cache: Cache) {
+  // Installers store canonical GET URLs without Vary; avoid opening every media body.
+  return new Set((await cache.keys()).map(request => request.url));
 }
 
 export async function cachedFilesPresent(cache: Cache, paths: readonly string[]) {
-  // Installers store canonical GET URLs without Vary; avoid opening every media body.
-  const urls = new Set((await cache.keys()).map(request => request.url));
+  const urls = await cachedUrls(cache);
   return paths.every(path => urls.has(new URL(path, location.origin).href));
 }
 
-export async function installedOfflineGroups() {
-  await loadRuntimeResources();
-  const states = await Promise.all(offlineGroups.map(async item => [item.id, await offlineGroupReady(item.id)] as const));
-  return new Set(states.filter(([, ready]) => ready).map(([id]) => id));
+async function inspectGroup(item: OfflineGroup, cache: Cache, active: boolean, stored?: Set<string>) {
+  const complete = active && await completedOfflineMarker(await cache.match(offlineMarker(item)), item.version);
+  if (!complete && !stored) return false;
+  const urls = await cachedUrls(cache);
+  const present = (file: OfflineGroup['files'][number]) => urls.has(new URL(file.path, location.origin).href);
+  // Interrupted installs can leave reclaimable files before the final marker.
+  if (stored && item.files.some(present)) stored.add(item.id);
+  return complete && item.files.every(present) && group(item.id)?.version === item.version;
 }
 
-// Report reclaimable storage separately from install/availability state.
-export async function storedOfflineGroups() {
-  await loadRuntimeResources();
-  const stored = new Set<string>(), retained = new Set<string>();
-  if (!('caches' in window)) return { stored, retained };
-  const names = await caches.keys(), existing = new Set(names);
+type CataloguePolicy = 'always' | 'if-stored';
+
+// The Library needs both states. Share one cache listing within each scan only.
+export async function offlineInventory(mode: 'installed' | 'storage' | 'both' = 'both', catalogue: CataloguePolicy = 'always') {
+  // Practice prepares the catalogue for offline use. An empty tree editor can wait for the parser panel.
+  if (catalogue === 'always') await loadRuntimeResources();
+  const installed = new Set<string>(), stored = new Set<string>(), retained = new Set<string>();
+  const result = { installed, stored, retained };
+  if (!('caches' in window) || mode === 'installed' && !('serviceWorker' in navigator)) return result;
+  const names = await caches.keys();
+  if (!names.some(name => name.startsWith(publicCachePrefix))) return result;
+  if (catalogue === 'if-stored') await loadRuntimeResources();
+  const active = mode !== 'storage' && 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration('/'))?.active;
+  if (!active && mode === 'installed') return result;
+  const existing = new Set(names);
   await Promise.all(offlineGroups.map(async item => {
     const cacheName = offlineCacheName(item);
-    // Interrupted installs can leave files before the final marker. Only count
-    // manifest paths in this exact cache. Readiness still requires the marker.
-    if (existing.has(cacheName)) {
+    if (existing.has(cacheName) && await caches.has(cacheName)) {
       const cache = await caches.open(cacheName);
-      const urls = new Set((await cache.keys()).map(request => request.url));
-      if (item.files.some(file => urls.has(new URL(file.path, location.origin).href))) stored.add(item.id);
+      if (await inspectGroup(item, cache, !!active, mode === 'installed' ? undefined : stored)) installed.add(item.id);
     }
+    if (mode === 'installed') return;
     const previous = await previousOfflineCaches(item, names).next();
     if (!previous.done) { retained.add(item.id); stored.add(item.id); }
   }));
+  return result;
+}
+
+export async function installedOfflineGroups(catalogue: CataloguePolicy = 'always') {
+  return (await offlineInventory('installed', catalogue)).installed;
+}
+
+export async function storedOfflineGroups() {
+  const { stored, retained } = await offlineInventory('storage');
   return { stored, retained };
 }
 

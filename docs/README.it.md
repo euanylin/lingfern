@@ -172,6 +172,8 @@ Se il nome del file proposto è lungo, Lingfern lo abbrevia e aggiunge un breve 
 
 In **Contenuti offline**, cerca o sfoglia **Lettura**, **Ascolto** e **Riferimenti**. Seleziona i pacchetti e scegli **Scarica**. Per liberare spazio, seleziona quelli installati e scegli **Rimuovi**. I pacchetti installati sono accessibili offline su questo dispositivo.
 
+Negli esercizi di ascolto generati automaticamente vengono scaricate prima le registrazioni necessarie. Quando compare **Salvato in parte**, puoi iniziare l’esercizio. Per usare l’intero pacchetto offline, attendi lo stato **Installato**. Se il download si interrompe, seleziona il pacchetto e scegli **Scarica** o **Rimuovi**.
+
 I modelli per l’inglese si trovano in **Contenuti offline → Riferimenti → Albero sintattico**. Per gli alberi a costituenti, la selezione automatica cerca fra i modelli installati e compatibili in ordine di preferenza, da **AJ-BERT · Alta precisione** (su smartphone, tablet e computer compatibili) a Stanza e Charniak. Per le dipendenze preferisce Stanza a UDPipe. AJ-BERT ed entrambi i pacchetti Stanza richiedono UDPipe. Per CCG si usa Hol-CCG. Se il modello non è disponibile, restano le regole integrate anche offline. Verifica il risultato.
 
 La scelta manuale in **Analizzatore** viene salvata per tipo di albero e profilo su questo dispositivo finché non riattivi la selezione automatica. **Regole integrate** esclude i modelli. Installare o cambiare un modello lascia l’albero intatto. Usa **Analizza di nuovo** se non hai ancora modificato l’albero generato. **Albero attuale** indica quale analizzatore ha prodotto il risultato.

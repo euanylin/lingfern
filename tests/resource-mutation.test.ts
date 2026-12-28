@@ -3,9 +3,44 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { communityPacks, db } from '../src/data/db';
 import { mutateResourceCache } from '../src/data/resourceMutation';
 import { communityDictionary, communityDictionaryTerms } from '../src/data/communityInstall';
-import { offlineCacheName, offlineGroups, offlineGroupReady, offlineMarker, removeOfflineResources, storedOfflineGroups } from '../src/data/offline';
+import { offlineCacheName, offlineGroups, offlineGroupReady, offlineInventory, offlineMarker, removeOfflineResources, storedOfflineGroups } from '../src/data/offline';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+it('lists each cache once per Library scan and rechecks interrupted or incomplete groups', async () => {
+  const origin = 'https://lingfern.test';
+  const groups = new Map(offlineGroups.map(item => [offlineCacheName(item), item]));
+  const [partial, unmarked] = offlineGroups;
+  let complete = false;
+  const worker = vi.fn(async () => ({ active: {} }));
+  const list = vi.fn(async () => [...groups.keys()]);
+  const files = vi.fn(async (item: typeof partial) => item.files.slice(0, !complete && item === partial ? -1 : undefined)
+    .map(file => ({ url: new URL(file.path, origin).href })));
+  const cache = {
+    keys: list, has: async (name: string) => groups.has(name),
+    open: async (name: string) => {
+      const item = groups.get(name)!;
+      return {
+        match: async (path: string) => path === offlineMarker(item) && (complete || item !== unmarked) ? new Response(item.version) : undefined,
+        keys: () => files(item),
+      };
+    },
+    match: async () => undefined,
+  };
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('window', { caches: cache });
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistration: worker } });
+  const first = await offlineInventory();
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(worker).toHaveBeenCalledTimes(1);
+  expect(files).toHaveBeenCalledTimes(groups.size);
+  expect(first.installed).toEqual(new Set(offlineGroups.slice(2).map(item => item.id)));
+  expect(first.stored).toEqual(new Set(offlineGroups.map(item => item.id)));
+  complete = true;
+  expect((await offlineInventory()).installed).toEqual(first.stored);
+  expect(files).toHaveBeenCalledTimes(2 * groups.size);
+});
 
 it('notifies observers of a failed batch only after its other cache removals finish', async () => {
   const [first, second] = offlineGroups, order: string[] = [];

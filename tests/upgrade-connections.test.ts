@@ -13,7 +13,7 @@ function gate() {
 
 it('upgrades from v12 only after an in-flight write from the old connection commits', async () => {
   const schema = Object.fromEntries(db.tables.filter(table => table.name !== 'apiSettings').map(table =>
-    [table.name, [table.schema.primKey, ...table.schema.indexes].map(index => index.src).join(', ')]));
+    [table.name, [table.schema.primKey, ...table.schema.indexes].map(index => index.src).filter(index => index !== '[profileId+lesson.id]').join(', ')]));
   await db.delete();
   const old = new Dexie(db.name);
   old.version(12).stores(schema);
@@ -45,7 +45,7 @@ it('upgrades from v12 only after an in-flight write from the old connection comm
     const opening = db.open().then(() => { opened = true; });
     operations.push(opening);
     await Promise.race([changed.pending, opening]);
-    expect(seenVersions).toEqual([120, 130]);
+    expect(seenVersions).toEqual([120, 140]);
     expect(opened).toBe(false);
     finish.release();
     await Promise.all([saving, opening]);
@@ -63,4 +63,27 @@ it('upgrades from v12 only after an in-flight write from the old connection comm
     await Promise.allSettled(operations);
     await db.delete();
   }
+});
+
+it('indexes existing sessions without rewriting duplicate, ended or cross-profile snapshots', async () => {
+  const schema = Object.fromEntries(db.tables.map(table => [table.name, [table.schema.primKey, ...table.schema.indexes]
+    .map(index => index.src).filter(index => index !== '[profileId+lesson.id]').join(', ')]));
+  await db.delete();
+  const old = new Dexie(db.name);
+  old.version(13).stores(schema);
+  const rows = [
+    { id: '1', profileId: 'one', lesson: { id: 'shared' }, status: 'ended', draft: 'preserved' },
+    { id: '2', profileId: 'one', lesson: { id: 'shared', mode: 'test' }, status: 'active' },
+    { id: '3', profileId: 'one', lesson: { id: 'shared' }, status: 'completed' },
+    { id: '4', profileId: 'two', lesson: { id: 'shared' }, status: 'active' },
+  ];
+  try {
+    await old.table('sessions').bulkAdd(rows);
+    old.close();
+    await db.open();
+    const sessions = db.table('sessions');
+    expect(await sessions.toArray()).toEqual(rows);
+    expect(await sessions.where('[profileId+lesson.id]').equals(['one', 'shared']).toArray()).toEqual(rows.slice(0, 3));
+    expect(await sessions.where('status').equals('active').primaryKeys()).toEqual(['2', '4']);
+  } finally { old.close(); await db.delete(); }
 });

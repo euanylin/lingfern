@@ -8,11 +8,13 @@ import { asTestLesson, topicSchema } from '../src/shared/content';
 import { practiceSelectionSchema, practiceSelectionMatches, readPracticeSelection } from '../src/shared/practiceSelection';
 import { practiceMaterials, prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
 import { offlineGroupReady } from '../src/data/offline';
-import { loadReadingCorpus, loadSpokenCorpora } from '../src/data/corpus';
+import { loadReadingCorpus } from '../src/data/corpus';
+import { loadSpokenCorpora } from '../src/data/spokenCorpora';
 import { installSourcePack } from '../src/data/sourcePacks';
 import personal from '../public/audio/a2-speech/PERSONAL.json';
 
-vi.mock('../src/data/corpus', () => ({ loadReadingCorpus: vi.fn(), loadSpokenCorpora: vi.fn(async () => []) }));
+vi.mock('../src/data/corpus', () => ({ loadReadingCorpus: vi.fn() }));
+vi.mock('../src/data/spokenCorpora', () => ({ loadSpokenCorpora: vi.fn(async () => []) }));
 vi.mock('../src/data/sourcePacks', () => ({ installSourcePack: vi.fn(), sourcePacks: [], installedSourcePacks: vi.fn(async () => new Set()) }));
 vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(async () => true) }));
 
@@ -68,6 +70,7 @@ it.each([
 });
 
 it('retains exact A1 word recordings and A2 same-operation source guards under explicit choices', async () => {
+  vi.mocked(loadSpokenCorpora).mockClear();
   const wordSelection = { topics: [], kinds: ['completion' as const], materials: ['ipa-word-cat', 'ipa-word-bed'] };
   const words = await prepareCorpusPractice({ ...base, skill: 'listening', preferences: { listening: 'A1', interests: [], step: 4, completed: true }, selection: wordSelection });
   expect(words.lesson?.goalId).toBe('heard-word-recognition');
@@ -75,8 +78,18 @@ it('retains exact A1 word recordings and A2 same-operation source guards under e
   const selection = { topics: [], kinds: ['choice' as const], materials: personal.need.map(source => source.rootId) };
   const result = await prepareCorpusPractice({ ...base, skill: 'listening', preferences: { listening: 'A2', interests: [], step: 4, completed: true }, selection });
   expect(result.lesson?.goalId).toBe('heard-stated-need');
+  expect(loadSpokenCorpora).not.toHaveBeenCalled();
   expect(practiceSelectionMatches(result.lesson!, selection)).toBe(true);
   expect(new Set(result.lesson!.materials.map(material => material.rootId)).size).toBe(2);
+});
+
+it('checks installed banks once for mixed short selections and rejects a missing recording', async () => {
+  vi.mocked(loadSpokenCorpora).mockClear();
+  const selection = { topics: [], kinds: [], materials: [...personal.need.map(source => source.rootId), 'removed'] };
+  const result = await prepareCorpusPractice({ ...base, skill: 'listening', preferences: { listening: 'A2', interests: [], step: 4, completed: true }, selection });
+  expect(result.lesson).toBeUndefined();
+  expect(loadSpokenCorpora).toHaveBeenCalledTimes(1);
+  expect(installSourcePack).not.toHaveBeenCalled();
 });
 
 it('does not substitute unavailable, exhausted, or incompatible selected materials', async () => {
@@ -149,10 +162,12 @@ it('reuses validated reading for availability and generation, then sees removals
 
 it('checks each offline audio group once across availability and selected-source generation', async () => {
   vi.mocked(offlineGroupReady).mockClear();
+  vi.mocked(loadSpokenCorpora).mockClear();
   const preferences = { listening: 'A2' as const, interests: [], step: 4, completed: true };
   const selection = { topics: [], kinds: ['choice' as const], materials: personal.need.map(source => source.rootId) };
   const result = await prepareCorpusPractice({ ...base, skill: 'listening', preferences, selection });
   expect(result.lesson?.goalId).toBe('heard-stated-need');
+  expect(loadSpokenCorpora).not.toHaveBeenCalled();
   expect(offlineGroupReady).toHaveBeenCalledTimes(1);
   expect(offlineGroupReady).toHaveBeenCalledWith('audio-a2');
   vi.mocked(offlineGroupReady).mockResolvedValueOnce(false);

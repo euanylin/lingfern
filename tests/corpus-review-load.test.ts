@@ -4,16 +4,20 @@ vi.mock('../content/corpus/text-review-rules.json', async () => {
   loaded();
   return vi.importActual('../content/corpus/text-review-rules.json');
 });
-it('loads review rules only when reviewing excerpts and shares concurrent loads without bypassing holds', async () => {
+it('loads review rules only for listed roots and shares concurrent reads without bypassing holds', async () => {
   const { reviewedExcerpts } = await import('../src/data/corpus');
   expect(loaded).not.toHaveBeenCalled();
-  const source = { rootId: 'not-a-reviewed-root', sourceHash: '0'.repeat(64), originalText: 'Original sentence.' };
+  const source = { rootId: 'wikipedia-article-000000000', sourceHash: '0'.repeat(64), originalText: 'Original sentence.' };
   const excerpts = [{ text: source.originalText }];
   expect(await Promise.all([reviewedExcerpts(source, excerpts), reviewedExcerpts(source, excerpts)])).toEqual([excerpts, excerpts]);
+  expect(loaded).not.toHaveBeenCalled();
+  const { default: rules } = await vi.importActual<{ default: typeof import('../content/corpus/text-review-rules.json') }>('../content/corpus/text-review-rules.json');
+  expect(__LINGFERN_TEXT_REVIEW_ROOTS__).toEqual(rules.records.map(record => record.rootId));
+  const held = rules.records.find(record => record.decision === 'withheld-text')!;
+  const changed = rules.records.find(record => record.decision === 'accepted-text')!;
+  expect(await Promise.all([held, changed].map(({ rootId }) => reviewedExcerpts({ ...source, rootId }, excerpts)))).toEqual([[], []]);
   expect(loaded).toHaveBeenCalledTimes(1);
-  const { default: rules } = await import('../content/corpus/text-review-rules.json');
-  const review = rules.records[0];
-  expect(await reviewedExcerpts({ ...source, rootId: review.rootId }, excerpts)).toEqual([]);
+  expect(await reviewedExcerpts({ ...source, rootId: held.rootId }, excerpts)).toEqual([]);
   expect(loaded).toHaveBeenCalledTimes(1);
 });
 

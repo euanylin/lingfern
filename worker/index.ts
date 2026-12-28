@@ -10,6 +10,7 @@ import { requestLocale } from '../src/shared/locale';
 import { agentRoute } from './agents';
 import { agentPairRoute } from './agentPairs';
 import { serveDocs } from './docs';
+import { listeningStream } from './listeningStream';
 
 function unindexed(response: Response) {
   const result = new Response(response.body, response);
@@ -21,6 +22,7 @@ export default {
   async scheduled(_event, env, ctx) { ctx.waitUntil(cleanupShares(env)); },
   async fetch(request, env, ctx) {
     const pathname = new URL(request.url).pathname;
+    if (pathname.startsWith('/api/listening-stream/')) return unindexed(await listeningStream(request, env.ASSETS));
     if (pathname === '/docs' || pathname.startsWith('/docs/')) {
       const document = await serveDocs(request, env.ASSETS);
       if (document) return document;

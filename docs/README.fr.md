@@ -172,6 +172,8 @@ Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un
 
 Dans **Contenu hors ligne**, effectuez une recherche ou parcourez **Lecture**, **Écoute** et **Références**. Sélectionnez les ressources, puis choisissez **Télécharger**. Pour libérer de l’espace, sélectionnez les ressources installées et choisissez **Retirer**. Les ressources installées sont accessibles hors ligne sur cet appareil.
 
+Pour un exercice d’écoute généré automatiquement, les enregistrements nécessaires sont téléchargés en premier. Dès que le statut **Enregistré en partie** apparaît, vous pouvez commencer. Attendez le statut **Installé** pour utiliser le pack complet hors ligne. En cas d’interruption, sélectionnez le pack puis **Télécharger** ou **Retirer**.
+
 Les modèles pour l’anglais se trouvent dans **Contenu hors ligne → Références → Arbre syntaxique**. La sélection automatique parcourt les modèles installés et compatibles pour les constituants, en commençant par **AJ-BERT · Haute précision** (sur téléphone, tablette et ordinateur compatibles), Stanza, puis Charniak. Pour les dépendances, elle privilégie Stanza, puis UDPipe. AJ-BERT et les deux modules Stanza nécessitent UDPipe. Les dérivations CCG utilisent Hol-CCG. Les règles intégrées restent disponibles hors ligne en cas d’échec. Vérifiez le résultat.
 
 Le choix manuel dans **Analyseur** reste enregistré par type d’arbre pour ce profil et cet appareil jusqu’au retour au mode automatique. L’option **Règles intégrées** permet de se passer des modèles. L’installation ou le changement de modèle conserve l’arbre. Utilisez **Relancer l’analyse** si vous ne l’avez pas modifié depuis sa génération. **Arbre actuel** indique l’analyseur utilisé.

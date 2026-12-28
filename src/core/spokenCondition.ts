@@ -1,4 +1,4 @@
-import { corpusEvidence } from './corpus';
+import { corpusEvidence } from './corpusExercises';
 
 export const spokenConditionPrompt = 'Which statement uses “if” or “unless” to state a condition and its outcome?';
 

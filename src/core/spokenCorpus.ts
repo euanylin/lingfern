@@ -37,80 +37,14 @@ import { corpusClaimExamples, claimExampleOperation, claimExampleSupport } from 
 import { spokenAttributionPairs, spokenAttributionMatchingPrompt } from './spokenAttribution';
 import { spokenCondition, spokenConditionPrompt } from './spokenCondition';
 import { corpusReference, referenceSupport } from './corpusReference';
-import { admittedLongClip, admittedLongText, maxQualifiedSpokenWords, maxQualifiedSpokenSeconds } from './spokenLongAdmission';
-import topicExpansionShortListening from '../../content/corpus/topic-expansion-short-listening.json';
+import { listeningWork, admittedLongClip, admittedLongText, maxQualifiedSpokenSeconds } from './spokenLongAdmission';
+import { maxInstalledSpokenBanks, type SpokenCorpus } from './spokenSchema';
+export { maxInstalledSpokenBanks, spokenCorpusSchema, type SpokenCorpus } from './spokenSchema';
 import { z } from 'zod';
-import { corpusPreferencePool, corpusOperation } from './corpusPractice';
+import { bestCandidates, corpusPreferencePool, corpusPreferenceScore, corpusOperation, qualificationPrompt } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
-import { corpusSchema, corpusRestoration, corpusSequence, corpusLanguageSchema, validCorpusLanguage, validCorpusSource, corpusStartingPoint, corpusQualification, corpusAttribution, corpusDates, corpusOutcome } from './corpus';
-import { lessonSchema, recordingSchema, sourceCreditSchema, levelSchema, type CorpusQuestionKind, type Lesson } from '../shared/content';
-
-const segmentSchema = z.object({ start: z.number().int().nonnegative(), end: z.number().int().positive(), text: z.string().min(1).max(12000), audioStart: z.number().nonnegative(), audioEnd: z.number().positive() }).strict();
-const clipSchema = z.object({
-  id: z.string().regex(/^[a-f0-9]{64}$/), text: z.string().min(1).max(12000), wordCount: z.number().int().min(8).max(maxQualifiedSpokenWords),
-  audio: recordingSchema.extend({ src: z.string().regex(/^(?:media\/[a-z0-9-]+\.mp3|\/audio\/community-[a-f0-9]{64}\/[a-z0-9-]+\.mp3)$/), duration: z.number().positive().max(maxQualifiedSpokenSeconds), synthetic: z.literal(false).optional() }),
-  language: corpusLanguageSchema.optional(),
-  audioSourceId: z.string().min(1).max(120), credit: sourceCreditSchema,
-  qualityFlags: z.array(z.string().min(1).max(500)).max(20).default(['Quality audit missing; updated source metadata required.']),
-  segments: z.array(segmentSchema).min(1).max(100), reviewStatus: z.literal('pending'), processing: z.string().min(1).max(2000),
-}).strict().superRefine((clip, ctx) => {
-  let end = 0, time = 0;
-  if ((clip.wordCount > 180 || clip.audio.duration > 91) && !admittedLongClip(clip)) ctx.addIssue({ code: 'custom', message: 'Unqualified long listening source/audio' });
-  if (!validCorpusLanguage(clip.text, clip.language)) ctx.addIssue({ code: 'custom', message: 'Invalid language token source range' });
-  if (clip.text.trim().split(/\s+/).length !== clip.wordCount) ctx.addIssue({ code: 'custom', message: 'Clip word count mismatch' });
-  for (const segment of clip.segments) {
-    if (segment.start < end || segment.end <= segment.start || segment.end > clip.text.length || clip.text.slice(segment.start, segment.end) !== segment.text
-        || /[\p{L}\p{N}]/u.test(clip.text.slice(end, segment.start)) || segment.audioStart < time || segment.audioEnd <= segment.audioStart || segment.audioEnd > clip.audio.duration
-        || /[a-z][a-z]/i.test(clip.text.slice(Math.max(0, segment.start - 1), segment.start + 1))
-        || /[a-z][a-z]/i.test(clip.text.slice(Math.max(0, segment.end - 1), segment.end + 1)))
-      ctx.addIssue({ code: 'custom', message: 'Invalid source/audio segment' });
-    end = segment.end; time = segment.audioEnd;
-  }
-  if (/[\p{L}\p{N}]/u.test(clip.text.slice(end))) ctx.addIssue({ code: 'custom', message: 'Unmatched transcript words' });
-});
-
-type ShortListeningAdmission = {
-  id: string; rootId: string; sourceHash: string; sourceUrl: string; text: string;
-  audio: Pick<z.infer<typeof clipSchema>['audio'], 'sha256' | 'duration' | 'author' | 'sourceUrl' | 'license'>;
-  segments: z.infer<typeof segmentSchema>[];
-};
-const shortListeningAdmissions: readonly ShortListeningAdmission[] = topicExpansionShortListening.records;
-const shortListeningById = new Map(shortListeningAdmissions.map(row => [row.id, row]));
-
-function admittedShortListening(source: { id: string; rootId: string; sourceHash?: string; originalUrl: string; downloadUrl: string; licenceUrl: string }, clip: z.infer<typeof clipSchema>) {
-  const expected = shortListeningById.get(clip.id);
-  return !!expected && source.id === expected.rootId.replace('voa-article-', 'voa-') && source.rootId === expected.rootId
-    && source.sourceHash === expected.sourceHash && source.originalUrl === expected.sourceUrl && source.downloadUrl === expected.sourceUrl
-    && source.licenceUrl === 'https://learningenglish.voanews.com/p/6861.html' && clip.credit.sourceUrl === expected.sourceUrl
-    && clip.text === expected.text && clip.audio.sha256 === expected.audio.sha256 && clip.audio.duration === expected.audio.duration
-    && clip.audio.author === expected.audio.author && clip.audio.sourceUrl === expected.audio.sourceUrl && clip.audio.license === expected.audio.license
-    && clip.audio.synthetic === false && !clip.qualityFlags.length && clip.segments.length === expected.segments.length
-    && clip.segments.every((segment, index) => {
-      const pinned = expected.segments[index];
-      return segment.start === pinned.start && segment.end === pinned.end && segment.text === pinned.text
-        && segment.audioStart === pinned.audioStart && segment.audioEnd === pinned.audioEnd;
-    });
-}
-
-export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPackageId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  records: z.array(corpusSchema.shape.records.element.omit({ passages: true }).extend({ clips: z.array(clipSchema).min(1).max(100) })).min(1).max(40),
-}).strict().superRefine((bank, ctx) => {
-  if (bank.records.some(source => !validCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'Mismatched official source provenance' });
-  if (bank.records.some(source => source.clips.some(clip => {
-    if (!source.id.startsWith('jfk-') && !source.id.startsWith('eisenhower-') && clip.wordCount <= 180 && clip.audio.duration <= 91) return false;
-    const admitted = admittedLongClip(clip);
-    return !admitted || admitted.rootId !== source.rootId || admitted.sourceHash !== source.sourceHash || admitted.sourceUrl !== source.originalUrl
-      || admitted.textLicence !== source.licence || admitted.textLicenceUrl !== source.licenceUrl || !source.attribution.startsWith(admitted.textAttributionPrefix);
-  }))) ctx.addIssue({ code: 'custom', message: 'Long listening source identity mismatch' });
-  if (bank.records.some(source => !source.id.startsWith('fleurs-') && source.clips.some(clip => clip.wordCount < 30 && !admittedShortListening(source, clip)))) ctx.addIssue({ code: 'custom', message: 'Short listening requires a verified sentence source' });
-  const ids = bank.records.flatMap(record => record.clips.map(clip => clip.id));
-  if (new Set(bank.records.map(record => record.id)).size !== bank.records.length || new Set(ids).size !== ids.length || new Set(bank.records.map(record => record.rootId)).size !== bank.records.length) ctx.addIssue({ code: 'custom', message: 'Duplicate spoken sources/roots/clips' });
-  if (bank.records.some(record => record.clips.some(clip => bank.communityPackageId
-    ? !clip.audio.src.startsWith(`/audio/community-${bank.communityPackageId}/`) : !clip.audio.src.startsWith('media/')))) ctx.addIssue({ code: 'custom', message: 'Audio must belong to this package' });
-});
-export type SpokenCorpus = z.infer<typeof spokenCorpusSchema>;
-// Bound combined catalogue, retained and custom banks during generation.
-export const maxInstalledSpokenBanks = 512;
+import { attributionPrompt, hasRestoration, corpusRestoration, corpusSequence, corpusStartingPoint, corpusQualification, corpusAttribution, corpusDates, corpusOutcome } from './corpus';
+import { lessonSchema, levelSchema, type CorpusQuestionKind, type Lesson } from '../shared/content';
 
 /** Draft exact-word listening and self-assessed interpretation without estimating ability. */
 function matchesListeningScope(scope: Pick<typeof indirectStanceScopes.listening[number], 'rootId' | 'sourceHash' | 'sourceCredit' | 'clipId' | 'text' | 'credit' | 'segments'> & { audio: Pick<SpokenCorpus['records'][number]['clips'][number]['audio'], 'sha256' | 'duration' | 'author' | 'license' | 'sourceUrl'> }, source: SpokenCorpus['records'][number], clip: SpokenCorpus['records'][number]['clips'][number]) {
@@ -122,38 +56,41 @@ function matchesListeningScope(scope: Pick<typeof indirectStanceScopes.listening
       && JSON.stringify(scope.segments) === JSON.stringify(clip.segments);
 }
 
-// These VOA editions share the same author's extended sprint/marathon teaching analogy.
-const sprintEditions = ['voa-article-5596551', 'voa-article-7444324'] as const;
-function listeningWork({ source }: { source: { rootId: string } }) {
-  return source.rootId === sprintEditions[1] ? sprintEditions[0] : source.rootId;
+export { relatedListeningRoots } from './spokenLongAdmission';
+
+export type Recording = { source: SpokenCorpus['records'][number]; clip: SpokenCorpus['records'][number]['clips'][number]; packageId: string };
+
+// A compact partner can participate in selection, never in question generation.
+export type SpokenPartner = {
+  packageId: string; source: { rootId: string }; clip: { id: string };
+  operations: readonly string[]; score: number;
+};
+export type SpokenPartners = { rows: SpokenPartner[]; resolve: (selected: SpokenPartner) => Recording | undefined };
+
+// One draw only: every primary bank sees the same seed, limits, preferences and application banks.
+export function spokenApplications(index?: SpokenPartners) {
+  return { index, recordings: undefined as Recording[] | undefined, matches: new Map<string, Map<Recording, boolean>>(), scores: new Map<Recording, number>() };
 }
 
-export function relatedListeningRoots(roots: ReadonlySet<string>): ReadonlySet<string> {
-  return sprintEditions.some(root => roots.has(root)) ? new Set([...roots, ...sprintEditions]) : roots;
-}
-
-export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>, seed: number, maxSeconds = 60, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationBanks: readonly SpokenCorpus[] = [], includeResponse = true): Lesson | undefined {
-  if (!bank.communityPackageId || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isFinite(maxSeconds) || maxSeconds < 8 || maxSeconds > maxQualifiedSpokenSeconds) throw new Error('INVALID_SPOKEN_GENERATION');
-  if (applicationBanks.length > maxInstalledSpokenBanks || applicationBanks.some(other => !other.communityPackageId)) throw new Error('INVALID_SPOKEN_APPLICATION');
+function spokenRules(startingPoint?: z.infer<typeof levelSchema>, focusOperation?: string) {
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
-  if (focusOperation === rhetoricalFunctionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === disagreementSynthesisOperation && startingPoint !== 'C2') return;
-  if (focusOperation === faithfulParaphraseOperation && startingPoint !== 'C2') return;
-  if (focusOperation === complexPragmaticsOperation && startingPoint !== 'C2') return;
-  if (focusOperation === layeredPositionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === nuancedMeaningOperation && startingPoint !== 'C2') return;
-  if ((focusOperation === informationDensityOperation || focusOperation === indirectStanceOperation || focusOperation === argumentBoundariesOperation || focusOperation === registerAudienceOperation || focusOperation === implicitIntentionOperation || focusOperation === discourseOrganizationOperation) && startingPoint !== 'C1') return;
-  if ((focusOperation === viewAttributionOperation || focusOperation === informationSynthesisOperation || focusOperation === speakerAttitudeOperation || focusOperation === qualifiedConcessionOperation || focusOperation === claimExampleOperation || focusOperation === comparisonOperation) && startingPoint !== 'B2') return;
+  const canRestore = (clip: Recording['clip']) => !admittedLongText(clip.text) && hasRestoration(clip.text, clip.language);
   const restore = (text: string, value: number, language?: SpokenCorpus['records'][number]['clips'][number]['language']) => admittedLongText(text) ? undefined : corpusRestoration(text, value, language);
   const sequenceFor = (text: string, value: number) => admittedLongText(text) ? undefined : corpusSequence(text, value);
-  const reference = (text: string, value: number, operation = focusOperation) => beginner || operation && operation !== 'choice:reference' ? undefined : corpusReference(text, value);
-  const permittedDuration = (clip: SpokenCorpus['records'][number]['clips'][number]) => clip.audio.duration <= maxSeconds && (clip.audio.duration <= 91 && clip.wordCount <= 180 || !!startingPoint && !!admittedLongClip(clip)?.runtimeTargets.includes(startingPoint));
-  if (beginner && focusOperation === 'choice:stated-outcome') return;
+  const reference = (text: string, value: number, operation = focusOperation) => beginner || operation && operation !== 'choice:reference' ? undefined : corpusReference(text, value >>> 0);
   const outcome = (text: string, value: number, operation = focusOperation) => admittedLongText(text) || beginner || operation && operation !== 'choice:stated-outcome' ? undefined : corpusOutcome(text, value);
   const dates = (text: string, value: number) => admittedLongText(text) || beginner ? undefined : corpusDates(text, value);
   const semantic = (text: string, value: number, operation = focusOperation) => {
     if (beginner || admittedLongText(text)) return;
-    return [corpusQualification(text, value), corpusAttribution(text, value), spokenCondition(text, value)].find(task => task && (!operation || `evidence:${task.prompt}` === operation));
+    if (!operation || operation === `evidence:${qualificationPrompt}`) {
+      const task = corpusQualification(text, value);
+      if (task) return task;
+    }
+    if (!operation || operation === `evidence:${attributionPrompt}`) {
+      const task = corpusAttribution(text, value);
+      if (task) return task;
+    }
+    if (!operation || operation === `evidence:${spokenConditionPrompt}`) return spokenCondition(text, value);
   };
   const matching = (source: SpokenCorpus['records'][number], clip: SpokenCorpus['records'][number]['clips'][number], value: number, operation = focusOperation) => {
     const text = clip.text;
@@ -250,18 +187,67 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     const scope = comparisonScopes.listening.find(scope => matchesListeningScope(scope, source, clip));
     return scope && corpusComparison(clip.text, value >>> 0);
   };
-  const choices = bank.records.flatMap(source => source.clips.map(clip => ({ source, clip, packageId: bank.communityPackageId! }))).filter(({ source, clip }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && (!!restore(clip.text, seed, clip.language) || !!sequenceFor(clip.text, seed) || !!semantic(clip.text, seed) || !!dates(clip.text, seed) || !!matching(source, clip, seed) || !!outcome(clip.text, seed) || !!reference(clip.text, seed) || !!comparison(source, clip, seed) || !!limited(source, clip, seed) || !!attitude(source, clip, seed) || !!synthesis(source, clip, seed) || !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed)));
+  const supports = ({ source, clip }: Recording, value: number, target: CorpusQuestionKind, targetOperation?: string) =>
+    target === 'completion' ? canRestore(clip) : target === 'sequence' ? !!sequenceFor(clip.text, value) : target === 'table' ? !!dates(clip.text, value) : target === 'matching' ? !!matching(source, clip, value, targetOperation) : target === 'choice' ? !!outcome(clip.text, value, targetOperation) || !!reference(clip.text, value, targetOperation) || !!comparison(source, clip, value, targetOperation) || !!limited(source, clip, value, targetOperation) || !!attitude(source, clip, value, targetOperation) || !!synthesis(source, clip, value, targetOperation) || !!views(source, clip, value, targetOperation) || !!rhetoric(source, clip, value, targetOperation) || !!disagreement(source, clip, value, targetOperation) || !!paraphrase(source, clip, value, targetOperation) || !!pragmatics(source, clip, value, targetOperation) || !!layers(source, clip, value, targetOperation) || !!nuance(source, clip, value, targetOperation) || !!density(source, clip, value, targetOperation) || !!implicit(source, clip, value, targetOperation) : target === 'evidence' && !!semantic(clip.text, value, targetOperation);
+  return { canRestore, restore, sequenceFor, reference, outcome, dates, semantic, matching, rhetoric, disagreement, paraphrase, pragmatics, layers, nuance, density, implicit, views, synthesis, attitude, limited, comparison, supports };
+}
+
+// Project the same checks used for the second recording. A seed
+// changes which evidence is drawn, not whether an operation has evidence.
+export function spokenCapabilities() {
+  const general = spokenRules('B1'), b2 = spokenRules('B2'), c1 = spokenRules('C1'), c2 = spokenRules('C2');
+  const operations: [ReturnType<typeof spokenRules>, CorpusQuestionKind, string[]][] = [
+    [general, 'completion', ['completion']], [general, 'sequence', ['sequence']], [general, 'table', ['table']],
+    [general, 'evidence', [qualificationPrompt, attributionPrompt, spokenConditionPrompt].map(prompt => 'evidence:' + prompt)],
+    [general, 'choice', ['choice:stated-outcome', 'choice:reference']],
+    [general, 'matching', ['matching:' + spokenAttributionMatchingPrompt]],
+    [b2, 'matching', [claimExampleOperation]],
+    [b2, 'choice', [viewAttributionOperation, informationSynthesisOperation, speakerAttitudeOperation, qualifiedConcessionOperation, comparisonOperation]],
+    [c1, 'matching', [indirectStanceOperation, argumentBoundariesOperation, registerAudienceOperation, discourseOrganizationOperation]],
+    [c1, 'choice', [informationDensityOperation, implicitIntentionOperation]],
+    [c2, 'choice', [rhetoricalFunctionOperation, disagreementSynthesisOperation, faithfulParaphraseOperation, complexPragmaticsOperation, layeredPositionOperation, nuancedMeaningOperation]],
+  ];
+  return (item: Recording) => {
+    const shared: string[] = [], specific: Partial<Record<'B2' | 'C1' | 'C2', string[]>> = {};
+    for (const [rule, kind, keys] of operations) for (const key of keys) {
+      if (!rule.supports(item, 0, kind, key)) continue;
+      if (rule === general) shared.push(key);
+      else (specific[rule === b2 ? 'B2' : rule === c1 ? 'C1' : 'C2'] ??= []).push(key);
+    }
+    return { shared, specific };
+  };
+}
+
+export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>, seed: number, maxSeconds = 60, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationBanks: readonly SpokenCorpus[] = [], includeResponse = true, scan = spokenApplications()): Lesson | undefined {
+  if (!bank.communityPackageId || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isFinite(maxSeconds) || maxSeconds < 8 || maxSeconds > maxQualifiedSpokenSeconds) throw new Error('INVALID_SPOKEN_GENERATION');
+  if (applicationBanks.length > maxInstalledSpokenBanks || applicationBanks.some(other => !other.communityPackageId)) throw new Error('INVALID_SPOKEN_APPLICATION');
+  const beginner = startingPoint === 'A1' || startingPoint === 'A2';
+  if (focusOperation === rhetoricalFunctionOperation && startingPoint !== 'C2') return;
+  if (focusOperation === disagreementSynthesisOperation && startingPoint !== 'C2') return;
+  if (focusOperation === faithfulParaphraseOperation && startingPoint !== 'C2') return;
+  if (focusOperation === complexPragmaticsOperation && startingPoint !== 'C2') return;
+  if (focusOperation === layeredPositionOperation && startingPoint !== 'C2') return;
+  if (focusOperation === nuancedMeaningOperation && startingPoint !== 'C2') return;
+  if ((focusOperation === informationDensityOperation || focusOperation === indirectStanceOperation || focusOperation === argumentBoundariesOperation || focusOperation === registerAudienceOperation || focusOperation === implicitIntentionOperation || focusOperation === discourseOrganizationOperation) && startingPoint !== 'C1') return;
+  if ((focusOperation === viewAttributionOperation || focusOperation === informationSynthesisOperation || focusOperation === speakerAttitudeOperation || focusOperation === qualifiedConcessionOperation || focusOperation === claimExampleOperation || focusOperation === comparisonOperation) && startingPoint !== 'B2') return;
+  const permittedDuration = (clip: SpokenCorpus['records'][number]['clips'][number]) => clip.audio.duration <= maxSeconds && (clip.audio.duration <= 91 && clip.wordCount <= 180 || !!startingPoint && !!admittedLongClip(clip)?.runtimeTargets.includes(startingPoint));
+  if (beginner && focusOperation === 'choice:stated-outcome') return;
+  const { canRestore, restore, sequenceFor, reference, outcome, dates, semantic, matching, rhetoric, disagreement, paraphrase, pragmatics, layers, nuance, density, implicit, views, synthesis, attitude, limited, comparison, supports } = spokenRules(startingPoint, focusOperation);
+  const choices = bank.records.flatMap(source => source.clips.map(clip => ({ source, clip, packageId: bank.communityPackageId! }))).filter(({ source, clip }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && (canRestore(clip) || !!sequenceFor(clip.text, seed) || !!semantic(clip.text, seed) || !!dates(clip.text, seed) || !!matching(source, clip, seed) || !!outcome(clip.text, seed) || !!reference(clip.text, seed) || !!comparison(source, clip, seed) || !!limited(source, clip, seed) || !!attitude(source, clip, seed) || !!synthesis(source, clip, seed) || !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed)));
   if (!choices.length) return;
   const primaryRoots = new Set(bank.records.map(source => source.rootId));
-  const foreign = applicationBanks.flatMap(other => other.records.filter(source => !primaryRoots.has(source.rootId)).flatMap(source => source.clips.map(clip => ({ source, clip, packageId: other.communityPackageId! })))).filter(({ clip, packageId }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && clip.audio.src.startsWith(`/audio/community-${packageId}/`));
+  scan.recordings ??= applicationBanks.flatMap(other => other.records.flatMap(source => source.clips
+    .filter(clip => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && clip.audio.src.startsWith(`/audio/community-${other.communityPackageId}/`))
+    .map(clip => ({ source, clip, packageId: other.communityPackageId! }))));
+  const foreign = (scan.index?.rows ?? scan.recordings).filter(item => !primaryRoots.has(item.source.rootId));
   const operationKinds: CorpusQuestionKind[] = [];
   if (choices.some(({ clip }) => dates(clip.text, seed))) operationKinds.push('table');
   if (choices.some(({ clip }) => sequenceFor(clip.text, seed))) operationKinds.push('sequence');
   if (choices.some(({ clip }) => semantic(clip.text, seed))) operationKinds.push('evidence');
-  if (choices.some(({ clip }) => restore(clip.text, seed, clip.language))) operationKinds.push('completion');
+  if (choices.some(({ clip }) => canRestore(clip))) operationKinds.push('completion');
   if (choices.some(({ source, clip }) => matching(source, clip, seed))) operationKinds.push('matching');
   const all = [...choices, ...foreign];
-  type Matches = (item: typeof all[number]) => unknown;
+  type Matches = (item: Recording) => unknown;
   const paired = new Map<string, Matches>();
   let primaryChoicePhase = false;
   const checkChoice = (operation: string, matches: Matches, reservePhase = false) => {
@@ -269,7 +255,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     const first = choices.find(matches);
     if (!first) return;
     const work = listeningWork(first);
-    const partner = all.find(item => listeningWork(item) !== work && matches(item));
+    const partner = all.find(item => listeningWork(item) !== work && ('operations' in item ? item.operations.includes(operation) : matches(item)));
     if (partner) paired.set(operation, matches);
     if (reservePhase || partner && primaryRoots.has(partner.source.rootId)) primaryChoicePhase = true;
   };
@@ -311,7 +297,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const choiceChecks = [...paired.values()];
   const focused = choices.filter(item => {
     const { source, clip } = item;
-    if (selectedKind === 'completion') return !!restore(clip.text, seed, clip.language);
+    if (selectedKind === 'completion') return canRestore(clip);
     if (selectedKind === 'sequence') return !!sequenceFor(clip.text, seed);
     if (selectedKind === 'table') return !!dates(clip.text, seed);
     if (selectedKind === 'matching') return !!matching(source, clip, seed);
@@ -407,19 +393,38 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   if (focus && target !== focus || focusOperation && targetOperation !== focusOperation) return;
   const firstWork = listeningWork(first);
   const other = [...new Map(all.filter(item => listeningWork(item) !== firstWork).map(item => [item.clip.id, item])).values()];
-  const focusedOther = other.filter(({ source, clip }) => target === 'completion' ? !!restore(clip.text, seed + 1, clip.language) : target === 'sequence' ? !!sequenceFor(clip.text, seed + 1) : target === 'table' ? !!dates(clip.text, seed + 1) : target === 'matching' ? !!matching(source, clip, seed + 1, targetOperation) : target === 'choice' ? !!outcome(clip.text, seed + 1, targetOperation) || !!reference(clip.text, seed + 1, targetOperation) || !!comparison(source, clip, seed + 1, targetOperation) || !!limited(source, clip, seed + 1, targetOperation) || !!attitude(source, clip, seed + 1, targetOperation) || !!synthesis(source, clip, seed + 1, targetOperation) || !!views(source, clip, seed + 1, targetOperation) || !!rhetoric(source, clip, seed + 1, targetOperation) || !!disagreement(source, clip, seed + 1, targetOperation) || !!paraphrase(source, clip, seed + 1, targetOperation) || !!pragmatics(source, clip, seed + 1, targetOperation) || !!layers(source, clip, seed + 1, targetOperation) || !!nuance(source, clip, seed + 1, targetOperation) || !!density(source, clip, seed + 1, targetOperation) || !!implicit(source, clip, seed + 1, targetOperation) : target === 'evidence' && !!semantic(clip.text, seed + 1, targetOperation));
+  const operationKey = target + '/' + targetOperation;
+  const matches = scan.matches.get(operationKey) ?? new Map<Recording, boolean>();
+  scan.matches.set(operationKey, matches);
+  const focusedOther = other.filter(item => {
+    if ('operations' in item) return item.operations.includes(target === 'table' ? target : targetOperation ?? target);
+    const known = matches.get(item);
+    if (known !== undefined) return known;
+    const supported = supports(item, seed + 1, target, targetOperation);
+    matches.set(item, supported);
+    return supported;
+  });
   if (!focusedOther.length) {
     // Retry the complete pair when only the first work supports this operation.
     if (!focus && !focusOperation && other.length && target !== 'completion' && target !== 'choice' && targetOperation !== claimExampleOperation) {
-      const fallback = spokenCorpusLesson(bank, seen, seed, maxSeconds, startingPoint, interests, 'completion', undefined, applicationBanks, includeResponse);
+      const fallback = spokenCorpusLesson(bank, seen, seed, maxSeconds, startingPoint, interests, 'completion', undefined, applicationBanks, includeResponse, scan);
       if (fallback?.generation?.generator === 'corpus-v1') delete fallback.generation.focus;
       return fallback;
     }
     return;
   }
-  const secondPool = corpusPreferencePool(focusedOther, ({ source, clip }) => ({ title: source.title, text: clip.text, seconds: clip.audio.duration }), interests, seed + 1, startingPoint);
-  const second = secondPool[(seed + 1) % secondPool.length];
-  if (!second) return;
+  const secondPool = !interests.length ? focusedOther : bestCandidates(focusedOther, item => {
+    if ('operations' in item) return item.score;
+    const previous = scan.scores.get(item);
+    if (previous !== undefined) return previous;
+    const score = corpusPreferenceScore(item.source.title, item.clip.text, interests, seed + 1, startingPoint, item.clip.audio.duration);
+    scan.scores.set(item, score);
+    return score;
+  });
+  const pick = secondPool[(seed + 1) % secondPool.length];
+  if (!pick) return;
+  const second = 'operations' in pick ? scan.index?.resolve(pick) : pick;
+  if (!second || 'operations' in pick && !supports(second, seed + 1, target, targetOperation)) return;
   const application = materialFor(second, 1, target, targetOperation);
   if (corpusOperation(application.questions[0]) !== targetOperation) return;
   const materials = [taught, application];
