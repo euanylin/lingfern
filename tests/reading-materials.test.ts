@@ -5,6 +5,7 @@ import { practiceMaterials } from '../src/app/prepareCorpusPractice';
 import type { Corpus } from '../src/core/corpus';
 import { loadReadingCorpus } from '../src/data/corpus';
 import { communityPacks } from '../src/data/db';
+import { offlineCacheName, offlineMarker } from '../src/data/offline';
 import { readingIndex, selectedReadingFiles } from '../src/data/readingIndex';
 import { runtimeResources } from '../src/data/runtimeResources';
 import { readingFiles } from '../src/shared/resourceCatalogue';
@@ -12,6 +13,37 @@ import { readingFiles } from '../src/shared/resourceCatalogue';
 const profile = 'synthetic-reading-index';
 const read = (path: string) => new Response(readFileSync('public' + path));
 afterEach(() => vi.unstubAllGlobals());
+
+it('draws from verified surviving shards only, without a network or warm memory fallback', async () => {
+  const group = runtimeResources.offline.groups.find(item => item.id === 'corpus-open-reading')!;
+  const previous = { ...group, version: 'previous' };
+  const current = offlineCacheName(group), retained = offlineCacheName(previous);
+  const valid = '/corpus/topic-expansion-bulk-4.json', damaged = '/corpus/topic-expansion-bulk-3.json';
+  const paths = new Set([valid]);
+  const fetch = vi.fn(read);
+  vi.stubGlobal('fetch', fetch);
+  const expected = await loadReadingCorpus(profile, 300, paths, true);
+  fetch.mockClear();
+  const entries = new Map([
+    [current, new Map([[offlineMarker(group), group.version], [damaged, '{}']])],
+    [retained, new Map([[offlineMarker(previous), previous.version], [valid, readFileSync('public' + valid, 'utf8')]])],
+  ]);
+  const match = vi.fn(async (path: string, { cacheName }: { cacheName: string }) => {
+    const value = entries.get(cacheName)?.get(path);
+    return value === undefined ? undefined : new Response(value);
+  });
+  vi.stubGlobal('caches', { keys: async () => [...entries.keys()], match });
+  expect((await loadReadingCorpus(profile, 300, undefined, false)).records).toEqual(expected.records);
+  match.mockClear();
+  await expect(loadReadingCorpus(profile, 300, new Set([damaged]), false)).rejects.toThrow('MISSING_CORPUS');
+  expect(match.mock.calls.some(([path]) => path === valid)).toBe(false);
+  vi.stubGlobal('navigator', { onLine: false });
+  entries.get(retained)!.delete(offlineMarker(previous));
+  await expect(loadReadingCorpus(profile, 300, paths)).rejects.toThrow('MISSING_CORPUS');
+  entries.get(current)!.set(valid, entries.get(retained)!.get(valid)!);
+  expect((await loadReadingCorpus(profile, 300, paths)).records).toEqual(expected.records);
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 it('checks just the selected shard, retries corrupt bytes and never caches it as the full family', async () => {
   const index = (await readingIndex())!;

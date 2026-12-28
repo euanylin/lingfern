@@ -375,8 +375,14 @@ it('resolves partially installed offline groups and independent archives in the 
     }
     for (const group of [undefined, 'corpus', 'corpus-open-reading']) {
       const available = new Set(catalogue.offline.groups.find(item => item.id === group)?.files.map(file => file.path));
-      offline.mockResolvedValue(new Set(manifest.originals.flatMap((file, i) => available.has(file.path) ? [i] : [])));
-      const full = await loadReadingCorpus(owner, 300, available);
+      offline.mockImplementation((files, paths) => {
+        if (group) for (const path of available) paths?.set(path, [group]);
+        return Promise.resolve(new Set(files.flatMap((file, i) => available.has(file.path) ? [i] : [])));
+      });
+      vi.stubGlobal('caches', { match: async (path: string, options: MultiCacheQueryOptions) =>
+        options.cacheName === group && available.has(path) ? read(path) : undefined });
+      // Build the reference from the fixture files even after checkChoices went offline.
+      const full = await loadReadingCorpus(owner, 300, available, true);
       fetch.mockClear();
       await checkChoices(owner, false, 'B2', full);
       expect(fetch.mock.calls.some(([path]) => path.startsWith('/corpus/'))).toBe(false);
@@ -388,8 +394,15 @@ it('resolves partially installed offline groups and independent archives in the 
         const actual = await indexedReading(manifest, { profileId: owner, point: 'B2', maxWords: 300, seed, packSeed: 214, seen, excluded: empty, offline: true });
         expect(actual?.id, String(group) + '/' + seed).toBe(expected?.id);
         expect(actual).toEqual(expected);
-        expect(fetch.mock.calls.some(([path]) => path.startsWith('/corpus/') && !available.has(path))).toBe(false);
+        expect(fetch.mock.calls.some(([path]) => path.startsWith('/corpus/'))).toBe(false);
         for (const material of expected!.materials) seen.add(material.id.slice('corpus-'.length));
+      }
+      if (group === 'corpus') {
+        const resolve = () => selectedBooks(manifest, profileId, 300, ['gutenberg-book-84'], false);
+        expect((await resolve())?.records.map(record => record.rootId)).toEqual(['gutenberg-book-84']);
+        vi.stubGlobal('caches', { match: async () => new Response('invalid') });
+        await expect(resolve()).rejects.toThrow('MISSING_CORPUS');
+        expect(fetch.mock.calls.some(([path]) => path.startsWith('/corpus/'))).toBe(false);
       }
     }
   } finally {

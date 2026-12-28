@@ -29,7 +29,7 @@ export async function loadSpokenCorpora(profileId: string, selection?: { materia
     const selected = await selectedSpokenBanks(profileId, selection.materials, selection.extend);
     if (selected) return selected;
   }
-  const [packs] = await Promise.all([readyPracticePacks(profileId, pack => !!pack.spoken, 'listening'), loadRuntimeResources()]);
+  const packs = await readyPracticePacks(profileId, pack => !!pack.spoken, 'listening');
   return verifiedSpokenCorpora(packs);
 }
 
@@ -42,6 +42,8 @@ export async function reviewedSpokenBank(value: unknown, hash: string) {
 }
 
 export async function verifiedSpokenCorpora(packs: CommunityPackageRecord[]) {
+  // A new offline profile can have neither a catalogue nor a recording bank.
+  if (!packs.length) return [];
   await loadRuntimeResources();
   const site = new Map(runtimeResources.sources.packs.filter(pack => pack.skill === 'listening').map(pack => [pack.id, pack.sha256]));
   const banks = packs.filter(pack => pack.state === 'ready' && pack.spoken && (!site.has(pack.id) || site.get(pack.id) === pack.hash));

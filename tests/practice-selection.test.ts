@@ -175,6 +175,65 @@ it('checks each offline audio group once across availability and selected-source
   expect(offlineGroupReady).toHaveBeenCalledTimes(2);
 });
 
+it.each(['A2', 'B1'] as const)('can use only the installed %s short recordings for every automatic draw', async listening => {
+  const preferences = { listening, interests: [], step: 4, completed: true };
+  const input = { ...base, skill: 'listening' as const, preferences };
+  vi.mocked(loadSpokenCorpora).mockResolvedValue([]);
+  vi.mocked(offlineGroupReady).mockClear();
+  const goals = new Set<string>();
+  for (let seed = 0; seed < 12; seed++) {
+    vi.mocked(crypto.getRandomValues).mockReturnValue(new Uint32Array([214, seed]));
+    const { lesson, downloadFailed } = await prepareCorpusPractice(input);
+    expect(downloadFailed).toBe(false);
+    expect(lesson?.materials.every(material => material.audio?.src.startsWith('/audio/'))).toBe(true);
+    expect(new Set(lesson!.materials.map(material => material.rootId)).size).toBe(2);
+    goals.add(lesson!.goalId);
+    expect(offlineGroupReady).toHaveBeenCalledTimes(seed + 1);
+    expect(offlineGroupReady).toHaveBeenLastCalledWith('audio-' + listening.toLowerCase());
+  }
+  expect(goals.size).toBeGreaterThan(1);
+  vi.mocked(offlineGroupReady).mockResolvedValueOnce(false);
+  expect((await prepareCorpusPractice(input)).lesson).toBeUndefined();
+  expect(installSourcePack).not.toHaveBeenCalled();
+});
+
+it('retries an exhausted short group without reusing the reading half of a combined draw or changing a selection', async () => {
+  const preferences = { listening: 'A2' as const, interests: [], step: 4, completed: true };
+  const previewRoots = new Set(personal.need.map(source => source.rootId));
+  const input = { ...base, skill: 'listening' as const, preferences, previewRoots };
+  vi.mocked(crypto.getRandomValues).mockReturnValue(new Uint32Array([214, 5]));
+  const { lesson } = await prepareCorpusPractice(input);
+  expect(lesson?.materials.every(material => !previewRoots.has(material.rootId))).toBe(true);
+  expect(lesson?.goalId).not.toBe('heard-stated-need');
+  const selection = { topics: [], kinds: [], materials: [...previewRoots] };
+  expect((await prepareCorpusPractice({ ...input, selection })).lesson).toBeUndefined();
+  expect((await prepareCorpusPractice({ ...input, topic: 'sport' })).lesson).toBeUndefined();
+  expect((await prepareCorpusPractice({ ...input, selection: { topics: [], materials: [], kinds: ['table'] } })).lesson).toBeUndefined();
+});
+
+it('uses the built-in A1 sentences offline when a book draw is empty, keeping explicit topics and kinds', async () => {
+  const input = { ...base, skill: 'reading' as const, preferences: { reading: 'A1' as const, interests: [], step: 4, completed: true } };
+  vi.mocked(loadReadingCorpus).mockResolvedValue({ version: 1, records: [], failures: [] });
+  expect((await prepareCorpusPractice(input)).lesson?.goalId).toBe('stated-polarity-verification');
+  expect(vi.mocked(loadReadingCorpus).mock.lastCall?.[3]).toBe(false);
+  expect((await prepareCorpusPractice({ ...input, topic: 'science' })).lesson).toBeUndefined();
+  expect((await prepareCorpusPractice({ ...input, selection: { topics: [], kinds: ['completion'], materials: [] } })).lesson).toBeUndefined();
+  expect(installSourcePack).not.toHaveBeenCalled();
+});
+
+it('checks the browser connection again when the second half of a combined draw starts', async () => {
+  const preferences = { listening: 'B1' as const, interests: [], step: 4, completed: true };
+  vi.stubGlobal('navigator', { onLine: false });
+  try {
+    vi.mocked(offlineGroupReady).mockResolvedValueOnce(false);
+    vi.mocked(crypto.getRandomValues).mockReturnValue(new Uint32Array([214, 7]));
+    expect((await prepareCorpusPractice({ ...base, online: true, skill: 'listening', preferences })).lesson).toBeUndefined();
+    expect(installSourcePack).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('retries failed reading resources on a new operation instead of retaining a rejected snapshot', async () => {
   vi.mocked(loadReadingCorpus).mockClear();
   vi.mocked(loadReadingCorpus).mockRejectedValueOnce(new Error('CORPUS_INTEGRITY'));

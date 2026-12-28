@@ -105,7 +105,8 @@ async function completeWorkspace(page: import('@playwright/test').Page, response
 test('installed short recordings are available on the first offline visit to settings and practice', async ({ page, context }) => {
   await page.goto('/start');
   for (let step = 0; step < 3; step++) await page.getByRole('button', { name: '跳过这一步', exact: true }).click();
-  for (const skill of ['阅读', '听力']) await page.getByRole('group', { name: skill, exact: true }).getByLabel(/^B1 ·/).check();
+  await page.getByRole('group', { name: '阅读', exact: true }).getByLabel(/^A1 ·/).check();
+  await page.getByRole('group', { name: '听力', exact: true }).getByLabel(/^B1 ·/).check();
   await page.getByRole('button', { name: '保存并前往今日', exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
   await page.goto('/library');
@@ -123,15 +124,22 @@ test('installed short recordings are available on the first offline visit to set
   await card.locator('[data-practice-skill=listening]').click();
   await expect(page.locator('.practice-material-list').getByRole('checkbox').first()).toBeEnabled();
 
-  // Start from a fresh page so the picker cannot prime the catalogue for generation.
-  await page.reload();
-  await page.evaluate(() => {
+  // Prefer a book and a long recording. Only built-in sentences and short audio are available.
+  await page.addInitScript(() => {
     const random = crypto.getRandomValues.bind(crypto);
     crypto.getRandomValues = values => {
-      if (values instanceof Uint32Array && values.length === 2) { values.set([214, 7]); return values; }
+      if (values instanceof Uint32Array && values.length === 2) { values.set([214, 0]); return values; }
       return random(values);
     };
   });
+  // Start each draw cold so the picker cannot prime the catalogue.
+  await page.reload();
+  await page.locator('.combined-training .practice-card-action:enabled').click();
+  const combined = page.locator('dialog.task-detail[open]');
+  await expect(combined).toContainText('综合训练');
+  await expect(combined.locator('button[data-mode=practice]')).toBeEnabled();
+  await combined.locator('header button').click();
+  await page.reload();
   await card.locator('.practice-card-action:enabled').click();
   await confirmNewTask(page);
   await expect(page.locator('.audio-play')).toBeEnabled();

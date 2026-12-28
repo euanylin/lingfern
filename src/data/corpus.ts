@@ -1,4 +1,4 @@
-import { verifiedReadingJson } from './readingArchive';
+import { offlineReadingCaches, verifiedReadingJson } from './readingArchive';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import faithfulParaphraseScopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
 import complexPragmaticsScopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
@@ -36,7 +36,7 @@ export async function loadSpokenCorpora(...args: Parameters<typeof import('./spo
 import { sessions } from './db';
 import { readyPracticePacks } from './practicePacks';
 import shortReadingScopes from '../../content/corpus/short-reading-scopes.json';
-import { loadRuntimeResources, runtimeResources } from './runtimeResources';
+import { loadCachedRuntimeResources, loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { readingFamilies, readingFiles } from '../shared/resourceCatalogue';
 
 // Preserve the first matching review when a passage has several teaching scopes.
@@ -143,23 +143,34 @@ export async function loadCorpus(source: typeof readingFamilies[number] | 'wikip
     if (!records.length || records.length > 3000) throw new Error('MISSING_CORPUS');
     return { version: 1 as const, records: mergeReadingRecords(records), failures: [] };
   }
-  await loadRuntimeResources();
+  return loadFamily(source, selected);
+}
+
+type ReadingCaches = Awaited<ReturnType<typeof offlineReadingCaches>>;
+async function loadFamily(source: typeof readingFamilies[number], selected?: ReadonlySet<string>, local?: ReadingCaches) {
+  if (!local) await loadRuntimeResources();
   const family = readingFiles(runtimeResources, source);
   if (!family.some(file => file.path === `/corpus/${source}.json`)) { loading.delete(source); throw new Error('MISSING_CORPUS'); }
-  const files = selected ? family.filter(file => selected.has(file.path)) : family;
+  const files = family.filter(file => (!selected || selected.has(file.path)) && (!local || local.has(file.path)));
   if (!files.length) return { version: 1 as const, records: [], failures: [] };
   const signature = files.map(file => `${file.path}:${file.bytes}:${file.sha256}`).join('|');
   const existing = loading.get(source);
-  if (existing?.signature === signature) return existing.request;
+  if (!local && existing?.signature === signature) return existing.request;
   const controller = new AbortController();
   const request = (async () => {
     const banks: Corpus[] = [];
     // Small shards can share a 3 MiB batch. Keep large files in pairs.
     const batch = files.length >= 6 && files.every(file => file.bytes <= 512 * 1024) ? 6 : 2;
     for (let offset = 0; offset < files.length; offset += batch) {
-      banks.push(...await Promise.all(files.slice(offset, offset + batch).map(async file => {
-        return corpusSchema.parse(await verifiedReadingJson(file, controller.signal));
-      })));
+      const results = await Promise.all(files.slice(offset, offset + batch).map(async file => {
+        const asset = local ? { ...file, cacheNames: local.get(file.path)! } : file;
+        const value = await verifiedReadingJson(asset, controller.signal).catch(error => {
+          if (local && error instanceof Error && error.message === 'MISSING_CORPUS') return;
+          throw error;
+        });
+        return value === undefined ? undefined : corpusSchema.parse(value);
+      }));
+      banks.push(...results.filter(bank => bank !== undefined));
     }
     const records = banks.flatMap(bank => bank.records);
     const maxRecords = source.startsWith('topic-expansion') ? 12000 : 3000;
@@ -171,14 +182,14 @@ export async function loadCorpus(source: typeof readingFamilies[number] | 'wikip
     throw error;
   });
   // Cache at most one exact set of files per family, including partial selections.
-  loading.set(source, { signature, request });
+  if (!local) loading.set(source, { signature, request });
   return request;
 }
 
 // Reuse only immutable, hash-verified bundles. Never cache installed packs or profile-specific ranges.
 const reviewedBundles = new WeakMap<Corpus, { maxWords: number; request: Promise<Corpus['records']> }>();
-async function bundledReading(source: typeof readingFamilies[number], maxWords: number, selected?: ReadonlySet<string>) {
-  const bank = await loadCorpus(source, undefined, selected).catch(error => {
+async function bundledReading(source: typeof readingFamilies[number], maxWords: number, selected?: ReadonlySet<string>, local?: ReadingCaches) {
+  const bank = await loadFamily(source, selected, local).catch(error => {
     if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return;
     throw error;
   });
@@ -194,16 +205,19 @@ async function bundledReading(source: typeof readingFamilies[number], maxWords: 
 }
 
 /** Combine verified installed text; bundled sources may be unavailable offline. */
-export async function loadReadingCorpus(profileId: string, maxWords = 700, selected?: ReadonlySet<string>): Promise<Corpus> {
+export async function loadReadingCorpus(profileId: string, maxWords = 700, selected?: ReadonlySet<string>,
+  online = typeof navigator === 'undefined' || navigator.onLine !== false): Promise<Corpus> {
   const packs = await readyPracticePacks(profileId, pack => !!pack.corpus, 'reading');
   if (packs.length > 512) throw new Error('CORPUS_LIMIT');
+  if (!online) await loadCachedRuntimeResources().catch(() => {});
   if (packs.length > 100) {
-    await loadRuntimeResources().catch(error => { if (!(error instanceof TypeError)) throw error; });
+    if (online) await loadRuntimeResources().catch(error => { if (!(error instanceof TypeError)) throw error; });
     const trusted = new Map(runtimeResources.sources.packs.filter(pack => pack.skill === 'reading').map(pack => [pack.id, pack.sha256]));
     if (packs.filter(pack => trusted.get(pack.id) !== pack.hash).length > 100) throw new Error('CORPUS_LIMIT');
   }
   const installed = packs.flatMap(pack => corpusSchema.parse(pack.corpus).records);
-  const sourcesToLoad = selected?.size === 0 ? [] : readingFamilies.map(source => bundledReading(source, maxWords, selected));
+  const cached = online || selected?.size === 0 ? undefined : await offlineReadingCaches();
+  const sourcesToLoad = selected?.size === 0 ? [] : readingFamilies.map(source => bundledReading(source, maxWords, selected, cached));
   const [bundled, local] = await Promise.all([Promise.all(sourcesToLoad), reviewedReading(installed, maxWords)]);
   // A fresh wrapper keeps the session's seen-text offsets local to this call.
   const records = [...bundled.flat().map(record => ({ ...record })), ...local];

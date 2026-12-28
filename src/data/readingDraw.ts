@@ -16,10 +16,14 @@ import { forPackageFiles } from './packageFiles';
 
 type Source = Corpus['records'][number];
 type Passage = Source['passages'][number];
-const cached = new Map<string, Promise<Source[]>>();
+function shardCache() {
+  return { cached: new Map<string, Promise<Source[]>>(), originals: new Map<string, ReturnType<typeof verifiedReadingBytes>>() };
+}
+const onlineCache = shardCache();
+type Shard = ReadingFile & { cache?: ReturnType<typeof shardCache> };
 // At most two large offline originals. Keep verified bytes instead of a second parsed corpus.
-const originals = new Map<string, ReturnType<typeof verifiedReadingBytes>>();
-async function original(file: ReadingFile, roots?: ReadonlySet<string>) {
+async function original(file: Shard, roots?: ReadonlySet<string>) {
+  const { originals } = file.cache ?? onlineCache;
   let request = originals.get(file.sha256);
   if (!request) {
     if (originals.size >= 2) originals.delete(originals.keys().next().value!);
@@ -38,7 +42,7 @@ async function original(file: ReadingFile, roots?: ReadonlySet<string>) {
   return records;
 }
 
-function shard(file: ReadingFile, words: number, roots?: ReadonlySet<string>, prefix?: string) {
+function shard(file: Shard, words: number, roots?: ReadonlySet<string>, prefix?: string) {
   if (file.bytes > readingSliceBytes) return original(file, roots).then(records => {
     const books = roots ? records.filter(record => roots.has(record.rootId)) : records;
     // Independent open textbook paragraphs have their own evidence digest.
@@ -49,6 +53,7 @@ function shard(file: ReadingFile, words: number, roots?: ReadonlySet<string>, pr
     }
     return reviewedReading(books, words);
   });
+  const { cached } = file.cache ?? onlineCache;
   const key = file.sha256 + ':' + words;
   const previous = cached.get(key);
   if (previous) return previous;
@@ -120,14 +125,18 @@ async function completeBooks({ manifest, active }: Scope, index: Awaited<ReturnT
 async function readingScope(manifest: ReadingManifest, offline: boolean) {
   if (!sameReadingFiles(await loadRuntimeResources(), manifest.originals)) return;
   if (!offline) return { manifest };
-  const available = await offlineReadingFiles(manifest.originals);
+  const cachesByPath = new Map<string, string[]>();
+  const available = await offlineReadingFiles(manifest.originals, cachesByPath);
   if (!available) return;
   // Offline groups store complete originals, never the server's on-demand slices.
-  const files = manifest.files.map(file => file.original === undefined ? file : manifest.originals[file.original]);
+  // Recheck storage on every draw, sharing verified originals only within this one.
+  const cache = shardCache();
+  const local = (file: ReadingFile) => ({ ...file, cache, cacheNames: cachesByPath.get(file.path) ?? [] });
+  const originals = manifest.originals.map(local);
+  const files = manifest.files.map(file => file.original === undefined ? local(file) : originals[file.original]);
   const partial = available.size !== manifest.originals.length;
-  const paths = new Set([...available].map(i => manifest.originals[i].path));
-  const active = partial ? files.map(file => paths.has(file.path)) : undefined;
-  return { manifest: { ...manifest, files }, active, available: partial ? available : undefined };
+  const active = partial ? files.map(file => file.cacheNames.length > 0) : undefined;
+  return { manifest: { ...manifest, files, originals }, active, available: partial ? available : undefined };
 }
 
 type Scope = NonNullable<Awaited<ReturnType<typeof readingScope>>>;
@@ -233,7 +242,7 @@ export async function indexedReading(manifest: ReadingManifest, input: ReadingRe
     beginner ? undefined : readingTable(manifest.table),
     !beginner && interests.length ? readingRanking(manifest.ranking) : undefined,
   ]);
-  const installed = directory ? emptyCorpus() : await loadReadingCorpus(profileId, maxWords, new Set()).catch(error => {
+  const installed = directory ? emptyCorpus() : await loadReadingCorpus(profileId, maxWords, new Set(), !input.offline).catch(error => {
     if (error instanceof Error && error.message === 'MISSING_CORPUS') return emptyCorpus();
     throw error;
   });

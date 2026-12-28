@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import wordSources from '../public/ipa/SOURCES.json';
 import { materialChoices } from '../src/app/practiceMaterials';
-import { practiceMaterials } from '../src/app/prepareCorpusPractice';
+import { practiceMaterials, prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
 import { wordListeningLesson } from '../src/core/wordListening';
 import { shortSources } from '../src/core/spokenShort';
 import { singlePointListening } from '../src/core/practiceAssembly';
@@ -12,6 +12,7 @@ import { inspectCommunityPack } from '../src/data/communityPack';
 import { communityPacks, type Attempt, type Session } from '../src/data/db';
 import { offlineGroupReady } from '../src/data/offline';
 import { sourcePacks } from '../src/data/sourcePacks';
+import { loadRuntimeResources } from '../src/data/runtimeResources';
 import { lessonSchema } from '../src/shared/content';
 import listening from './fixtures/content/a1-listening.json';
 
@@ -23,6 +24,17 @@ afterEach(async () => {
   vi.mocked(communityPackageReady).mockResolvedValue(true);
   vi.mocked(offlineGroupReady).mockResolvedValue(true);
   await communityPacks.where('profileId').equals(profileId).delete();
+});
+
+it('reports no available lesson on a first offline visit with no catalogue or recordings', async () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  vi.mocked(offlineGroupReady).mockResolvedValue(false);
+  const preferences = { listening: 'B1' as const, interests: [], step: 4, completed: true };
+  await vi.mocked(loadRuntimeResources).withImplementation(async () => { throw new TypeError('Offline'); }, async () => {
+    const result = await prepareCorpusPractice({ locale: 'en', profileId, skill: 'listening', preferences, history: [], records: [], online: false });
+    expect(result.lesson).toBeUndefined();
+    expect(result.downloadFailed).toBe(false);
+  });
 });
 
 it('matches all six starting levels without a download and rechecks offline audio groups', async () => {

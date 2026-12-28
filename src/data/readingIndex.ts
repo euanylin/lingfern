@@ -13,16 +13,16 @@ export function sameReadingFiles(catalogue: ResourceCatalogue, expected: Reading
 
 // Only project complete groups. A damaged or retained group may still serve
 // individual verified files through the worker, so leave that case to the full resolver.
-export async function offlineReadingFiles(files: readonly ReadingFile[]) {
-  if (typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return;
+export async function offlineReadingFiles(files: readonly ReadingFile[], paths = new Map<string, string[]>()) {
+  if (typeof caches === 'undefined' || typeof navigator === 'undefined' || !navigator.serviceWorker?.controller) return;
   const { offline } = await loadRuntimeResources();
   const groups = offline.groups.filter(group => group.id === 'corpus' || group.id === 'corpus-open-reading');
   const checks = await Promise.all(groups.map(offlineGroupReady));
-  const paths = new Set<string>();
   const names = checks.every(Boolean) ? [] : await caches.keys();
   for (const [i, group] of groups.entries()) {
     if (checks[i]) {
-      for (const file of group.files) paths.add(file.path);
+      const names = [offlineCacheName(group)];
+      for (const file of group.files) paths.set(file.path, names);
     } else if (names.includes(offlineCacheName(group)) || !(await previousOfflineCaches(group, names).next()).done) return;
   }
   return new Set(files.flatMap((file, i) => paths.has(file.path) ? [i] : []));
