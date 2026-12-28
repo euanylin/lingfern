@@ -31,10 +31,10 @@
     },
     {
       "id": "tree-constituency",
-      "version": "06efae56c0c6974b",
-      "path": "/packs/tree-constituency-06efae56c0c6974b.zip",
-      "bytes": 7150179,
-      "sha256": "dd29fbe4d856b0e65d06645fa7611f593c93d663f61328d2e42a921b034c29c5"
+      "version": "0f1627409782da05",
+      "path": "/packs/tree-constituency-0f1627409782da05.zip",
+      "bytes": 7150157,
+      "sha256": "dd0def1c9a8d17356e7161e7f72826152d4f1129584bd7f6c293703fa94b5b1e"
     },
     {
       "id": "corpus",

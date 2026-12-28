@@ -3,6 +3,7 @@ import { readResourceBytes, releaseResourceBuffer } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
+import { previousParser } from '../shared/portableWasm';
 import { completedOfflineMarker, previousOfflineCaches } from '../shared/resourceCatalogue';
 
 export const offlineGroups = runtimeResources.offline.groups;
@@ -25,9 +26,17 @@ export { waitForOfflineWorker };
 export async function offlineGroupReady(id: string | OfflineGroup) {
   const item = group(id);
   if (!item || !('caches' in window) || !('serviceWorker' in navigator) || !(await navigator.serviceWorker.getRegistration('/'))?.active) return false;
-  const name = offlineCacheName(item);
-  if (!await caches.has(name)) return false;
-  return inspectGroup(item, await caches.open(name), true);
+  return inspectInstalled(item, true);
+}
+
+async function inspectInstalled(item: OfflineGroup, active: boolean, stored?: Set<string>, existing?: Set<string>) {
+  const previous = previousParser(item);
+  for (const version of previous ? [item.version, previous.previous] : [item.version]) {
+    const name = offlineCacheName({ ...item, version });
+    if (existing && !existing.has(name) || !await caches.has(name)) continue;
+    if (await inspectGroup(item, await caches.open(name), active, stored, version)) return true;
+  }
+  return false;
 }
 
 async function cachedUrls(cache: Cache) {
@@ -40,8 +49,8 @@ export async function cachedFilesPresent(cache: Cache, paths: readonly string[])
   return paths.every(path => urls.has(new URL(path, location.origin).href));
 }
 
-async function inspectGroup(item: OfflineGroup, cache: Cache, active: boolean, stored?: Set<string>) {
-  const complete = active && await completedOfflineMarker(await cache.match(offlineMarker(item)), item.version);
+async function inspectGroup(item: OfflineGroup, cache: Cache, active: boolean, stored: Set<string> | undefined, version: string) {
+  const complete = active && await completedOfflineMarker(await cache.match(offlineMarker({ ...item, version })), version);
   if (!complete && !stored) return false;
   const urls = await cachedUrls(cache);
   const present = (file: OfflineGroup['files'][number]) => urls.has(new URL(file.path, location.origin).href);
@@ -66,11 +75,7 @@ export async function offlineInventory(mode: 'installed' | 'storage' | 'both' = 
   if (!active && mode === 'installed') return result;
   const existing = new Set(names);
   await Promise.all(offlineGroups.map(async item => {
-    const cacheName = offlineCacheName(item);
-    if (existing.has(cacheName) && await caches.has(cacheName)) {
-      const cache = await caches.open(cacheName);
-      if (await inspectGroup(item, cache, !!active, mode === 'installed' ? undefined : stored)) installed.add(item.id);
-    }
+    if (await inspectInstalled(item, !!active, mode === 'installed' ? undefined : stored, existing)) installed.add(item.id);
     if (mode === 'installed') return;
     const previous = await previousOfflineCaches(item, names).next();
     if (!previous.done) { retained.add(item.id); stored.add(item.id); }

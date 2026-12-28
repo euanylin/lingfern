@@ -4,6 +4,7 @@ import { resolve, isAbsolute, relative } from 'node:path';
 import { createServer, normalizePath } from 'vite';
 import { unzipSync } from 'fflate';
 import { corpusShards } from './corpus-shards.mjs';
+import { portableRecording } from './portable-recording.mjs';
 import { createTopicPacks, sha } from './topic-packs.mjs';
 import { readingGenerationAvailable } from './reading-availability.mjs';
 
@@ -288,15 +289,16 @@ if (listeningDirectory) {
         processing: 'Continuous recording windows bound to the original transcript and independently checked on an A100.',
         clips: [] },
       sources: [{ id, title: source.title, author: owner, license: licence, attribution, sourceUrl }] };
-    const media = await listening.read(row.path);
-    assert.equal(sha(media), row.sha256);
+    const original = await listening.read(row.path);
+    assert.equal(sha(original), row.sha256);
+    const media = portableRecording(original, row.sha256);
     const mediaName = 'media/' + row.window + '.mp3';
     const audioSourceId = 'voa-audio-' + row.window;
     const audioCredits = `${credit} · ${owner} · ${source.audio.url}`;
     entry.sources.push({ id: audioSourceId, title: source.title, author: credit, license: licence, attribution: audioCredits, sourceUrl: source.audio.url });
     entry.media[mediaName] = media;
     const clip = { id: row.window, text: row.text, wordCount: row.wordCount, reviewStatus: 'pending', qualityFlags: [],
-      audioSourceId, audio: { src: mediaName, sha256: row.sha256, duration: row.encodedSeconds, author: credit, sourceUrl: source.audio.url, license: licence, synthetic: false },
+      audioSourceId, audio: { src: mediaName, sha256: sha(media), duration: row.encodedSeconds, author: credit, sourceUrl: source.audio.url, license: licence, synthetic: false },
       credit: { attribution: `${attribution} Recording: ${audioCredits}`, license: licence, sourceUrl },
       segments: row.segments,
       processing: 'Exact continuous original sample span. Full decode and independent ASR recheck matched the selected official transcript.' };
@@ -305,7 +307,8 @@ if (listeningDirectory) {
       assert(listeningReviewOption && clip.wordCount >= 18, 'Short listening requires the exact local review ledger');
       const { sha256, duration, author, sourceUrl: audioUrl, license } = clip.audio;
       const admission = { id: clip.id, rootId: source.rootId, sourceHash: source.page.sha256, sourceUrl,
-        text: clip.text, audio: { sha256, duration, author, sourceUrl: audioUrl, license }, segments: clip.segments };
+        text: clip.text, audio: { sha256, duration, author, sourceUrl: audioUrl, license,
+          ...(media !== original && { previousSha256: row.sha256 }) }, segments: clip.segments };
       const former = shortListening.get(clip.id);
       if (former) assert.deepEqual(former, admission);
       else shortListening.set(clip.id, admission);

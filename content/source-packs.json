@@ -9431,7 +9431,7 @@
       "minSeconds": 25
     },
     {
-      "id": "listening-campus-e1152fc132d8",
+      "id": "listening-campus-337d7778cd0b",
       "topic": "campus",
       "title": {
         "zh-Hans": "听力 · 校园与教育",
@@ -9439,8 +9439,8 @@
         "en": "Listening · Campus and education"
       },
       "skill": "listening",
-      "bytes": 2719000,
-      "sha256": "4b7602d27d65a607fdd41086b85231041316e4587b635834af146277845136a3",
+      "bytes": 2718884,
+      "sha256": "52b5c9e4faae31a0eea3b1f632a9055dec69f1d26e277558403d8e0f263b16bd",
       "roots": 15,
       "expandedBytes": 2872260,
       "mediaBytes": 2789476,
@@ -9450,7 +9450,7 @@
       "sourceFamilies": [
         "voa"
       ],
-      "path": "/source-packs/listening-campus-e1152fc132d8.zip",
+      "path": "/source-packs/listening-campus-337d7778cd0b.zip",
       "minWords": null,
       "minSeconds": 12
     },
@@ -9623,7 +9623,7 @@
       "minSeconds": 20
     },
     {
-      "id": "listening-language-6e3c7ec78549",
+      "id": "listening-language-6da1bc6529ff",
       "topic": "language",
       "title": {
         "zh-Hans": "听力 · 语言 · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English",
@@ -9631,8 +9631,8 @@
         "en": "Listening · Language · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English"
       },
       "skill": "listening",
-      "bytes": 5367583,
-      "sha256": "99aefc259aabc0b45aba961a9a8d87719e186c8f79f96f358b2f3f4f69728510",
+      "bytes": 5367449,
+      "sha256": "701507f4bb4c88c42b27be575d5420a0650251521c353e31d13870eb4dd7d211",
       "roots": 40,
       "expandedBytes": 5764133,
       "mediaBytes": 5587406,
@@ -9642,7 +9642,7 @@
       "sourceFamilies": [
         "voa"
       ],
-      "path": "/source-packs/listening-language-6e3c7ec78549.zip",
+      "path": "/source-packs/listening-language-6da1bc6529ff.zip",
       "minWords": null,
       "minSeconds": 8
     },

@@ -82,10 +82,19 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
     !!additionalLesson?.communityPackageId && additionalLesson.skill === 'listening';
   useEffect(() => {
     if (!warmPlayer || !available || !open || resourceState !== 'ready') return;
-    // Let the preview controls render before the player requests its dependencies.
-    const frame = requestAnimationFrame(() => { void import('./Learning').catch(() => {}); });
-    return () => cancelAnimationFrame(frame);
-  }, [warmPlayer, available, open, resourceState]);
+    // Leave the first frames to the preview. Starting practice still loads the player immediately.
+    const panel = dialogProps.ref.current;
+    const entrance = panel?.getAnimations().find(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === 'opacity' &&
+      animation.effect instanceof KeyframeEffect && !animation.effect.pseudoElement);
+    let cancelled = false;
+    const warm = () => {
+      if (!cancelled && panel?.open && panel.dataset.open === 'true') void import('./Learning').catch(() => {});
+    };
+    if (entrance) void entrance.finished.then(warm, warm);
+    else warm();
+    return () => { cancelled = true; };
+  }, [warmPlayer, available, open, resourceState, dialogProps.ref]);
   const contentLocale = practiceLocale(lesson, locale);
   const mediaReady = resourceState === 'ready';
   const preparing = useBriefReferenceWait(available && !retry && resourceState === 'loading');

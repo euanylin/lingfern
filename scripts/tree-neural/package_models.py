@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -103,7 +104,8 @@ def package(name, export, wasm, checkpoint, target):
         sizes[graph] = len(data)
         write_chunks(target, graph, data)
     (target / 'graphs.json').write_text(json.dumps(sizes, indent=2) + '\n', encoding='utf-8')
-    shutil.copyfile(wasm, target / WASM)
+    convert = Path(__file__).resolve().parents[1] / 'portable-wasm.mjs'
+    subprocess.run(['node', convert, wasm, target / WASM], check=True)
 
 
 if __name__ == '__main__':

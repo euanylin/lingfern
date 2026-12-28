@@ -14,7 +14,7 @@ description: "Stanza や Hol-CCG などの依存関係を比較し、ブラウ�
 - Stanzaの依存関係は[別々の英語モデルリビジョン](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models)を使用します。`pos/ewt_nocharlm.pt`、`depparse/ewt_nocharlm.pt`、`pretrain/conll17.pt`を別々の`en`ディレクトリの下に配置します。 [エクスポーター](../../../scripts/tree-neural/export_dependency.py)は、3つのファイルのSHA-256を確認した上でそれらをロードする。
 - StanzaおよびHol-CCGのPython依存関係をそれぞれのローカル環境に配置してください。ネイティブモデルファイルをロードする際は、確認済みのピンされたチェックポイントを使用してください。
 - [CoNLL 2017 ベクトル用語](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use) を、モデルリポジトリの Apache-2.0 の宣言とは独立して確認してください。Stanza の各パッケージがこれらの埋め込みを使用しています。リリース前に [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) と照らし合わせ、意図された使用方法および配布方法を確認してください。
-- ブラウザでは、ピン留めされた ONNX Runtime Web CPU WASM ビルドと Hugging Face tokenizer が使用されます。インストール済みモジュールは `dist/ort.wasm.bundle.min.mjs` および `dist/tokenizers.min.mjs` で、そのソースマップ参照は削除されています。パッケージには、同じ ONNX Runtime npm ビルドから取得した未変更版の `dist/ort-wasm-simd-threaded.wasm` バイナリが含まれます。
+- ブラウザでは、ピン留めされた ONNX Runtime Web CPU WASM ビルドと Hugging Face tokenizer が使用されます。インストール済みモジュールは `dist/ort.wasm.bundle.min.mjs` および `dist/tokenizers.min.mjs` で、そのソースマップ参照は削除されています。同じ ONNX Runtime の npm ビルドに含まれる元の `dist/ort-wasm-simd-threaded.wasm` を使用します。パッケージ作成時に Node が `scripts/portable-wasm.mjs` を実行し、入力ファイルのハッシュを確認して、診断メッセージのビルドパスを同じ長さの相対パスに置き換えます。実行コードとモデルの重みは変わりません。
 
 ## 一時配置と検証 {#stage-and-verify}
 

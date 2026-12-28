@@ -3,10 +3,24 @@ import { isBackdropClick, showModal } from './modal';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cardInteraction } from './cardInteraction';
 
+const nativeEntrance = typeof CSSStartingStyleRule !== 'undefined';
+
 export function useTaskDialog(id: string, onClose: () => void, historyKey = 'practicePreview', onRequestClose?: () => void) {
   const dialog = useRef<HTMLDialogElement>(null), closeTimer = useRef<number | undefined>(undefined), touchInput = useRef(false);
   const closing = useRef(false);
-  const [open, setOpen] = useState(false), [contact, setContact] = useState(false), [hovered, setHovered] = useState(false);
+  const [open, setOpen] = useState(nativeEntrance);
+  // Backdrop feedback must not render the material list or lesson again.
+  const activity = useRef({ hover: false, contact: false });
+  function setActivity(input: 'hover' | 'contact', active: boolean) {
+    const state = activity.current;
+    if (state[input] === active) return;
+    state[input] = active;
+    const panel = dialog.current;
+    const blur = String(state.hover || state.contact);
+    if (panel && panel.dataset.blur !== blur) panel.dataset.blur = blur;
+  }
+  const setHovered = (active: boolean) => setActivity('hover', active);
+  const setContact = (active: boolean) => setActivity('contact', active);
   function finishClose() { clearTimeout(closeTimer.current); closeTimer.current = undefined; dialog.current?.close(); }
   function dismiss() {
     closing.current = true;
@@ -33,13 +47,17 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     // Inherit the opening gesture before a stationary mouse re-hits the panel.
     touchInput.current = document.documentElement.hasAttribute('data-touch-input');
     // A populated scroll container can itself be the first focusable element.
-    dialog.current?.querySelector('header button')?.setAttribute('autofocus', '');
-    showModal(dialog.current);
+    const panel = dialog.current;
+    if (!panel) return;
+    panel.dataset.blur = 'false';
+    panel.querySelector('header button')?.setAttribute('autofocus', '');
+    showModal(panel);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    // WebKit can defer the initial style past autofocus. Establish the start
-    // opacity before opening, without scheduling an extra frame.
-    if (dialog.current && !reduced.matches) void getComputedStyle(dialog.current).opacity;
-    if (!closing.current) setOpen(true);
+    // Older engines need an explicit starting style after native autofocus.
+    if (!nativeEntrance && !closing.current) {
+      if (!reduced.matches) void getComputedStyle(panel).opacity;
+      setOpen(true);
+    }
     const settle = () => {
       if (reduced.matches && closeTimer.current !== undefined) finishClose();
     };
@@ -48,7 +66,12 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     let interaction: ReturnType<typeof cardInteraction> | undefined;
     const leave = () => setHovered(false);
     const visibility = () => { if (document.hidden) leave(); };
-    const update = () => { interaction?.dispose(); setContact(false); const body = dialog.current?.querySelector<HTMLElement>('.task-detail-body'); interaction = body ? cardInteraction(body, setContact, !query.matches) : undefined; };
+    const body = panel.querySelector<HTMLElement>('.task-detail-body');
+    const update = () => {
+      interaction?.dispose();
+      setContact(false);
+      if (body) interaction = cardInteraction(body, setContact, !query.matches);
+    };
     update(); query.addEventListener('change', update);
     window.addEventListener('blur', leave);
     window.addEventListener('pagehide', leave);
@@ -58,7 +81,7 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
   const requestClose = onRequestClose ?? close;
   return {
     open, close,
-    dialogProps: { ref: dialog, 'data-open': open, 'data-blur': hovered || contact, onClose, onCancel: (event: React.SyntheticEvent) => { event.preventDefault(); requestClose(); }, onClick: (event: React.MouseEvent<HTMLDialogElement>) => { if (isBackdropClick(event)) requestClose(); }, onTransitionEnd: (event: React.TransitionEvent) => { if (closeTimer.current !== undefined && event.target === event.currentTarget && !event.nativeEvent.pseudoElement && event.propertyName === 'opacity') finishClose(); } },
+    dialogProps: { ref: dialog, 'data-open': open, onClose, onCancel: (event: React.SyntheticEvent) => { event.preventDefault(); requestClose(); }, onClick: (event: React.MouseEvent<HTMLDialogElement>) => { if (isBackdropClick(event)) requestClose(); }, onTransitionEnd: (event: React.TransitionEvent) => { if (closeTimer.current !== undefined && event.target === event.currentTarget && !event.nativeEvent.pseudoElement && event.propertyName === 'opacity') finishClose(); } },
     bodyProps: {
       onPointerDownCapture: (event: React.PointerEvent) => { if (event.pointerType === 'touch' || event.pointerType === 'pen') { touchInput.current = true; setHovered(false); } },
       onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse' && !touchInput.current) setHovered(true); },

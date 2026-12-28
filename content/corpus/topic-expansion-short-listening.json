@@ -882,11 +882,12 @@
       "sourceUrl": "https://learningenglish.voanews.com/a/moana-hawaiian-version-seeks-to-save-endangered-language/4686447.html",
       "text": "Now, the Hawaiian version is being provided to schools across the state in an effort to get students interested in the language.",
       "audio": {
-        "sha256": "1598642ff16722ea8bf9dea63a2a4762d3039c2621306adec3e468262f1a43fc",
+        "sha256": "800c00ae8d61eae0a6c0ca85b3fd8ce56d22b99b1315102412d3931241a5c314",
         "duration": 11.34,
         "author": "Bryan Lynn",
         "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/12/04/52f1b04a-fc9a-4f32-a6ed-30e0e11b0586_hq.mp3?download=1",
-        "license": "Public domain, original VOA Learning English material with attribution"
+        "license": "Public domain, original VOA Learning English material with attribution",
+        "previousSha256": "1598642ff16722ea8bf9dea63a2a4762d3039c2621306adec3e468262f1a43fc"
       },
       "segments": [
         {
@@ -1227,11 +1228,12 @@
       "sourceUrl": "https://learningenglish.voanews.com/a/language-study-babies-learn-better-with-others-/4624735.html",
       "text": "The study confirms earlier studies that found a child’s learning can be greatly improved when it happens together with another child.",
       "audio": {
-        "sha256": "6f28206b64b16fc5ab3bb322b59551f68b694da33a13532372bc23a9c1dfe52d",
+        "sha256": "d5d6906dab414b6c73b47cdef8d823aa6a2448e6932a166d32b7c5be79c23aa3",
         "duration": 12.456,
         "author": "Bryan Lynn",
         "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/10/23/ac5ccd7f-59c7-49b5-8bf4-bbe5d8b41cf1_hq.mp3?download=1",
-        "license": "Public domain, original VOA Learning English material with attribution"
+        "license": "Public domain, original VOA Learning English material with attribution",
+        "previousSha256": "6f28206b64b16fc5ab3bb322b59551f68b694da33a13532372bc23a9c1dfe52d"
       },
       "segments": [
         {

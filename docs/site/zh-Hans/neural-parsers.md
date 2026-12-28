@@ -14,7 +14,7 @@ description: "比较 Stanza、Hol-CCG 等模型的依赖，列出重建浏览器
 - Stanza 依存使用一个[独立的英文模型修订版](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models)。将 `pos/ewt_nocharlm.pt`、`depparse/ewt_nocharlm.pt` 和 `pretrain/conll17.pt` 放入一个独立的 `en` 目录下。 [导出器](../../../scripts/tree-neural/export_dependency.py) 在加载这三个文件之前会检查它们的 SHA-256。
 - 将 Stanza 和 Hol-CCG 的 Python 依赖项分别置于各自的本地环境中。加载原生模型文件时，仅使用已验证的固定版本检查点。
 - 独立于模型仓库中的 Apache-2.0 声明，审查 [CoNLL 2017 向量术语](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use)。Stanza 的各个版本均使用这些嵌入。在发布前，请对照 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 检查其预期用途和分发方式。
-- 浏览器使用了固定的 ONNX Runtime Web CPU WASM 版本，以及 Hugging Face 分词器。所包含的内部模块为 `dist/ort.wasm.bundle.min.mjs` 和 `dist/tokenizers.min.mjs`，其源映射引用已被移除。打包文件中包含来自相同 ONNX Runtime npm 构建的未经修改的 `dist/ort-wasm-simd-threaded.wasm` 二进制文件。
+- 浏览器使用了固定的 ONNX Runtime Web CPU WASM 版本，以及 Hugging Face 分词器。所包含的内部模块为 `dist/ort.wasm.bundle.min.mjs` 和 `dist/tokenizers.min.mjs`，其源映射引用已被移除。请使用同一 ONNX Runtime npm 构建中的原始 `dist/ort-wasm-simd-threaded.wasm` 文件。打包时，Node 会运行 `scripts/portable-wasm.mjs` 校验输入文件的哈希值，将诊断信息中的构建路径替换为等长的相对路径。可执行代码和模型权重保持不变。
 
 ## 暂存并验证 {#stage-and-verify}
 

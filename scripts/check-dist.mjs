@@ -2,11 +2,28 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { unpackZip } from '../src/data/zip.ts';
+import { hasBuildPath } from './build-paths.mjs';
 import { buildManifest } from './deploy-verified.mjs';
 import { isBuildAsset } from '../src/workerAssetHistory.ts';
 
+// Inspect the payload as well as the container. Report only the public asset.
+export function checkBuildPaths(name, bytes, depth = 0) {
+  assert(depth <= 3, 'Unexpected archive nesting: ' + name);
+  assert(!hasBuildPath(bytes), 'Local build path: ' + name);
+  const limit = 64 * 1024 * 1024;
+  if (bytes[0] === 31 && bytes[1] === 139 && bytes[2] === 8) {
+    checkBuildPaths(name, gunzipSync(bytes, { maxOutputLength: limit }), depth + 1);
+  } else if (bytes.length >= 4 && bytes.readUInt32LE(0) === 0x04034b50) {
+    const entries = unpackZip(bytes, { maxCompressed: limit, maxExpanded: limit, maxFiles: 20000, allowName: () => true, error: 'BUILD' });
+    for (const data of Object.values(entries)) checkBuildPaths(name, Buffer.from(data.buffer, data.byteOffset, data.length), depth + 1);
+  }
+}
+
 export async function checkDist(directory = 'dist', source = 'public') {
   const files = await buildManifest(directory);
+  for (const { path } of files) checkBuildPaths(path, await readFile(join(directory, path)));
   const scripts = files.filter(file => /^assets\/.*\.m?js$/.test(file.path));
   // These load for a diagram fence and stay precached. ELK is replaced by a stub; Graphviz is the DOT engine.
   const diagramCaps = [[/^assets\/diagram-layout-[\w-]+\.js$/, 600_000], [/^assets\/diagram-parser-[\w-]+\.js$/, 680_000], [/^assets\/diagram-graphviz-[\w-]+\.js$/, 850_000]];

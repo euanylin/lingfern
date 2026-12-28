@@ -767,14 +767,14 @@
     "slug": "neural-parsers",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-24",
+    "updated": "2026-12-28",
     "related": [
       "build-aj-bert",
       "tree-engines"
     ],
     "source": "scripts/tree-neural/README.md",
     "original": "en",
-    "digest": "c08c7cb98bceb87b2bb1b14e62c57592fb18abe8c1dca9155d091c24a8c3288f",
+    "digest": "396a183bbaec97505e905f83f232c7589994e369169e3524e0e39a567c1b0245",
     "title": "Rebuilding neural parser packages",
     "description": "Identify the inputs and dependencies of the optional English parsers, including Stanza and Hol-CCG, then stage and verify the browser packages."
   },

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "offline": {
-    "version": "4296fe5915ba510c",
+    "version": "59cb9f214d401b56",
     "groups": [
       {
         "id": "dictionary",
@@ -4838,7 +4838,7 @@
       },
       {
         "id": "tree-dependency",
-        "version": "6c4abc8d7a8561e2",
+        "version": "2151d749b32d7dc0",
         "bytes": 78754449,
         "files": [
           {
@@ -4864,7 +4864,7 @@
           {
             "path": "/resources/tree-dependency-v1/ort-wasm-simd-threaded.wasm",
             "bytes": 14848852,
-            "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+            "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
           },
           {
             "path": "/resources/tree-dependency-v1/README.md",
@@ -4890,7 +4890,7 @@
       },
       {
         "id": "tree-constituency",
-        "version": "06efae56c0c6974b",
+        "version": "0f1627409782da05",
         "bytes": 7341369,
         "files": [
           {
@@ -4931,7 +4931,7 @@
           {
             "path": "/resources/tree-constituency-v1/parser.wasm",
             "bytes": 270424,
-            "sha256": "f4760258946904a9967c6ff2ac77474e9e8ce44208552bb70e5cc00d6eb512c9"
+            "sha256": "5b4e81e927033a297c8c81975dbfe60e9330885a55ecd411cbdac8cfffa8cb7c"
           },
           {
             "path": "/resources/tree-constituency-v1/README.md",
@@ -4942,7 +4942,7 @@
       },
       {
         "id": "tree-stanza",
-        "version": "1c97ebd421d52ae5",
+        "version": "6432b4b748b85b29",
         "bytes": 83882781,
         "files": [
           {
@@ -4963,7 +4963,7 @@
           {
             "path": "/resources/tree-stanza-v1/ort-wasm-simd-threaded.wasm",
             "bytes": 14848852,
-            "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+            "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
           },
           {
             "path": "/resources/tree-stanza-v1/predict-0.bin",
@@ -5101,7 +5101,7 @@
       },
       {
         "id": "tree-hol-ccg",
-        "version": "5a2e32eece6fa440",
+        "version": "9cc107da248b1ec3",
         "bytes": 170153596,
         "files": [
           {
@@ -5167,7 +5167,7 @@
           {
             "path": "/resources/tree-hol-ccg-v1/ort-wasm-simd-threaded.wasm",
             "bytes": 14848852,
-            "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+            "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
           },
           {
             "path": "/resources/tree-hol-ccg-v1/README.md",
@@ -15609,7 +15609,7 @@
         "minSeconds": 25
       },
       {
-        "id": "listening-campus-e1152fc132d8",
+        "id": "listening-campus-337d7778cd0b",
         "topic": "campus",
         "title": {
           "zh-Hans": "听力 · 校园与教育 · Successful Debate Is Like Building a House / Commonly Used Nouns / …",
@@ -15617,8 +15617,8 @@
           "en": "Listening · Campus and education · Successful Debate Is Like Building a House / Commonly Used Nouns / …"
         },
         "skill": "listening",
-        "bytes": 2719000,
-        "sha256": "4b7602d27d65a607fdd41086b85231041316e4587b635834af146277845136a3",
+        "bytes": 2718884,
+        "sha256": "52b5c9e4faae31a0eea3b1f632a9055dec69f1d26e277558403d8e0f263b16bd",
         "roots": 15,
         "expandedBytes": 2872260,
         "mediaBytes": 2789476,
@@ -15628,7 +15628,7 @@
         "sourceFamilies": [
           "voa"
         ],
-        "path": "/source-packs/listening-campus-e1152fc132d8.zip",
+        "path": "/source-packs/listening-campus-337d7778cd0b.zip",
         "minWords": null,
         "minSeconds": 12
       },
@@ -15801,7 +15801,7 @@
         "minSeconds": 20
       },
       {
-        "id": "listening-language-6e3c7ec78549",
+        "id": "listening-language-6da1bc6529ff",
         "topic": "language",
         "title": {
           "zh-Hans": "听力 · 语言 · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English / …",
@@ -15809,8 +15809,8 @@
           "en": "Listening · Language · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English / …"
         },
         "skill": "listening",
-        "bytes": 5367583,
-        "sha256": "99aefc259aabc0b45aba961a9a8d87719e186c8f79f96f358b2f3f4f69728510",
+        "bytes": 5367449,
+        "sha256": "701507f4bb4c88c42b27be575d5420a0650251521c353e31d13870eb4dd7d211",
         "roots": 40,
         "expandedBytes": 5764133,
         "mediaBytes": 5587406,
@@ -15820,7 +15820,7 @@
         "sourceFamilies": [
           "voa"
         ],
-        "path": "/source-packs/listening-language-6e3c7ec78549.zip",
+        "path": "/source-packs/listening-language-6da1bc6529ff.zip",
         "minWords": null,
         "minSeconds": 8
       },
@@ -16123,10 +16123,10 @@
       },
       {
         "id": "tree-constituency",
-        "version": "06efae56c0c6974b",
-        "path": "/packs/tree-constituency-06efae56c0c6974b.zip",
-        "bytes": 7150179,
-        "sha256": "dd29fbe4d856b0e65d06645fa7611f593c93d663f61328d2e42a921b034c29c5"
+        "version": "0f1627409782da05",
+        "path": "/packs/tree-constituency-0f1627409782da05.zip",
+        "bytes": 7150157,
+        "sha256": "dd0def1c9a8d17356e7161e7f72826152d4f1129584bd7f6c293703fa94b5b1e"
       },
       {
         "id": "corpus",

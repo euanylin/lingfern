@@ -14,7 +14,7 @@ description: "Stanza와 Hol-CCG 등 선택 모델의 의존성을 비교하고 �
 - Stanza 의존성은 [별도의 영어 모델 리비전](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models)을 사용합니다. `pos/ewt_nocharlm.pt`, `depparse/ewt_nocharlm.pt`, `pretrain/conll17.pt`을 별도의 `en` 디렉터리 아래에 놓습니다. [에็ก스포터](../../../scripts/tree-neural/export_dependency.py)는 세 개의 파일에 대해 SHA-256 값을 확인한 후 그들을 로드합니다.
 - Stanza 및 Hol-CCG Python 의존성을 자체 로컬 환경에 설치합니다. 원본 모델 파일을 로드할 때는 확인된 피니드 체크포인트만 사용합니다.
 - [CoNLL 2017 벡터 용어](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use)를 모델 저장소의 Apache-2.0 선언과 별도로 검토하세요. Stanza 패키지 모두가 이 임베딩을 사용합니다. 발표 전에 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)와 비교하여 의도된 사용 및 배포를 확인하세요.
-- 브라우저는 고정된 ONNX Runtime Web CPU WASM 빌드와 Hugging Face 토크이저를 사용합니다. 내장된 모듈은 `dist/ort.wasm.bundle.min.mjs`과 `dist/tokenizers.min.mjs`이며, 소스맵 참조가 제거되었습니다. 패키지는 동일한 ONNX Runtime npm 빌드에서 가져온 수정되지 않은 `dist/ort-wasm-simd-threaded.wasm` 바이너리 포함합니다.
+- 브라우저는 고정된 ONNX Runtime Web CPU WASM 빌드와 Hugging Face 토크이저를 사용합니다. 내장된 모듈은 `dist/ort.wasm.bundle.min.mjs`과 `dist/tokenizers.min.mjs`이며, 소스맵 참조가 제거되었습니다. 동일한 ONNX Runtime npm 빌드의 원본 `dist/ort-wasm-simd-threaded.wasm` 파일을 사용하세요. 패키징할 때 Node가 `scripts/portable-wasm.mjs` 스크립트를 실행해 입력 파일의 해시를 확인하고 진단 메시지의 빌드 경로를 길이가 같은 상대 경로로 바꿉니다. 실행 코드와 모델 가중치는 그대로 유지됩니다.
 
 ## 임시 배치 및 검증 {#stage-and-verify}
 

@@ -1,5 +1,5 @@
 {
-  "version": "4296fe5915ba510c",
+  "version": "59cb9f214d401b56",
   "groups": [
     {
       "id": "dictionary",
@@ -4836,7 +4836,7 @@
     },
     {
       "id": "tree-dependency",
-      "version": "6c4abc8d7a8561e2",
+      "version": "2151d749b32d7dc0",
       "bytes": 78754449,
       "files": [
         {
@@ -4862,7 +4862,7 @@
         {
           "path": "/resources/tree-dependency-v1/ort-wasm-simd-threaded.wasm",
           "bytes": 14848852,
-          "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+          "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
         },
         {
           "path": "/resources/tree-dependency-v1/README.md",
@@ -4888,7 +4888,7 @@
     },
     {
       "id": "tree-constituency",
-      "version": "06efae56c0c6974b",
+      "version": "0f1627409782da05",
       "bytes": 7341369,
       "files": [
         {
@@ -4929,7 +4929,7 @@
         {
           "path": "/resources/tree-constituency-v1/parser.wasm",
           "bytes": 270424,
-          "sha256": "f4760258946904a9967c6ff2ac77474e9e8ce44208552bb70e5cc00d6eb512c9"
+          "sha256": "5b4e81e927033a297c8c81975dbfe60e9330885a55ecd411cbdac8cfffa8cb7c"
         },
         {
           "path": "/resources/tree-constituency-v1/README.md",
@@ -4940,7 +4940,7 @@
     },
     {
       "id": "tree-stanza",
-      "version": "1c97ebd421d52ae5",
+      "version": "6432b4b748b85b29",
       "bytes": 83882781,
       "files": [
         {
@@ -4961,7 +4961,7 @@
         {
           "path": "/resources/tree-stanza-v1/ort-wasm-simd-threaded.wasm",
           "bytes": 14848852,
-          "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+          "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
         },
         {
           "path": "/resources/tree-stanza-v1/predict-0.bin",
@@ -5099,7 +5099,7 @@
     },
     {
       "id": "tree-hol-ccg",
-      "version": "5a2e32eece6fa440",
+      "version": "9cc107da248b1ec3",
       "bytes": 170153596,
       "files": [
         {
@@ -5165,7 +5165,7 @@
         {
           "path": "/resources/tree-hol-ccg-v1/ort-wasm-simd-threaded.wasm",
           "bytes": 14848852,
-          "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+          "sha256": "d6269d7193a057c1ae2384dd471cfd725d9e929e3cc4c5fdc5b1f532cb78a7ed"
         },
         {
           "path": "/resources/tree-hol-ccg-v1/README.md",

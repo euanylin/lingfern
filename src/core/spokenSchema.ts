@@ -30,7 +30,7 @@ const clipSchema = z.object({
 
 type ShortListeningAdmission = {
   id: string; rootId: string; sourceHash: string; sourceUrl: string; text: string;
-  audio: Pick<z.infer<typeof clipSchema>['audio'], 'sha256' | 'duration' | 'author' | 'sourceUrl' | 'license'>;
+  audio: Pick<z.infer<typeof clipSchema>['audio'], 'sha256' | 'duration' | 'author' | 'sourceUrl' | 'license'> & { previousSha256?: string };
   segments: z.infer<typeof segmentSchema>[];
 };
 const shortListeningAdmissions: readonly ShortListeningAdmission[] = topicExpansionShortListening.records;
@@ -41,7 +41,8 @@ function admittedShortListening(source: { id: string; rootId: string; sourceHash
   return !!expected && source.id === expected.rootId.replace('voa-article-', 'voa-') && source.rootId === expected.rootId
     && source.sourceHash === expected.sourceHash && source.originalUrl === expected.sourceUrl && source.downloadUrl === expected.sourceUrl
     && source.licenceUrl === 'https://learningenglish.voanews.com/p/6861.html' && clip.credit.sourceUrl === expected.sourceUrl
-    && clip.text === expected.text && clip.audio.sha256 === expected.audio.sha256 && clip.audio.duration === expected.audio.duration
+    && clip.text === expected.text && clip.audio.duration === expected.audio.duration
+    && (clip.audio.sha256 === expected.audio.sha256 || clip.audio.sha256 === expected.audio.previousSha256)
     && clip.audio.author === expected.audio.author && clip.audio.sourceUrl === expected.audio.sourceUrl && clip.audio.license === expected.audio.license
     && clip.audio.synthetic === false && !clip.qualityFlags.length && clip.segments.length === expected.segments.length
     && clip.segments.every((segment, index) => {

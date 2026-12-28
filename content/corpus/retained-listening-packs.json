@@ -32,6 +32,16 @@
     {
       "id": "listening-technology-e041cb1371b7",
       "sha256": "d50c9ee0f24d24d2414729b171dadd24b8b828a5bc7fe754ad81265a35ef38c8"
+    },
+    {
+      "id": "listening-campus-e1152fc132d8",
+      "sha256": "4b7602d27d65a607fdd41086b85231041316e4587b635834af146277845136a3",
+      "replacementSha256": "52b5c9e4faae31a0eea3b1f632a9055dec69f1d26e277558403d8e0f263b16bd"
+    },
+    {
+      "id": "listening-language-6e3c7ec78549",
+      "sha256": "99aefc259aabc0b45aba961a9a8d87719e186c8f79f96f358b2f3f4f69728510",
+      "replacementSha256": "701507f4bb4c88c42b27be575d5420a0650251521c353e31d13870eb4dd7d211"
     }
   ]
 }

@@ -38,21 +38,70 @@ test('WebKit runs the entrance transition on practice options and previews', asy
   const browser = await webkit.launch({ channel: '' });
   try {
     const page = await browser.newPage({ baseURL, locale: 'zh-CN', reducedMotion: 'no-preference' });
+    // Give combined practice the same local lessons as the standalone fixture cards.
+    await page.route(/\/src\/app\/prepareCorpusPractice\.ts(?:\?.*)?$/, route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `import reading from '/tests/fixtures/content/a1-reading.json';
+        import listening from '/tests/fixtures/content/a1-listening.json';
+        export async function prepareCorpusPractice({ skill }) {
+          return { lesson: skill === 'reading' ? reading : listening, downloadFailed: false };
+        }`,
+    }));
     await page.goto('/today');
     // Observe native events without reading styles and accidentally starting a transition.
     await page.evaluate(() => document.addEventListener('transitionend', event => {
       const target = event.target;
-      if (target instanceof HTMLDialogElement && target.matches('.task-detail[data-open=true]')
-        && !event.pseudoElement && event.propertyName === 'opacity') target.dataset.entranceMs = String(Math.round(event.elapsedTime * 1000));
+      if (!(target instanceof HTMLDialogElement) || !target.matches('.task-detail[data-open=true]') || event.pseudoElement) return;
+      if (event.propertyName === 'opacity' || event.propertyName === 'transform') {
+        target.dataset[event.propertyName + 'Ms'] = String(Math.round(event.elapsedTime * 1000));
+      }
     }));
     const dialog = page.locator('dialog.task-detail[open]');
-    for (const button of [page.locator('[data-practice-skill=reading]').first(), page.locator('.task-row').first().getByRole('button')]) {
+    const triggers = [
+      ...['reading', 'listening'].map(skill => page.locator(`[data-practice-skill=${skill}]`).first()),
+      ...['reading', 'listening', 'combined'].map(skill => page.locator(`.practice-card[data-skill=${skill}] .practice-card-action`).first()),
+      page.locator('.task-row').first().getByRole('button'),
+    ];
+    for (const button of triggers) {
       await button.click();
-      await expect(dialog).toHaveAttribute('data-entrance-ms', '260');
+      await expect(dialog).toHaveAttribute('data-opacity-ms', '260');
+      await expect(dialog).toHaveAttribute('data-transform-ms', '260');
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
     }
   } finally { await browser.close(); }
+});
+
+test('practice entrance keeps fade and slide in step and settles when motion is reduced', async ({ page }) => {
+  await page.goto('/today');
+  const dialog = page.locator('dialog.task-detail[open]');
+  await page.evaluate(() => {
+    document.addEventListener('transitionrun', event => {
+      const panel = event.target;
+      if (!(panel instanceof HTMLDialogElement) || !panel.matches('.task-detail[data-open=true]') || event.pseudoElement) return;
+      for (const motion of panel.getAnimations()) {
+        if (!(motion instanceof CSSTransition) || !(motion.effect instanceof KeyframeEffect) || motion.effect.pseudoElement) continue;
+        motion.pause();
+        motion.currentTime = Number(motion.effect.getTiming().duration) / 4;
+      }
+      panel.dataset.sampled = 'true';
+    });
+  });
+  await page.locator('[data-practice-skill=reading]').first().press('Enter');
+  await expect(dialog).toHaveAttribute('data-sampled', 'true');
+  const [opacity, offset] = await dialog.evaluate(panel => {
+    const style = getComputedStyle(panel);
+    return [Number(style.opacity), new DOMMatrix(style.transform).m41];
+  });
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  expect(offset / 20 + opacity).toBeCloseTo(1, 2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(dialog).toHaveCSS('opacity', '1');
+  await expect(dialog).toHaveCSS('transform', 'none');
+  await expect(dialog.locator('header button')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 });
 
 for (const width of [1440, 900, 375]) test(`task backdrop follows the mouse across the entire card at ${width}px`, async ({ page }) => {

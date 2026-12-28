@@ -5040,7 +5040,7 @@
       "saveRecovery": {
         "status": "8 target listening+4 Combined reading answers saved/reloaded/closed/reopened/History and UI-backup-imported to new isolated offline profiles. Injected quota failure retains input/active/no feedback then retries once. Original resource ZIP reinstallation restores native playback. All native source seconds played to end at muted8x; software only.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-listening-order-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -5053,17 +5053,17 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "sourceAdmission": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/source-admission.json",
+        "sourceAdmission": "private/verification/teaching-a2-listening-order-20261015/source-admission.json",
         "technicalDiagnostics": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/scrooge-candidate.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/prepared-candidates.json"
+          "private/verification/teaching-a2-listening-order-20261015/scrooge-candidate.json",
+          "private/verification/teaching-a2-listening-order-20261015/prepared-candidates.json"
         ],
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/generated-review.json",
+        "generatedReview": "private/verification/teaching-a2-listening-order-20261015/generated-review.json",
         "ordinary": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-listening-order-20261015/ordinary/browser.json"
         ],
-        "visualReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/visual-review.json",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-listening-order-20261015/delivery/delivery.json",
+        "visualReview": "private/verification/teaching-a2-listening-order-20261015/visual-review.json",
+        "delivery": "private/verification/teaching-a2-listening-order-20261015/delivery/delivery.json",
         "scope": "Only exact two views and bounded local teaching/software acceptance. Existing collection-time rights and source regional conditions retained. No actual audition, physical-device, CEFR/ability or effect claim. Earlier whole-suite timing failure retained; unchanged full retry passed."
       },
       "gaps": []
@@ -6574,7 +6574,7 @@
       "saveRecovery": {
         "status": "8 target reading+4 Combined word-listening answers saved/reloaded/closed/reopened/History and UI-backup-imported into new isolated offline profiles.1 quota failure preserves selection/active/no feedback then retry saves once. Reinstall original ZIPs restores Combined native playback. All prior audio/files unchanged.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-plan-update-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -6587,14 +6587,14 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/reviewed-scope-candidates.json",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/generated-review.json",
+        "sourceReview": "private/verification/teaching-a2-plan-update-20261015/reviewed-scope-candidates.json",
+        "generatedReview": "private/verification/teaching-a2-plan-update-20261015/generated-review.json",
         "ordinary": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-plan-update-20261015/ordinary/browser.json"
         ],
-        "currentSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/current-snapshots.json",
-        "visualSourceLabelAssertion": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/visual-source-fixed.json",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-plan-update-20261015/delivery/delivery.json",
+        "currentSnapshotEquality": "private/verification/teaching-a2-plan-update-20261015/current-snapshots.json",
+        "visualSourceLabelAssertion": "private/verification/teaching-a2-plan-update-20261015/visual-source-fixed.json",
+        "delivery": "private/verification/teaching-a2-plan-update-20261015/delivery/delivery.json",
         "scope": "Only exact two source scopes and bounded local teaching/software acceptance; original rights/evidence/holds retained. UI label fix checked in newly recovered actual profile and final complete suites rerun. No ability/CEFR calibration/physical-device/audition/effect claim."
       },
       "gaps": []
@@ -6887,7 +6887,7 @@
       "saveRecovery": {
         "status": "8 target listening+4 Combined reading answers saved/reloaded/closed/reopened/History and UI-backup-imported into new isolated offline profiles.1 quota failure preserves input/active/no feedback then retry saves once. Original current resource ZIP reinstallation restores native playback in all4 flows. Native muted8x complete played ranges/ended cover all source seconds, not audition/physical output.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-heard-updates-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -6900,20 +6900,20 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "sourceAdmission": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/source-admission.json",
+        "sourceAdmission": "private/verification/teaching-a2-heard-updates-20261015/source-admission.json",
         "technicalDiagnostics": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/prepared-candidates.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/headroom-candidate.json"
+          "private/verification/teaching-a2-heard-updates-20261015/prepared-candidates.json",
+          "private/verification/teaching-a2-heard-updates-20261015/headroom-candidate.json"
         ],
-        "sourceContext": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/source-context-candidates.json",
-        "narrowLicenceDelta": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/licence-delta.json",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/generated-review.json",
+        "sourceContext": "private/verification/teaching-a2-heard-updates-20261015/source-context-candidates.json",
+        "narrowLicenceDelta": "private/verification/teaching-a2-heard-updates-20261015/licence-delta.json",
+        "generatedReview": "private/verification/teaching-a2-heard-updates-20261015/generated-review.json",
         "ordinary": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-heard-updates-20261015/ordinary/browser.json"
         ],
-        "visualReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/visual-review.json",
-        "intermittentBrowserNote": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/sync-busy-review.json",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-updates-20261015/delivery/delivery.json",
+        "visualReview": "private/verification/teaching-a2-heard-updates-20261015/visual-review.json",
+        "intermittentBrowserNote": "private/verification/teaching-a2-heard-updates-20261015/sync-busy-review.json",
+        "delivery": "private/verification/teaching-a2-heard-updates-20261015/delivery/delivery.json",
         "scope": "Exact2 views/bounded teaching and local software acceptance only. Original/transcript/voice terms retained separately; no global rights re-audit or blanket approval. Prior12 full snapshots unchanged, not fresh browser reruns. Initial native sync-busy test occurrence not reproduced in9 scoped repeats and full147 retry; cause unknown, no root-fix claim. No audition/device/proficiency/effect claim."
       },
       "gaps": []
@@ -7193,8 +7193,8 @@
         "sourceReview": "private/verification/teaching-a2-reasons-20261015/scope-candidates.json",
         "ordinary": "private/verification/teaching-a2-reasons-20261015/ordinary/browser.json",
         "scope": "Exact inspected2 native contexts plus local teaching/software acceptance. Original source/voice/terms/holds retained, no repeat collection/global audit/ASR/GPU/audition/device/proficiency/effect claim. Paired terminal suite and project restore separately recorded.",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/delivery/delivery.json",
+        "sharedFullSuite": "private/verification/teaching-a2-heard-reasons-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-heard-reasons-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "private/verification/teaching-a2-reasons-20261015/current-snapshots.json"
       },
       "gaps": [],
@@ -7498,7 +7498,7 @@
       "saveRecovery": {
         "status": "8 target listening+4 Combined reading answers saved/reloaded/closed/reopened/History and UI-backup-imported into new isolated offline profiles;1 quota save fault retains input/active/no feedback then retry saves once. Original resource ZIP reinstallation restores paired native playback. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-heard-reasons-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -7513,12 +7513,12 @@
         "reviewer": "Codex/AI",
         "generatedReview": "private/verification/teaching-a2-heard-reasons-20261015/generated-review.json",
         "sourceReview": "private/verification/teaching-a2-heard-reasons-20261015/prepared-candidates.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/ordinary/browser.json",
+        "ordinary": "private/verification/teaching-a2-heard-reasons-20261015/ordinary/browser.json",
         "scope": "Exact inspected2 native contexts plus local teaching/software acceptance. Original source/voice/terms/holds retained, no repeat collection/global audit/ASR/GPU/audition/device/proficiency/effect claim. Paired terminal suite and project restore separately recorded.",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/delivery/delivery.json",
-        "technicalSourceGoldFlacMp3Correspondence": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/prepared-candidates.json",
-        "visualReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-heard-reasons-20261015/visual-review.json"
+        "sharedFullSuite": "private/verification/teaching-a2-heard-reasons-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-heard-reasons-20261015/delivery/delivery.json",
+        "technicalSourceGoldFlacMp3Correspondence": "private/verification/teaching-a2-heard-reasons-20261015/prepared-candidates.json",
+        "visualReview": "private/verification/teaching-a2-heard-reasons-20261015/visual-review.json"
       },
       "gaps": [],
       "previousAuditEvidence": {
@@ -7821,7 +7821,7 @@
       "saveRecovery": {
         "status": "8 target reading +4 Combined IPA answers saved/reloaded/closed/reopened/History and UI backup imported into new isolated profiles. One quota failure retains input/no completed status/no feedback, retry saves once. Reinstall exact resources for restored playback. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-rules-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -7834,13 +7834,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/generated-review.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/voa-reading-candidates.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/ordinary/browser.json",
+        "generatedReview": "private/verification/teaching-a2-rules-20261015/generated-review.json",
+        "sourceReview": "private/verification/teaching-a2-rules-20261015/voa-reading-candidates.json",
+        "ordinary": "private/verification/teaching-a2-rules-20261015/ordinary/browser.json",
         "scope": "Exact selected contexts only. Reading original rights records reused; two listening pending exact windows resolved by source-specific official Commons/revision review, separate 3.0/4.0 notices and CPU/full-original/window/cached-ASR checks. All unselected original holds retained. No global audit/new collection/ASR/GPU/audition/device/proficiency/effect claim.",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/current-snapshots.json"
+        "sharedFullSuite": "private/verification/teaching-a2-rules-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-rules-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-a2-rules-20261015/current-snapshots.json"
       },
       "gaps": [],
       "previousAuditEvidence": {
@@ -8137,7 +8137,7 @@
       "saveRecovery": {
         "status": "8 target listening +4 Combined rule-reading answers saved/reloaded/closed/reopened/History and UI backup imported into new isolated profiles. One quota failure retains input/no completed status/no feedback, retry saves once. Reinstall exact resources for restored playback. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-a2-rules-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -8150,12 +8150,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/generated-listening-review.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/listening-admission.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/heard-ordinary/browser.json",
+        "generatedReview": "private/verification/teaching-a2-rules-20261015/generated-listening-review.json",
+        "sourceReview": "private/verification/teaching-a2-rules-20261015/listening-admission.json",
+        "ordinary": "private/verification/teaching-a2-rules-20261015/heard-ordinary/browser.json",
         "scope": "Exact selected contexts only. Reading original rights records reused; two listening pending exact windows resolved by source-specific official Commons/revision review, separate 3.0/4.0 notices and CPU/full-original/window/cached-ASR checks. All unselected original holds retained. No global audit/new collection/ASR/GPU/audition/device/proficiency/effect claim.",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-rules-20261015/delivery/delivery.json",
+        "sharedFullSuite": "private/verification/teaching-a2-rules-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-rules-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Actual final ordinary browser snapshots"
       },
       "gaps": [],
@@ -8507,7 +8507,7 @@
       "saveRecovery": {
         "status": "8 target reading +4 Combined IPA answers saved/reloaded/closed/reopened/History and UI-backup imported into new isolated profiles. One quota save failure retains input and active state then retry saves once. Original resource reinstall restores playback. Compact -int IDs retain source hashes and existing80 limit. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/ordinary/browser.json"
+          "private/verification/teaching-a2-integration-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -8520,13 +8520,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/generated-final-review.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/projected-candidates.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/current-snapshots.json",
-        "retainedSnapshotCompatibility": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/retained-snapshots.json",
+        "generatedReview": "private/verification/teaching-a2-integration-20261015/generated-final-review.json",
+        "sourceReview": "private/verification/teaching-a2-integration-20261015/projected-candidates.json",
+        "ordinary": "private/verification/teaching-a2-integration-20261015/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-a2-integration-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-integration-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-a2-integration-20261015/current-snapshots.json",
+        "retainedSnapshotCompatibility": "private/verification/teaching-a2-integration-20261015/retained-snapshots.json",
         "scope": "Exact inspected source scopes; unchanged collection-time rights, source/audio bytes, notices, original holds and prior decoding/transcript evidence reused. No new media/preparation/collection/rights audit/ASR/cloud/localGPU/audition/device/proficiency/effects acceptance."
       },
       "gaps": [],
@@ -8912,7 +8912,7 @@
       "saveRecovery": {
         "status": "8 target listening +4 Combined integration-reading answers saved/reloaded/closed/reopened/History and UI-backup imported into new isolated profiles. One quota save failure retains input and active state then retry saves once. Original resource reinstall restores playback. Compact -int IDs retain source hashes and existing80 limit. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-a2-integration-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -8925,13 +8925,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/generated-listening-review.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/listening-reuse-review.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-a2-integration-20261015/generated-listening-review.json",
+        "sourceReview": "private/verification/teaching-a2-integration-20261015/listening-reuse-review.json",
+        "ordinary": "private/verification/teaching-a2-integration-20261015/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-a2-integration-20261015/full-test.log",
+        "delivery": "private/verification/teaching-a2-integration-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Actual final ordinary snapshots",
-        "retainedSnapshotCompatibility": "/Users/euan/Documents/Lingfern/private/verification/teaching-a2-integration-20261015/retained-snapshots.json",
+        "retainedSnapshotCompatibility": "private/verification/teaching-a2-integration-20261015/retained-snapshots.json",
         "scope": "Exact inspected source scopes; unchanged collection-time rights, source/audio bytes, notices, original holds and prior decoding/transcript evidence reused. No new media/preparation/collection/rights audit/ASR/cloud/localGPU/audition/device/proficiency/effects acceptance."
       },
       "gaps": [],
@@ -9305,7 +9305,7 @@
       "saveRecovery": {
         "status": "8 target reading +4 Combined IPA answers saved/reloaded/closed/reopened/History and UI-backup imported into new isolated profiles. One quota failure retains input/state then retries once. Original resource reinstall restores playback. Compact-main IDs preserve source hashes and80-character bound. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/ordinary/browser.json"
+          "private/verification/teaching-b1-main-ideas-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -9318,13 +9318,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-main-ideas-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-main-ideas-20261015/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-main-ideas-20261015/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-main-ideas-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-main-ideas-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-main-ideas-20261015/current-snapshots.json",
         "scope": "Four exact inspected contexts only: whole129/212-word native book paragraphs and complete43/69-word author arguments. Frozen source/author/licence grants reused; selected listening windows resolve the retained author-only/third-party opening boundary only. Original whole files, other holds and first active-tail candidate retained. CPU decode/waveform/boundary/cached transcript checks are not fresh ASR/audition/device/CEFR/effects acceptance."
       },
       "gaps": [],
@@ -9740,7 +9740,7 @@
       "saveRecovery": {
         "status": "8 target listening +4 Combined B1 main-point reading answers saved/reloaded/closed/reopened/History and UI-backup imported into new isolated profiles. One quota failure retains input/state then retries once. Original resource reinstall restores playback. Compact-main IDs preserve source hashes and80-character bound. No real learner data.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-main-ideas-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -9753,12 +9753,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/prepared-candidates-v2.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-main-ideas-20261015/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-main-ideas-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-main-ideas-20261015/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-main-ideas-20261015/prepared-candidates-v2.json",
+        "ordinary": "private/verification/teaching-b1-main-ideas-20261015/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-main-ideas-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-main-ideas-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Actual final ordinary listening snapshots",
         "scope": "Four exact inspected contexts only: whole129/212-word native book paragraphs and complete43/69-word author arguments. Frozen source/author/licence grants reused; selected listening windows resolve the retained author-only/third-party opening boundary only. Original whole files, other holds and first active-tail candidate retained. CPU decode/waveform/boundary/cached transcript checks are not fresh ASR/audition/device/CEFR/effects acceptance."
       },
@@ -10014,7 +10014,7 @@
       "saveRecovery": {
         "status": "Four ordinary flows,12 saved/reloaded/restored answers including8 target and4 Combined-other-skill answers; close/reopen, History, UI backup imported into new isolated profile, original resource reinstall. One quota failure retains input before exact-once retry. Whole native muted8x playback for listening, not audition/device acceptance. Compact-rel IDs preserve full source hashes and80-character bound.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/ordinary/browser.json"
+          "private/verification/teaching-b1-conditions-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -10027,13 +10027,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/generated-pair.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-conditions-20261015/generated-pair.json",
+        "sourceReview": "private/verification/teaching-b1-conditions-20261015/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-conditions-20261015/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-conditions-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-conditions-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-conditions-20261015/current-snapshots.json",
         "scope": "Exact184/133-word native paragraphs and complete16.67/13.59-second official utterances only. Reuse unchanged frozen source rights; Anne unique-original conflict resolved only for exact original range. Official gold/FLAC identity and selected original-book words, CPU full decode/waveform/boundaries; James retained ASR, no Anne independent ASR. Not whole-book/audio/source-pack approval, audition/physical-device/CEFR/effects acceptance. Other holds and original sources remain."
       },
       "gaps": [],
@@ -10295,7 +10295,7 @@
       "saveRecovery": {
         "status": "Four ordinary flows,12 saved/reloaded/restored answers including8 target and4 Combined-other-skill answers; close/reopen, History, UI backup imported into new isolated profile, original resource reinstall. One quota failure retains input before exact-once retry. Whole native muted8x playback for listening, not audition/device acceptance. Compact-rel IDs preserve full source hashes and80-character bound.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-conditions-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -10308,12 +10308,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/generated-pair.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/prepared-listening.json + boundary-diagnostics.json + retained-extraction.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-conditions-20261015/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-conditions-20261015/generated-pair.json",
+        "sourceReview": "private/verification/teaching-b1-conditions-20261015/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-conditions-20261015/prepared-listening.json + boundary-diagnostics.json + retained-extraction.json",
+        "ordinary": "private/verification/teaching-b1-conditions-20261015/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-conditions-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-conditions-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Fresh listening final browser snapshots",
         "scope": "Exact184/133-word native paragraphs and complete16.67/13.59-second official utterances only. Reuse unchanged frozen source rights; Anne unique-original conflict resolved only for exact original range. Official gold/FLAC identity and selected original-book words, CPU full decode/waveform/boundaries; James retained ASR, no Anne independent ASR. Not whole-book/audio/source-pack approval, audition/physical-device/CEFR/effects acceptance. Other holds and original sources remain."
       },
@@ -10550,7 +10550,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash ref IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/ordinary/browser.json"
+          "private/verification/teaching-b1-reference-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -10563,13 +10563,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-reference-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-reference-20261015/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-reference-20261015/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-reference-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-reference-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-reference-20261015/current-snapshots.json",
         "scope": "Exact177/188-word native paragraphs and complete14.145/15.955-second utterances only. Unchanged frozen rights reused. Whole rawFLAC/gold/source/cachedASR and CPU decode/equal samples/zero full-scale/boundaries/correlation>.9998. Initial preparation scope copied previous unique-original conflict wording inaccurately; reviewed receipt corrects it, original retained. South Pole reference remains candidate; no other holds waived. Not audition/device/CEFR/effects or whole-book/source-pack approval."
       },
       "gaps": [],
@@ -10835,7 +10835,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash ref IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-reference-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -10848,12 +10848,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/prepared-listening-reviewed.json + boundary-diagnostics.json + retained-extraction.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-reference-20261015/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-reference-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-reference-20261015/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-reference-20261015/prepared-listening-reviewed.json + boundary-diagnostics.json + retained-extraction.json",
+        "ordinary": "private/verification/teaching-b1-reference-20261015/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-reference-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-reference-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Fresh final listening ordinary snapshots",
         "scope": "Exact177/188-word native paragraphs and complete14.145/15.955-second utterances only. Unchanged frozen rights reused. Whole rawFLAC/gold/source/cachedASR and CPU decode/equal samples/zero full-scale/boundaries/correlation>.9998. Initial preparation scope copied previous unique-original conflict wording inaccurately; reviewed receipt corrects it, original retained. South Pole reference remains candidate; no other holds waived. Not audition/device/CEFR/effects or whole-book/source-pack approval."
       },
@@ -11090,7 +11090,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash why IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/ordinary/browser.json"
+          "private/verification/teaching-b1-motives-20261015/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -11103,13 +11103,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-motives-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-motives-20261015/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-motives-20261015/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-motives-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-motives-20261015/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-motives-20261015/current-snapshots.json",
         "scope": "Exact139/131-word Oz/Emma native paragraphs and whole12.935/15.81-second Beagle/Brownie utterances only. Unchanged frozen source and separate voice rights reused. Complete rawFLAC/gold/source/cachedASR, CPU decoding/equal native16kHz samples/no full-scale/boundaries/correlation>.993 recorded. Initial South Pole/Small House variants remain held for unresolved word differences; 22050 initial2-sample failure retained. Incorrect per-clip human-reference wording corrected; actual reviewer Codex/AI. No other holds waived; no audition/device/CEFR/effects or whole-book approval."
       },
       "gaps": [],
@@ -11375,7 +11375,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash why IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-motives-20261015/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -11388,12 +11388,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/prepared-listening.json + selected-boundary-diagnostics.json + retained-extraction-v3.json + selected-transcript-review.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-motives-20261015/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-motives-20261015/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-motives-20261015/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-motives-20261015/prepared-listening.json + selected-boundary-diagnostics.json + retained-extraction-v3.json + selected-transcript-review.json",
+        "ordinary": "private/verification/teaching-b1-motives-20261015/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-motives-20261015/full-test.log",
+        "delivery": "private/verification/teaching-b1-motives-20261015/delivery/delivery.json",
         "currentFullSnapshotEquality": "Fresh final listening ordinary snapshots",
         "scope": "Exact139/131-word Oz/Emma native paragraphs and whole12.935/15.81-second Beagle/Brownie utterances only. Unchanged frozen source and separate voice rights reused. Complete rawFLAC/gold/source/cachedASR, CPU decoding/equal native16kHz samples/no full-scale/boundaries/correlation>.993 recorded. Initial South Pole/Small House variants remain held for unresolved word differences; 22050 initial2-sample failure retained. Incorrect per-clip human-reference wording corrected; actual reviewer Codex/AI. No other holds waived; no audition/device/CEFR/effects or whole-book approval."
       },
@@ -11630,7 +11630,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash intent IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/ordinary/browser.json"
+          "private/verification/teaching-b1-intentions-20261016/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -11643,13 +11643,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-intentions-20261016/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-intentions-20261016/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-intentions-20261016/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-intentions-20261016/full-test.log",
+        "delivery": "private/verification/teaching-b1-intentions-20261016/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-intentions-20261016/current-snapshots.json",
         "scope": "Exact coherent196-word existing Holmes scope, native161-word VOA script, and whole12.32/13.535-second New Forest/Aunt Jane utterances. Unchanged frozen book and separate voice rights reused. Original/gold/cachedASR identity and whole CPU native16kHz equal samples/zero full-scale/correlation>.997/boundary margins recorded. Quotation marks omitted only in plain transcripts; original words and raw punctuation/continuing turns preserved. Old diagnostic accepted:false/held remains historical; no other precise holds removed. Actual Codex/AI review, no audition/device/CEFR/effects/whole-book approval."
       },
       "gaps": [],
@@ -11915,7 +11915,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash intent IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-intentions-20261016/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -11928,12 +11928,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/prepared-listening-reviewed.json (full decoding, boundary frames, raw/gold/book/cachedASR identity) + source-admission.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-intentions-20261016/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-intentions-20261016/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-intentions-20261016/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-intentions-20261016/prepared-listening-reviewed.json (full decoding, boundary frames, raw/gold/book/cachedASR identity) + source-admission.json",
+        "ordinary": "private/verification/teaching-b1-intentions-20261016/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-intentions-20261016/full-test.log",
+        "delivery": "private/verification/teaching-b1-intentions-20261016/delivery/delivery.json",
         "currentFullSnapshotEquality": "Fresh final listening ordinary snapshots",
         "scope": "Exact coherent196-word existing Holmes scope, native161-word VOA script, and whole12.32/13.535-second New Forest/Aunt Jane utterances. Unchanged frozen book and separate voice rights reused. Original/gold/cachedASR identity and whole CPU native16kHz equal samples/zero full-scale/correlation>.997/boundary margins recorded. Quotation marks omitted only in plain transcripts; original words and raw punctuation/continuing turns preserved. Old diagnostic accepted:false/held remains historical; no other precise holds removed. Actual Codex/AI review, no audition/device/CEFR/effects/whole-book approval."
       },
@@ -12170,7 +12170,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash plan IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/ordinary/browser.json"
+          "private/verification/teaching-b1-procedures-20261016/ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -12183,13 +12183,13 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/reading-source-review.json",
+        "generatedReview": "private/verification/teaching-b1-procedures-20261016/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-procedures-20261016/reading-source-review.json",
         "technicalAudio": "No audio in reading target",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/delivery/delivery.json",
-        "currentFullSnapshotEquality": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/current-snapshots.json",
+        "ordinary": "private/verification/teaching-b1-procedures-20261016/ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-procedures-20261016/full-test.log",
+        "delivery": "private/verification/teaching-b1-procedures-20261016/delivery/delivery.json",
+        "currentFullSnapshotEquality": "private/verification/teaching-b1-procedures-20261016/current-snapshots.json",
         "scope": "Exact native162-word Trouble and132-word Countdown first paragraph from unchanged existing bulk source ZIPs; local explicit-import/source-specific/regional restrictions preserved, no automatic core-corpus registration. Whole12.095/16.03-second Fish/Khaki historical instruction stages, unique original word ranges and raw/gold/recovery SHA verified. CPU native16kHz equal samples/no full-scale/correlation>.9997/boundary frames. Fish cached ASR words agree, old held status unchanged; no independent cached ASR for rice. Initial TomSwift0005 FLAC absent from recovered member map, strict failure retained; no audio generated/published. Beeton remains unadmitted. Actual Codex/AI exact review, not audition/device/CEFR/whole-book/cooking-outcome acceptance."
       },
       "gaps": [],
@@ -12455,7 +12455,7 @@
       "saveRecovery": {
         "status": "Four flows,12 actual answers saved/reloaded/restored including8 target and4 Combined-other-skill; close/reopen, History, UI backup imported as new isolated profile and media reinstalled. One quota fault preserves input then retries exactly once. Whole native muted8x played/ended coverage for audio, not audition/device acceptance. Source-hash plan IDs remain below80.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/heard-ordinary/browser.json"
+          "private/verification/teaching-b1-procedures-20261016/heard-ordinary/browser.json"
         ]
       },
       "feedback": {
@@ -12468,12 +12468,12 @@
       },
       "evidence": {
         "reviewer": "Codex/AI",
-        "generatedReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/generated-current.json",
-        "sourceReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/source-admission.json",
-        "technicalAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/prepared-listening-candidates.json (native full decoding/boundaries/book/gold/recovery-member identity) + source-admission.json",
-        "ordinary": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/heard-ordinary/browser.json",
-        "sharedFullSuite": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/full-test.log",
-        "delivery": "/Users/euan/Documents/Lingfern/private/verification/teaching-b1-procedures-20261016/delivery/delivery.json",
+        "generatedReview": "private/verification/teaching-b1-procedures-20261016/generated-current.json",
+        "sourceReview": "private/verification/teaching-b1-procedures-20261016/source-admission.json",
+        "technicalAudio": "private/verification/teaching-b1-procedures-20261016/prepared-listening-candidates.json (native full decoding/boundaries/book/gold/recovery-member identity) + source-admission.json",
+        "ordinary": "private/verification/teaching-b1-procedures-20261016/heard-ordinary/browser.json",
+        "sharedFullSuite": "private/verification/teaching-b1-procedures-20261016/full-test.log",
+        "delivery": "private/verification/teaching-b1-procedures-20261016/delivery/delivery.json",
         "currentFullSnapshotEquality": "Fresh final listening ordinary snapshots",
         "scope": "Exact native162-word Trouble and132-word Countdown first paragraph from unchanged existing bulk source ZIPs; local explicit-import/source-specific/regional restrictions preserved, no automatic core-corpus registration. Whole12.095/16.03-second Fish/Khaki historical instruction stages, unique original word ranges and raw/gold/recovery SHA verified. CPU native16kHz equal samples/no full-scale/correlation>.9997/boundary frames. Fish cached ASR words agree, old held status unchanged; no independent cached ASR for rice. Initial TomSwift0005 FLAC absent from recovered member map, strict failure retained; no audio generated/published. Beeton remains unadmitted. Actual Codex/AI exact review, not audition/device/CEFR/whole-book/cooking-outcome acceptance."
       },
@@ -20411,14 +20411,14 @@
         "status": "Final6real ordinary Reading/Listening/Combined Practice/Test flows,8whole snapshots equal current complete-stock factories; coldC1 preferences and actual installed raw source ZIPs.",
         "seed": 7218177,
         "packSeed": 0,
-        "evidence": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json"
+        "evidence": "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json"
       },
       "saveRecovery": {
         "status": "16actual answers saved/refreshed/closed/reopened/History/UI-backed-up/restored with resource reinstall and native complete playback;2quota faults preserve input. Full1857file candidate restored/SHA checked, build and252runtime tests pass; final docs-only restoration recorded separately.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-discourse-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-discourse-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -20523,20 +20523,20 @@
         ]
       },
       "evidence": {
-        "contentReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/context-review.json",
-        "sources": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/existing-reading-candidates.json",
+        "contentReview": "private/verification/teaching-c1-discourse-20261016/context-review.json",
+        "sources": "private/verification/teaching-c1-discourse-20261016/existing-reading-candidates.json",
         "audio": null,
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/reading-final-factory.json",
-        "browser": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
+        "factory": "private/verification/teaching-c1-discourse-20261016/reading-final-factory.json",
+        "browser": "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/unit-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/full-tests-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/e2e-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/offline-abbreviations-final.log"
+          "private/verification/teaching-c1-discourse-20261016/unit-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/full-tests-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/e2e-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/offline-abbreviations-final.log"
         ],
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/regression-implicit-reading-final.log",
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/candidate-restore.json"
+        "regression": "private/verification/teaching-c1-discourse-20261016/regression-implicit-reading-final.log",
+        "projectRecovery": "private/verification/teaching-c1-discourse-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-discourse-20261016/delivery/candidate-restore.json"
       },
       "gaps": [],
       "previousEngineeringAudit": {
@@ -21223,14 +21223,14 @@
         "status": "Final6real ordinary Reading/Listening/Combined Practice/Test flows,8whole snapshots equal current complete-stock factories; coldC1 preferences and actual installed raw source ZIPs.",
         "seed": 0,
         "packSeed": 0,
-        "evidence": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json"
+        "evidence": "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json"
       },
       "saveRecovery": {
         "status": "16actual answers saved/refreshed/closed/reopened/History/UI-backed-up/restored with resource reinstall and native complete playback;2quota faults preserve input. Full1857file candidate restored/SHA checked, build and252runtime tests pass; final docs-only restoration recorded separately.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-discourse-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-discourse-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -21379,20 +21379,20 @@
         ]
       },
       "evidence": {
-        "contentReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/context-review.json",
-        "sources": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/prepared-listening.json",
-        "audio": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/boundary-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/listening-final-factory.json",
-        "browser": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
+        "contentReview": "private/verification/teaching-c1-discourse-20261016/context-review.json",
+        "sources": "private/verification/teaching-c1-discourse-20261016/prepared-listening.json",
+        "audio": "private/verification/teaching-c1-discourse-20261016/boundary-review.json",
+        "factory": "private/verification/teaching-c1-discourse-20261016/listening-final-factory.json",
+        "browser": "private/verification/teaching-c1-discourse-20261016/ordinary/browser.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/unit-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/full-tests-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/e2e-abbreviations-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/offline-abbreviations-final.log"
+          "private/verification/teaching-c1-discourse-20261016/unit-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/full-tests-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/e2e-abbreviations-final.log",
+          "private/verification/teaching-c1-discourse-20261016/offline-abbreviations-final.log"
         ],
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/regression-implicit-listening-final.log",
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-discourse-20261016/delivery/candidate-restore.json"
+        "regression": "private/verification/teaching-c1-discourse-20261016/regression-implicit-listening-final.log",
+        "projectRecovery": "private/verification/teaching-c1-discourse-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-discourse-20261016/delivery/candidate-restore.json"
       },
       "gaps": [],
       "previousEngineeringAudit": {
@@ -22077,9 +22077,9 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/closed/reopened/History/UI-backed-up/restored into a new isolated profile with resource reinstall and full playback;2save faults preserve input. Complete1863file candidate restored/hash/build/205tests; final docs-only recovery separately recorded.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-register-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-register-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-register-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -22093,18 +22093,18 @@
       "evidence": {
         "kind": "Exact new Codex/AI reviewed source scope; unchanged collection-time rights reused, original authored drafts/holds unchanged.",
         "sourceScopes": "content/corpus/c1-register-audience-scopes.json",
-        "runtimeReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/context-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/reading-final-factory.json",
+        "runtimeReview": "private/verification/teaching-c1-register-20261016/context-review.json",
+        "factory": "private/verification/teaching-c1-register-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/register-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/e2e-limited-workers-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/offline-final.log"
+          "private/verification/teaching-c1-register-20261016/register-tests-final.log",
+          "private/verification/teaching-c1-register-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-register-20261016/e2e-limited-workers-final.log",
+          "private/verification/teaching-c1-register-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/candidate-restore.json",
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/regression-c1.json"
+        "projectRecovery": "private/verification/teaching-c1-register-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-register-20261016/delivery/candidate-restore.json",
+        "regression": "private/verification/teaching-c1-register-20261016/regression-c1.json"
       },
       "gaps": []
     },
@@ -22485,9 +22485,9 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/closed/reopened/History/UI-backed-up/restored into a new isolated profile with resource reinstall and full playback;2save faults preserve input. Complete1863file candidate restored/hash/build/205tests; final docs-only recovery separately recorded.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-register-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-register-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-register-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -22501,18 +22501,18 @@
       "evidence": {
         "kind": "Exact new Codex/AI reviewed source scope; unchanged collection-time rights reused, original authored drafts/holds unchanged.",
         "sourceScopes": "content/corpus/c1-register-audience-scopes.json",
-        "runtimeReview": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/context-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/listening-final-factory.json",
+        "runtimeReview": "private/verification/teaching-c1-register-20261016/context-review.json",
+        "factory": "private/verification/teaching-c1-register-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/register-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/e2e-limited-workers-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/offline-final.log"
+          "private/verification/teaching-c1-register-20261016/register-tests-final.log",
+          "private/verification/teaching-c1-register-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-register-20261016/e2e-limited-workers-final.log",
+          "private/verification/teaching-c1-register-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/delivery/candidate-restore.json",
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-register-20261016/regression-c1.json"
+        "projectRecovery": "private/verification/teaching-c1-register-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-register-20261016/delivery/candidate-restore.json",
+        "regression": "private/verification/teaching-c1-register-20261016/regression-c1.json"
       },
       "gaps": []
     },
@@ -22880,9 +22880,9 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/closed/reopened/History/UI-backed-up/restored to new isolated profiles with resource reinstall/native playback;2quota faults preserve input. Complete1871file candidate restored/SHA/build/212tests. Final docs-only recovery separately recorded.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-argument-boundaries-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-argument-boundaries-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -22896,19 +22896,19 @@
       "evidence": {
         "kind": "Four precise Codex/AI full-context reviews with raw source/audio/ASR and original holds; no blanket rights re-audit.",
         "sourceScopes": "content/corpus/c1-argument-boundaries-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/native-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/reading-final-factory.json",
+        "review": "private/verification/teaching-c1-argument-boundaries-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-argument-boundaries-20261016/native-review.json",
+        "factory": "private/verification/teaching-c1-argument-boundaries-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/unit-meaning-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/full-tests-meaning-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/offline-final.log"
+          "private/verification/teaching-c1-argument-boundaries-20261016/unit-meaning-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/full-tests-meaning-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/e2e-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/candidate-restore.json",
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/regression-c1.json"
+        "projectRecovery": "private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-argument-boundaries-20261016/delivery/candidate-restore.json",
+        "regression": "private/verification/teaching-c1-argument-boundaries-20261016/regression-c1.json"
       },
       "gaps": []
     },
@@ -23331,9 +23331,9 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/closed/reopened/History/UI-backed-up/restored to new isolated profiles with resource reinstall/native playback;2quota faults preserve input. Complete1871file candidate restored/SHA/build/212tests. Final docs-only recovery separately recorded.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-argument-boundaries-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-argument-boundaries-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -23347,19 +23347,19 @@
       "evidence": {
         "kind": "Four precise Codex/AI full-context reviews with raw source/audio/ASR and original holds; no blanket rights re-audit.",
         "sourceScopes": "content/corpus/c1-argument-boundaries-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/native-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/listening-final-factory.json",
+        "review": "private/verification/teaching-c1-argument-boundaries-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-argument-boundaries-20261016/native-review.json",
+        "factory": "private/verification/teaching-c1-argument-boundaries-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/unit-meaning-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/full-tests-meaning-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/offline-final.log"
+          "private/verification/teaching-c1-argument-boundaries-20261016/unit-meaning-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/full-tests-meaning-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/e2e-final.log",
+          "private/verification/teaching-c1-argument-boundaries-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
-        "projectRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json",
-        "candidateRecovery": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/delivery/candidate-restore.json",
-        "regression": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-argument-boundaries-20261016/regression-c1.json"
+        "projectRecovery": "private/verification/teaching-c1-argument-boundaries-20261016/delivery/delivery.json",
+        "candidateRecovery": "private/verification/teaching-c1-argument-boundaries-20261016/delivery/candidate-restore.json",
+        "regression": "private/verification/teaching-c1-argument-boundaries-20261016/regression-c1.json"
       },
       "gaps": []
     },
@@ -23714,14 +23714,14 @@
         "path": "/today",
         "module": "reading",
         "status": "Actual Reading/Listening/Combined Practice/Test, source-only resources installed then offline; history/seed/exhaustion verified. Later guard-only Rice spoof rejection does not alter trusted JFK paths or entire lesson snapshots; final-build legal imports and spoof rejection separately passed.",
-        "guardDelta": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/provenance-delta.json"
+        "guardDelta": "private/verification/teaching-c1-indirect-stance-20261016/provenance-delta.json"
       },
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/tab-closed/reopened/History/UI-exported/restored into new isolated profiles with resource reinstall and native playback;2quota faults retain input. Complete1880file candidate restored/SHA/build204tests13files. Final docs-only full recovery receipt separately required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-indirect-stance-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-indirect-stance-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-indirect-stance-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -23735,15 +23735,15 @@
       "evidence": {
         "kind": "Codex/AI inspected four complete source contexts, raw/source/audio/cache hashes and full technical boundaries; unchanged collection-time rights reused, exact remainder/word holds retained.",
         "sourceScopes": "content/corpus/c1-indirect-stance-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/native-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/reading-final-factory.json",
+        "review": "private/verification/teaching-c1-indirect-stance-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-indirect-stance-20261016/native-review.json",
+        "factory": "private/verification/teaching-c1-indirect-stance-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/unit-provenance-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/offline-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/provenance-browser.json"
+          "private/verification/teaching-c1-indirect-stance-20261016/unit-provenance-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/e2e-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/offline-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/provenance-browser.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Local precise-context teaching acceptance, not whole-course/mature curriculum, phoneme/audition, physical device, region/provider/network/production or CEFR/learning-effect evidence. Whole-profile72 path and resource delivery audit remain."
@@ -24236,14 +24236,14 @@
         "path": "/today",
         "module": "listening",
         "status": "Actual Reading/Listening/Combined Practice/Test, source-only resources installed then offline; history/seed/exhaustion verified. Later guard-only Rice spoof rejection does not alter trusted JFK paths or entire lesson snapshots; final-build legal imports and spoof rejection separately passed.",
-        "guardDelta": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/provenance-delta.json"
+        "guardDelta": "private/verification/teaching-c1-indirect-stance-20261016/provenance-delta.json"
       },
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/tab-closed/reopened/History/UI-exported/restored into new isolated profiles with resource reinstall and native playback;2quota faults retain input. Complete1880file candidate restored/SHA/build204tests13files. Final docs-only full recovery receipt separately required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-indirect-stance-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-indirect-stance-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-indirect-stance-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -24257,15 +24257,15 @@
       "evidence": {
         "kind": "Codex/AI inspected four complete source contexts, raw/source/audio/cache hashes and full technical boundaries; unchanged collection-time rights reused, exact remainder/word holds retained.",
         "sourceScopes": "content/corpus/c1-indirect-stance-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/native-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/listening-final-factory.json",
+        "review": "private/verification/teaching-c1-indirect-stance-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-indirect-stance-20261016/native-review.json",
+        "factory": "private/verification/teaching-c1-indirect-stance-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/unit-provenance-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/offline-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-indirect-stance-20261016/provenance-browser.json"
+          "private/verification/teaching-c1-indirect-stance-20261016/unit-provenance-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/e2e-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/offline-final.log",
+          "private/verification/teaching-c1-indirect-stance-20261016/provenance-browser.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Local precise-context teaching acceptance, not whole-course/mature curriculum, phoneme/audition, physical device, region/provider/network/production or CEFR/learning-effect evidence. Whole-profile72 path and resource delivery audit remain."
@@ -24663,13 +24663,13 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/tab-closed/reopened/History/UI-exported/restored into new isolated profiles with resource reinstall and native playback;2quota faults retain input. Complete1888file candidate restored/SHA/build269checks15files. Final docs-only full recovery receipt separately required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-information-density-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-information-density-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-information-density-20261016/delivery/delivery.json"
         ],
         "processRestart": {
           "verified": true,
-          "evidence": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/process-reopen.json",
+          "evidence": "private/verification/teaching-c1-information-density-20261016/process-reopen.json",
           "scope": "Actual separate headless Chrome process closed and relaunched offline with a new persistent private profile; ordinary Combined Practice UI export restored as new profile, two sessions/fouranswers/exact snapshots/installed media survived."
         }
       },
@@ -24684,14 +24684,14 @@
       "evidence": {
         "kind": "Codex/AI inspected four complete contexts, source/audio/cache hashes, all16 relation templates and all generated semantic subsets. Unchanged collection-time source/rights records reused; full NOTICE/original/precise holds retained.",
         "sourceScopes": "content/corpus/c1-information-density-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/reading-final-factory.json",
+        "review": "private/verification/teaching-c1-information-density-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-information-density-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c1-information-density-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/unit-route-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/offline-final.log"
+          "private/verification/teaching-c1-information-density-20261016/unit-route-final.log",
+          "private/verification/teaching-c1-information-density-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-information-density-20261016/e2e-final.log",
+          "private/verification/teaching-c1-information-density-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
         "limits": "Local exact-context teaching acceptance, not whole-course maturity, phoneme/audition, physical device, region/provider/network/production, CEFR or learning effects. Whole-profile72/history-stock/resource-installation audit remains."
@@ -25176,13 +25176,13 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved/refreshed/tab-closed/reopened/History/UI-exported/restored into new isolated profiles with resource reinstall and native playback;2quota faults retain input. Complete1888file candidate restored/SHA/build269checks15files. Final docs-only full recovery receipt separately required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/delivery/delivery.json"
+          "private/verification/teaching-c1-information-density-20261016/ordinary/browser.json",
+          "private/verification/teaching-c1-information-density-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c1-information-density-20261016/delivery/delivery.json"
         ],
         "processRestart": {
           "verified": true,
-          "evidence": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/process-reopen.json",
+          "evidence": "private/verification/teaching-c1-information-density-20261016/process-reopen.json",
           "scope": "Actual separate headless Chrome process closed and relaunched offline with a new persistent private profile; ordinary Combined Practice UI export restored as new profile, two sessions/fouranswers/exact snapshots/installed media survived."
         }
       },
@@ -25197,14 +25197,14 @@
       "evidence": {
         "kind": "Codex/AI inspected four complete contexts, source/audio/cache hashes, all16 relation templates and all generated semantic subsets. Unchanged collection-time source/rights records reused; full NOTICE/original/precise holds retained.",
         "sourceScopes": "content/corpus/c1-information-density-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/listening-final-factory.json",
+        "review": "private/verification/teaching-c1-information-density-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c1-information-density-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c1-information-density-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/unit-route-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/full-tests-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/e2e-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c1-information-density-20261016/offline-final.log"
+          "private/verification/teaching-c1-information-density-20261016/unit-route-final.log",
+          "private/verification/teaching-c1-information-density-20261016/full-tests-final.log",
+          "private/verification/teaching-c1-information-density-20261016/e2e-final.log",
+          "private/verification/teaching-c1-information-density-20261016/offline-final.log"
         ],
         "inspectedThisIncrement": true,
         "limits": "Local exact-context teaching acceptance, not whole-course maturity, phoneme/audition, physical device, region/provider/network/production, CEFR or learning effects. Whole-profile72/history-stock/resource-installation audit remains."
@@ -25582,10 +25582,10 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved, refreshed, tabs reopened, UI-exported and imported into new isolated profiles with offline resource reinstall;2quota faults retain input. Whole Chrome process close/relaunch retains two ordinary Combined sessions/four answers and media. Full1895file candidate restored/SHA/build/281checks/16files; final docs-only full recovery receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/delivery/delivery.json"
+          "private/verification/teaching-c2-nuanced-meaning-20261016/ordinary/browser.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/process-reopen.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -25599,14 +25599,14 @@
       "evidence": {
         "kind": "Codex/AI reviewed four complete contexts, all16 proposed edits and48 competing wrong interpretations before implementation;64frames/192wrong responses equal those decisions. Existing source/licence records reused with exact current hashes, full NOTICE and original holds.",
         "sourceScopes": "content/corpus/c2-nuanced-meaning-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/reading-final-factory.json",
+        "review": "private/verification/teaching-c2-nuanced-meaning-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-nuanced-meaning-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c2-nuanced-meaning-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/unit-route.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/offline.log"
+          "private/verification/teaching-c2-nuanced-meaning-20261016/unit-route.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/full-tests.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/e2e.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/offline.log"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching acceptance, not mature-course/CEFR/proficiency/effects, phoneme/audition, physical-device/provider/network/production acceptance. Whole-profile72/history-stock/resource-installation audit remains."
@@ -25993,10 +25993,10 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved, refreshed, tabs reopened, UI-exported and imported into new isolated profiles with offline resource reinstall;2quota faults retain input. Whole Chrome process close/relaunch retains two ordinary Combined sessions/four answers and media. Full1895file candidate restored/SHA/build/281checks/16files; final docs-only full recovery receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/delivery/delivery.json"
+          "private/verification/teaching-c2-nuanced-meaning-20261016/ordinary/browser.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/process-reopen.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -26010,14 +26010,14 @@
       "evidence": {
         "kind": "Codex/AI reviewed four complete contexts, all16 proposed edits and48 competing wrong interpretations before implementation;64frames/192wrong responses equal those decisions. Existing source/licence records reused with exact current hashes, full NOTICE and original holds.",
         "sourceScopes": "content/corpus/c2-nuanced-meaning-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/listening-final-factory.json",
+        "review": "private/verification/teaching-c2-nuanced-meaning-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-nuanced-meaning-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c2-nuanced-meaning-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/unit-route.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-nuanced-meaning-20261016/offline.log"
+          "private/verification/teaching-c2-nuanced-meaning-20261016/unit-route.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/full-tests.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/e2e.log",
+          "private/verification/teaching-c2-nuanced-meaning-20261016/offline.log"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching acceptance, not mature-course/CEFR/proficiency/effects, phoneme/audition, physical-device/provider/network/production acceptance. Whole-profile72/history-stock/resource-installation audit remains."
@@ -26455,10 +26455,10 @@
       "saveRecovery": {
         "status": "16 actual answers transactionally saved, refreshed, tabs reopened, UI exported/imported to new isolated profiles with resources reinstalled offline;2quota faults retain input. Whole Chrome close/relaunch retains two Combined sessions/four answers/media. Full1902file candidate restored/SHA/build/295checks17files; final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/delivery/delivery.json"
+          "private/verification/teaching-c2-rhetorical-function-20261016/ordinary/browser.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/process-reopen.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -26472,17 +26472,17 @@
       "evidence": {
         "kind": "Codex/AI exact inspected scope; no new whole-source/rights/CEFR/audition approval.",
         "sourceScopes": "content/corpus/c2-rhetorical-function-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/reading-final-factory.json",
+        "review": "private/verification/teaching-c2-rhetorical-function-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-rhetorical-function-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c2-rhetorical-function-20261016/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/unit-route-v2.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/regression-previous.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json"
+          "private/verification/teaching-c2-rhetorical-function-20261016/unit-route-v2.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/regression-previous.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/full-tests.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/e2e.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/offline.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/current-snapshots.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching evidence; four complete contexts,16specific mechanisms/context functions,24comparisons reviewed.96derived frames/288wrong outcomes are checks, not coverage/calibration. Existing rights/NOTICE/exact holds retained; no whole-source/public-release, physical-device, auditory, CEFR/proficiency or effects claim. Whole-profile72/history-stock/resource-installation audit remains."
@@ -26925,10 +26925,10 @@
       "saveRecovery": {
         "status": "16 actual answers transactionally saved, refreshed, tabs reopened, UI exported/imported to new isolated profiles with resources reinstalled offline;2quota faults retain input. Whole Chrome close/relaunch retains two Combined sessions/four answers/media. Full1902file candidate restored/SHA/build/295checks17files; final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/delivery/delivery.json"
+          "private/verification/teaching-c2-rhetorical-function-20261016/ordinary/browser.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/process-reopen.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -26942,17 +26942,17 @@
       "evidence": {
         "kind": "Codex/AI exact inspected scope; no new whole-source/rights/CEFR/audition approval.",
         "sourceScopes": "content/corpus/c2-rhetorical-function-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/listening-final-factory.json",
+        "review": "private/verification/teaching-c2-rhetorical-function-20261016/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-rhetorical-function-20261016/technical-review.json",
+        "factory": "private/verification/teaching-c2-rhetorical-function-20261016/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/unit-route-v2.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/regression-previous.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json"
+          "private/verification/teaching-c2-rhetorical-function-20261016/unit-route-v2.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/regression-previous.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/full-tests.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/e2e.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/offline.log",
+          "private/verification/teaching-c2-rhetorical-function-20261016/current-snapshots.json",
+          "private/verification/teaching-c2-rhetorical-function-20261016/conditions-from-backups.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching evidence; four complete contexts,16specific mechanisms/context functions,24comparisons reviewed.96derived frames/288wrong outcomes are checks, not coverage/calibration. Existing rights/NOTICE/exact holds retained; no whole-source/public-release, physical-device, auditory, CEFR/proficiency or effects claim. Whole-profile72/history-stock/resource-installation audit remains."
@@ -27224,10 +27224,10 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved, refreshed, tabs reopened, UI-exported/imported into new isolated profiles with offline resources reinstalled;2quota faults retain input. Whole Chrome process offline close/relaunch retains2Combined sessions/4answers/media. Candidate1909files restored/SHA/build/312checks18files; final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-layered-positions-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-layered-positions-20261017/process-reopen.json",
+          "private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-layered-positions-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -27241,17 +27241,17 @@
       "evidence": {
         "kind": "Codex/AI actual complete contexts,16interpretations32mistakes and exact separable composition. No source-wide/rights waiver/CEFR/audition acceptance.",
         "sourceScopes": "content/corpus/c2-layered-position-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/reading-final-factory.json",
+        "review": "private/verification/teaching-c2-layered-positions-20261017/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-layered-positions-20261017/technical-review.json",
+        "factory": "private/verification/teaching-c2-layered-positions-20261017/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/unit-route-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/regression-previous.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json"
+          "private/verification/teaching-c2-layered-positions-20261017/unit-route-final.log",
+          "private/verification/teaching-c2-layered-positions-20261017/regression-previous.json",
+          "private/verification/teaching-c2-layered-positions-20261017/full-tests.log",
+          "private/verification/teaching-c2-layered-positions-20261017/e2e.log",
+          "private/verification/teaching-c2-layered-positions-20261017/offline.log",
+          "private/verification/teaching-c2-layered-positions-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching evidence.4complete contexts16layered interpretations32specific errors and24separable pair compositions inspected;96rotations/288wrong outcomes derived. No source-wide/public-release/CEFR/proficiency/effect/audition/device claim. Root158 historical B1-04 example overlap is a locator for the remaining whole-profile72/history-stock/resource-installation audit, never permission to count seen material as unfamiliar application."
@@ -27565,10 +27565,10 @@
       "saveRecovery": {
         "status": "16actual answers transactionally saved, refreshed, tabs reopened, UI-exported/imported into new isolated profiles with offline resources reinstalled;2quota faults retain input. Whole Chrome process offline close/relaunch retains2Combined sessions/4answers/media. Candidate1909files restored/SHA/build/312checks18files; final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-layered-positions-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-layered-positions-20261017/process-reopen.json",
+          "private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-layered-positions-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -27582,17 +27582,17 @@
       "evidence": {
         "kind": "Codex/AI actual complete contexts,16interpretations32mistakes and exact separable composition. No source-wide/rights waiver/CEFR/audition acceptance.",
         "sourceScopes": "content/corpus/c2-layered-position-scopes.json",
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/frame-review-final.json",
-        "audioTechnical": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/technical-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/listening-final-factory.json",
+        "review": "private/verification/teaching-c2-layered-positions-20261017/frame-review-final.json",
+        "audioTechnical": "private/verification/teaching-c2-layered-positions-20261017/technical-review.json",
+        "factory": "private/verification/teaching-c2-layered-positions-20261017/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/unit-route-final.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/regression-previous.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/full-tests.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json"
+          "private/verification/teaching-c2-layered-positions-20261017/unit-route-final.log",
+          "private/verification/teaching-c2-layered-positions-20261017/regression-previous.json",
+          "private/verification/teaching-c2-layered-positions-20261017/full-tests.log",
+          "private/verification/teaching-c2-layered-positions-20261017/e2e.log",
+          "private/verification/teaching-c2-layered-positions-20261017/offline.log",
+          "private/verification/teaching-c2-layered-positions-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-layered-positions-20261017/conditions-from-backups.json"
         ],
         "inspectedThisIncrement": true,
         "limits": "Exact local target teaching evidence.4complete contexts16layered interpretations32specific errors and24separable pair compositions inspected;96rotations/288wrong outcomes derived. No source-wide/public-release/CEFR/proficiency/effect/audition/device claim. Root158 historical B1-04 example overlap is a locator for the remaining whole-profile72/history-stock/resource-installation audit, never permission to count seen material as unfamiliar application."
@@ -28039,10 +28039,10 @@
       "saveRecovery": {
         "status": "16actual answers saved transactionally, refreshed, tabs closed/reopened and UIbackup imported into new isolated profiles with resources reinstalled offline. Two quota faults retain input. Whole Chrome process offline close/relaunch preserves2Combined sessions/4answers and native-channel full playback. Candidate1916files fully restored/SHA/build/330checks19files. Final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-complex-pragmatics-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -28059,14 +28059,14 @@
         "factory": "private/verification/teaching-c2-complex-pragmatics-20261017/reading-final-factory.json",
         "checks": "private/verification/teaching-c2-complex-pragmatics-20261017/targeted-six-files.log",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/update.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/frame-review-final.json"
+          "private/verification/teaching-c2-complex-pragmatics-20261017/full-test.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/e2e.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/offline.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/update.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/frame-review-final.json"
         ],
         "limits": "Exact local teaching acceptance only. Complete4contexts and scoped competing interpretations, not source-wide or96independent editorial reviews. Printed listening context retains27non-target wording/ASR uncertainties; all8scoredclue sequences independently matched. No audition, phoneme, physical-device, CEFR/proficiency or learning-effect claim. Source-only regression packages are not a public curriculum; whole-profile72/history-stock/resource-installation delivery audit remains."
       },
@@ -28595,10 +28595,10 @@
       "saveRecovery": {
         "status": "16actual answers saved transactionally, refreshed, tabs closed/reopened and UIbackup imported into new isolated profiles with resources reinstalled offline. Two quota faults retain input. Whole Chrome process offline close/relaunch preserves2Combined sessions/4answers and native-channel full playback. Candidate1916files fully restored/SHA/build/330checks19files. Final8docs-only full restore receipt required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-complex-pragmatics-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -28615,14 +28615,14 @@
         "factory": "private/verification/teaching-c2-complex-pragmatics-20261017/listening-final-factory.json",
         "checks": "private/verification/teaching-c2-complex-pragmatics-20261017/targeted-six-files.log",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/update.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-complex-pragmatics-20261017/frame-review-final.json"
+          "private/verification/teaching-c2-complex-pragmatics-20261017/full-test.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/e2e.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/offline.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/update.log",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/process-reopen.json",
+          "private/verification/teaching-c2-complex-pragmatics-20261017/frame-review-final.json"
         ],
         "limits": "Exact local teaching acceptance only. Complete4contexts and scoped competing interpretations, not source-wide or96independent editorial reviews. Printed listening context retains27non-target wording/ASR uncertainties; all8scoredclue sequences independently matched. No audition, phoneme, physical-device, CEFR/proficiency or learning-effect claim. Source-only regression packages are not a public curriculum; whole-profile72/history-stock/resource-installation delivery audit remains."
       },
@@ -29069,10 +29069,10 @@
       "saveRecovery": {
         "status": "All16target and32actual prerequisite answers retained with exact snapshots. Installed offline full playback/answer transactions/refresh/closedtabs/UIbackupimportnewprofiles/resource reinstall pass. Two quota failures retain input. Whole Chrome process close/relaunch preserves4Combined/prerequisite sessions12answers and native2/1channel media. Candidate1923files fully restored/SHA/build/348checks20files; final8docs-only full restore required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -29084,18 +29084,18 @@
         "errorExplanationStatus": "16faithful rewrites/32specific errors and24separable pair compositions inspected before extension;96derived rotations/288wrong outcomes and all384scorings match exact prior decisions. Source/context quotation spans and truthful coarse audio-block ranges; actual submitted feedback/next steps verified."
       },
       "evidence": {
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/paraphrase-review.json",
-        "sourceAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/audio-evidence-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/reading-final-factory.json",
+        "review": "private/verification/teaching-c2-faithful-paraphrase-20261017/paraphrase-review.json",
+        "sourceAudio": "private/verification/teaching-c2-faithful-paraphrase-20261017/audio-evidence-review.json",
+        "factory": "private/verification/teaching-c2-faithful-paraphrase-20261017/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/frame-review-final.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/full-test.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/e2e.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/offline.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/frame-review-final.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
         ],
         "limits": "Local rule-task teaching evidence only, not CEFR/proficiency/calibration/effects or96independent editorial reviews. Source originals/rights/precise holds and non-target ASR uncertainty retained. Eight scored phrases match unique contiguous cached ASR tokens; no new ASR, audition/phoneme/device claim. Source-only regression ZIPs are not public curriculum; whole72/profile-history/resource installation audit remains."
       },
@@ -29611,10 +29611,10 @@
       "saveRecovery": {
         "status": "All16target and32actual prerequisite answers retained with exact snapshots. Installed offline full playback/answer transactions/refresh/closedtabs/UIbackupimportnewprofiles/resource reinstall pass. Two quota failures retain input. Whole Chrome process close/relaunch preserves4Combined/prerequisite sessions12answers and native2/1channel media. Candidate1923files fully restored/SHA/build/348checks20files; final8docs-only full restore required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -29626,18 +29626,18 @@
         "errorExplanationStatus": "16faithful rewrites/32specific errors and24separable pair compositions inspected before extension;96derived rotations/288wrong outcomes and all384scorings match exact prior decisions. Source/context quotation spans and truthful coarse audio-block ranges; actual submitted feedback/next steps verified."
       },
       "evidence": {
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/paraphrase-review.json",
-        "sourceAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/audio-evidence-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/listening-final-factory.json",
+        "review": "private/verification/teaching-c2-faithful-paraphrase-20261017/paraphrase-review.json",
+        "sourceAudio": "private/verification/teaching-c2-faithful-paraphrase-20261017/audio-evidence-review.json",
+        "factory": "private/verification/teaching-c2-faithful-paraphrase-20261017/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/frame-review-final.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/full-test.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/e2e.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/offline.log",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/process-reopen.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/frame-review-final.json",
+          "private/verification/teaching-c2-faithful-paraphrase-20261017/delivery/delivery.json"
         ],
         "limits": "Local rule-task teaching evidence only, not CEFR/proficiency/calibration/effects or96independent editorial reviews. Source originals/rights/precise holds and non-target ASR uncertainty retained. Eight scored phrases match unique contiguous cached ASR tokens; no new ASR, audition/phoneme/device claim. Source-only regression ZIPs are not public curriculum; whole72/profile-history/resource installation audit remains."
       },
@@ -30084,10 +30084,10 @@
       "saveRecovery": {
         "status": "All16answers/exact snapshots saved transactionally offline, full native-channel playback/refresh/closedtabs/UIbackupnewprofiles/resource reinstallation pass. Two quota failures retain input. Whole Chrome process close/relaunch preserves2Combined sessions4answers/exact snapshots/full playback. Complete candidate restore/build/367checks21files pass; final8docs-only restore required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -30099,18 +30099,18 @@
         "errorExplanationStatus": "16synthesis relations/32specific competing explanations and24separable compositions inspected.96derived rotations/288wrong outcomes match prior decisions and exact full-context evidence; actual submitted feedback/next steps checked. No forced consensus, exclusive-camp count or modern verdict."
       },
       "evidence": {
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/synthesis-review.json",
-        "sourceAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/audio-evidence-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/reading-final-factory.json",
+        "review": "private/verification/teaching-c2-synthesis-disagreement-20261017/synthesis-review.json",
+        "sourceAudio": "private/verification/teaching-c2-synthesis-disagreement-20261017/audio-evidence-review.json",
+        "factory": "private/verification/teaching-c2-synthesis-disagreement-20261017/reading-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/frame-review-final.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/full-test.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/e2e.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/offline.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/frame-review-final.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
         ],
         "limits": "Exact local rule-task evidence only. Source-only regression inputs are not a public curriculum; whole72/history/resource-installation audit remains. Collection rights, original evidence and holds retained. Eight scored focus sequences matched;26non-target raw edit blocks retained, no audition/phoneme/device/calibration/effect claim."
       },
@@ -30640,10 +30640,10 @@
       "saveRecovery": {
         "status": "All16answers/exact snapshots saved transactionally offline, full native-channel playback/refresh/closedtabs/UIbackupnewprofiles/resource reinstallation pass. Two quota failures retain input. Whole Chrome process close/relaunch preserves2Combined sessions4answers/exact snapshots/full playback. Complete candidate restore/build/367checks21files pass; final8docs-only restore required.",
         "evidence": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/ordinary/browser.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/ordinary/browser.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
         ]
       },
       "feedback": {
@@ -30655,18 +30655,18 @@
         "errorExplanationStatus": "16synthesis relations/32specific competing explanations and24separable compositions inspected.96derived rotations/288wrong outcomes match prior decisions and exact full-context evidence; actual submitted feedback/next steps checked. No forced consensus, exclusive-camp count or modern verdict."
       },
       "evidence": {
-        "review": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/synthesis-review.json",
-        "sourceAudio": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/audio-evidence-review.json",
-        "factory": "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/listening-final-factory.json",
+        "review": "private/verification/teaching-c2-synthesis-disagreement-20261017/synthesis-review.json",
+        "sourceAudio": "private/verification/teaching-c2-synthesis-disagreement-20261017/audio-evidence-review.json",
+        "factory": "private/verification/teaching-c2-synthesis-disagreement-20261017/listening-final-factory.json",
         "tests": [
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/full-test.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/e2e.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/offline.log",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/current-snapshots.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/frame-review-final.json",
-          "/Users/euan/Documents/Lingfern/private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/full-test.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/e2e.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/offline.log",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/current-snapshots.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/conditions-from-backups.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/process-reopen.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/frame-review-final.json",
+          "private/verification/teaching-c2-synthesis-disagreement-20261017/delivery/delivery.json"
         ],
         "limits": "Exact local rule-task evidence only. Source-only regression inputs are not a public curriculum; whole72/history/resource-installation audit remains. Collection rights, original evidence and holds retained. Eight scored focus sequences matched;26non-target raw edit blocks retained, no audition/phoneme/device/calibration/effect claim."
       },

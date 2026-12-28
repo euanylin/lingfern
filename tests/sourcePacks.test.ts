@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { installSourcePack, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
+import retained from '../content/corpus/retained-listening-packs.json';
+import admissions from '../content/corpus/topic-expansion-short-listening.json';
+import { spokenCorpusSchema } from '../src/core/spokenSchema';
+import { installedSourcePacks, isSourcePack, installSourcePack, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
 import { communityPacks, db } from '../src/data/db';
-import { installCommunityPack } from '../src/data/communityInstall';
+import { communityPackageReady, installCommunityPack } from '../src/data/communityInstall';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { corpusLesson } from '../src/core/corpus';
 vi.mock('../src/data/communityInstall', () => ({ installCommunityPack: vi.fn(), communityPackageReady: vi.fn(), communityCacheName: (hash: string) => `lingfern-community-${hash}` }));
@@ -112,4 +115,47 @@ it('generates from the repaired inspected whole article and retains excluded spe
   const peer = bank.records.find(record => record !== source && record.passages.length)!;
   const lesson = corpusLesson({ ...bank, records: [source, peer] }, new Set(), 0, 700, 'B2');
   expect(lesson?.materials.some(material => material.rootId === source.rootId)).toBe(true);
+});
+
+it('binds each metadata-only listening replacement to its exact previous recording', async () => {
+  const prior = retained.records.filter(row => row.replacementSha256);
+  expect(prior).toHaveLength(2);
+  for (const row of prior) {
+    const current = sourcePacks.find(item => item.sha256 === row.replacementSha256)!;
+    expect(isSourcePack(row.sha256)).toBe(true);
+    const pack = await inspectCommunityPack(readFileSync('public' + current.path));
+    expect(pack.hash).toBe(current.sha256);
+    const clips = pack.spoken!.records.flatMap(record => record.clips);
+    const approved = admissions.records.find(item => item.audio.previousSha256 && clips.some(clip => clip.id === item.id))!;
+    const clip = clips.find(item => item.id === approved.id)!;
+    expect(clip.audio.sha256).toBe(approved.audio.sha256);
+    clip.audio.sha256 = approved.audio.previousSha256!;
+    expect(spokenCorpusSchema.safeParse(pack.spoken).success).toBe(true);
+    clip.audio.sha256 = 'a'.repeat(64);
+    expect(spokenCorpusSchema.safeParse(pack.spoken).success).toBe(false);
+  }
+});
+
+it('counts a retained recording only for its owner and preserves the shared cache on removal', async () => {
+  const prior = retained.records.find(row => row.replacementSha256)!;
+  const current = sourcePacks.find(entry => entry.sha256 === prior.replacementSha256)!;
+  const owners = ['old-listener', 'shared-listener'];
+  const keys = owners.map(profileId => [profileId, prior.sha256] as [string, string]);
+  const cache = { delete: vi.fn(async () => true), has: vi.fn(async () => false) };
+  vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+  vi.stubGlobal('caches', cache);
+  vi.mocked(communityPackageReady).mockResolvedValue(true);
+  try {
+    await communityPacks.bulkPut(owners.map(profileId => ({ profileId, id: prior.id, hash: prior.sha256,
+      installedAt: new Date().toISOString(), state: 'ready' as const, lessons: [], sources: [] })));
+    expect(await installedSourcePacks(owners[0], 'listening')).toEqual(new Set([current.id]));
+    expect(await installedSourcePacks('other-listener', 'listening')).toEqual(new Set());
+    await removeSourcePack(current.id, owners[0]);
+    expect(cache.delete).not.toHaveBeenCalledWith('lingfern-community-' + prior.sha256);
+    expect(await installedSourcePacks(owners[0], 'listening')).toEqual(new Set());
+    expect(await installedSourcePacks(owners[1], 'listening')).toEqual(new Set([current.id]));
+  } finally {
+    vi.mocked(communityPackageReady).mockReset();
+    await communityPacks.bulkDelete(keys);
+  }
 });

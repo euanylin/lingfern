@@ -1,6 +1,7 @@
 import { readdir, readFile, lstat, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { hasBuildPath } from './build-paths.mjs';
 import assert from 'node:assert/strict';
 
 // Allowlist source and build inputs for release export.
@@ -30,6 +31,7 @@ export async function inventory(base) {
       const bytes = await readFile(path.join(base, name));
       // Report the path without exposing the matched credential.
       assert(!hasCredentialSignature(bytes), `Credential signature: ${name}`);
+      assert(!hasBuildPath(bytes), `Local build path: ${name}`);
       entries.push({ path: name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
     }
   }

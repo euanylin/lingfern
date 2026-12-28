@@ -4,7 +4,8 @@ import { PrecacheController, PrecacheRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { createPartialResponse } from 'workbox-range-requests';
 import { catalogueCacheName, cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
-import { verifiedResourceBytes } from './data/resourceBytes';
+import { previousParser, replaceBuildRoots } from './shared/portableWasm';
+import { verifiedResourceBytes, verifyBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
@@ -38,10 +39,14 @@ const paths = () => resourcePaths ??= (async () => {
 })().catch(() => new Map());
 const communityMedia = /^\/(?:audio\/community-([a-f0-9]{64})\/[a-z0-9-]+\.mp3|images\/community-([a-f0-9]{64})\/[a-z0-9-]+\.png)$/;
 
-async function verifiedResource(response: Response | undefined, file: { bytes: number; sha256: string }) {
+async function verifiedResource(response: Response | undefined, file: { bytes: number; sha256: string }, previousHash?: string) {
   if (response?.status !== 200 || !response.body) return;
   try {
-    const bytes = await verifiedResourceBytes(response.body, file, 'RESOURCE_INTEGRITY');
+    const bytes = await verifiedResourceBytes(response.body, previousHash ? { ...file, sha256: previousHash } : file, 'RESOURCE_INTEGRITY');
+    if (previousHash) {
+      replaceBuildRoots(bytes, previousHash);
+      await verifyBytes(bytes, file.sha256, 'RESOURCE_INTEGRITY');
+    }
     const headers = new Headers(response.headers);
     headers.delete('Content-Encoding');
     headers.set('Content-Length', String(file.bytes));
@@ -70,7 +75,9 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
     for await (const cacheName of previousOfflineCaches(group, (await caches.keys()).reverse())) {
       const response = await caches.match(url.pathname, { cacheName });
       if (response?.headers.get('Content-Length') !== String(group.bytes)) continue;
-      const verified = await verifiedResource(response, group);
+      const prior = url.pathname.endsWith('.wasm') && previousParser(group);
+      const previousHash = prior && cacheName === `lingfern-public-${group.id}-${prior.previous}` ? prior.wasm.sha256 : undefined;
+      const verified = await verifiedResource(response, group, previousHash);
       if (verified) return serveCached(request, verified);
     }
   }

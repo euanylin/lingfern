@@ -1,3 +1,4 @@
+import retainedListening from '../../content/corpus/retained-listening-packs.json';
 import { withDeadline } from './workerLifecycle';
 import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
@@ -9,6 +10,13 @@ import { mutateResourceCache } from './resourceMutation';
 import type { CommunityPack } from './communityPack';
 
 export const sourcePacks = runtimeResources.sources.packs;
+// A metadata-only reissue keeps the original installation and lesson media
+// under their own hashes. New downloads always require the current hash.
+const previousHashes = new Map(retainedListening.records.flatMap(row => row.replacementSha256 ? [[row.replacementSha256, row.sha256] as const] : []));
+function installedHashes(entry: typeof sourcePacks[number]) {
+  const previous = previousHashes.get(entry.sha256);
+  return previous ? [entry.sha256, previous] : [entry.sha256];
+}
 const pending = new Map<string, { hash: string; controller: AbortController; task: ReturnType<typeof installSourceBytes>; listeners: Set<(bytes: number) => void> }>();
 export function pendingListening(profileId: string) {
   return pending.get(profileId)?.task.then(() => {}, () => {});
@@ -16,20 +24,20 @@ export function pendingListening(profileId: string) {
 export async function partialSourcePacks(profileId: string) {
   const staged = await communityPacks.where('state').equals('staged').primaryKeys();
   const hashes = new Set(staged.filter(([owner]) => owner === profileId).map(([, hash]) => hash));
-  return sourcePacks.filter(entry => hashes.has(entry.sha256)).map(entry => entry.id);
+  return sourcePacks.filter(entry => installedHashes(entry).some(hash => hashes.has(hash))).map(entry => entry.id);
 }
 export function listeningSourcePack(hash?: string) {
   return sourcePacks.find(pack => pack.skill === 'listening' && pack.sha256 === hash);
 }
 export function isSourcePack(hash: string) {
-  return sourcePacks.some(pack => pack.sha256 === hash);
+  return sourcePacks.some(pack => pack.sha256 === hash || previousHashes.get(pack.sha256) === hash);
 }
 export async function installedSourcePacks(profileId: string, skill?: 'reading' | 'listening') {
   await loadRuntimeResources();
-  const hashes = new Set(sourcePacks.filter(pack => !skill || pack.skill === skill).map(pack => pack.sha256));
+  const hashes = new Set(sourcePacks.filter(pack => !skill || pack.skill === skill).flatMap(installedHashes));
   const packs = await readyPracticePacks(profileId, pack => hashes.has(pack.hash), skill);
   const ready = new Set(await Promise.all(packs.map(async pack => await communityPackageReady(pack) ? pack.hash : undefined)));
-  return new Set(sourcePacks.filter(pack => ready.has(pack.sha256)).map(pack => pack.id));
+  return new Set(sourcePacks.filter(pack => installedHashes(pack).some(hash => ready.has(hash))).map(pack => pack.id));
 }
 
 // Compile the verifier during the download. Keep the bytes for browsers that cannot run module workers.
@@ -118,20 +126,20 @@ export async function removeSourcePack(ids: string | string[], profileId: string
   await loadRuntimeResources('await-refresh');
   const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)];
   const entries = selected.map(id => { const entry = sourcePacks.find(pack => pack.id === id); if (!entry) throw new Error('UNKNOWN_PACKAGE'); return entry; });
-  await removeResources(entries, entry => {
+  await removeResources(entries.flatMap(installedHashes), hash => {
     const active = pending.get(profileId);
-    if (active?.hash === entry.sha256) active.controller.abort();
-    const name = communityCacheName(entry.sha256);
+    if (active?.hash === hash) active.controller.abort();
+    const name = communityCacheName(hash);
     return mutateResourceCache(name, async assertActive => {
       // Keep the final owner registered until cache removal succeeds so it can retry.
-      const shared = (await communityPacks.toCollection().primaryKeys()).some(([owner, hash]) => owner !== profileId && hash === entry.sha256);
+      const shared = (await communityPacks.toCollection().primaryKeys()).some(([owner, stored]) => owner !== profileId && stored === hash);
       if (!shared) {
         assertActive();
         await caches.delete(name);
         if (await caches.has(name)) throw new Error('REMOVE_FAILED');
       }
       assertActive();
-      await communityPacks.delete([profileId, entry.sha256]);
+      await communityPacks.delete([profileId, hash]);
     });
   });
 }

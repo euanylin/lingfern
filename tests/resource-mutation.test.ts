@@ -200,3 +200,33 @@ it.each(['damaged', 'missing'])('allows freeing a current package with a %s mark
   expect(await storedOfflineGroups()).toEqual({ stored: new Set(), retained: new Set() });
   expect([...names]).toEqual([name + '-staged-123']);
 });
+
+it('recognizes only complete, compatible parser installs and keeps their old cache keys', async () => {
+  const origin = 'https://lingfern.test';
+  const group = offlineGroups.find(item => item.id === 'tree-constituency')!;
+  const prior = { ...group, version: '06efae56c0c6974b' };
+  let version = prior.version, complete = true;
+  const cache = {
+    keys: async () => [offlineCacheName(prior)],
+    has: async (name: string) => name === offlineCacheName(prior),
+    match: async (path: string) => path === offlineMarker(prior) ? new Response(version) : undefined,
+    open: async () => ({
+      match: cache.match,
+      keys: async () => prior.files.filter(file => complete || !file.path.endsWith('.wasm'))
+        .map(file => ({ url: new URL(file.path, origin).href })),
+    }),
+  };
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('window', { caches: cache });
+  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ active: {} }) } });
+  expect(await offlineGroupReady(group)).toBe(true);
+  expect((await offlineInventory()).installed).toEqual(new Set([group.id]));
+  expect(await offlineGroupReady({ ...group, version: 'future' })).toBe(false);
+  version = 'bad-marker';
+  expect(await offlineGroupReady(group)).toBe(false);
+  version = prior.version;
+  complete = false;
+  expect(await offlineGroupReady(group)).toBe(false);
+  expect((await offlineInventory()).installed.size).toBe(0);
+});
