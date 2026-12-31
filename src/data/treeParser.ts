@@ -11,9 +11,9 @@ class ModelProblem extends Error {
   constructor(readonly issue: TreeEngineIssue) { super('TREE_MODEL'); }
 }
 
-function ajResources() {
-  const model = offlineGroups.find(group => group.id === ajPack);
-  const pos = offlineGroups.find(group => group.id === 'tree-parser');
+function engineResources(engine: Engine) {
+  const model = offlineGroups.find(group => group.id === engine.pack);
+  const pos = engine.requires ? offlineGroups.find(group => group.id === engine.requires) : undefined;
   return { model, pos, version: model?.version + '/' + pos?.version };
 }
 
@@ -72,7 +72,7 @@ export function createTreeParser(
   const modeFor = (form: TreeForm) => typeof choice === 'function' ? choice(form) : choice;
   let active: { worker: Worker; engine: Engine; lifetime: AbortController; pending?: boolean } | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
-  let ajVersion = '';
+  const versions = new Map<Engine, string>();
   let paused: TreeEngineIssue | undefined;
   // Retain just the current sentence's verified raw outputs. Each view
   // reprojects its own fresh nodes, including any dictionary corrections.
@@ -146,13 +146,21 @@ export function createTreeParser(
         if (primary === ajPack && engine.pack === 'tree-stanza') continue;
         const enhanced = engine.pack === 'tree-dependency';
         const aj = engine.pack === ajPack;
-        const finish = (result: ProjectedTree, request: AbortSignal) => {
-          if (request.aborted) return;
-          const identified = { ...result, parser: engine.pack };
-          return dependency ? finishDependency(identified, request) : identified;
-        };
         // Usage labels can require several separate UDPipe requests.
         if (enhanced && glossParts(source)) continue;
+        const packages = engineResources(engine);
+        const current = () => packages.version === engineResources(engine).version;
+        const ensureCurrent = () => {
+          if (!current()) throw new ModelProblem('missing');
+        };
+        const finish = async (result: ProjectedTree, request: AbortSignal) => {
+          if (request.aborted) return;
+          const identified = { ...result, parser: engine.pack };
+          if (!dependency) return identified;
+          const refined = await finishDependency(identified, request);
+          ensureCurrent();
+          return refined;
+        };
         let worker: Worker | undefined;
         let original: string | undefined;
         let answered = false;
@@ -161,25 +169,17 @@ export function createTreeParser(
             if (mode === 'aj') report?.('unsupported');
             continue;
           }
-          const packages = aj ? ajResources() : undefined;
-          // A catalogue refresh can land between the two readiness checks,
-          // during inference, or even while projecting a cached answer.
-          const ensureCurrent = () => {
-            if (packages && packages.version !== ajResources().version) throw new ModelProblem('missing');
-          };
-          if (packages) {
-            const {version} = packages;
-            if (ajVersion !== version) {
-              if (active?.engine === engine) release();
-              outputs.delete(engine);
-              paused = undefined;
-              ajVersion = version;
-            }
+          // Both the warm worker and cached output depend on the model and its tagger.
+          if (versions.get(engine) !== packages.version) {
+            if (active?.engine === engine) release();
+            outputs.delete(engine);
+            if (aj) paused = undefined;
+            versions.set(engine, packages.version);
           }
           const ready = await offlineGroupReady(engine.pack) && (!engine.requires || await offlineGroupReady(engine.requires));
           if (signal.aborted) return;
           ensureCurrent();
-          if (!ready || (packages && (!packages.model || !packages.pos))) {
+          if (!ready || (aj && (!packages.model || !packages.pos))) {
             outputs.delete(engine);
             if (active?.engine === engine) release();
             if (aj) { paused = undefined; report?.(mode === 'aj' ? 'missing' : undefined); }
@@ -196,7 +196,7 @@ export function createTreeParser(
             if (signal.aborted) return;
             ensureCurrent();
             if (aj) { report?.(); idleRelease(); }
-            return finish(result, signal);
+            return await finish(result, signal);
           }
           const modelInput = dependency ? (await import('../shared/tree')).dependencyModelInput(source) : separatePunctuation(source);
           if (signal.aborted) return;
@@ -206,7 +206,7 @@ export function createTreeParser(
             release();
             active = { worker: new Worker(`/tree-parser/${engine.script}.js`, { type: 'module' }), engine, lifetime: new AbortController() };
             worker = active.worker;
-            if (packages) worker.postMessage({ model: packages.model, pos: packages.pos });
+            if (aj) worker.postMessage({ model: packages.model, pos: packages.pos });
           }
           worker = active.worker;
           const request = AbortSignal.any([signal, active.lifetime.signal]);
@@ -255,25 +255,30 @@ export function createTreeParser(
               request.throwIfAborted();
               release();
               ensureCurrent();
-              return finish(projected, signal);
+              return await finish(projected, signal);
             }
           }
           ensureCurrent();
           active.pending = false;
           if (aj) { report?.(); idleRelease(); }
           if (sentence === source) outputs.set(engine, { output: parsed, isolatedQuote: quoteOutput, ...(original && { baseline: original }) });
-          return finish(projected, request);
+          return await finish(projected, request);
         } catch (error) {
+          if (versions.get(engine) !== packages.version || worker && active?.worker !== worker) return;
+          const changed = !current();
           // A failed engine yields to the next installed engine or the rule parser.
-          if (aj && primary === ajPack && !signal.aborted && (!worker || active?.worker === worker)) {
-            const issue = error instanceof ModelProblem ? error.issue : answered ? 'rejected' : 'failed';
+          if (aj && primary === ajPack && !signal.aborted) {
+            const issue = changed ? 'missing' : error instanceof ModelProblem ? error.issue : answered ? 'rejected' : 'failed';
             // Invalid input is sentence-specific. Repeated large heap allocations
             // after a failed start, crash or timeout require an explicit retry.
             if (issue !== 'rejected' && issue !== 'missing') paused = issue;
-            if (issue === 'missing' && !worker && active?.engine === engine) release();
             report?.(issue);
           }
           if (sentence === source && !signal.aborted) outputs.delete(engine);
+          if (changed) {
+            if (active?.engine === engine) release();
+            continue;
+          }
           if (worker) {
             if (active?.worker !== worker) return;
             // A late result from a timed-out graph must never satisfy the next
@@ -283,7 +288,10 @@ export function createTreeParser(
               const fallback = active ? AbortSignal.any([signal, active.lifetime.signal]) : signal;
               try {
                 const result = await project({ source, form, output: original }, fallback);
-                if (!fallback.aborted) return finishDependency({ ...result, parser: 'tree-parser' }, fallback);
+                if (!fallback.aborted && current()) {
+                  const refined = await finishDependency({ ...result, parser: 'tree-parser' }, fallback);
+                  if (current()) return refined;
+                }
               } catch { /* Invalid original as well: allow the rule parser. */ }
               finally { if (active?.worker === worker) active.pending = false; }
               return;

@@ -1,9 +1,10 @@
 import { once } from 'node:events';
 import { createServer, get } from 'node:http';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, webkit, type Locator, type Page } from '@playwright/test';
 import { Document, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { legacyWord } from '../../src/app/writing/legacyWord';
+import { dropOn, openWritingPanels } from './writing-workspace';
 
 const origin = 'http://127.0.0.1:8787';
 const main = 'word/document.xml';
@@ -51,6 +52,28 @@ async function saveWord(page: Page) {
   await expect(page.locator('.writing-save-heading small')).toContainText('.docx');
   return download(page, page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }));
 }
+
+test('search and plain text export agree on adjacent Word emphasis and strikethrough', async ({ page }) => {
+  const document = new Document({ sections: [{ children: [
+    new Paragraph({ children: [new TextRun({ text: '原价：', bold: true }), new TextRun({ text: '100.00', strike: true })] }),
+    new Paragraph({ children: [new TextRun({ text: 'Price:', italics: true }), new TextRun({ text: '$10', strike: true })] }),
+  ] }] });
+  await open(page, 'Prices.docx', await Packer.toBuffer(document), '');
+  const editor = page.locator('#root .writing-word-editor:not([inert]) .docx-pages');
+  await expect(editor).toContainText('原价：100.00');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  for (const term of ['原价：100.00', 'Price:$10']) {
+    await rail.getByRole('searchbox').fill(term);
+    await expect(rail.locator('.writing-documents-row')).toContainText('Prices');
+  }
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await page.getByRole('button', { name: /^另存为:/ }).click();
+  await page.getByRole('listbox', { name: '另存为', exact: true }).locator('[role=option][data-value="txt"]').click();
+  const text = await download(page, page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }));
+  expect(text.toString('utf8').trim().split(/\r?\n/).filter(Boolean)).toEqual(['原价：100.00', 'Price:$10']);
+});
 
 async function editAndReload(page: Page) {
   const editor = page.locator('#root .writing-word-editor:not([inert]) .docx-pages');
@@ -269,6 +292,83 @@ for (const setting of ['<w:trackRevisions/>', '<w:documentProtection w:edit="rea
     await page.keyboard.insertText('不能写入');
     await expect(pages).not.toContainText('不能写入');
     expect(await saveWord(page)).toEqual(original);
+
+    await openWritingPanels(page, 'documents');
+    const image = { name: 'tree.svg', type: 'image/svg+xml', text: '<svg xmlns="http://www.w3.org/2000/svg"/>' };
+    await dropOn(page, '.docx-page', [image]);
+    await expect(page.locator('.writing-main [role=alert]')).toContainText('部分文件无法导入');
+    await expect(pages.locator('img')).toHaveCount(0);
+    await dropOn(page, '.docx-page', [image, { name: 'Sibling.md', type: 'text/markdown', text: 'Separate document' }]);
+    await expect(pages).toContainText('Separate document');
+    await expect(page.locator('.writing-main [role=alert]')).toContainText('部分文件无法导入');
+    await expect(page.locator('.writing-documents-title').filter({ hasText: 'Sibling' })).toHaveCount(1);
+  });
+}
+
+for (const engine of ['chromium', 'webkit']) for (const part of ['officeImport', 'wordRoundTrip', 'word-libs~NativeWord', 'word-tools-1~*']) {
+  test(`a saved DOCX stays downloadable and retries ${part} in place in ${engine}`, async ({ browser }) => {
+    const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
+    const instance = alternate ?? browser;
+    const options = { locale: 'zh-CN', serviceWorkers: 'block' } as const;
+    const original = Buffer.from(zipSync(await essay()));
+    try {
+      const page = await instance.newPage(options);
+      await open(page, '原件.docx', original);
+      await expect(page.locator('.docx-pages')).toContainText(bodyText);
+      const storageState = await page.context().storageState({ indexedDB: true });
+      await page.close();
+      // Reopen the saved document without a warm module cache.
+      const fresh = await instance.newPage({ ...options, storageState });
+      const module = `**/assets/${part}-*.js`;
+      await fresh.route(module, route => part.includes('~')
+        ? route.fulfill({ status: 503, contentType: 'text/javascript', body: '' })
+        : route.abort('failed'));
+      await fresh.goto(origin + '/writing');
+      const preview = fresh.locator('.writing-source-preview');
+      await expect(preview).toContainText(bodyText);
+      await expect(preview.getByRole('alert')).toContainText('未发送');
+      expect(await download(fresh, preview.getByRole('button', { name: '下载 DOCX' }))).toEqual(original);
+      const beforeRetry = await fresh.evaluateHandle(() => document);
+      await fresh.unroute(module);
+      await preview.getByRole('button', { name: '重试', exact: true }).click();
+      await expect(fresh.locator('.docx-pages')).toBeEditable({ timeout: 12_000 });
+      expect(await beforeRetry.evaluate(node => node === document)).toBe(true);
+      expect((await savedDocuments(fresh))[0].docx).toBe(original.toString('base64'));
+      await editAndReload(fresh);
+      expect((await savedDocuments(fresh))[0].originalDocx).toBe(original.toString('base64'));
+      expect(await fresh.pageErrors()).toEqual([]);
+      await fresh.close();
+    } finally { await alternate?.close(); }
+  });
+}
+
+for (const part of ['formats', 'wordPrivacy', 'word-libs~*importLegacyWord']) {
+  test(`WebKit recovers a binary attachment after losing ${part} without reloading or sending`, async () => {
+    const browser = await webkit.launch({ channel: '' });
+    try {
+      const page = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block' });
+      const posts: string[] = [];
+      page.on('request', req => { if (req.method() === 'POST') posts.push(req.url()); });
+      await page.goto(origin + '/writing');
+      await openWritingPanels(page, 'assistant');
+      const panel = page.locator('#writing-assistant');
+      const prompt = panel.locator('textarea[aria-autocomplete=list]');
+      await prompt.fill('未发送的草稿');
+      const current = await page.evaluateHandle(() => document);
+      let hits = 0;
+      await page.route(`**/assets/${part}-*.js`, route => {
+        if (++hits > 1) return route.continue();
+        return part === 'formats' ? route.abort('failed') : route.fulfill({ status: 503, body: '' });
+      });
+      await panel.locator('.writing-attach input').setInputFiles({
+        name: '原件.doc', mimeType: 'application/msword', buffer: Buffer.from(legacyWord(zipSync(await essay()))),
+      });
+      await expect(panel.locator('.writing-attachment-chip')).toHaveText([/原件\.doc/]);
+      expect(hits).toBeGreaterThan(1);
+      await expect(prompt).toHaveValue('未发送的草稿');
+      expect(await current.evaluate(node => node === document)).toBe(true);
+      expect(posts).toEqual([]);
+    } finally { await browser.close(); }
   });
 }
 

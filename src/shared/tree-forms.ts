@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 import { isTenseFeature, isTraceLabel, labelIndex, movementIndexMark, nextIndex, withIndex, subscript, withoutIndex } from './tree-movement';
 import { auxiliaryKey } from './tree-auxiliary';
 import { adverbialPP } from './tree-dependency-words';
@@ -459,7 +460,7 @@ export const unitSymbol = /^(?:mm|cm|km|kg)$/u;
 export const rateUnit = (word: string) => isDurationNoun(word) || unitSymbol.test(word)
   || /^(?:times|seconds?|dollars?|euros?|pounds?|cents?|yen|miles?|kilomet(?:re|er)s?|met(?:re|er)s?|lit(?:re|er)s?|gallons?|grams?|kilograms?)$/u.test(word);
 export const numeralScales = ['hundred', 'thousand', 'million', 'billion', 'trillion'];
-const lengthUnit = /^(?:feet|foot|inch(?:es)?|yards?|miles?|(?:milli|centi|kilo)?met(?:re|er)s?|mm|cm|km|″|′′|")$/u;
+const lengthUnit = /^(?:feet|foot|inch(?:es)?|yards?|miles?|(?:milli|centi|kilo)?met(?:re|er)s?|mm|cm|km|″|′′|['"′])$/u;
 export function degreeMeasure(unit: string, adjective: string) {
   if (isDurationNoun(unit) || /^(?:seconds?|decades?|centur(?:y|ies))$/u.test(unit)) {
     return /^(?:old(?:er)?|young(?:er)?|long(?:er)?|short(?:er)?|late(?:r)?|early|earlier|overdue)$/u.test(adjective);
@@ -1403,6 +1404,9 @@ function tagCategory(tag: string, parent: RawNode, before: boolean, use: string 
       && /^(?:all|both|such|half|quite|either|neither|not only)$/u.test(firstWord(parent.children[index]))) return category('NP/NP');
     if (next && ['DT', 'PDT', 'PRP$'].includes(tag) && (['DT', 'PRP$'].includes(next.label)
       || opening && (isPunctuation(opening) || opening === 'PRN'))) return category('NP/NP');
+    // The second measurement adds to the first: six feet, three inches.
+    if (tag === 'CD' && index === 2 && parent.children.length === 4 && parent.children[0].label === 'CD'
+      && lengthUnit.test(firstWord(parent.children[1])) && lengthUnit.test(firstWord(next))) return category('(NP\\NP)/N');
     if (next && prenominal.has(next.label) && !identifyingNumber(parent, next)
       && (/^(?:NN|VB[GN])/u.test(tag) || tag === 'CD' && hasPremodifier)) return category('N/N');
   }
@@ -2692,7 +2696,7 @@ function lexicalLabel(word: string, category: string): RawNode {
 
 function clamp(value: string) {
   if (value.length <= 200) return value;
-  return value.slice(0, 197).replace(/[\uD800-\uDBFF]$/u, '') + '...';
+  return graphemePrefix(value, 197).replace(/[\u200c\u200d]$/u, '') + '...';
 }
 
 // Carry multiword filler chains on the lexical head until the new projection can anchor them to

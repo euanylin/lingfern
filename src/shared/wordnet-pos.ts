@@ -1,3 +1,4 @@
+import { referenceJson } from './referenceJson.ts';
 // Load only the compact Open English WordNet POS buckets needed by the parser.
 import inflectionPos from '../../content/tree-inflection-pos.json' with { type: 'json' };
 
@@ -11,19 +12,15 @@ const inflectionMasks: Readonly<Record<string, Readonly<Record<string, number>>>
 const buckets = new Map<string, Promise<Record<string, number>>>();
 
 function bucket(letter: string) {
-  if (!buckets.has(letter)) buckets.set(letter, fetch(`${base}pos-${letter}.json`).then(async response => {
-    if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('DICTIONARY_UNAVAILABLE'); }
-    return response.json() as Promise<Record<string, number>>;
-  }).catch(error => { buckets.delete(letter); throw error; }));
+  if (!buckets.has(letter)) buckets.set(letter, referenceJson<Record<string, number>>(`${base}pos-${letter}.json`, 'DICTIONARY_UNAVAILABLE')
+    .catch(error => { buckets.delete(letter); throw error; }));
   return buckets.get(letter)!;
 }
 
 let forms: Promise<Record<string, string[]>> | undefined;
 function inflections() {
-  forms ??= fetch(`${base}forms.json`).then(async response => {
-    if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('DICTIONARY_UNAVAILABLE'); }
-    return response.json() as Promise<Record<string, string[]>>;
-  }).catch(error => { forms = undefined; throw error; });
+  forms ??= referenceJson<Record<string, string[]>>(`${base}forms.json`, 'DICTIONARY_UNAVAILABLE')
+    .catch(error => { forms = undefined; throw error; });
   return forms;
 }
 

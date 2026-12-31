@@ -3,7 +3,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { connectWritingMcp } from '../src/app/writing/mcpClient';
 import { schemaVerdict } from '../src/app/writing/mcpValidation';
-import { discover, discoverServer, mcpParameters, mcpResult } from '../src/app/writing/mcpData';
+import { discover, discoverServer, mcpParameters, mcpResult, validateMcp } from '../src/app/writing/mcpData';
 import { writingMcpRoute } from '../worker/writing';
 
 const endpoint='https://approved.example/mcp';
@@ -148,6 +148,29 @@ it('separates business failures, untrusted metadata and unsupported output',asyn
   expect(result).not.toMatch(/hide|Zm9v/);
   expect(result).toContain('hello');
   expect(JSON.parse(await mcpResult(entry,{content:[{type:'text',text:'x'.repeat(40_000)}]},[],signal)).truncated).toBe(true);
+});
+
+it('releases validation workers after unreadable messages and cancellation',async()=>{
+  const terminate=vi.fn(), request=new AbortController();
+  let action='decode';
+  vi.stubGlobal('Worker',class extends EventTarget {
+    postMessage(){
+      if(action==='send') throw new DOMException('Cannot copy','DataCloneError');
+      if(action==='decode') queueMicrotask(()=>this.dispatchEvent(new Event('messageerror')));
+    }
+    terminate=terminate;
+  });
+  const validate=()=>validateMcp({type:'object'},{},request.signal);
+  await expect(validate()).rejects.toThrow('MCP_UNSUPPORTED');
+  expect(terminate).toHaveBeenCalledTimes(1);
+  action='send';
+  await expect(validate()).rejects.toThrow('MCP_UNSUPPORTED');
+  expect(terminate).toHaveBeenCalledTimes(2);
+  action='cancel';
+  const pending=validate();
+  request.abort(null);
+  await expect(pending).rejects.toBeNull();
+  expect(terminate).toHaveBeenCalledTimes(3);
 });
 
 it('checks joint schema constraints, references and conditional requirements without injecting defaults',()=>{

@@ -92,6 +92,13 @@ it('requires two unfamiliar word applications and completed unassisted audio bef
   const remedialAnswers: Attempt[]=remedial.materials.map((material,index)=>({...answers[0],id:`remedial-${index}`,sessionId:remedialSession.id,questionId:material.questions[0].id,rootId:material.rootId,submittedAt:remedialSession.startedAt}));
   const failedShort=shortAnswers.map((answer,index)=>index===1?{...answer,correct:false}:answer);
   expect(beginnerSentenceReady([...history,shortSession,remedialSession],[...answers,...failedShort,...remedialAnswers],'sentence-policy')).toBe(true);
+  const corrected = { ...shortSession, startedAt: '2099-01-01T00:00:00.000Z' };
+  const saved = [...answers, ...failedShort, ...remedialAnswers];
+  for (const sessions of [[...history, corrected, remedialSession], [remedialSession, corrected, ...history]]) {
+    expect(corpusPracticeHistory(sessions, saved, 'sentence-policy', 'listening', 'all', 'A1').recent).toBe(remedialSession);
+    expect(beginnerSentenceReady(sessions, saved, 'sentence-policy')).toBe(true);
+  }
+  expect(beginnerSentenceReady([...history, corrected], [...answers, ...failedShort], 'sentence-policy')).toBe(false);
   expect(beginnerSentenceReady([...history,shortSession,remedialSession],[...answers,...failedShort,...remedialAnswers.map(answer=>({...answer,assistance:{hintLevel:1,audioCompleted:true,playbackRequests:1}}))],'sentence-policy')).toBe(false);
   for (const change of [{ correct: false }, { assistance: { hintLevel: 1, audioCompleted: true, playbackRequests: 1 } },
     { assistance: { hintLevel: 0, audioCompleted: false, playbackRequests: 1 } }, { assistance: { hintLevel: 0, audioCompleted: true, playbackRequests: 2 } }])

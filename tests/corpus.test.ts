@@ -1,6 +1,9 @@
 import { regressionSourcePacks, readSourcePackFixture } from './fixtures/source-pack-regression';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { corpusDateFacts, restorationWords } from '../src/core/corpusExercises';
+import { matchesSavedPrompt } from '../src/core/corpusSegments';
+import { organizePractice } from '../src/core/practiceOrganization';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
@@ -125,6 +128,65 @@ it('generates explicit qualification evidence with unique source options and avo
   expect(() => corpusQualification(text, -1)).toThrow('INVALID_CORPUS_QUALIFICATION');
 });
 
+it('keeps printed line wraps inside evidence sentences and preserves exact source offsets', () => {
+  for (const wrap of ['\n', '\r\n']) {
+    const target = ['The explorers surveyed the remote valley', 'where the buildings were thought to be', 'part of a trading post near the river.'].join(wrap);
+    const direct = 'The team mapped the northern shore.' + wrap + wrap + 'The museum displays tools from the site.';
+    expect(corpusQualification(target, 0)).toBeUndefined();
+    for (let seed = 0; seed < 3; seed++) {
+      const text = target + ' ' + direct;
+      const task = corpusQualification(text, seed)!;
+      expect(task.spans[task.accepted[0]].text).toBe(target);
+      for (const span of task.spans) expect(text.slice(span.start, span.end)).toBe(span.text);
+      expect(task.spans.map(span => span.text).sort()).toEqual([target, ...direct.split(wrap + wrap)].sort());
+    }
+  }
+});
+
+it('keeps reporting clauses and numbered names attached, excluding headings and cut editorial notes', () => {
+  const target = '“Is the boat safe?” whispered Helen, watching the boat that might have been lost at sea.';
+  const numbered = 'The painters restored carriage No. 22 after the winter.';
+  const citation = 'The collection includes three model trains [12].';
+  const heading = 'The history of the project';
+  const note = '[_Copyright 1894 by the artist._]]';
+  for (const join of ['\n\n', '\r\n\r\n']) {
+    const partial = [heading, note, target, numbered].join(join);
+    expect(corpusQualification(partial, 0)).toBeUndefined();
+    const text = [partial, citation].join(join);
+    for (let seed = 0; seed < 3; seed++) {
+      const task = corpusQualification(text, seed)!;
+      expect(task.spans[task.accepted[0]].text).toBe(target);
+      expect(task.spans.map(span => span.text).sort()).toEqual([target, numbered, citation].sort());
+      for (const span of task.spans) expect(text.slice(span.start, span.end)).toBe(span.text);
+    }
+  }
+});
+
+it('separates reported impressions from wishes, rules and hypothetical outcomes', () => {
+  const direct = 'The team mapped the shore in June. The harbour has three stone piers.';
+  for (const sentence of [
+    'She began to wish that she might have been alone.',
+    'She might have been hurt if the mattress had been thinner.',
+    'The accident might have been prevented had the team checked the route.',
+    'But for the delay, the ship might have been saved.',
+    'The supplies otherwise might have been wasted.',
+    'One foot must appear to be in contact with the ground.',
+    'The actor tried to seem to be asleep.',
+    'Why does that seem to be the case?',
+    'The guide did not appear to be ready and turned to the driver:',
+    'It seemed as though the hills were on fire.',
+    'It seemed to me that the line ended',
+  ]) expect(corpusQualification(sentence + '\n\n' + direct, 0)).toBeUndefined();
+  const impression = 'It seemed to me that a ship was approaching.';
+  const target = 'The island is thought to be volcanic.';
+  const mixed = [impression, target, direct].join(' ');
+  for (let seed = 0; seed < 3; seed++) {
+    const task = corpusQualification(mixed, seed)!;
+    expect(task.spans[task.accepted[0]].text).toBe(target);
+    expect(task.spans.map(span => span.text)).not.toContain(impression);
+  }
+});
+
 it('retains explicit suspected-that qualification and excludes equally qualified alternatives', () => {
   const text = "Atlas is an inner satellite of Saturn. Atlas was discovered by Richard Terrile in 1980. Because the orbits of Prometheus and Pandora are chaotic, it is suspected that Atlas's may be as well.";
   const extra = 'It is believed that the ridge formed from ring material.';
@@ -165,6 +227,33 @@ it('does not mark explicit possibility or tentative wording as an incorrect qual
     'It is plausible that the harbour served another town.',
     'The harbour was presumed to serve another town.',
     'A probable explanation links the harbour to another town.',
+    'The belief was that the harbour served another town.',
+    'Its existence was inferred from marks on the map.',
+    'The claim that the harbour was deserted is unlikely.',
+    'I must have slept soundly, for the storm did not wake me.',
+    'I think that the old harbour served another town.',
+    'I don’t think they mapped the whole coast.',
+    'I suppose the ridge was visible from the town.',
+    'In their view, the ridge formed before the storm.',
+    'In my opinion, the ridge formed before the storm.',
+    'The crossing, it is expected, will take an hour.',
+    'The harbour was understood to serve another town.',
+    'He began to think her a remarkable navigator.',
+    'They think the old harbour served another town.',
+    'I reckon it improbable that the town was deserted.',
+    'Perchance the river flowed in another direction.',
+    'Evidently the island was larger at the time.',
+    'It looks as if the island was once part of the mainland.',
+    'The caves were said to shelter travellers.',
+    'The team concluded from the survey that the ridge had moved.',
+    'The water level is expected to rise.',
+    'A survey team has concluded that the shoreline moved.',
+    'Smith proposed that the ridge formed in winter.',
+    'The shell fragments indicate an earlier settlement.',
+    'There is evidence that the river changed course.',
+    'We must be more than halfway across the bay.',
+    'The town is rumoured to have moved inland.',
+    'The original district lay across the river (i.e. East Harbour).',
   ]) {
     for (let seed = 0; seed < 3; seed++) {
       const text = target + ' ' + alternative + ' ' + direct;
@@ -175,6 +264,45 @@ it('does not mark explicit possibility or tentative wording as an incorrect qual
     }
     expect(corpusQualification(target + ' ' + alternative + ' The team mapped the shore in June.', 0)).toBeUndefined();
   }
+});
+
+it('keeps complete evidence and removes competing viewpoints without treating a connective as a source name', async () => {
+  const { corpusAttributionPairs } = await import('../src/core/corpus');
+  const claim = 'Thus Augustine argued that the task was impossible to complete.';
+  const report = 'According to Dana Jones (2020), the team had already finished the task.';
+  const direct = 'The team met on Monday. The room was on the second floor.';
+  for (const other of [
+    'Some authors maintain that the report describes a different task.',
+    "The report includes Dana's view that the task was possible.",
+    'Davis’s studies indicated that some workers needed more time.',
+    'A report from the North Coast Group found that investment in training increased.',
+    'North Bank published research findings that attributed the shortfall to rising costs.',
+    'Brown proposed that the task required more planning.',
+    'A separate team met across the river (i.e. East Harbour).',
+  ]) {
+    for (const seed of [0, 1, 2]) {
+      const task = corpusAttribution([claim, other, direct].join(' '), seed)!;
+      expect(task.spans[task.accepted[0]].text).toBe(claim);
+      expect(task.spans.every(span => span.text === claim || direct.includes(span.text))).toBe(true);
+      expect(task.explanation).toContain('“Augustine argued that”');
+    }
+    expect(corpusAttribution([claim, other, 'The team met on Monday.'].join(' '), 0)).toBeUndefined();
+  }
+  expect(corpusAttributionPairs(claim + ' ' + report, 0)?.choices).toEqual(['Dana Jones', 'Augustine']);
+  const later = 'Soon Tom said that the other team had finished the task.';
+  expect(corpusAttributionPairs(later + ' ' + report, 0)?.choices).toEqual(['Dana Jones', 'Tom']);
+  expect(corpusAttribution(later + ' ' + direct, 0)?.explanation).toContain('“Tom said that”');
+  for (const normal of [
+    'When we think about maps, we start with the coastline.',
+    'We think only of the coastline in this exercise.',
+    'The task we are supposed to perform takes an hour.',
+    'The samples must be kept in a cool room.',
+    'The team grouped the samples according to size.',
+  ]) {
+    expect(corpusQualification('The island is thought to be volcanic. ' + normal + ' The team met on Monday.', 0)?.spans[1].text).toBe(normal);
+  }
+  const published = 'The collection was published by North Coast Press.';
+  expect(corpusAttribution(claim + ' ' + published + ' The team met on Monday.', 0)?.spans[1].text).toBe(published);
 });
 
 it('generates source attribution evidence without treating attributed claims as verified facts', () => {
@@ -387,6 +515,31 @@ it('restores only three distinct consecutive original sentences with exact sourc
 });
 
 
+it('keeps examples, quoted questions and parenthetical exclamations together in sentence ordering', () => {
+  const first = 'The boat left the harbour at dawn.', last = 'The crew returned after lunch.';
+  for (const middle of [
+    'We surveyed two ports, e.g. North Harbour and Harbour Point.',
+    'We surveyed one port, i.e. North Harbour by the ferry terminal.',
+    '“How long did the trip take?” is a question the crew often hears.',
+    '“Did the boat arrive on time?” asked the harbour master.',
+    'The crew brought drinking water (in barrels!) for all the passengers.',
+  ]) {
+    expect(corpusSequence([first, middle].join(' '), 0)).toBeUndefined();
+    const text = [first, middle, last].join(' ');
+    for (let seed = 0; seed < 4; seed++) {
+      const task = corpusSequence(text, seed)!;
+      expect(task.acceptedOrders).toEqual([[first, middle, last]]);
+      expect(text.slice(task.evidence.start, task.evidence.end).trim()).toBe(text);
+    }
+  }
+  const broken = 'The team surveyed the northern ports, e.g. North Harbour, and the southern ports, e.g. South Harbour and Sandy Point.';
+  expect(corpusSequence(broken, 0)).toBeUndefined();
+  const complete = [first, last, 'The captain recorded the return time.', 'The last boat left at sunset.'];
+  const passage = [broken, ...complete].join(' ');
+  expect(corpusSequence(passage, 3)?.acceptedOrders).toEqual([complete.slice(0, 3)]);
+  expect(corpusSequence(passage, 4)?.acceptedOrders).toEqual([complete.slice(1)]);
+});
+
 it('rejects ambiguous duplicate reading source IDs and roots before generation', () => {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
   for (const field of ['id', 'rootId'] as const) {
@@ -400,13 +553,11 @@ it('generates evidence and sequence tasks even when the source has no restoratio
   const corpus = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
   corpus.records = corpus.records.slice(0, 2);
   const sentences = ['The red bus stops by the old shop.', 'We get on and sit near the back.', 'Then we go past the park and the lake.'];
-  const text = Array.from({ length: 5 }, () => sentences.join(' ')).join(' ');
+  const text = [...sentences, ...Array(20).fill('We pass a red car.')].join(' ');
   expect(corpusRestoration(text, 0)).toBeUndefined();
   for (const source of corpus.records) {
     source.passages = [{ ...source.passages[0], text, wordCount: text.split(/\s+/).length,
       task: { prompt: 'Which sentence says where we sit?', evidenceText: sentences[1], explanation: 'The sentence names our seat.' } }];
-    // Keep one unique target within bounded short-word excerpts.
-    source.passages[0].text = text.replaceAll(sentences[1], 'We get on and wait near the back.').replace('We get on and wait near the back.', sentences[1]);
   }
   const validated = corpusSchema.parse(corpus);
   const evidenceLesson = corpusLesson(validated, new Set(), 0)!;
@@ -422,6 +573,40 @@ it('generates evidence and sequence tasks even when the source has no restoratio
   const question = sequenceLesson.materials[0].questions[0];
   if (!('kind' in question) || question.kind !== 'sequence') throw new Error('Expected sequence');
   expect(score(question, question.acceptedOrders[0]).correct).toBe(true);
+});
+
+it('rejects competing sentence orders but keeps repeats that leave the order unique', () => {
+  const a = 'Mira waited outside the café.', b = 'The bus arrived at the corner.', c = 'The driver opened the door.';
+  const repeat = a.normalize('NFD').replace(' ', '  ');
+  for (const seed of [0, 1, 2, 0xffffffff]) {
+    expect(corpusSequence([a, b, c, a].join(' '), seed)).toBeUndefined();
+    expect(corpusSequence([a, b, c, 'At noon.', repeat].join(' '), seed)).toBeUndefined();
+    expect(corpusSequence([b, 'At noon.', a, b, c].join(' '), seed)).toBeUndefined();
+    const text = [repeat, a, b, c, c].join(' '), task = corpusSequence(text, seed)!;
+    expect(task.acceptedOrders).toEqual([[a, b, c]]);
+    expect(text.slice(task.evidence.start, task.evidence.end).trim()).toBe([a, b, c].join(' '));
+  }
+  const d = 'She showed him her ticket.', e = 'She walked to the last row.';
+  const f = 'She took the window seat.';
+  const mixed = [a, b, c, a, d, e, f].join(' ');
+  expect(corpusSequence(mixed, 3)?.acceptedOrders).toEqual([[a, d, e]]);
+  expect(corpusSequence(mixed, 4)?.acceptedOrders).toEqual([[d, e, f]]);
+  expect(corpusSequence(mixed, 5)?.acceptedOrders).toEqual([[d, e, f]]);
+});
+
+it('keeps whitespace and canonical Unicode variants out of competing steps and evidence choices', () => {
+  const first = 'Mira walked to the café this morning.', last = 'A bus stopped at a nearby bridge.';
+  const other = 'The driver left at seven sharp.';
+  const task = { prompt: 'Find the destination.', evidenceText: first, explanation: 'Mira went to the café.' };
+  for (const repeat of [first.replace(' ', '  '), first.normalize('NFD')]) {
+    const text = [first, repeat, last].join(' ');
+    expect(corpusSequence(text, 0)).toBeUndefined();
+    expect(() => corpusEvidence(text, task, 0)).toThrow('INSUFFICIENT_SOURCE_SPANS');
+    const complete = [text, other].join(' ');
+    const evidence = corpusEvidence(complete, task, 0);
+    expect(evidence.spans.map(span => complete.slice(span.start, span.end))).toEqual([first, last, other]);
+    expect(corpusSequence(complete, 0)?.acceptedOrders[0]).toEqual([repeat, last, other]);
+  }
 });
 
 it('offers distinct original evidence alternatives and rejects insufficient unique spans', () => {
@@ -481,8 +666,41 @@ it('retains an annotated base-form clue without changing the exact source answer
   expect(corpusRestoration(text, 1, language)!.lemma).toBeUndefined();
 });
 
+it('uses a neutral gap when an annotation lacks an unambiguous base form', () => {
+  for (const [word, lemma, pos] of [
+    ['uses', 'us', 'NOUN'], ['Turing', 'ture', 'VERB'], ['subspecies', 'subspecie', 'NOUN'],
+    ['mathematics', 'mathematic', 'NOUN'], ['reading', 'read', 'ADJ'], ['was', 'walk', 'VERB'],
+  ] as const) {
+    const language = { generator: 'spacy-3.8.16/en_core_web_sm-3.8.0' as const, modelSha256: 'a'.repeat(64), reviewStatus: 'pending' as const,
+      tokens: [{ start: 8, end: 8 + word.length, lemma, pos }] };
+    const task = corpusRestoration('Example ' + word + ' in the source.', 0, language)!;
+    expect(task).toMatchObject({ answer: word, text: 'Example ________ in the source.', evidence: { start: 8, end: 8 + word.length } });
+    expect(task.lemma).toBeUndefined();
+  }
+});
+
+it('requires the same gap, occurrence and recording time when a saved clue is absent', () => {
+  const gap = '\nThis has several ________.';
+  const cue = 'Use match 2 of 3 (about 17 s). ';
+  for (const [current, saved] of [
+    ['Fill in the missing word:', 'Complete with the form of “us” used in the sentence:'],
+    ['Listen and complete the sentence:', 'Listen and complete with the form of “us” used by the speaker:'],
+  ]) {
+    const prompt = cue + current + gap;
+    for (const prefix of [cue, '']) expect(matchesSavedPrompt(prompt, prefix + saved + gap)).toBe(true);
+    for (const other of [cue.replace('17', '11'), cue.replace('2', '1'), cue.replace('3', '4'), 'Use match 2 of 3. ']) {
+      expect(matchesSavedPrompt(prompt, other + saved + gap)).toBe(false);
+    }
+    expect(matchesSavedPrompt(prompt, cue + saved + '\nThis ________ several uses.')).toBe(false);
+    expect(matchesSavedPrompt(prompt, cue + saved + gap.replace('This', 'That'))).toBe(false);
+    expect(matchesSavedPrompt(cue + saved + gap, cue + saved.replace('us', 'use') + gap)).toBe(false);
+  }
+});
+
 it('does not replace an empty annotation with arbitrary word-length targets', () => {
-  const text = Array(8).fill('The production introduces the subject. The audience follows the account. The narrator completes the explanation.').join(' ');
+  const passage = 'The production introduces the subject. The audience follows the account. The narrator completes the explanation.';
+  const text = [passage, ...Array(35).fill('The lights fade.')].join(' ');
+  expect(corpusSequence(Array(8).fill(passage).join(' '), 0)).toBeUndefined();
   const language = { generator: 'spacy-3.8.16/en_core_web_sm-3.8.0' as const, modelSha256: 'a'.repeat(64), reviewStatus: 'pending' as const, tokens: [] };
   expect(corpusRestoration(text, 0)).toBeDefined();
   expect(corpusRestoration(text, 0, language)).toBeUndefined();
@@ -580,6 +798,7 @@ it('generates unambiguous speaker matching with exact cited turns and bounded sc
   expect(corpusSpeakers('Anna: I live in a small apartment.\nPete: I live in a small apartment.', 0)).toBeUndefined();
   expect(corpusSpeakers('Anna: I live in a small apartment.\nAnna: I cook dinner in the kitchen.', 0)).toBeUndefined();
   expect(corpusSpeakers('Anna: Where is the supermarket?\nPete: Where is the supermarket?', 0)).toBeUndefined();
+  expect(corpusSpeakers("Anna: It's a beautiful day outside!\nPete: It’s a   beautiful day outside!\nSue: We can visit the park today.", 0)).toBeUndefined();
   expect(corpusSpeakers('The passage has no labelled speakers.', 0)).toBeUndefined();
   expect(() => corpusSpeakers('text', -1)).toThrow('INVALID_CORPUS_SPEAKERS');
   expect(() => corpusSpeakers('x'.repeat(12001), 0)).toThrow('INVALID_CORPUS_SPEAKERS');
@@ -607,6 +826,8 @@ it('generates apartment tables from explicit dialogue with exact evidence and sc
       expect(score(question, question.rows.map(() => 'X99')).correct).toBe(false);
     }
   }), { numRuns: 80 });
+  const contractions = corpusApartments("Anna: I’m in apartment A1.\nPete: And I'm in Apartment B2!", 0);
+  expect(contractions?.rows.map(row => row.answer)).toEqual(['A1', 'B2']);
   const first = 'Anna: I am in apartment A1.';
   for (const other of ['Pete: I am not in apartment B2.', 'Pete: She is in apartment B2.', 'Pete: “I am in apartment B2.”', 'Anna: I am in apartment B2.', 'Pete: I am in apartment A1.'])
     expect(corpusApartments(first + '\n' + other, 0)).toBeUndefined();
@@ -651,6 +872,45 @@ it('works through unused source wording without revealing completion or sequence
 });
 
 
+it('keeps title continuations out of year tables and worked examples', () => {
+  const text = 'The studio released Run! and Jump!, made in 1991, together. The next show was Go! in 1992, which toured widely. The hall opened in 2003. The theatre reopened in 2011.';
+  expect(corpusDateFacts(text).map(row => row.answer)).toEqual(['2003', '2011']);
+  for (let seed = 0; seed < 4; seed++) {
+    const task = corpusDates(text, seed)!;
+    expect(task.rows.map(row => row.answer).sort()).toEqual(['2003', '2011']);
+    for (const [index, row] of task.rows.entries()) {
+      const span = [task.evidence, ...task.otherEvidence][index];
+      expect(text.slice(span.start, span.end)).toBe(row.label.replace('________', row.answer));
+    }
+  }
+});
+
+it('keeps distances, counts and ratios out of year tables without losing date predicates', () => {
+  const quantities = [
+    'The race distance increased from 1500 m to 5000 m.',
+    'The route covers around 1200 stops with connecting services.',
+    'The course teaches around 1400 words in total.',
+    'The star lies around 1430 light years from Earth.',
+    'Annual output was around 1000 tons.',
+    'The production run included around 1100 vehicles.',
+    'The collection includes around 1000 shows and movies.',
+    'The researchers observed a change in 85 in 1000 cases.',
+  ].join(' ');
+  const dates = 'A report from 2020 shows an increase. The study published in 2019 reports similar results.';
+  expect(corpusDateFacts(quantities)).toEqual([]);
+  expect(corpusDateFacts('A portrait from around 1605 shows a garden. The fee was $100 in 2024 dollars.').map(row => row.answer)).toEqual(['1605', '2024']);
+  expect(corpusDates(quantities, 0)).toBeUndefined();
+  for (let seed = 0; seed < 4; seed++) {
+    const text = quantities + ' ' + dates;
+    const task = corpusDates(text, seed)!;
+    expect(task.rows.map(row => row.answer).sort()).toEqual(['2019', '2020']);
+    for (const [i, span] of [task.evidence, ...task.otherEvidence].entries()) {
+      const row = task.rows[i];
+      expect(text.slice(span.start, span.end)).toBe(row.label.replace('________', row.answer));
+    }
+  }
+});
+
 it('generates exact-year tables with independent examples and rejects ambiguous date rows', () => {
   const text = 'The library opened in 1991. The hall was rebuilt in 2002. The garden reopened in 2013.';
   for (let seed = 0; seed < 12; seed++) {
@@ -667,6 +927,27 @@ it('generates exact-year tables with independent examples and rejects ambiguous 
   expect(corpusDates('The path extends for 1991 metres. The hall was rebuilt in 2013.', 0)).toBeUndefined();
   expect(corpusDates('The valley is covered in 1991 metres of ice. The hall was rebuilt in 2013.', 0)).toBeUndefined();
   expect(corpusDates('The library opened in 1991. The library opened in 1991.', 0)).toBeUndefined();
+  const ambiguous = 'The team won the cup in 2001. The team won the cup in 2004.';
+  expect(corpusDates(ambiguous, 0)).toBeUndefined();
+  const repeated = 'The team won the cup in 2001. ' + ambiguous;
+  expect(corpusDates(repeated + ' The stadium opened in 1988.', 0)).toBeUndefined();
+  const spaced = ambiguous.replace('team won', 'team' + ' '.repeat(160) + 'won');
+  expect(corpusDates(spaced + ' The stadium opened in 1988.', 0)).toBeUndefined();
+  for (const amount of ['1500.5 metres', '1500,5 meters', '1780 kilometres', '1780 kilometers', '1200%', '1200 percent', '1800 locations', '1300 UTC']) {
+    expect(corpusDates(`Production grew by ${amount}. The stadium opened in 1988.`, 0)).toBeUndefined();
+  }
+  const printed = 'In 1991, the team won the cup. The stadium opened in 1988.';
+  expect(corpusDates(printed, 0)?.rows.map(row => row.answer)).toEqual(['1991', '1988']);
+  expect(corpusDates('The project ran in 2010–14. The stadium opened in 1988.', 0)?.rows[0].answer).toBe('2010');
+  const distinct = ambiguous + ' The stadium opened in 1988. The coach retired in 2007.';
+  for (let seed = 0; seed < 4; seed++) {
+    const task = corpusDates(distinct, seed)!;
+    expect(task.rows.map(row => row.answer).sort()).toEqual(['1988', '2007']);
+    for (const [i, span] of [task.evidence, ...task.otherEvidence].entries()) {
+      const { label, answer } = task.rows[i];
+      expect(distinct.slice(span.start, span.end)).toBe(label.replace('________', answer));
+    }
+  }
   expect(() => corpusDates(text, -1)).toThrow('INVALID_CORPUS_DATES');
   const corpus = corpusSchema.parse(JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')));
   // Test parsing here; verify actual source-bank generation separately.
@@ -1270,6 +1551,7 @@ it('transfers compose assignment across actual roots with exact scoring and assi
       expect(question.prompt).toBe(assignmentPrompt);
       const evidence = material.blocks[0].text.slice(question.evidence.start, question.evidence.end);
       expect(question.spans[question.accepted[0]].text).toBe(evidence);
+      if (material === lesson.materials[0]) expect(question.hints?.[1].en).toContain(evidence.includes('assigned to') ? '“assigned to”' : '“tasked with”');
       if (material.rootId === 'wikipedia-article-10935109') {
         expect(evidence).toMatch(/^Staff writer Norman Stiles,/); expect(evidence).toContain("Mr. Hooper's death was explained, was assigned to compose the script.");
         expect(question.spans.filter((_, index) => !question.accepted.includes(index)).every(span => !span.text.startsWith("Hooper's death"))).toBe(true);
@@ -1375,6 +1657,17 @@ it('locates complete explicit concessive clauses without inventing tone or remov
     }
   }
 
+});
+
+it('skips concession fragments split at parenthetical abbreviations', async () => {
+  const { corpusConcession } = await import('../src/core/corpus');
+  const broken = 'Although the road had reopened, police kept a few restrictions (e.g. North Bridge remained closed).';
+  const direct = 'The library opened in June. The garden opened in September.';
+  expect(corpusConcession(broken + ' ' + direct, 0)).toBeUndefined();
+  const valid = 'Although the bridge was damaged, the route remained open to pedestrians.';
+  const task = corpusConcession([broken, valid, direct].join(' '), 0)!;
+  expect(task.spans[task.accepted[0]].text).toBe(valid);
+  expect(task.spans.some(span => /North Bridge|e\.g\./.test(span.text))).toBe(false);
 });
 
 it('retains postposed concessions and rejects quoted, nested or incomplete cues', async () => {
@@ -1501,4 +1794,58 @@ it('keeps the approved USGS page on one root and three media-separated prose sco
       url.replace('water-cycle', 'other'), url.replace('/water-cycle', '/%77ater-cycle')].map(originalUrl => ({ originalUrl, downloadUrl: originalUrl })),
   ];
   for (const change of changes) expect(corpusSchema.safeParse({ version: 1, failures: [], records: [{ ...source, ...change }] }).success).toBe(false);
+});
+
+const ledger = 'In 1901, the spring levy produced......... £80: 5: 3 The additional... £30: 1: 2 In 1902, the summer levy produced............ £65: 1: 0 The additional....£20: 2: 0 In 1903, the winter levy produced..........£76: 1: 0';
+const prose = 'The library opened in 1910. Mira donated a map in 1912. The town added a new hall in 1915.';
+const local = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
+
+it('keeps amounts from one printed row out of the following year, including examples', () => {
+  expect(corpusDates(ledger, 1)).toBeUndefined();
+  const text = ledger + '\n\n' + prose;
+  const facts = corpusDateFacts(text);
+  expect(facts.map(row => row.answer)).toEqual(['1910', '1912', '1915']);
+  for (const row of facts) expect(text.slice(row.evidence.start, row.evidence.end)).toBe(row.label.replace('________', row.answer));
+  const frame = corpusDates(text, 0)!;
+  const example = corpusWorkedExample({
+    id: 'corpus-a', rootId: 'demo', title: 'Town accounts', blocks: [{ id: 'source', text }],
+    questions: [{ id: 'years', kind: 'table', blockId: 'source', prompt: 'Complete each sentence with the year given in the passage.',
+      rows: frame.rows, evidence: frame.evidence, additionalEvidence: frame.otherEvidence.map(range => ({ ...range, blockId: 'source' })),
+      explanation: local('Compare the dates.') }],
+  }, 0, 'B2');
+  expect(example?.en).toContain('1915');
+  expect(example?.en).not.toContain('£');
+});
+
+it('keeps ordinary sentences and ellipses while excluding printed rows from ordering and gaps', () => {
+  expect(corpusSequence(ledger, 0)).toBeUndefined();
+  const text = ledger + '\n\n' + prose;
+  expect(corpusSequence(text, 0)?.acceptedOrders[0].join(' ')).toBe(prose);
+  expect(corpusRestoration(ledger, 0)).toBeUndefined();
+  const tokens = ['produced', 'library'].map(word => ({
+    start: text.indexOf(word), end: text.indexOf(word) + word.length, lemma: word, pos: 'NOUN' as const,
+  }));
+  expect([...restorationWords(text, { tokens, generator: 'spacy-3.8.16/en_core_web_sm-3.8.0', reviewStatus: 'pending', modelSha256: '0'.repeat(64) })])
+    .toEqual([{ word: 'library', index: text.indexOf('library') }]);
+  expect(corpusRestoration('We waited... and returned.', 0)?.answer).toBe('waited');
+});
+
+it('skips ledger fragments in worked examples and supplemental questions without rewriting the source', () => {
+  const text = 'The library was open all day. ' + 'I had a book in my bag. '.repeat(15) + '\n\n' + ledger;
+  const lesson = lessonSchema.parse({
+    id: 'ledger', skill: 'reading', targetLevel: 'B2', sourceId: 'demo', reviewStatus: 'draft', goalId: 'completion',
+    generation: { generator: 'corpus-v1', seed: 0, startingPoint: 'B2' },
+    title: local('Demo'), goal: local('Complete the passage.'), teaching: local('Read.'), workedExample: local('Check the source.'),
+    materials: ['one', 'two'].map(rootId => ({
+      id: 'corpus-' + rootId, rootId, title: 'Town accounts', blocks: [{ id: 'source', text }],
+      questions: [{ kind: 'completion', id: 'q-' + rootId, blockId: 'source', prompt: 'The ________ was open all day.',
+        answer: 'library', accepted: ['library'], evidence: { start: 4, end: 11 },
+        hints: [local('Read.'), local('Find.'), local('Check.')], explanation: local('The passage says library.') }],
+    })),
+  });
+  expect(corpusWorkedExample(lesson.materials[0], 0, 'B2')).toBeUndefined();
+  const ready = organizePractice(lesson, [], ['completion', 'table', 'sequence']);
+  expect(ready.materials[0].quantity!.baseline).toBeGreaterThan(1);
+  expect(ready.materials[0].questions).toEqual(lesson.materials[0].questions);
+  expect(ready.materials[0].blocks).toEqual(lesson.materials[0].blocks);
 });

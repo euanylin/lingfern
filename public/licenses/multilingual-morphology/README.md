@@ -28,11 +28,11 @@ Lingfern filters entries by language, script and usable lexical classes, normali
 
 This application uses [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project), copyright James William Breen and the Electronic Dictionary Research and Development Group, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See the [EDRDG licence statement](https://www.edrdg.org/edrdg/licence.html), [local copy in HTML source format](EDRDG-licence.txt) and [local project documentation in wiki format](JMdict-documentation.txt).
 
-The English edition was converted to JSON by [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) in [release 3.6.2+20261215195728](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip). Lingfern selects written forms, readings, word classes, common forms and verb and adjective classes, then combines them with the Japanese Wiktionary data. It does not distribute JMdict glosses.
+Lingfern uses the English [JMdict JSON data](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) from [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified). It combines spellings, readings, word classes, common forms and verb and adjective classes with Japanese Wiktionary data. JMdict glosses are excluded.
 
 ## Modern Standard Arabic
 
-[Camel Morph MSA v1.0](https://github.com/CAMeL-Lab/camel_morph) © 2024 by [New York University Abu Dhabi](https://nyuad.nyu.edu) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Local licence text](../lingfern/CC-BY-4.0.txt).
+[Camel Morph MSA](https://github.com/CAMeL-Lab/camel_morph) © 2024 by [New York University Abu Dhabi](https://nyuad.nyu.edu) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Local licence text](../lingfern/CC-BY-4.0.txt).
 
 Christian Khairallah, Salam Khalifa, Reham Marzouk, Mayar Mohamadein Nassar and Nizar Habash (2024). [Camel Morph MSA. A Large-Scale Open-Source Morphological Analyzer for Modern Standard Arabic](https://aclanthology.org/2024.lrec-main.240/). LREC-COLING 2024.
 
@@ -40,7 +40,7 @@ Lingfern selects and compresses stems, lemma spellings, roots, validated pattern
 
 ## Reproduction
 
-The original file names, source addresses and SHA-256 digests are in `scripts/morphology-dictionaries-sources.json` in the Lingfern source distribution. Keep the originals outside the application. Unzip the pinned JMdict English file as `jmdict-eng.json`. From the repository root, Node 24 can reproduce and check the packed data offline.
+The manifest at `scripts/morphology-dictionaries-sources.json` lists the original file names, source addresses and SHA-256 hashes. Keep the originals outside the application. Extract the specified English JMdict file as `jmdict-eng.json`. Run the following command from the repository root in the project’s Node.js environment to rebuild and check the packs offline.
 
 ```sh
 node scripts/morphology-dictionaries.mjs /path/to/sources --check

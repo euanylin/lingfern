@@ -1,5 +1,5 @@
 import type { WritingCopy } from '../writing/copy';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { AgentCredential } from './agent';
 import type { Credential } from './useApiSettings';
 
@@ -69,20 +69,31 @@ export function sameRecipient(prior: Recipient, next?: Recipient) {
     (a.provider !== 'mcp' || b.provider === 'mcp' && a.group === b.group);
 }
 
-// Keep the transcript visible without forwarding prior turns to a new recipient.
-export function useRecipientHistory<T>(scope:string,history:readonly T[],recipient?:Recipient) {
-  const prior=useRef(recipient);
-  const boundary=useRef({scope,count:0});
+export type HistoryRecipient = {model:string; connection:string | symbol};
+export type HistoryBoundaries = Map<string, HistoryRecipient & {count:number}>;
+export const RecipientHistories = createContext<HistoryBoundaries>(new Map());
+
+export function sameHistoryRecipient(prior:HistoryRecipient, next?:HistoryRecipient) {
+  return prior.model===next?.model && prior.connection===next.connection;
+}
+
+// Keep boundaries during navigation without saving credentials or changing chat records.
+export function useRecipientHistory<T>(scope:string, history:readonly T[], recipient?:HistoryRecipient) {
+  const boundaries=useContext(RecipientHistories);
   useLayoutEffect(()=>{
-    const old=prior.current;
-    if (scope!==boundary.current.scope) boundary.current={scope,count:0};
+    if (!history.length) { boundaries.delete(scope); return; }
     if (!recipient) return;
-    if (old && !sameRecipient(old,recipient)) {
-      boundary.current={scope,count:history.length};
+    const old=boundaries.get(scope);
+    if (!old || !sameHistoryRecipient(old,recipient)) {
+      boundaries.set(scope,{...recipient,count:old ? history.length : 0});
+    } else if (old.count>history.length) {
+      old.count=history.length;
     }
-    prior.current=recipient;
-  },[scope,history,recipient]);
-  return (messages:readonly T[])=>messages.slice(boundary.current.count);
+  },[boundaries,scope,history,recipient]);
+  return (messages:readonly T[])=>{
+    const entry=boundaries.get(scope);
+    return entry && sameHistoryRecipient(entry,recipient) ? messages.slice(entry.count) : [];
+  };
 }
 
 // Ignore new object identities from liveQuery and harmless label changes.

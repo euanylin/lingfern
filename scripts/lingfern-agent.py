@@ -46,8 +46,10 @@ class Connection:
         with self.network.open(Request(self.site + path, data, headers), timeout=28) as response:
             if response.headers.get_content_type() != "application/json":
                 raise ValueError()
-            raw = response.read(15000001)
-            if len(raw) > 15000000:
+            # MCP includes both the task and a JSON-escaped text copy.
+            limit = 16 * 1024 * 1024 if path == "/mcp" else 15_000_000
+            raw = response.read(limit + 1)
+            if len(raw) > limit:
                 raise ValueError()
             return json.loads(raw)
 
@@ -245,6 +247,8 @@ def generate(connection, task, models, expires):
                 return result.read_text(encoding="utf-8")
             for line in output.splitlines():
                 event = json.loads(line)
+                if not isinstance(event, dict):
+                    return ""
                 if event.get("type") == "result" and event.get("is_error") is False:
                     return event["result"]
             return ""
@@ -271,11 +275,12 @@ def serve(link, models):
             if job and link.active(job):
                 try:
                     text = generate(link, task, models, expires)
-                except (ValueError, KeyError, TypeError, StopIteration, OSError):
+                    # The browser limits each reply to one million UTF-16 code units.
+                    if not isinstance(text, str) or len(text) > 1_000_000 or len(text.encode("utf-16-le")) > 2_000_000:
+                        text = ""
+                except (ValueError, KeyError, TypeError, StopIteration, OSError, RecursionError):
                     text = ""
                 if link.active(job):
-                    if not isinstance(text, str) or len(text.encode("utf-16-le")) > 2000000:
-                        text = ""
                     reply = {k: task[k] for k in ("job", "agent", "model", "effort", "fast") if k in task}
                     if link.call("agent_reply", **reply, text=text).get("accepted") is not True:
                         raise ValueError()

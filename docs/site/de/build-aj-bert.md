@@ -3,22 +3,22 @@ title: "AJ-BERT erstellen und Offline-Inferenz prüfen"
 description: "Erzeuge die komprimierten Modelldateien, vergleiche die numerischen Ergebnisse und teste die englische Konstituentenanalyse offline auf einem geeigneten Gerät."
 ---
 
-Auf unterstützten Geräten wird die [automatische Auswahl](../../../public/tree-parser/README.md#aj-bert) bei Verfügbarkeit sowohl des Modells als auch von UDPipe durch AJ-BERT durchgeführt. Für eine isolierte Vergleichsauswertung kann der Parser explizit im Editor ausgewählt werden, und anschließend kann das aktivierte Engine auf dem generierten Baum bestätigt werden.
+Auf kompatiblen Geräten wählt die [automatische Auswahl](../../../public/tree-parser/README.md#aj-bert) AJ-BERT, sobald das Modell und UDPipe bereitstehen. Wähle für einen gezielten Vergleich den Parser im Editor ausdrücklich aus und prüfe am erzeugten Baum, welche Engine tatsächlich verwendet wurde.
 
-Die zwei benutzerdefinierten WebAssembly-Kernels, die neun Parameter-Schichten, das Vokabular und die Tensorbeschreibung bilden eine versionsbasierte Modellversion. Speichern Sie die [Modell- und Lizenzdateien](../../../public/resources/tree-aj-bert-v1/README.md) mit dem Modell. Nur das separate [UDPipe-Paket](../../../public/resources/tree-parser-v1/README.md) ist für POS-Taggen erforderlich. [Charniak](../../../public/resources/tree-constituency-v1/README.md) bietet eine optionale Rückgabe. Der AJ-Pfad verwendet keine Stanza, externe Vektoren oder einen Server.
+Die beiden eigenen WebAssembly-Kernel, die neun Parameterdateien, das Vokabular und die Tensorbeschreibung bilden zusammen ein versioniertes Modell. Bewahre die [Modellhinweise und Lizenzdateien](../../../public/resources/tree-aj-bert-v1/README.md) zusammen mit dem Modell auf. Für die Wortartentags brauchst du nur das separate [UDPipe-Paket](../../../public/resources/tree-parser-v1/README.md). [Charniak](../../../public/resources/tree-constituency-v1/README.md) dient bei Bedarf als Ersatz. AJ arbeitet ohne Stanza, externe Vektoren oder Server.
 
 ## Paket reproduzieren {#reproduce-the-pack}
 
-Verifizierte lokale Eingaben außerhalb der öffentlichen und Release-Bäume verwenden. Setzen Sie `inputs` auf einen Ordner mit diesen beiden Dateien. Kein Build- oder Testschritt lädt einen Checkpoint.
+Verwende geprüfte lokale Eingabedateien außerhalb der öffentlichen und der zur Veröffentlichung bestimmten Verzeichnisse. Setze `inputs` auf das Verzeichnis, das die folgenden beiden Dateien enthält. Weder der Build noch die Tests laden einen Checkpoint aus dem Netz herunter.
 
 | Datei | Quelle | SHA-256 |
 | --- | --- | --- |
 | `ptb_bert_graph.pth` | [Autor-Checkpoint bei 2a1f6bc](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) | `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016` |
 | `vocab.txt` | [BERT large uncased](https://huggingface.co/google-bert/bert-large-uncased) | `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3` |
 
-Der Referenzhost war macOS arm64 mit Python 3.13.14, torch 2.13.0, numpy 2.5.1, tokenizers 0.21.4, Apple clang 21.0.0 (clang-2100.5.3.3), Zig 0.14.1 und Node 24.24.0. Nutzen Sie die JS-Abhängigkeiten des Projekts. Der Exporter prüft die Eingabedigests vor der Ladung auf dem CPU mit dem nur-Gewichtsmodus von PyTorch. Er behält nur die Inferenzparameter und das Labelvokabular.
+Verwende die [vorgegebene Werkzeugkette](../../../scripts/tree-neural/aj-bert/toolchain.json) und die installierten JavaScript-Abhängigkeiten des Projekts. Der Exporter prüft die Eingabedateien anhand ihrer Prüfsummen und lädt die Gewichte mit PyTorch im Modus „weights only“ auf der CPU. Er behält nur Inferenzparameter und Labels.
 
-Starte vom Repository-Root. Nutze ein neues privates `stage`-Verzeichnis. Punkt `python`, `clang` und `zig` an die festgelegten Werkzeuge oder geben die Kompielperpfade über `--cc` und `--zig` an.
+Führe die Befehle im Stammverzeichnis des Repositorys aus und verwende für `stage` ein neues privates Verzeichnis. Die Befehle `python`, `clang` und `zig` müssen die angegebenen Werkzeuge aufrufen. Die Compilerpfade lassen sich auch mit `--cc` und `--zig` angeben.
 
 ```sh
 set -eu
@@ -36,13 +36,13 @@ done
 node "$tools/verify.mjs" "$stage/model1"
 ```
 
-Das Build erzeugt 320 synthetische Kalibrationsätze mit Seed 1220 in Batch-Größen von 16. Es behält die Schichten 0 bis 23 und verwendet zweite Momente, nach absteigender Aktivierung, 1.5%-Dämpfung, Blöcke von 128 Spalten und drei Zeilen-Skalierungsfeinabstimmungen. Embeddings und die sechs Hauptmatrizen pro BERT-Schicht verwenden 3-Bit-Codes. Positionstabelle, Aufgabenschätzungen und Graphschichten verwenden 4-Bit-Codes. Skalierungen, Bias-Werte und Normalisierungen behalten die Gleitkomma-Arithmetik. Der native Skalensuchalgorithmus verwendet die ursprüngliche schnelle Mathematik-Reduktionsreihenfolge. Die Browser-Attention-Implementierung deaktiviert Kontraktion und schnelle Mathematik.
+Der Build erzeugt mit dem Startwert 1220 insgesamt 320 synthetische Kalibrierungssätze in Gruppen zu je 16. Er behält die Schichten 0 bis 23 bei und verwendet zweite Momente, eine absteigende Reihenfolge nach Aktivierung, 1,5 % Dämpfung und Blöcke aus 128 Spalten. Die Skalierungsfaktoren jeder Zeile werden dreimal verfeinert. Für die Worteinbettungen und die sechs Hauptmatrizen je BERT-Schicht werden 3-Bit-Codes verwendet, für Positionstabellen, aufgabenspezifische Projektionen und Graphschichten 4-Bit-Codes. Skalierungsfaktoren, Bias-Werte und Normalisierungsparameter bleiben als Gleitkommazahlen erhalten. Die native Suche nach Skalierungsfaktoren behält die ursprüngliche Reduktionsreihenfolge von Fast Math bei. Bei der Attention-Berechnung im Browser sind das Zusammenfassen von Gleitkommaoperationen und Fast Math deaktiviert.
 
-Die erwartete Größe des konkatinierten Parameters beträgt 148,788,404 Bytes und der SHA-256 ist `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`. Compiler- oder numerische Unterschiede erfordern eine erneute Berechnung. Überschreibe keine veröffentlichte Version. Zusammen bestimmen der [Worker](../../../public/tree-parser/aj-bert-v1.js), der [Decoder](../../../public/tree-parser/aj-bert-model-v1.js) und der Manifest die Modellstruktur, Kernels, Vokabel und POS-Eingaben. Ein neuer Format erfordert kompatible, separat versionierte Skripte, Header-Regeln und Asset-Pfade.
+Die zusammengefügten Parameterdateien müssen 148.788.404 Byte groß sein und den SHA-256-Wert `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84` haben. Bei Abweichungen des Compilers oder der numerischen Ergebnisse ist eine neue Auswertung erforderlich. Überschreibe keine veröffentlichte Version. [Worker](../../../public/tree-parser/aj-bert-v1.js), [Decoder](../../../public/tree-parser/aj-bert-model-v1.js) und Manifest legen gemeinsam die Modellstruktur, die Kernel, das Vokabular und die Eingaben für die Wortarten fest. Ein neues Format erfordert kompatible, separat versionierte Skripte, Header-Regeln und Ressourcenpfade.
 
 ## Numerische Prüfungen und Offline-Abnahme {#numerical-checks-and-offline-acceptance}
 
-Befehl 1 überprüft Kernel-Arithmetik, Bit-Entpackung und Aufmerksamkeit, vergleicht dann die Wiederverwendung von Graphen mit vollständiger Neuberechnung und testet beide SIMD-Pfade an synthetischem Text. Verwenden Sie `--kernels` als zweiten Argument nach dem Verzeichnis „pack“ für eine schnelle Kernel-Prüfung. Für den optionalen Vergleich von Float-Werten verwenden Sie eine private JSON-Array von Aufzeichnungen mit `id` und `text`. Speichern Sie alle Satzebenen-Eingaben und Zwischenergebnisse im privaten Staging-Verzeichnis.
+Der letzte Befehl im obigen Block ruft `verify.mjs` auf. Das Skript prüft die Kernel-Arithmetik, das Entpacken der Bits und den Attention-Mechanismus. Es vergleicht die Wiederverwendung des Graphen mit einer vollständigen Neuberechnung und testet beide SIMD-Pfade mit synthetischem Text. Für eine schnelle Kernel-Prüfung übergib `--kernels` als zweites Argument nach dem Paketverzeichnis. Speichere für den optionalen Gleitkommavergleich in `$stage/speed.json` ein privates JSON-Array mit Datensätzen, die `id` und `text` enthalten. Bewahre alle einzelnen Sätze und Zwischenergebnisse im privaten Staging-Verzeichnis auf.
 
 ```sh
 node --input-type=module - "$stage" <<'JS'
@@ -50,7 +50,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { treebankTokens } from './public/tree-parser/hol-ccg-tokenizer-v1.js'
 const dir = process.argv[2]
 const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
-const tokens = data.map(({id, text}) => ({ id, leaves: treebankTokens(text) }))
+const tokens = data.map(({id, text, source}) => ({ id, leaves: treebankTokens(text ?? source) }))
 writeFileSync(dir + '/leaves.json', JSON.stringify(tokens), { flag: 'wx' })
 JS
 python "$tools/reference.py" "$inputs" "$stage/leaves.json" "$stage/float.jsonl"
@@ -62,12 +62,30 @@ for mode in aj standard light solo; do
 done
 ```
 
-Der Float-Check vergleicht die WordPiece-IDs und die Wortenden. Ein Unterschied in den Graph-Aktionen zwischen Float- und quantisierten Gewichten wird separat gezählt. Der quantisierte vollständige Graph, der abgespeicherte Graph und der strenge SIMD-Run müssen übereinstimmen. Für die Akzeptanz im 754-Fall geben Sie die geordnete Array mit `id`, `text` (oder `source`) und optional `gold` im verschachtelten Penn-Format weiter, wie es vom [Projekt-Scorer](../../../scripts/tree-constituency-evaluation.mjs) verwendet wird. Der Skript startet einen Loopback-Server, installiert echte Pakete, schließt die Installationsseite und führt den Parser sowie den eingebauten Editor-Worker in einer offline-Chrome-Seite aus. Es gibt nur aggregierte Ergebnisse und Zusammenfassungen aus. Setze `AJ_BENCH_PYTHON` auf einen Python-Interpreter mit psutil, um den größten einzelnen Renderer-RSS alle 25 ms zu messen.
+`verify.mjs` prüft die WordPiece-IDs und die Positionen der Wortenden. `matchingFloatActions` zählt die Beispiele, bei denen die Modelle mit Gleitkomma- und mit quantisierten Gewichten beim Baumaufbau genau dieselbe Aktionsfolge erzeugen. Mit quantisierten Gewichten müssen die vollständige Neuberechnung des Graphen, die Wiederverwendung des zwischengespeicherten Graphen und der strikte SIMD-Lauf identische Bäume liefern.
 
-Die Timing-Probe verwendet ein-basierte Positionen 1–124, 430 und 452 in der 754-Fälle-Sequenz. Der erste Antrag umfasst das Lesen des abgespeicherten Modells. Berechne den Median und den nächstnahen Rang P95 auf den verbleibenden 125. Drehen Sie AJ, Standard- und Lightweight-Modi über drei neue Browser-Prozesse pro Modus. Melden Sie den Median und die schlechtesten Laufzeiten separat. Die Installation, das Bearbeiten im Vollbildmodus und die Abbrechung werden durch die [Browser-Tests](../../../tests/browser/tree-aj-bert.spec.ts) abgedeckt.
+Übergib für die Prüfung der 754 Beispiele an `benchmark.mjs` ein geordnetes Array von Einträgen mit `id` und `text` (oder `source`). Der F1-Wert wird nur berechnet, wenn jeder Eintrag auch `gold` im verschachtelten Penn-Format des [Auswertungsskripts](../../../scripts/tree-constituency-evaluation.mjs) enthält. Das Benchmark-Skript startet einen lokalen Loopback-Server, installiert die echten Pakete, schließt die Installationsseite und führt den Parser sowie den kompilierten Editor-Worker in einem offline geschalteten Chrome-Tab aus. Es gibt nur zusammengefasste Ergebnisse und Hashwerte aus. Setze `AJ_BENCH_PYTHON` auf einen Python-Interpreter mit psutil, um alle 25 ms den höchsten residenten Speicherverbrauch (RSS) eines einzelnen Renderer-Prozesses zu erfassen.
+
+Verwende für die Zeitmessung eine separate Stichprobe aus allen 754 Beispielen.
+
+```sh
+node --input-type=module - "$stage" <<'JS'
+import { readFileSync, writeFileSync } from 'node:fs'
+const dir = process.argv[2]
+const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
+if (!Array.isArray(data) || data.length !== 754) throw Error('Expected 754 cases')
+const sample = [...data.slice(0, 124), data[429], data[451]]
+writeFileSync(dir + '/timing.json', JSON.stringify(sample), { flag: 'wx' })
+JS
+for mode in aj standard light  standard light aj  light aj standard; do
+  node "$tools/benchmark.mjs" "$mode" "$stage/timing.json"
+done
+```
+
+Halte bei allen Vergleichen dieselbe Satzreihenfolge ein. Nummeriere die 754 Fälle ab 1 und verwende für die Zeitmessung die Positionen 1–124, 430 und 452. Die erste Anfrage umfasst das Lesen des Modells aus dem Cache. Berechne für die übrigen 125 Messwerte den Median und das 95. Perzentil nach der Nearest-Rank-Methode. Wechsle die Reihenfolge der Modi AJ, Standard und Leichtgewicht über drei Durchgänge und starte für jeden Modus in jedem Durchgang einen neuen Browserprozess. Gib den Median und den schlechtesten Lauf getrennt an. Installation, Bearbeitung in der Ganzseitenansicht und Abbruch decken die [Browsertests](../../../tests/browser/tree-aj-bert.spec.ts) ab.
 
 ## Paketierung und Rollback {#packaging-and-rollback}
 
-Bewahren Sie die vier Attributionsdateien aus dem Versionsverzeichnis zusammen mit den generierten 13-Dateien. Registriere jede Ersatzversion in [offline resources](../../../scripts/offline-resources.mjs), entferne sie aus der [ZIP-Generierung](../../../scripts/resource-packs.mjs) und führe `npm run offline:manifest`, `npm run resources:catalogue`, `npm run offline:check`, `npm run packs:check` und `npm run resources:check` aus. Prüfen Sie vor der Verteilung die [Komponenten-Zuordnungen](../../../content/about-credits.json), die CSP und das [Release-Runbook](../../../docs/release-runbook.md). Das Paket enthält keine ursprüngliche Checkpoint-Datei, Optimierungs-Status-Datei, Text des Penn Treebank oder Bewertungsmaterial.
+Bewahre die vier Dateien mit den Urheberangaben aus dem Versionsverzeichnis zusammen mit den 13 generierten Dateien auf. Trage jede Ersatzversion in die [Offline-Ressourcen](../../../scripts/offline-resources.mjs) ein, schließe sie von der [ZIP-Erstellung](../../../scripts/resource-packs.mjs) aus und führe `npm run offline:manifest`, `npm run resources:catalogue`, `npm run offline:check`, `npm run packs:check` und `npm run resources:check` aus. Prüfe vor der Weitergabe die [Quellenangaben der Komponenten](../../../content/about-credits.json), die CSP und den [Leitfaden zur Veröffentlichung](../../../docs/release-runbook.md). Das Paket enthält weder den ursprünglichen Checkpoint noch den Zustand des Optimierers, Texte der Penn Treebank oder Evaluationsmaterial.
 
-Um die lokale Verwendung von AJ-BERT zu beenden, wählen Sie einen anderen installierten Konstituensparser oder die integrierten Regeln. Dies funktioniert offline und speichert bearbeitete Bäume sowie installierte Abhängigkeiten. Zurück zur automatischen Auswahl, um die übliche Reihenfolge wiederherzustellen. Bei einer Release-Rollback-Operation wird die betreffende Version nicht mehr angeboten, die kompatiblen gelagerten Versionen werden intakt gehalten und die letzten überprüften Skripte und Kataloge werden wiederhergestellt. Ein fehlender oder inkompatibler Paket fällt auf lokale Parsing zurück, ohne Netzwerkreparatur.
+Um AJ-BERT lokal nicht mehr zu verwenden, wähle einen anderen installierten Konstituentenparser oder die integrierten Regeln. Das funktioniert offline und erhält bearbeitete Bäume und installierte Abhängigkeiten. Mit der automatischen Auswahl gilt wieder die übliche Reihenfolge. Bei einem Rollback biete die betroffene Version nicht mehr an. Lass kompatible Versionen im Cache unverändert und stelle die zuletzt geprüften Skripte gemeinsam mit dem zugehörigen Katalog wieder her. Fehlt das Paket oder ist es inkompatibel, weicht der Editor auf eine andere lokale Analyse aus, ohne eine Reparatur über das Netzwerk zu versuchen.

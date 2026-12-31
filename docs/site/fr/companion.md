@@ -12,7 +12,7 @@ description: "Choisissez un compagnon, ses couleurs et son arrière-plan. L’ap
 
 ## Activités prises en compte dans la croissance {#check}
 
-Les réponses aux exercices et les recherches dans le dictionnaire enregistrées dans votre profil comptent pour la croissance. Toucher le compagnon, lancer l’aperçu ou changer de compagnon ne modifie pas votre progression.
+Les réponses aux exercices comptent pour la croissance une fois envoyées. Les recherches dans le dictionnaire comptent aussi. Les brouillons, les aperçus et le fait de toucher le compagnon ou d’en changer ne modifient pas votre progression.
 
 Pour créer votre compagnon, consultez [le format des créations et les conditions d’importation](doc:growth).
 

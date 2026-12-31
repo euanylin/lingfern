@@ -31,13 +31,31 @@ export function edition(locale: Language, items: Item[], assets: Edition['assets
   return { t, locale, articles, assets };
 }
 
-// Localize tutorial examples. Preserve reference code, links and shared anchors in translation.
+// Tutorials may localize examples. Reference code must match the source.
 function translationShape(doc: Edition['articles'][number], locale: Language) {
   const prefix = docsPath(locale);
   const links = [...doc.html.matchAll(/<a href="([^"]+)"/g)].map(([, url]) =>
     url === prefix || url.startsWith(prefix + '/') ? '/docs' + url.slice(prefix.length) : url).sort();
   const code = doc.source ? [...doc.html.matchAll(/<code>([\s\S]*?)<\/code>/g)].map(m => m[1]).sort() : [];
   return JSON.stringify({ sections: doc.headings.map(h => [h.depth, h.id]), links, code });
+}
+
+export function checkEditions(items: Item[], assets: Edition['assets'], emit?: (set: Edition) => void) {
+  const shapes = new Map<Language, Map<string, { path: string; shape: string }>>();
+  for (const locale of languages) {
+    const set = edition(locale, items, assets);
+    shapes.set(locale, new Map(set.articles.map(doc => [doc.slug, { path: doc.path, shape: translationShape(doc, locale) }])));
+    emit?.(set);
+  }
+  const errors: string[] = [];
+  for (const { slug, original = 'en' } of items) {
+    const source = shapes.get(original)!.get(slug)!;
+    for (const [locale, pages] of shapes) {
+      const page = pages.get(slug)!;
+      if (page.shape !== source.shape) errors.push(`${locale}: ${page.path} differs from ${source.path}`);
+    }
+  }
+  if (errors.length) throw Error('Mismatched translated sections, links or code:\n' + errors.join('\n'));
 }
 
 const descriptor = (url: string, data: string | Buffer): DocFile => ({ url, bytes: Buffer.byteLength(data), sha256: digest(data) });
@@ -128,20 +146,14 @@ export function documentation(): Plugin {
       const assets = { js: '/' + reader.fileName, css: [...styles].map(file => '/' + file) };
       const resources = [...files].map(file => descriptor('/' + file, readFileSync(join(directory, file))));
       const items = catalogue();
-      const shapes = new Map<string, string>();
-      for (const locale of languages) {
-        const set = edition(locale, items, assets);
-        for (const doc of set.articles) {
-          const shape = translationShape(doc, locale);
-          if (shapes.has(doc.slug) && shapes.get(doc.slug) !== shape) throw Error('Mismatched translated sections, links or code in ' + doc.path);
-          shapes.set(doc.slug, shape);
-        }
+      checkEditions(items, assets, set => {
+        const { locale } = set;
         for (const [name, data] of documents(set, resources)) {
           const path = join(directory, docsRoute(docsPath(locale, name), locale)!.file);
           mkdirSync(dirname(path), { recursive: true });
           writeFileSync(path, data);
         }
-      }
+      });
       writeFileSync(join(directory, 'docs-sitemap.xml'), docsSitemap(items));
     },
   };

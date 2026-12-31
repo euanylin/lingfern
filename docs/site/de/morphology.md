@@ -6,7 +6,7 @@ description: "Vergleiche die beiden Lesarten von unlockable. Die Reihenfolge von
 1. Wechsle in [Strukturbaum](https://lingfern.com/library/trees) über den Titel zu **Morphologiebaum**. Öffne **Theorie** und stelle **Analysesprache** auf Englisch.
 2. Gib `unlockable` ein und drücke `Enter`. Gibt es mehrere Vorschläge, betrachte sie nacheinander.
 3. Gehe von der Wurzel `lock` aus und folge den Ästen nach außen. Prüfe, ob zuerst `un-` oder `-able` hinzukommt.
-4. Probiere danach `happy → happiness` aus. Achte auf die Änderung der Schreibweise. Wähle bei Bedarf einen Knoten, um seine Beschriftung zu korrigieren.
+4. Probiere `happy → happiness` aus und achte auf die Schreibweise. Doppelklicke auf einen Knoten, um seine Beschriftung zu ändern.
 
 ## Zwei Strukturen und ihre Bedeutungen {#check}
 

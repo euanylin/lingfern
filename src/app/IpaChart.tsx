@@ -4,14 +4,14 @@ import './IpaChart.css';
 import './viewSwitch.css';
 import { messages } from '../locales';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ipaComparison, isPhoneme, notation, simpleCategory, simpleSection, simpleSections, sourceNotation, type IpaEntry, type IpaLanguage } from './ipaInventories';
+import { ipaComparison, ipaInventory, ipaQuerySymbol, isPhoneme, notation, simpleCategory, simpleSection, simpleSections, sourceNotation, type IpaEntry, type IpaLanguage } from './ipaInventories';
 import { ipaLanguages, selectLanguages, useIpaPreferences } from './useIpaPreferences';
 import { SettingsPicker } from './SettingsPicker';
 import { AnimatedDetails } from './AnimatedDetails';
 import { useExitPresence } from './DisclosurePanel';
 import { ipaChartSchema, ipaSymbols, officialIpaChart } from './ipaTables';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
-import { englishSamples, fullIpaAudioSchema } from './ipaFullAudio';
+import { chartSounds, englishSamples, fullIpaAudioSchema } from './ipaFullAudio';
 import type { Locale } from '../shared/content';
 import { recordLookup } from '../data/lookupHistory';
 
@@ -154,16 +154,31 @@ function revealConsonant({ currentTarget: chart, target, type }: React.Synthetic
   chart.scrollLeft += Math.min(0, box.left - left - 8) + Math.max(0, box.right - right + 8);
 }
 
-export function IpaChart({ locale, profileId, initialQuery = '', initialEntries, initialSounds, disabled = false }: { locale: Locale; profileId: string; initialQuery?: string; initialEntries?: unknown; initialSounds?: unknown; disabled?: boolean }) {
+export function IpaChart({ locale, profileId, initialQuery: query = '', initialEntries, initialSounds, disabled = false }: { locale: Locale; profileId: string; initialQuery?: string; initialEntries?: unknown; initialSounds?: unknown; disabled?: boolean }) {
+  const initialQuery = ipaQuerySymbol(query);
   const t = labels[locale];
   const base = useReferenceData('/ipa/entries.json', ipaChartSchema, initialEntries);
   const full = useReferenceData('/ipa/full-sounds.json', fullIpaAudioSchema, initialSounds);
   const entries = base.data?.entries, sounds = full.data?.entries;
   const [audioError, setAudioError] = useState<'failed' | 'timeout'>();
   const [playing, setPlaying] = useState('');
-  const { preferences, ready, pending, save, error: preferenceError } = useIpaPreferences(profileId, disabled);
-  const { primary, comparison, marks, phonemesOnly = false } = preferences;
+  const { preferences, ready, pending, save, retry: retryPreferences, error: preferenceError } = useIpaPreferences(profileId, disabled);
+  const canSave = ready && preferenceError !== 'read';
   const [manualView, setView] = useState<'simple' | 'detailed'>();
+  // History stores only the symbol. Borrow a matching chart until the user chooses a view or language.
+  const displayed = useMemo(() => {
+    if (!initialQuery || manualView || !ready) return preferences;
+    const contains = (language: IpaLanguage) => language === 'en' && ipaSymbols.includes(initialQuery)
+      || ipaInventory(language, []).some(entry => entry.ipa === initialQuery);
+    if (contains(preferences.primary)) return preferences;
+    const inReference = referenceChart.cells.has(initialQuery);
+    const inComparison = chartSounds.includes(initialQuery) || preferences.comparison && contains(preferences.comparison);
+    if (preferences.reference ? inReference : inComparison) return preferences;
+    if (inReference || inComparison) return { ...preferences, reference: inReference, comparison: undefined };
+    const primary = ipaLanguages.find(contains);
+    return primary ? { ...preferences, primary, comparison: undefined } : preferences;
+  }, [initialQuery, manualView, preferences, ready]);
+  const { primary, comparison, marks, phonemesOnly = false } = displayed;
   const [detail, setDetail] = useState<{ symbol: string; closing?: boolean }>();
   const detailPanel = useRef<HTMLElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
@@ -179,11 +194,11 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   // Simple always uses the primary language, even when Detailed shows the unmarked reference.
   const main = comparisonChart.profiles[0];
   const simple = { profiles: [main], cells: main.index };
-  const chart = preferences.reference ? referenceChart : comparisonChart;
+  const chart = displayed.reference ? referenceChart : comparisonChart;
   const hasSimpleQuery = main.index.has(initialQuery) || (primary === 'en' && ipaSymbols.includes(initialQuery));
   const view = manualView ?? (chart.cells.has(initialQuery) && !hasSimpleQuery ? 'detailed' : 'simple');
   const detailed = view === 'detailed';
-  const reference = detailed && !!preferences.reference;
+  const reference = detailed && !!displayed.reference;
   const { profiles, cells } = detailed ? chart : simple;
   const languages = profiles.map(profile => profile.language);
   const languageNames = languages.map(lang => t.languages[lang]).join(' / ');
@@ -199,17 +214,18 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   const focusedEntry = useRef<HTMLElement>(null);
   const viewButton = useRef<HTMLButtonElement>(null);
   const restoredQuery = useRef('');
+  const restoringSymbol = useBriefReferenceWait(restoredQuery.current !== initialQuery && (!ready || waitingForChart) && !referenceFailed && !preferenceError);
   useEffect(() => {
     const audio = player.current, state = playback.current;
     return () => { state.request++; state.id = ''; state.start?.abort(); audio?.pause(); };
   }, []);
   useLayoutEffect(() => {
-    if (ready && initialQuery && initialQuery !== restoredQuery.current && focusedEntry.current) {
+    if (ready && !restoringSymbol && initialQuery && initialQuery !== restoredQuery.current && focusedEntry.current) {
       restoredQuery.current = initialQuery;
       focusedEntry.current.scrollIntoView({ block: 'center' });
       focusedEntry.current.focus({ preventScroll: true });
     }
-  }, [entries, sounds, initialQuery, ready, view]);
+  }, [entries, sounds, initialQuery, ready, restoringSymbol, view]);
   function clearPlaying() {
     playback.current.id = '';
     setPlaying('');
@@ -260,7 +276,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     restoredQuery.current = initialQuery;
     const id = playback.current.id;
     const destination = next === 'simple' ? simple : chart;
-    if (!destination.cells.has(id) || next === 'detailed' && !sounds
+    if (displayed !== preferences || !destination.cells.has(id) || next === 'detailed' && !sounds
       || demonstration(id, destination.profiles).src !== player.current?.getAttribute('src')) stop();
     setDetail(undefined);
     setWarning(false);
@@ -272,7 +288,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       setWarning(true);
       return;
     }
-    if (next.primary === primary && next.comparison === comparison && next.reference === preferences.reference) return;
+    if (next.primary === primary && next.comparison === comparison && next.reference === displayed.reference) return;
     restoredQuery.current = initialQuery;
     setView(view);
     if (!detailed) setDetail(undefined);
@@ -280,7 +296,6 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     setWarning(false);
     save(next);
   }
-  const restoringSymbol = useBriefReferenceWait(restoredQuery.current !== initialQuery && (!ready || waitingForChart) && !referenceFailed);
   function demonstration(symbol: string, selectedProfiles = profiles) {
     // Resolve the first matching inventory before choosing between its own clip and a general demo.
     const owner = selectedProfiles.find(profile => profile.index.has(symbol))?.language;
@@ -471,14 +486,14 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       <div className="view-switch ipa-view-switch" role="group" aria-label={t.view}>
         {(['simple', 'detailed'] as const).map(value => <button key={value} type="button" disabled={!ready} ref={view === value ? viewButton : undefined} aria-pressed={view === value} onClick={() => changeView(value)}>{t[value]}</button>)}
       </div>
-      {detailed ? <SettingsPicker multiple menuAlign="row-start" label={t.choose} disabled={!ready} pending={pending} value={languages} display={languages.length === 1 ? t.varieties[primary] : languageNames || t.reference}
+      {detailed ? <SettingsPicker multiple menuAlign="row-start" label={t.choose} disabled={!canSave} pending={pending} value={languages} display={languages.length === 1 ? t.varieties[primary] : languageNames || t.reference}
         options={ipaLanguages.map(value => ({ value, label: `${t.varieties[value]}${value === languages[0] ? ' · ' + t.primary : value === comparison ? ' · ' + t.comparison : ''}` }))}
         onOpen={() => setWarning(false)}
         footer={<div className="ipa-limit" role="status">{warning && t.limit}</div>}
         onChange={changeLanguages}/>
-        : <SettingsPicker label={t.primary} disabled={!ready} pending={pending} value={primary} options={ipaLanguages.map(value => ({ value, label: t.varieties[value] }))} onChange={lang => changeLanguages([lang])}/>}
+        : <SettingsPicker label={t.primary} disabled={!canSave} pending={pending} value={primary} options={ipaLanguages.map(value => ({ value, label: t.varieties[value] }))} onChange={lang => changeLanguages([lang])}/>}
       {detailed && !reference && <div className="ipa-mark-controls">
-        <SettingsPicker floating label={t.marking.label} disabled={!ready} pending={pending} value={!marks ? 'none' : phonemesOnly ? 'phonemes' : 'all'}
+        <SettingsPicker floating label={t.marking.label} disabled={!canSave} pending={pending} value={!marks ? 'none' : phonemesOnly ? 'phonemes' : 'all'}
           options={(['all', 'phonemes', 'none'] as const).map(value => ({ value, label: t.marking[value] }))}
           onChange={value => save({ ...preferences, marks: value !== 'none', phonemesOnly: value === 'phonemes' })}/>
       </div>}
@@ -487,7 +502,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       <i aria-hidden="true" className={index ? 'ipa-comparison' : 'ipa-primary'}/>
       {index ? t.comparison : t.primary} · <bdi>{t.varieties[lang]}</bdi>
     </span>)}<span><i aria-hidden="true" className="ipa-primary ipa-comparison"/>{t.shared}</span></div>}
-    {preferenceError && <p className="error" role="alert">{messages('firstRun_firstRunCopy')[locale].error} <button type="button" onClick={() => save(preferences)}>{messages('app')[locale].retry}</button></p>}
+    {preferenceError && <p className="error" role="alert">{messages('firstRun_firstRunCopy')[locale].error} <button type="button" onClick={retryPreferences} disabled={disabled}>{messages('app')[locale].retry}</button></p>}
     {waitingForChart && !failed && <p role="status">{t.loading}</p>}
     {failed && <p role="alert" className="error">{!referenceFailed && audioError === 'timeout' ? messages('audioStartupTimeout')[locale] : t.failed} {referenceFailed && <button type="button" className="button" onClick={event => {
       if (keyboardClick(event.nativeEvent)) viewButton.current?.focus();

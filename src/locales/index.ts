@@ -14,7 +14,7 @@ import ru from './ru/messages.json' with { type: 'json' };
 import ar from './ar/messages.json' with { type: 'json' };
 import hi from './hi/messages.json' with { type: 'json' };
 import id from './id/messages.json' with { type: 'json' };
-import { contentLocale, localeSchema, type Locale } from '../shared/locale';
+import { contentLocale, localeSchema, type ContentLocale, type Locale } from '../shared/locale';
 import { languageChoicesByName } from '../shared/languages';
 
 // Export the full inventory for checks; render only loaded packages.
@@ -57,21 +57,21 @@ export function messages<K extends keyof typeof en>(namespace: K, parameters?: R
   return labels;
 }
 
-/** Translate display only without changing saved snapshots or hashes. */
 export function labelText(locale: Locale, label: string) {
   if (locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja') return label + '：';
   return label + (locale === 'fr' ? '\u00a0: ' : ': ');
 }
 
-export function contentText(value: { 'zh-Hans': string; 'zh-Hant': string; en: string }, locale: Locale) {
+type LocalizedContent = Record<ContentLocale, string>;
+
+export function contentText(value: LocalizedContent, locale: Locale) {
   return translateInstruction(value[contentLocale(locale)], locale);
 }
 
-export function instructionLanguage(text: string, locale: Locale): Locale {
+// Derive language and text from the same translation, including English fallbacks.
+export function instructionCopy(value: LocalizedContent | string, locale: Locale) {
   const source = contentLocale(locale);
-  return source === locale || translateInstruction(text, locale) === text ? source : locale;
-}
-
-export function contentLanguage(value: { 'zh-Hans': string; 'zh-Hant': string; en: string }, locale: Locale) {
-  return instructionLanguage(value[contentLocale(locale)], locale);
+  const original = typeof value === 'string' ? value : value[source];
+  const text = translateInstruction(original, locale);
+  return { lang: text === original ? source : locale, text };
 }

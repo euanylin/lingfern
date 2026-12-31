@@ -12,7 +12,7 @@ description: "Pilih teman, sesuaikan warna dan latar, lalu lihat pratinjau setia
 
 ## Kegiatan yang dihitung dalam pertumbuhan {#check}
 
-Jawaban latihan dan pencarian kamus yang tersimpan di profil berkontribusi pada pertumbuhan. Mengetuk teman, memutar pratinjau, atau mengganti teman tidak mengubah progres.
+Jawaban latihan yang sudah dikirim dan pencarian kamus yang tersimpan di profil ikut menentukan pertumbuhan teman. Jawaban yang masih berupa draf tidak dihitung. Mengetuk teman, memutar pratinjau, atau mengganti teman tidak mengubah progres.
 
 Untuk membuat teman sendiri, lihat [format karya dan persyaratan impor](doc:growth).
 

@@ -1,6 +1,8 @@
-import { catalogueCacheName, catalogueMaxBytes, cataloguePath, resourceCatalogueSchema, type ResourceCatalogue } from '../shared/resourceCatalogue';
-import { notifyResourceChange } from './resourceChanges';
-import { resourceDigest } from './resourceBytes';
+import { untilAborted } from '../shared/deadline';
+import { catalogueCacheName, cataloguePath, resourceCatalogueSchema, type ResourceCatalogue } from '../shared/resourceCatalogue';
+import { broadcastResourceChange, notifyResourceChange, subscribeToResources } from './resourceChanges';
+import { readCachedCatalogue, readCatalogue, requestCatalogue, withCatalogueReadTimeout } from './catalogueReader';
+import { mutateResourceCache } from './resourceMutation';
 
 export const runtimeResources: ResourceCatalogue = { version: 1, offline: { version: '', groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] } };
 let loaded: 'cache' | 'current' | undefined;
@@ -8,42 +10,22 @@ let loaded: 'cache' | 'current' | undefined;
 export let catalogueRevision = 0;
 let inflight: { request: Promise<ResourceCatalogue>; forceWrite: boolean } | undefined;
 let cachedLoad: Promise<void> | undefined;
-async function readCatalogue(response: Response) {
-  const length = response.headers.get('content-length');
-  const failure = !response.ok || !response.body || /text\/html/i.test(response.headers.get('content-type') ?? '') ? 'RESOURCE_CATALOGUE_HTTP'
-    : length && (!/^\d+$/.test(length) || Number(length) > catalogueMaxBytes) ? 'RESOURCE_CATALOGUE_SIZE' : undefined;
-  if (failure) { await response.body?.cancel().catch(() => {}); throw new Error(failure); }
-  const reader = response.body!.getReader(); const chunks: Uint8Array[] = []; let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read(); if (done) break;
-      size += value.byteLength; if (size > catalogueMaxBytes) throw new Error('RESOURCE_CATALOGUE_SIZE'); chunks.push(value);
-    }
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-  const body = new Uint8Array(size); let offset = 0;
-  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
-  // Build-time validation covers only byte-identical copies. Future updates,
-  // custom catalogues and damaged caches always go through the full schema.
-  const matches = typeof __LINGFERN_CATALOGUE_DIGESTS__ !== 'undefined' && globalThis.crypto?.subtle
-    && __LINGFERN_CATALOGUE_DIGESTS__.includes(await resourceDigest(body).catch(() => ''));
-  const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
-  return matches ? value as ResourceCatalogue : resourceCatalogueSchema.parse(value);
-}
+let unpublished = false;
+
 function applyCatalogue(value: ResourceCatalogue, source: 'cache' | 'current' = 'current') {
   runtimeResources.offline.version = value.offline.version;
   runtimeResources.offline.groups.splice(0, runtimeResources.offline.groups.length, ...value.offline.groups);
   runtimeResources.sources.packs.splice(0, runtimeResources.sources.packs.length, ...value.sources.packs);
   runtimeResources.downloads.packs.splice(0, runtimeResources.downloads.packs.length, ...value.downloads.packs);
   catalogueRevision++;
+  if (source === 'cache') unpublished = false;
   loaded = source; return runtimeResources;
 }
 export function applyRuntimeCatalogue(input: unknown) {
   return applyCatalogue(resourceCatalogueSchema.parse(input));
 }
-async function readCachedCatalogue() {
-  if (typeof caches === 'undefined' || !await caches.has(catalogueCacheName)) return;
-  const cached = await (await caches.open(catalogueCacheName)).match(cataloguePath);
-  if (cached) return readCatalogue(cached);
+export function watchResourceChanges(changed: () => void) {
+  return subscribeToResources(changed, followStoredCatalogue);
 }
 export async function loadCachedRuntimeResources() {
   if (loaded) return;
@@ -51,42 +33,156 @@ export async function loadCachedRuntimeResources() {
     if (cached && !loaded) applyCatalogue(cached, 'cache');
   }).finally(() => { cachedLoad = undefined; });
 }
-async function fetchCatalogue() {
-  const deadline = AbortSignal.timeout(10_000);
-  try {
-    const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: deadline });
-    if (response.url && typeof location !== 'undefined' && new URL(response.url).origin !== location.origin) {
-      await response.body?.cancel().catch(() => {});
-      throw new Error('RESOURCE_CATALOGUE_ORIGIN');
-    }
-    const value = await readCatalogue(response);
-    const serialized = JSON.stringify(value);
-    // A matching startup read saves a write unless a refresh joins to repair storage.
-    const reuse = loaded === 'cache' && !inflight?.forceWrite && serialized === JSON.stringify(runtimeResources);
-    if (typeof caches !== 'undefined') {
-      try {
-        if (!reuse) {
-          const cache = await caches.open(catalogueCacheName);
-          await cache.put(cataloguePath, new Response(serialized, { headers: { 'Content-Type': 'application/json' } }));
-        }
-        if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ type: 'RESOURCES_CATALOGUE_UPDATED' });
-      } catch { /* A cache failure must not discard the validated online catalogue. */ }
-    }
-    if (reuse) return runtimeResources;
-    const changed = loaded && serialized !== JSON.stringify(runtimeResources);
-    if (loaded && !changed) { loaded = 'current'; return runtimeResources; }
-    applyCatalogue(value);
-    if (changed) notifyResourceChange();
-    return runtimeResources;
-  } catch (error) {
-    // Installed-corpus readers treat fetch transport failures as recoverable.
-    if (deadline.aborted && error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-      throw new TypeError('RESOURCE_CATALOGUE_TIMEOUT', { cause: error });
-    }
-    throw error;
-  }
+function notifyWorker() {
+  try { navigator.serviceWorker?.controller?.postMessage({ type: 'RESOURCES_CATALOGUE_UPDATED' }); }
+  catch { /* A closed controller can read the stored catalogue on restart. */ }
 }
-export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 'verify' = false): Promise<ResourceCatalogue> {
+
+let peerRequest = 0;
+// Older clients send a bare resource-change message. Read validated storage
+// once before observers rescan, without rebroadcasting to the sender.
+export async function followStoredCatalogue() {
+  if (!loaded || unpublished) return false;
+  const revision = catalogueRevision, request = ++peerRequest;
+  const saved = await readCachedCatalogue();
+  return request === peerRequest && adoptStoredCatalogue(saved, revision);
+}
+
+function adoptStoredCatalogue(saved: ResourceCatalogue | undefined, revision: number) {
+  if (saved && revision === catalogueRevision && !unpublished && JSON.stringify(saved) !== JSON.stringify(runtimeResources)) {
+    applyCatalogue(saved, 'cache');
+    notifyWorker();
+    return true;
+  }
+  return false;
+}
+
+const ticketHeader = 'X-Lingfern-Catalogue-Request';
+type Update = { serialized: string; started: number; before: string | undefined };
+
+// All tabs use the same counter even when one cannot access localStorage.
+function catalogueStart() {
+  const now = Date.now();
+  if (typeof window === 'undefined' || !('localStorage' in window || 'indexedDB' in window)) return now;
+  const key = 'lingfern-catalogue-start';
+  return withCatalogueReadTimeout(async signal => {
+    if ('indexedDB' in window) {
+      try {
+        const { reserveCatalogueStart } = await import('./resourceMutationFallback');
+        return await reserveCatalogueStart(key, now, signal);
+      } catch { signal.throwIfAborted(); }
+    }
+    return mutateResourceCache(key, async assertActive => {
+      const next = Number(window.localStorage.getItem(key)) + 1;
+      const started = Number.isSafeInteger(next) ? Math.max(now, next) : now;
+      signal.throwIfAborted();
+      assertActive();
+      window.localStorage.setItem(key, String(started));
+      return started;
+    }, signal);
+  }).catch(() => now);
+}
+
+// A stalled cache read must not block a valid online catalogue or allow a late write.
+function catalogueSnapshot(update?: Update) {
+  return withCatalogueReadTimeout(async signal => {
+    const saved = await caches.match(cataloguePath, { cacheName: catalogueCacheName });
+    const ticket = saved?.headers.get(ticketHeader);
+    if (ticket && (!update || ticket === update.before || Number(ticket.split(':', 1)[0]) < update.started)) {
+      return { ticket };
+    }
+    // Older cache entries have no ticket. Compare their validated contents.
+    const value = saved && await readCatalogue(saved, signal).catch(() => undefined);
+    return { ticket: ticket || (value ? JSON.stringify(value) : ''), value };
+  });
+}
+
+type OfflineGroup = ResourceCatalogue['offline']['groups'][number];
+export function includesGroup(catalogue: ResourceCatalogue, expected: OfflineGroup) {
+  const group = catalogue.offline.groups.find(item => item.id === expected.id);
+  return group === expected || group?.version === expected.version && JSON.stringify(group.files) === JSON.stringify(expected.files);
+}
+
+type Check = 'start' | 'published' | 'before-notification';
+async function storeCatalogue(input: Update | OfflineGroup, signal?: AbortSignal, phase: Check = 'start') {
+  return mutateResourceCache(catalogueCacheName, async assertActive => {
+    const cache = await withCatalogueReadTimeout(() => caches.open(catalogueCacheName));
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if ('serialized' in input) {
+      // Compare only changes made during this request. A clock reset or a bad
+      // old ticket must never prevent a subsequent explicit refresh.
+      if (input.before !== undefined) {
+        const other = await catalogueSnapshot(input);
+        if (other.ticket !== input.before && other.value) return other.value;
+      }
+      headers[ticketHeader] = input.started + ':' + crypto.randomUUID();
+    } else {
+      // A different tab can replace the catalogue while a page is open.
+      const catalogue = await readCachedCatalogue(cache);
+      if (catalogue) {
+        signal?.throwIfAborted(); assertActive();
+        if (includesGroup(catalogue, input) && (phase === 'start' || includesGroup(runtimeResources, input))) return false;
+        // Follow a peer's replacement only after this group passed the initial check.
+        // Keep the old version available for recovery without advertising it as installed.
+        if (phase !== 'start' && runtimeResources.offline.groups.includes(input)) {
+          applyCatalogue(catalogue, 'cache');
+          notifyWorker();
+          if (phase === 'published') notifyResourceChange();
+        }
+        throw new Error('RESOURCE_CATALOGUE_CHANGED');
+      }
+      if (!runtimeResources.offline.groups.includes(input)) throw new Error('RESOURCE_CATALOGUE_CHANGED');
+    }
+    signal?.throwIfAborted(); assertActive();
+    const serialized = 'serialized' in input ? input.serialized : JSON.stringify(runtimeResources);
+    await cache.put(cataloguePath, new Response(serialized, { headers }));
+    return true;
+  }, signal);
+}
+
+// Online readers can keep using validated data in memory. The Worker needs a persistent copy.
+export async function ensureOfflineCatalogue(group: OfflineGroup, signal?: AbortSignal, phase: Check = 'start') {
+  if (await storeCatalogue(group, signal, phase)) { unpublished = false; notifyWorker(); }
+  signal?.throwIfAborted();
+}
+
+async function fetchCatalogue() {
+  const compare = typeof caches !== 'undefined' && typeof caches.match === 'function';
+  const start = compare ? catalogueStart() : Date.now();
+  const started = typeof start === 'number' ? start : await start;
+  const snapshot = compare
+    ? catalogueSnapshot().then(state => state.ticket, () => null) : undefined;
+  let value = await requestCatalogue();
+  let serialized = JSON.stringify(value);
+  let written = false;
+  // A matching startup read saves a write unless a refresh joins to repair storage.
+  const reuse = loaded === 'cache' && !inflight?.forceWrite && serialized === JSON.stringify(runtimeResources);
+  if (typeof caches !== 'undefined') {
+    try {
+      if (!reuse) {
+        const before = await snapshot;
+        if (before === null) throw new Error('RESOURCE_CATALOGUE_UNAVAILABLE');
+        const result = await storeCatalogue({ serialized, started, before });
+        if (typeof result === 'object') {
+          value = result;
+          serialized = JSON.stringify(value);
+        } else written = result;
+      }
+      unpublished = false;
+      notifyWorker();
+    } catch { unpublished = true; }
+  }
+  if (reuse) return runtimeResources;
+  const changed = loaded && serialized !== JSON.stringify(runtimeResources);
+  if (loaded && !changed) loaded = 'current';
+  else applyCatalogue(value);
+  if (changed) notifyResourceChange();
+  else if (written) broadcastResourceChange('catalogue');
+  return runtimeResources;
+}
+export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 'verify' = false, signal?: AbortSignal): Promise<ResourceCatalogue> {
+  // Only cancel this caller's wait. Other views share the refresh.
+  if (signal) return untilAborted(signal, () => loadRuntimeResources(refresh));
   if (!refresh && !loaded && typeof navigator !== 'undefined' && navigator.onLine === false) {
     await loadCachedRuntimeResources().catch(() => {});
   }
@@ -96,10 +192,13 @@ export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 
   if (refresh === true || refresh === 'verify') update.forceWrite = true;
   const request = update.request.catch(async error => {
     // Resource actions need a validated catalogue on disk when online revalidation fails.
-    if (refresh === 'verify' && loaded && (typeof navigator === 'undefined' || navigator.onLine)) {
-      if (!await readCachedCatalogue().catch(() => undefined)) throw error;
-    }
-    await loadCachedRuntimeResources().catch(() => {});
+    if (refresh === 'verify' && loaded) {
+      // A peer may have installed a newer edition while this tab missed its notification.
+      const revision = catalogueRevision;
+      const saved = await readCachedCatalogue().catch(() => undefined);
+      if (!saved && (typeof navigator === 'undefined' || navigator.onLine)) throw error;
+      if (adoptStoredCatalogue(saved, revision)) notifyResourceChange('local');
+    } else await loadCachedRuntimeResources().catch(() => {});
     if (loaded) return runtimeResources;
     throw error;
   });

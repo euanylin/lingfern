@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { renderToString } from 'katex';
 import { Marked, type TokenizerAndRendererExtension } from 'marked';
 import textSelection from '../../../public/text-selection.css?raw';
+import { startsPrice } from './inlineMarkdown';
 
 const raster = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 const safeLink = (value: string) => {
@@ -29,8 +30,9 @@ function mathExtension(name: string, level: 'block' | 'inline', pattern: RegExp)
   return {
     name, level,
     start(src) { return src.match(level === 'block' ? /\$\$|\\\[/ : /(?<!\\)\$|\\\(|\\\[/)?.index; },
-    tokenizer(src) {
+    tokenizer(src, tokens) {
       const match = pattern.exec(src);
+      if (match?.[4] && startsPrice(src, tokens.at(-1)?.raw)) return;
       const text = match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4];
       // $$ and \[ are display math. \( and $ stay on the line.
       const display = level === 'block' || Boolean(match?.[1] || match?.[2]);
@@ -243,7 +245,7 @@ function showDiagram(block: HTMLElement, markup: string, kind: string) {
   host.className = 'chat-figure';
   host.dataset.kind = kind;
   mountShadow(host, cleanSvg(markup));
-  block.replaceWith(host);
+  if (host.shadowRoot?.querySelector('svg')) block.replaceWith(host);
 }
 
 function dotSource(text: string) {
@@ -252,22 +254,21 @@ function dotSource(text: string) {
   return `digraph {\n${body}\n}`;
 }
 
-let mermaidEngine: Promise<typeof import('mermaid').default> | undefined;
 let diagramId = 0;
 
-function drawDot(blocks: HTMLElement[], signal: AbortSignal) {
-  let worker: Worker;
-  try { worker = new Worker(new URL('./diagram-graphviz.ts', import.meta.url), { type: 'module' }); }
-  catch { return; }
+function drawDot(blocks: HTMLElement[], signal: AbortSignal, done: () => void) {
+  const worker = new Worker(new URL('./diagram-graphviz.ts', import.meta.url), { type: 'module' });
   let index = 0;
   const timer = setTimeout(stop, 15_000);
   function stop() {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
     worker.terminate();
+    done();
   }
   signal.addEventListener('abort', stop, { once: true });
-  worker.onerror = worker.onmessageerror = stop;
+  worker.addEventListener('error', stop);
+  worker.addEventListener('messageerror', stop);
   worker.onmessage = ({ data }: MessageEvent<string>) => {
     const block = blocks[index++];
     try {
@@ -275,18 +276,18 @@ function drawDot(blocks: HTMLElement[], signal: AbortSignal) {
     } catch { /* Keep the source visible. */ }
     if (index === blocks.length) stop();
   };
-  worker.postMessage(blocks.map(block => dotSource(block.querySelector('code')?.textContent ?? '')));
+  try { worker.postMessage(blocks.map(block => dotSource(block.querySelector('code')?.textContent ?? ''))); }
+  catch { stop(); }
 }
 
 async function drawMermaid(blocks: HTMLElement[], signal: AbortSignal) {
-  mermaidEngine ??= import('mermaid').then(module => module.default);
-  const mermaid = await mermaidEngine;
+  const { default: mermaid } = await import('mermaid');
   if (signal.aborted) return;
   const dark = document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') === 'dark';
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    // layout is fixed so a diagram cannot request the ELK engine this build omits.
+    // Keep diagrams on the bundled layout engine.
     secure: ['securityLevel', 'startOnLoad', 'layout'],
     layout: 'dagre',
     suppressErrorRendering: true,
@@ -307,9 +308,12 @@ async function drawMermaid(blocks: HTMLElement[], signal: AbortSignal) {
   }
 }
 
-export function drawDiagrams(blocks: HTMLElement[], signal: AbortSignal) {
+export async function drawDiagrams(blocks: HTMLElement[], signal: AbortSignal) {
+  if (signal.aborted) return;
   const dots = blocks.filter(block => block.dataset.lang === 'dot');
   const diagrams = blocks.filter(block => block.dataset.lang !== 'dot');
-  if (dots.length) drawDot(dots, signal);
-  if (diagrams.length) void drawMermaid(diagrams, signal).catch(() => { /* Module unavailable offline. */ });
+  await Promise.all([
+    dots.length && new Promise<void>(resolve => drawDot(dots, signal, resolve)),
+    diagrams.length && drawMermaid(diagrams, signal),
+  ]);
 }

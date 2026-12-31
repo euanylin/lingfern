@@ -99,7 +99,7 @@ export function installSpace(downloads: readonly Resource[]) {
 }
 
 // Follow parser priority, including the prerequisites of an already installed engine.
-export function treeResourcesFor(form: TreeForm, groups: readonly Resource[], mode: TreeEngineMode = 'standard') {
+export function treeResourcesFor<T extends Resource>(form: TreeForm, groups: readonly T[], mode: TreeEngineMode = 'standard') {
   const byId = new Map(groups.map(group => [group.id, group]));
   const supported = (engine: Engine) => byId.has(engine.pack) && (!engine.requires || byId.has(engine.requires));
   const current = enginesFor(form, mode).filter(supported);

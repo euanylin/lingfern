@@ -1,7 +1,7 @@
 """Prepare all allowlisted pre-2025 OpenStax CC BY 4.0 books; exclude NC editions.
 
 Structural checks do not approve CEFR, audio or whole-book meaning."""
-import datetime, gzip, hashlib, json, os, pathlib, platform, re, shutil, subprocess, time, traceback, urllib.request, zipfile, xml.etree.ElementTree as ET
+import datetime, gzip, hashlib, json, os, pathlib, platform, re, subprocess, tempfile, time, traceback, urllib.request, zipfile, xml.etree.ElementTree as ET
 from collections import Counter
 
 OUT = pathlib.Path('/content/lingfern-reading-scale-extra-20261010')
@@ -76,11 +76,7 @@ def git(args, cwd):
         raise RuntimeError((completed.stderr or completed.stdout)[-500:])
     return completed.stdout
 
-def acquire(repo, commit):
-    dest = pathlib.Path('/tmp/lingfern-src') / repo
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+def acquire(repo, commit, dest):
     subprocess.run(['git', '-c', 'credential.helper=', 'clone', '--filter=blob:none', '--sparse', '--depth', '1', f'https://github.com/openstax/{repo}.git', str(dest)], check=True, capture_output=True, text=True, timeout=900, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
     git(['sparse-checkout', 'set', 'collections', 'modules'], dest)
     git(['fetch', '--filter=blob:none', '--depth', '1', 'origin', commit], dest)
@@ -126,19 +122,18 @@ def senior_names(path):
     return [name for name in names if not any(name != other and name in other.split(' (')[0] and len(other) > len(name) for other in names)][:32]
 
 def run():
-    if LOG.exists():
-        LOG.unlink()
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir()
-    (OUT / 'raw').mkdir()
+    archive = OUT.with_suffix('.zip')
+    if archive.exists():
+        raise FileExistsError(archive)
     baseline = json.loads(gzip.decompress(pathlib.Path('/content/cloud-public-baseline.json.gz').read_bytes()))
     old, old_roots, seen = set(baseline['textHashes']), set(baseline['rootIds']), {}
+    OUT.mkdir()
+    (OUT / 'raw').mkdir()
     rows, holds, chapters, ledger, hits = [], [], [], [], []
     started = time.perf_counter()
     for repo, commit, wanted in BOOKS:
         begin = time.perf_counter()
-        source = None
+        checkout = tempfile.TemporaryDirectory(prefix='lingfern-source-')
         try:
             if not re.fullmatch(r'[0-9a-f]{40}', commit):
                 raise RuntimeError('commit shape')
@@ -148,7 +143,7 @@ def run():
             license_path = f'raw/{repo}-LICENSE'
             if not (OUT / license_path).exists():
                 (OUT / license_path).write_bytes(license_bytes)
-            source = acquire(repo, commit)
+            source = acquire(repo, commit, pathlib.Path(checkout.name))
             for name in wanted:
                 raw = (source / 'collections' / name).read_bytes()
                 collection = ET.fromstring(raw)
@@ -237,8 +232,7 @@ def run():
         except Exception as error:
             log(json.dumps({'repo': repo, 'hold': type(error).__name__, 'detail': str(error)[:400]}))
         finally:
-            if source and source.exists():
-                shutil.rmtree(source)
+            checkout.cleanup()
     report = {'execution': 'actual owned Colab CPU', 'booksRequested': len(BOOKS), 'prepared': len(rows),
               'byWork': dict(Counter(row['workId'] for row in rows)), 'sourceParagraphs': len(rows) + len(holds),
               'heldParagraphs': len(holds), 'holdsByReason': dict(Counter(item['reason'] for item in holds)),
@@ -252,8 +246,7 @@ def run():
             handle.write(json.dumps({'workId': item['workId'], 'locator': item['locator'], 'paragraphIndex': item['paragraphIndex'], 'reason': item['reason'], 'textSha256': item['textSha256'], 'wordCount': item['wordCount']}, ensure_ascii=False) + '\n')
     manifest = {str(path.relative_to(OUT)): {'bytes': path.stat().st_size, 'sha256': sha(path.read_bytes())} for path in OUT.rglob('*') if path.is_file()}
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    archive = pathlib.Path('/content/lingfern-reading-scale-extra-20261010.zip')
-    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=3) as zipper:
+    with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipper:
         for path in sorted(OUT.rglob('*')):
             if path.is_file() and path.name != 'exclusions.jsonl':
                 zipper.write(path, path.relative_to(OUT))

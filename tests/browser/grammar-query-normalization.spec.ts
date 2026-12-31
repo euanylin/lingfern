@@ -17,6 +17,10 @@ test('finds the same grammar entry with straight and typographic apostrophes', a
   await query.fill("d'un nom\ndénombrable");
   await expect(query).toHaveValue("d'un nom dénombrable");
   await expect(article).toBeVisible();
+  await query.fill("d'un nom   dénombrable");
+  await expect(page.locator('.grammar-results')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(article).toBeVisible();
+  await expect(query).toHaveValue("d'un nom   dénombrable");
   await query.press('Tab');
   await expect(page.locator('.online-lookup-links a')).toBeFocused();
 });

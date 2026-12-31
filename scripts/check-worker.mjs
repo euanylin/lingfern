@@ -241,16 +241,17 @@ for (const audio of JSON.parse(await readFile('content/audio-sources.json', 'utf
   const response = await fetch(origin + audio.path);
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /audio\/mpeg/);
-  assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), audio.sha256);
+  const recording = Buffer.from(await response.arrayBuffer());
+  assert.equal(createHash('sha256').update(recording).digest('hex'), audio.sha256);
   const partial = await fetch(origin + audio.path, { headers: { Range: 'bytes=0-99' } });
   const bytes = Buffer.from(await partial.arrayBuffer());
   if (partial.status === 206) {
-    assert.equal(bytes.byteLength, 100);
-    assert.match(partial.headers.get('content-range'), /^bytes 0-99\/\d+$/);
+    assert.equal(partial.headers.get('content-range'), `bytes 0-99/${recording.length}`);
+    assert.deepEqual(bytes, recording.subarray(0, 100));
   } else {
-    // RFC 9110 §14.2 allows full responses; they do not prove range support (I-010).
+    // A full response is valid under RFC 9110 §14.2 but cannot confirm range support.
     assert.equal(partial.status, 200);
-    assert.equal(createHash('sha256').update(bytes).digest('hex'), audio.sha256);
+    assert(bytes.equals(recording), audio.path);
     fullResponses++;
   }
 }

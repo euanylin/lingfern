@@ -137,6 +137,21 @@ it.each(['reading', 'listening'] as const)('starts %s with local eligible materi
   expect(lesson).toEqual(original);
 });
 
+it.each(['reading', 'listening'] as const)('avoids starting a %s download after leaving a pending preview', async skill => {
+  let current = true;
+  vi.mocked(loadSpokenCorpora).mockResolvedValue([]);
+  vi.mocked(loadReadingCorpus).mockResolvedValue({ version: 1, records: [], failures: [] });
+  vi.mocked(installedSourcePacks).mockImplementationOnce(async () => {
+    current = false;
+    return new Set<string>();
+  });
+  const result = await prepareCorpusPractice({ ...base, skill, online: true, isCurrent: () => current,
+    preferences: { [skill]: 'B2', interests: [], step: 4, completed: true } });
+  expect(installedSourcePacks).toHaveBeenCalledOnce();
+  expect(installSourcePack).not.toHaveBeenCalled();
+  expect(result).toEqual({ downloadFailed: false });
+});
+
 it('never hides a local integrity failure behind an automatic download', async () => {
   vi.mocked(loadReadingCorpus).mockRejectedValue(new Error('CORPUS_INTEGRITY'));
   await expect(prepareCorpusPractice({ locale: 'en', profileId: 'integrity-start', history: [], records: [], online: true, skill: 'reading' })).rejects.toThrow('CORPUS_INTEGRITY');
@@ -158,7 +173,7 @@ it.each(['reading', 'listening'] as const)('gives eligible %s topics equal turns
     vi.mocked(installedSourcePacks).mockResolvedValueOnce(installed);
     await prepareCorpusPractice({ ...base, skill, online: true, preferences: { [skill]: 'B2', interests: [], step: 4, completed: true } });
   }
-  const ids = vi.mocked(installSourcePack).mock.calls.map(([id]) => id);
+  const ids = vi.mocked(installSourcePack).mock.calls.map(([target]) => typeof target === 'string' ? target : target.id);
   expect(ids.filter(id => id === sport.id)).toHaveLength(2);
   expect(literature.map(pack => ids.filter(id => id === pack.id).length)).toEqual([1, 1]);
 });
@@ -309,7 +324,7 @@ it('filters listening clips and downloads for any selected topic while preservin
     for (const other of call[8] ?? []) expect(other.records[0].clips).toEqual(bank.records[0].clips.slice(0, 2));
   }
   const chosen = sourcePacks.find(pack => pack.skill === 'listening' && topics.some(topic => topic === pack.topic) && pack.minSeconds !== null && pack.minSeconds <= 90)!;
-  expect(installSourcePack).toHaveBeenCalledWith(chosen.id, base.profileId);
+  expect(installSourcePack).toHaveBeenCalledWith(chosen, base.profileId);
   expect(bank).toEqual(saved);
 });
 
@@ -357,7 +372,7 @@ it('downloads only metadata-matching reading topic packages without trusting the
   expect(chosen).toBeDefined();
   vi.mocked(installSourcePack).mockResolvedValue({ corpus: bank } as Awaited<ReturnType<typeof installSourcePack>>);
   await prepareCorpusPractice({ ...base, online: true, preferences: { reading: 'B1', interests: ['travel'], step: 4, completed: true }, skill: 'reading', topic: 'science' });
-  expect(installSourcePack).toHaveBeenCalledWith(chosen.id, base.profileId);
+  expect(installSourcePack).toHaveBeenCalledWith(chosen, base.profileId);
   for (const call of vi.mocked(corpusLesson).mock.calls) expect(call[0].records.every(record => record.passages.every(passage => corpusInterestMatch(record.title + '\n' + passage.text, ['science'])))).toBe(true);
 });
 
@@ -503,7 +518,7 @@ it.each([['need', 5], ['preference', 6]] as const)('routes A2 hearing %s locally
   expect((await prepareCorpusPractice({ ...base, history: [], records: [], previewRoots: new Set(lesson.materials.map(m => m.rootId)) })).lesson?.goalId).not.toBe(lesson.goalId);
 });
 
-it('keeps the A2 supported12-second budget when a complete liking pair requires a longer source', async () => {
+it('keeps the A2 supported 12-second budget when a complete liking pair requires a longer source', async () => {
   const { personalListeningLesson } = await import('../src/core/a2Listening');
   const data = (await import('../public/audio/a2-speech/PERSONAL.json')).default;
   const lesson = personalListeningLesson(data.need, new Set(), 0, 'need')!;

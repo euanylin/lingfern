@@ -2,8 +2,8 @@
 import { canonicalPagePath, pageRoute } from './shared/pageRoutes';
 import { PrecacheController, PrecacheRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
-import { createPartialResponse } from 'workbox-range-requests';
-import { catalogueCacheName, cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
+import { cachedRange } from './workerRange';
+import { cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema } from './shared/resourceCatalogue';
 import { previousParser, replaceBuildRoots } from './shared/portableWasm';
 import { verifiedResourceBytes, verifyBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
@@ -14,6 +14,7 @@ import { packedNotices } from './workerNotices';
 import { ensureShell, startupAssets, usableAsset, verifiedAsset } from './workerShell';
 import { publicDocRequest, serveDocument } from './docs/service';
 import { savedAsset } from './shared/docCache';
+import { workerResourcePaths, invalidateResourcePaths } from './workerResourcePaths';
 
 const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: ChunkEntry[] };
 const precache = new PrecacheController();
@@ -21,7 +22,7 @@ const matchPrecache = (url: string) => precache.matchPrecache(url);
 registerRoute(({ request, url }) => url.origin === sw.location.origin && publicDocRequest(request, url),
   ({ request, url, event }) => serveDocument(request, url, event as FetchEvent));
 function serveCached(request: Request, response: Response) {
-  if (request.headers.has('Range')) return createPartialResponse(request, response);
+  if (request.headers.has('Range')) return cachedRange(request, response);
   // Previously installed packages may still carry the old download-only Markdown type.
   if (request.mode === 'navigate' && response.headers.get('Content-Type')?.startsWith('text/markdown')) {
     const headers = new Headers(response.headers);
@@ -30,13 +31,6 @@ function serveCached(request: Request, response: Response) {
   }
   return response;
 }
-let resourcePaths: Promise<Map<string, { id: string; version: string; bytes: number; sha256: string }>> | undefined;
-const paths = () => resourcePaths ??= (async () => {
-  const cached = await (await caches.open(catalogueCacheName)).match(cataloguePath);
-  if (!cached) return new Map();
-  const catalogue = resourceCatalogueSchema.parse(await cached.json());
-  return new Map(catalogue.offline.groups.flatMap(group => group.files.map(file => [file.path, { id: group.id, version: group.version, bytes: file.bytes, sha256: file.sha256 }] as const)));
-})().catch(() => new Map());
 const communityMedia = /^\/(?:audio\/community-([a-f0-9]{64})\/[a-z0-9-]+\.mp3|images\/community-([a-f0-9]{64})\/[a-z0-9-]+\.png)$/;
 
 async function verifiedResource(response: Response | undefined, file: { bytes: number; sha256: string }, previousHash?: string) {
@@ -64,7 +58,7 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
 });
 
 registerRoute(({ request, url }) => request.method === 'GET' && url.origin === sw.location.origin && url.pathname !== cataloguePath && publicResourcePathSchema.safeParse(url.pathname).success && !url.search && !request.headers.has('Authorization'), async ({ request, url }) => {
-  const group = (await paths()).get(url.pathname);
+  const group = (await workerResourcePaths())?.get(url.pathname);
   if (group) {
     const current = { cacheName: `lingfern-public-${group.id}-${group.version}` };
     const marker = await caches.match(`/offline-complete-${group.id}-${group.version}`, current);
@@ -198,7 +192,22 @@ sw.addEventListener('activate', event => {
     await sw.clients.claim();
   })());
 });
+// Current chunks match the precache route even when their cache entry was evicted.
+precache.strategy.plugins.push({
+  async handlerDidError({ request, event }) {
+    if (event.type !== 'fetch' || request.headers.has('Authorization') || request.headers.has('Range')) return;
+    const url = new URL(request.url);
+    if (url.origin !== sw.location.origin || url.search || !isBuildAsset(url.pathname)) return;
+    const key = precache.getCacheKeyForURL(url.href);
+    const integrity = key && precache.getIntegrityForCacheKey(key);
+    if (!integrity || (request.integrity && request.integrity !== integrity)) return;
+    const saved = await savedAsset(url.pathname, integrity);
+    if (saved && usableAsset(saved, url.href)) return saved;
+  },
+});
 registerRoute(new PrecacheRoute(precache, {
+  // Localize root navigations below. Direct /index.html requests still use the verified shell.
+  directoryIndex: '',
   // Static Assets encodes package versions in links. Installed copies use the file name.
   urlManipulation: ({ url }) => {
     if (!url.pathname.startsWith('/licenses/') || !url.pathname.includes('%40')) return [];
@@ -225,7 +234,10 @@ registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin ==
   const client = (event as FetchEvent).clientId;
   const confirmed = (updateReloads.get(client) ?? 0) > Date.now();
   updateReloads.delete(client);
-  const shell = await matchPrecache('/index.html');
+  const shell = shellKey && shellRevision
+    ? await caches.open(precache.strategy.cacheName)
+      .then(cache => ensureShell(cache, shellKey, shellRevision, AbortSignal.timeout(10_000))).catch(() => undefined)
+    : undefined;
   if (!shell) return fetch(request);
   const locale = requestLocale(request.headers.get('Accept-Language'));
   const seo = pageSeo(url.pathname, url.search, locale), headers = new Headers(shell.headers);
@@ -262,5 +274,5 @@ sw.addEventListener('message', event => {
       else event.ports[0]?.postMessage(false);
     }));
   }
-  if (event.data?.type === 'RESOURCES_CATALOGUE_UPDATED') resourcePaths = undefined;
+  if (event.data?.type === 'RESOURCES_CATALOGUE_UPDATED') invalidateResourcePaths();
 });

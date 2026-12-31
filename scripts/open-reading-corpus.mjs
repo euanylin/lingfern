@@ -1,9 +1,11 @@
-import { createHash } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createServer } from 'vite';
+import { createReadingServer, sha, readFrozenSources, paragraphOffsets, beginnerOffsets } from './reading-source.mjs';
 import { prepareBccampusReading } from './bccampus-reading-corpus.mjs';
-// Freeze independent source audits before updating pins; reject empty publication pins.
+
+export { sha, readFrozenSources, paragraphOffsets, beginnerOffsets };
+
+// Only pin independently reviewed sources.
 export const approvedSourceManifestSha256 = '9e47ef00164e3bc3eda9726bf72ab6fc827d40de30536370d2ecda77d78ba05d';
 export const independentSourceReviewSha256 = '16346af59a6c263a725179e32dbc9b405b9b35dde0ba6b6b18160bc0a8ecdd60';
 export const beginnerSourceReviewSha256 = '02656490f601dc6c1ccb4609f31c85c8ec56a1ae1d242632f3df5b3789022a04';
@@ -11,46 +13,7 @@ export const expansionSourceReviewSha256 = '3dfb6323c73f0f22e7990418739db844e7ca
 export const bulkSourceReviewSha256 = '764ebb5d7ca3a7c01a600f7d38d4eb012a2b1e41ae32b43ba57e029a15bbcad9';
 export const scaleSourceReviewSha256 = 'e6ba0711d004ec1d03c8310146289fa7cfd0ff93f7ff1515c88fb2e00d602da3';
 export const literacySourceReviewSha256 = '40e2e301dca002bd68cfe9ebc4943ed604aa250de6449e00bc38411380b748b5';
-export const sha = value => createHash('sha256').update(value).digest('hex');
-export function paragraphOffsets(canonical, row) {
-  const points = Array.from(canonical), text = points.slice(row.start, row.end).join('');
-  const parts = canonical.split('\n\n');
-  const prefix = parts.slice(0, row.paragraphIndex).join('\n\n') + (row.paragraphIndex ? '\n\n' : '');
-  if (!Number.isInteger(row.start) || !Number.isInteger(row.end) || row.start < 0 || row.end <= row.start
-    || row.end > points.length || text !== row.text || parts[row.paragraphIndex] !== text
-    || Array.from(prefix).length !== row.start || sha(text) !== row.textSha256
-    || text.trim().split(/\s+/).length !== row.wordCount || row.wordCount < 120 || row.wordCount > 700)
-    throw Error('OPEN_READING_PARAGRAPH');
-  return { sourceStart: points.slice(0, row.start).join('').length, sourceEnd: points.slice(0, row.end).join('').length };
-}
-export async function readFrozenSources(base, expectedManifestSha256) {
-  const manifestBytes = await readFile(resolve(base, 'manifest.json'));
-  if (sha(manifestBytes) !== expectedManifestSha256) throw Error('OPEN_READING_SOURCE_MANIFEST');
-  const manifest = JSON.parse(manifestBytes), data = new Map();
-  for (const [path, info] of Object.entries(manifest)) {
-    if (!/^(?:raw|acquisition)\/[a-zA-Z0-9_.-]+$|^[a-z-]+\.(?:json|jsonl)$/.test(path)) throw Error('OPEN_READING_PATH');
-    const bytes = await readFile(resolve(base, path));
-    if (bytes.length !== info.bytes || sha(bytes) !== info.sha256) throw Error('OPEN_READING_SOURCE_HASH');
-    data.set(path, bytes);
-  }
-  return data;
-}
-/** Allow multiple native paragraphs/list items only in reviewed beginner windows. */
-export function beginnerOffsets(canonical, scope) {
-  const source = scope.sourceProvenance, parts = canonical.split('\n\n');
-  const prefix = parts.slice(0, source.paragraphIndex).join('\n\n') + (source.paragraphIndex ? '\n\n' : '');
-  const text = canonical.slice(source.sourceStart, source.sourceEnd);
-  if (!Number.isSafeInteger(source.paragraphIndex) || !parts[source.paragraphIndex]
-    || prefix.length !== source.sourceStart || Array.from(prefix).length !== source.codePointStart
-    || source.sourceEnd <= source.sourceStart || source.sourceEnd > canonical.length
-    || source.sourceEnd < canonical.length && canonical.slice(source.sourceEnd, source.sourceEnd + 2) !== '\n\n'
-    || !/[.!?]$/.test(text) || Array.from(canonical.slice(0, source.sourceEnd)).length !== source.codePointEnd
-    || sha(text) !== source.textSha256 || text.trim().split(/\s+/).length !== scope.wordCount
-    || !scope.startingPoints.length || new Set(scope.startingPoints).size !== scope.startingPoints.length
-    || scope.startingPoints.some(point => !['A1', 'A2'].includes(point) || scope.wordCount > (point === 'A1' ? 120 : 160))
-    || /https?:\/\/|Click play|<|>/.test(text)) throw Error('OPEN_READING_BEGINNER_SCOPE');
-  return text;
-}
+
 export async function prepareOpenReadingBeginner(shared) {
   const bytes = await readFile('content/corpus/open-reading-beginner-source-review.json');
   if (sha(bytes) !== beginnerSourceReviewSha256) throw Error('OPEN_READING_BEGINNER_REVIEW');
@@ -264,7 +227,7 @@ export async function prepareOpenReading({ check = false } = {}) {
   if (sha(data.get('ledger-metadata.json')) !== approved.ledgerMetadataSha256 || metadata.books.length !== ledger.length) throw Error('OPEN_READING_LEDGER_METADATA');
   if (sha(data.get('source-ledger.json')) !== approved.sourceLedgerSha256) throw Error('OPEN_READING_SOURCE_LEDGER');
   if (sha(data.get('prepared.json')) !== approved.preparedSha256 || rows.length !== approved.paragraphCount || new Set(rows.map(row => row.id)).size !== rows.length || new Set(rows.map(row => row.text)).size !== rows.length) throw Error('OPEN_READING_PREPARATION');
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom' });
+  const server = await createReadingServer();
   try {
     const { corpusSchema } = await server.ssrLoadModule('/src/core/corpus.ts');
     const shared = await server.ssrLoadModule('/src/shared/openReading.ts');
@@ -331,7 +294,7 @@ export async function prepareOpenReading({ check = false } = {}) {
     return bank;
   } finally { await server.close(); }
 }
-if (import.meta.url === new URL(process.argv[1], 'file://' + process.cwd() + '/').href) {
+if (import.meta.main) {
   const bank = await prepareOpenReading({ check: process.argv.includes('--check') });
   console.log(`Verified ${bank.records.length} books and ${bank.records.reduce((n, r) => n + r.passages.length, 0)} complete paragraphs`);
 }

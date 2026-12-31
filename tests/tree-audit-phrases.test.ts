@@ -1,19 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawTree, treeText } from '../src/shared/tree';
-import { resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
-
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [
-  letter, JSON.parse(readFileSync('public/dictionary/oewn-2025/pos-' + letter + '.json', 'utf8')) as Record<string, number>,
-]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup: PosLookup = word => {
-  const result = resolvePos(word, buckets, forms);
-  const readings = parts.filter(part => result[part]).map(part => [part, result[part]] as const);
-  return readings.length ? readings : undefined;
-};
+import { lookup } from './fixtures/treeWordNet';
 
 describe.each([['resource-free', undefined], ['WordNet', lookup]] as const)('phrase audit with %s analysis', (_route, pos) => {
   const phraseTree = (sentence: string) => treeText(drawTree(sentence, 'constituency', pos));

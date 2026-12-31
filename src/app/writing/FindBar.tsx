@@ -1,3 +1,4 @@
+import { isImeKey } from '../ime';
 import type { RefObject } from 'react';
 import type { WritingCopy } from './copy';
 import { WritingIcon } from './WritingIcon';
@@ -11,14 +12,18 @@ export function FindBar({ t, findInput, term, setTerm, count, active, step, repl
   setReplacement: (value: string) => void; replaceOne: () => void; replaceEvery: () => void; close: () => void;
 }) {
   return <form autoComplete="off" className="writing-find-bar" role="search" aria-label={t.find} onSubmit={event => event.preventDefault()}
+    onClick={event => {
+      if (!event.detail && event.target instanceof HTMLButtonElement) event.target.focus({ preventScroll: true });
+    }}
     onKeyDown={event => {
-      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      if (isImeKey(event.nativeEvent)) return;
       if (event.key === 'Escape') { event.preventDefault(); close(); }
       if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
         event.preventDefault();
         if (!count) return;
         if (event.target === findInput.current) step(event.shiftKey ? -1 : 1);
         else replaceOne();
+        event.target.focus({ preventScroll: true });
       }
     }}>
     <div className="writing-find-row">

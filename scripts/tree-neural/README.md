@@ -6,7 +6,7 @@ On compatible devices, automatic selection prefers a fully installed [AJ-BERT pa
 
 ## Inputs for an exact rebuild
 
-- Hol-CCG uses [source revision 0213ca8](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) and the [RoBERTa-base checkpoint at 5d8a7ea](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4). The source model's treebank rules are used.
+- Hol-CCG uses the [pinned source code](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26), the [RoBERTa-base checkpoint](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) and the original model’s treebank rules.
 - Stanza constituency uses the [pinned English model files](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models). The checkpoint directory is the local `en` model directory containing `constituency/ptb3-revised_charlm.pt`, `pretrain/conll17.pt`, and both `forward_charlm/1billion.pt` and `backward_charlm/1billion.pt`.
 - Stanza dependency uses a [separate English model revision](https://huggingface.co/stanfordnlp/stanza-en/tree/03960e981a2e7e86151a898a8e675d2026cecc73/models). Put `pos/ewt_nocharlm.pt`, `depparse/ewt_nocharlm.pt`, and `pretrain/conll17.pt` under a separate `en` directory. [The exporter](export_dependency.py) checks the SHA-256 of all three files before loading them.
 - Put the Stanza and Hol-CCG Python dependencies in their own local environments. Use only the verified pinned checkpoints when loading native model files.
@@ -19,25 +19,44 @@ Create the separate Python environments with their corresponding constraints.
 
 ```sh
 # Hol-CCG
-python -m pip install 'torch==2.13.0' 'transformers==5.14.1' 'onnx==1.23.2' 'numpy==2.5.5'
+python -m pip install -r scripts/tree-neural/requirements/hol-ccg.txt
 # Stanza constituency
-python -m pip install 'stanza==1.15.1' 'torch==2.15.0' 'onnx==1.23.2' 'numpy==2.5.5'
-# Stanza dependency (Python 3.13)
-python -m pip install 'stanza==1.15.1' 'torch==2.15.0' 'onnx==1.23.0' 'numpy==2.5.5'
+python -m pip install -r scripts/tree-neural/requirements/stanza-constituency.txt
+# Stanza dependency
+python -m pip install -r scripts/tree-neural/requirements/stanza-dependency.txt
 ```
 
 Use matching WASM, bundle and tokenizer files from the pinned browser packages.
 
 ```sh
-npm pack onnxruntime-web@1.31.1 @huggingface/tokenizers@0.2.0
+packages=$(mktemp -d)
+xargs npm pack --pack-destination "$packages" < scripts/tree-neural/requirements/browser.txt
+printf '%s\n' "$packages"
 ```
 
 Run each exporter in its own Python environment. From the repository root, point the examples at verified local inputs and fresh export and staging directories outside the application. `$ort_wasm` is the original ONNX Runtime WASM file. For Hol-CCG, `$checkpoint` must also contain the tokenizer files.
 
-```sh
-python scripts/tree-neural/export_hol_ccg.py "$checkpoint" "$exported"
-python scripts/tree-neural/package_models.py hol-ccg "$exported" "$ort_wasm" "$staged" --checkpoint "$checkpoint"
+Activate the Hol-CCG virtual environment. Set `PYTHONPATH` below to the absolute path of the directory that contains the `holccg` package in the pinned source checkout. The same Python interpreter checks the import and its location before exporting.
 
+```sh
+(
+  set -e
+  export PYTHONPATH="/absolute/path/to/holccg-parent"
+  python - <<'PY'
+import os
+from pathlib import Path
+import holccg
+from holccg import InferenceOptions, Parser
+
+if not Path(holccg.__file__).resolve().is_relative_to(Path(os.environ["PYTHONPATH"]).resolve()):
+    raise SystemExit("Unexpected holccg source")
+PY
+  python scripts/tree-neural/export_hol_ccg.py "$checkpoint" "$exported"
+  python scripts/tree-neural/package_models.py hol-ccg "$exported" "$ort_wasm" "$staged" --checkpoint "$checkpoint"
+)
+```
+
+```sh
 python scripts/tree-neural/export_stanza.py "$stanza_en" "$stanza_exported"
 python scripts/tree-neural/package_models.py stanza "$stanza_exported" "$ort_wasm" "$stanza_staged"
 

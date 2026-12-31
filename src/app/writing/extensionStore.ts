@@ -1,9 +1,9 @@
+import { graphemePrefix } from '../../shared/graphemes';
 import { decodeWritingText, readWritingText } from './files';
-import { readMcpEndpoint } from './mcpClient';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { unpackZip } from '../../data/zip';
-import { writingExtension, type WritingExtension } from '../../shared/writing';
+import { mcpFileName, portableExtension, writingExtension, type WritingExtension } from '../../shared/writing';
 export * from './extensionRecords';
 
 export function fromExtensionFile(path: string, text: string, files: WritingExtension['files'] = [], id: string = crypto.randomUUID()): WritingExtension {
@@ -14,12 +14,11 @@ export function fromExtensionFile(path: string, text: string, files: WritingExte
     if (!match || match[1].length > 8000) throw new Error('SKILL_METADATA');
     const metadata = z.object({ name: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64), description: z.string().trim().min(1).max(1024) })
       .parse(parse(match[1], { schema: 'core', maxAliasCount: 0 }));
-    return writingExtension.parse({ id, kind: 'skill', ...metadata, content: match[2], files, enabled: false });
+    return writingExtension.parse(portableExtension({ id, kind: 'skill', ...metadata, content: match[2], files, enabled: false }));
   }
-  const kind = /(?:\.mcp\.json|mcp\.json)$/.test(filename) ? 'mcp' : /plugin\.json$/.test(filename) ? 'plugin' : 'rule';
-  if (!/\.(?:md|mdc|json)$/.test(filename) && filename !== '.cursorrules') throw new Error('EXTENSION_TYPE');
-  const instructions = kind === 'mcp' ? JSON.stringify({ url: readMcpEndpoint(content) }) : content;
-  return writingExtension.parse({ id, kind, name: filename, description: '', content: instructions, files, enabled: false });
+  const kind = mcpFileName.test(filename) ? 'mcp' : /plugin\.json$/i.test(filename) ? 'plugin' : 'rule';
+  if (!/\.(?:md|mdc|json)$/i.test(filename) && filename !== '.cursorrules') throw new Error('EXTENSION_TYPE');
+  return writingExtension.parse(portableExtension({ id, kind, name: filename, description: '', content, files, enabled: false }));
 }
 
 export async function importExtensions(file: File) {
@@ -31,7 +30,7 @@ export async function importExtensions(file: File) {
   const entries = Object.keys(archive);
   const roots = entries.filter(path => /(?:^|\/)SKILL\.md$/.test(path));
   if (!roots.length) throw new Error('SKILL_NOT_FOUND');
-  const pack = roots.length > 1 ? { id: crypto.randomUUID(), name: file.name.replace(/\.zip$/i, '').trim().slice(0, 150) || 'ZIP' } : undefined;
+  const pack = roots.length > 1 ? { id: crypto.randomUUID(), name: graphemePrefix(file.name.replace(/\.zip$/i, '').trim(), 150) || 'ZIP' } : undefined;
   return roots.map(path => {
     const prefix = path.slice(0, -'SKILL.md'.length);
     const nested = roots.filter(other => other !== path && other.startsWith(prefix)).map(other => other.slice(0, -'SKILL.md'.length));

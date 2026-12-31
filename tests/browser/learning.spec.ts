@@ -1,5 +1,6 @@
 import { openSnapshot, completeWorkspace, fillWorkspace, focusQuestion, currentSnapshot, verifyWorkspace } from './workspace';
 import { expect, test } from '@playwright/test';
+import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
 
 test('mobile reading keeps the answer while the bottom sheet opens and closes', async ({ page }) => {
@@ -64,6 +65,36 @@ test('another tab cannot edit the same active session', async ({ page, context }
   await expect(page).toHaveURL(/\/today$/);
   await other.getByRole('button', { name: '重试', exact: true }).click();
   await expect(other.getByRole('heading', { name: /Where do we meet\?/ })).toBeVisible();
+});
+
+test('a suspended fallback editor must reopen after another tab changes and releases the task', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+  const { id } = await openSnapshot(page, 'a1-reading', true);
+  await page.getByRole('radio', { name: 'At the library.' }).check();
+  await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+  await page.evaluate(async id => {
+    const data = await import('/src/data/db.ts' as string);
+    // Complete the takeover between two heartbeats.
+    await data.db.transaction('rw', data.sessions, data.settings, data.syncClocks, async () => {
+      await data.sessions.update(id, { leaseUntil: 0 });
+      await data.claimSession(id, 'other');
+      await data.saveWorkspaceDraft(id, 'other', 'library-place', 0);
+      await data.releaseSession(id, 'other');
+    });
+  }, id);
+  const notice = page.getByRole('alert').filter({ hasText: languagePacks['zh-Hans'].app.conflict });
+  await expect(notice).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('radio', { name: 'At the park.' }).check();
+  await expect(page.getByRole('alert').getByRole('button', { name: '下载当前答案' })).toBeVisible();
+  const retry = notice.getByRole('button', { name: '重试' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await retry.click();
+  await expect(page.getByRole('radio', { name: 'At the park.' })).toBeChecked();
+  page.once('dialog', dialog => dialog.accept());
+  await retry.click();
+  await expect(page.getByRole('radio', { name: 'At the café.' })).toBeChecked();
+  await expect(notice).toHaveCount(0);
 });
 
 test('small screen, theme and all interface languages', async ({ page }) => {

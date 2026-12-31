@@ -146,8 +146,8 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     }));
     if (width >= 768) {
       await page.locator('#writing-assistant textarea[aria-autocomplete=list]').fill('Synthetic private prompt');
-      await page.locator('.writing-documents-search input').fill('Synthetic private search');
-      await page.locator('.writing-documents-search input').clear();
+      await page.locator('.writing-documents-search').getByRole('searchbox').fill('Synthetic private search');
+      await page.locator('.writing-documents-search').getByRole('searchbox').clear();
       await expect(page.locator('#root .writing-documents-title')).toHaveText('未命名');
       // Compare the restored layout with the docked rails after their entrance.
       await expect(page.locator('#writing-documents')).toHaveCSS('transform', 'none');
@@ -355,9 +355,16 @@ test('public preview chunks download while the main view is pending', async ({ b
     await page.goto(origin + '/introduction', { waitUntil: 'commit' });
     await expect(page.locator('.welcome-caption')).toBeVisible();
     await expect.poll(() => [...requested].sort()).toEqual(['GithubIdentity', 'ProfileBackup', 'SyncConflicts', 'Welcome', 'messages-zh-Hans']);
+    const library = page.locator('.welcome-dots button').nth(1);
+    await expect(library).toBeDisabled();
+    await expect(page.locator('.welcome-start')).toBeDisabled();
+    await expect(page.locator('.welcome-stage nav').first()).toHaveAttribute('inert', '');
     release();
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+    await library.click();
+    await expect(library).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.welcome-card[data-current=true] nav').first()).not.toHaveAttribute('inert', '');
     await page.locator('.welcome-start').click();
     await expect(page).toHaveURL(/\/start$/);
     expect(errors).toEqual([]);
@@ -621,6 +628,11 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
       expect(response?.status()).toBe(200);
       await expect(page.locator('#root h1').first()).toBeVisible();
       await expect(page.locator('#root')).toHaveAttribute('data-public-page', /"path"/);
+      const missing = await page.locator('[aria-controls], [aria-labelledby], [aria-describedby]').evaluateAll(nodes =>
+        nodes.flatMap(node => ['aria-controls', 'aria-labelledby', 'aria-describedby']
+          .flatMap(name => node.getAttribute(name)?.split(/\s+/) ?? [])
+          .filter(id => !document.getElementById(id))));
+      expect(missing, path).toEqual([]);
       if (path === '/library') {
         await expect(page.locator('.library-page-heading h1')).toHaveText(languagePacks[locale].app.library);
         await expect(page.locator('.library-references h2 + a')).toHaveAttribute('href', '/library/dictionary');

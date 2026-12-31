@@ -13,9 +13,9 @@ Use verified local inputs outside the public and release trees. Set `inputs` to 
 | `ptb_bert_graph.pth` | [Author checkpoint at 2a1f6bc](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) | `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016` |
 | `vocab.txt` | [BERT large uncased](https://huggingface.co/google-bert/bert-large-uncased) | `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3` |
 
-The reference host was macOS arm64 with Python 3.13.14, torch 2.13.0, numpy 2.5.1, tokenizers 0.21.4, Apple clang 21.0.0 (clang-2100.5.3.3), Zig 0.14.1 and Node 24.24.0. Use the project's installed JS dependencies. The exporter checks the input digests before loading on CPU with PyTorch's weights-only mode. It keeps only the inference parameters and label vocabulary.
+Use the [reference toolchain](toolchain.json) and the project’s installed JavaScript dependencies. The exporter verifies the input digests, loads weights on the CPU in PyTorch’s weights-only mode and retains only inference parameters and labels.
 
-Run from the repository root. Use a fresh private `stage` directory. Point `python`, `clang` and `zig` at the pinned tools or pass the compiler paths using `--cc` and `--zig`.
+Run the commands at the repository root with a new private `stage` directory. Make sure `python`, `clang` and `zig` resolve to the specified tools. You can also pass compiler paths with `--cc` and `--zig`.
 
 ```sh
 set -eu
@@ -39,7 +39,7 @@ The expected concatenated parameter size is 148,788,404 bytes and the SHA-256 is
 
 ## Numerical checks and offline acceptance
 
-The first command above checks kernel arithmetic, bit unpacking and attention, then compares graph reuse with full recomputation and tests both SIMD paths on synthetic text. Use `--kernels` as the second argument after the pack directory for a fast kernel check. For the optional float comparison, use a private JSON array of records with `id` and `text`. Keep all sentence-level inputs and intermediate results in the private staging directory.
+The final `verify.mjs` command above checks kernel arithmetic, bit unpacking and attention, then compares graph reuse with full recomputation and tests both SIMD paths on synthetic text. Use `--kernels` as the second argument after the pack directory for a fast kernel check. For the optional float comparison, save a private JSON array of records with `id` and `text` in `$stage/speed.json`. Keep all sentence-level inputs and intermediate results in the private staging directory.
 
 ```sh
 node --input-type=module - "$stage" <<'JS'
@@ -47,7 +47,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { treebankTokens } from './public/tree-parser/hol-ccg-tokenizer-v1.js'
 const dir = process.argv[2]
 const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
-const tokens = data.map(({id, text}) => ({ id, leaves: treebankTokens(text) }))
+const tokens = data.map(({id, text, source}) => ({ id, leaves: treebankTokens(text ?? source) }))
 writeFileSync(dir + '/leaves.json', JSON.stringify(tokens), { flag: 'wx' })
 JS
 python "$tools/reference.py" "$inputs" "$stage/leaves.json" "$stage/float.jsonl"
@@ -59,7 +59,25 @@ for mode in aj standard light solo; do
 done
 ```
 
-The float check compares the WordPiece IDs and word ends. A difference in graph actions between float and quantized weights is counted separately. The quantized full graph, cached graph and strict SIMD run must agree. For 754-case acceptance, pass the ordered array with `id`, `text` (or `source`) and optionally `gold` in the nested Penn format used by the [project scorer](../../tree-constituency-evaluation.mjs). The script starts a loopback server, installs real packs, closes the installation page and runs the parser plus the built editor worker in an offline Chrome page. It prints only aggregate results and digests. Set `AJ_BENCH_PYTHON` to a Python interpreter with psutil to sample the largest single renderer RSS every 25 ms.
+For the float comparison, `verify.mjs` checks the WordPiece IDs and word ends. `matchingFloatActions` counts the examples where the float and quantized models produce identical action sequences. The quantized full graph, cached graph and strict SIMD run must agree.
+
+For the 754 cases, pass `benchmark.mjs` an ordered array of records with `id` and `text` (or `source`). To calculate F1, every record must include `gold` in the nested Penn format used by the [project scorer](../../tree-constituency-evaluation.mjs). The script starts a loopback server, installs real packs, closes the installation page and runs the parser plus the built editor worker in an offline Chrome page. It prints only aggregate results and digests. Set `AJ_BENCH_PYTHON` to a Python interpreter with psutil to sample the largest single renderer RSS every 25 ms.
+
+For timing, use a separate sample from the full set of 754 cases.
+
+```sh
+node --input-type=module - "$stage" <<'JS'
+import { readFileSync, writeFileSync } from 'node:fs'
+const dir = process.argv[2]
+const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
+if (!Array.isArray(data) || data.length !== 754) throw Error('Expected 754 cases')
+const sample = [...data.slice(0, 124), data[429], data[451]]
+writeFileSync(dir + '/timing.json', JSON.stringify(sample), { flag: 'wx' })
+JS
+for mode in aj standard light  standard light aj  light aj standard; do
+  node "$tools/benchmark.mjs" "$mode" "$stage/timing.json"
+done
+```
 
 Use the same sentence order for every comparison. The timing sample uses one-based positions 1–124, 430 and 452 in the 754-case sequence. The first request includes reading the cached model. Compute the median and nearest-rank P95 on the remaining 125. Rotate AJ, standard and lightweight modes across three fresh browser processes per mode. Report the median and worst runs separately. Installation, full-page editing and cancellation are covered by the [browser tests](../../../tests/browser/tree-aj-bert.spec.ts).
 

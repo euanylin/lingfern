@@ -1,4 +1,5 @@
 import { unzlibSync } from 'fflate';
+import { decodeBase64 } from './base64';
 
 export type WordPack = { language:string; size:number; packed:string };
 const invalid=()=>{throw Error('MORPH_DATA')};
@@ -9,9 +10,7 @@ export function decodeWordPack(id:string,pack:WordPack):unknown {
   try {
     const {size,packed}=pack;
     if(pack.language!==id || !Number.isSafeInteger(size) || size<1 || size>16*1024*1024 || packed.length>8*1024*1024)invalid();
-    const binary=atob(packed);
-    const bytes=new Uint8Array(binary.length);
-    for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+    const bytes=decodeBase64(packed);
     const raw=unzlibSync(bytes,{out:new Uint8Array(size+1)});
     if(raw.length!==size)invalid();
     // fflate's synchronous decoder skips the zlib Adler-32 trailer.

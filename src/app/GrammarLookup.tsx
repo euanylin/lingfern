@@ -1,3 +1,5 @@
+import { referenceJson } from '../shared/referenceJson';
+import { graphemePrefix } from '../shared/graphemes';
 import { keyboardClick } from './cardInteraction';
 import { SingleLineField } from './SingleLineField';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
@@ -20,8 +22,8 @@ type Prose = { title: string; question: string; summary: string; usage: string; 
 const labels = messages('grammarLookup');
 const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase() ?? '#';
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
-// Match query and catalogue with the same compatibility and apostrophe rules.
-const searchKey = (value: string, locale: Locale) => value.normalize('NFKC').replace(/[‘’]/g, "'").trim().toLocaleLowerCase(locale);
+// Match history whitespace while keeping catalogue field boundaries.
+const searchKey = (value: string, locale: Locale) => value.normalize('NFKC').replace(/[‘’]/g, "'").trim().replace(/\s+/g, ' ').toLocaleLowerCase(locale);
 
 /** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
 function grammarIndexColumns(count: number, width: number, minItem = 44, gap = 6) {
@@ -61,7 +63,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   const hasOverlay = overlay !== null;
   const visibleEntries = bundled(locale) || translated ? entries : undefined;
   const restoringEntries = useBriefReferenceWait((initialData !== undefined || !!initialQuery) && !visibleEntries && !reference.failed);
-  const [query, setQuery] = useState(() => initialQuery.slice(0, 80).replace(/\p{Cs}$/u, ''));
+  const [query, setQuery] = useState(() => graphemePrefix(initialQuery, 80).replace(/\p{Cs}$/u, ''));
   const [letter, setLetter] = useState('');
   const displayedQuery = useDeferredValue(query);
   const [destination, setDestination] = useState<{ headword: string; focus: boolean } | null>(() => initialQuery ? { headword: initialQuery, focus: false } : null);
@@ -80,12 +82,10 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     // Show the fallback while retrying on connectivity changes. Cached translations may also
     // work offline.
     const controller = new AbortController();
-    void fetch(`/grammar/i18n/${locale}.json`, { signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE');
-      return overlaySchema.parse(await response.json());
-    }).catch(() => null).then(overlay => {
-      if (!controller.signal.aborted) setTranslation({ locale, overlay });
-    });
+    void referenceJson(`/grammar/i18n/${locale}.json`, 'GRAMMAR_LOCALE_UNAVAILABLE', { signal: controller.signal })
+      .then(value => overlaySchema.parse(value)).catch(() => null).then(overlay => {
+        if (!controller.signal.aborted) setTranslation({ locale, overlay });
+      });
     return () => controller.abort();
   }, [locale, initialTranslation, online, hasOverlay]);
   useEffect(() => {
@@ -144,7 +144,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     return () => observer.disconnect();
   }, [letters, t.all]);
   return <section className="reference-page grammar-page" hidden={restoringEntries}><h1>{t.title}</h1>
-    <label className="reference-search">{t.search}<SingleLineField pastedLineBreak=" " ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
+    <label className="reference-search">{t.search}<SingleLineField pastedLineBreak=" " ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setDestination(null); setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
     <section className="online-lookup" aria-label={t.online}>
       <div className="online-lookup-links">{online ? <a href={cambridgeGrammarUrl(query)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => void remember(query)}>{t.online} <span aria-hidden="true">↗</span></a> : <span className="online-lookup-disabled" aria-disabled="true">{t.online} ↗</span>}</div>
       <p className="muted">{online ? t.privacy : t.offline}</p>

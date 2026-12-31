@@ -3,36 +3,36 @@ title: "阅读与听力语料的筛选与核验"
 description: "沿来源记录追溯原文与录音，了解候选材料进入资源包前的审查条件，以及本机生成练习时保留的依据。"
 ---
 
-[准备决策](../../../content/corpus/runtime-audit.json) · [教学目标](../../../docs/teaching-coverage-matrix.md) · [可安装包](../../../public/resources/catalogue.json)
+[语料筛选记录](../../../content/corpus/runtime-audit.json) · [教学目标](../../../docs/teaching-coverage-matrix.md) · [可安装的资源包](../../../public/resources/catalogue.json)
 
-分别统计文章、摘录、录音、目标和ZIP文件。在目录中，`sources.packs` 列出阅读和听力主题包，`offline.groups` 描述每个离线资源中的文件，`downloads.packs` 列出哪些资源有ZIP文件。安装路径以及如何恢复批处理，请参见 [安装ZIP包](../../../community-content.md#installing-a-zip)。
+分别统计文章、摘录、录音、教学目标和 ZIP 文件。目录中的 `sources.packs` 列出阅读和听力主题包，`offline.groups` 列出每项离线资源包含的文件，`downloads.packs` 列出提供 ZIP 下载的资源。安装路径和中断后的恢复方法见[安装 ZIP 包](../../../community-content.md#installing-a-zip)。
 
 ## 审查范围 {#review-scope}
 
-版权决策时间点代表内容不变。新或修改的来源、版本、术语及冲突证据需进行审核。未解决的版权或上下文保持待定状态。记录审核人、范围、哈希值及排除项。支持AI辅助审核。 Audition 是可选的。仅语音识别（ASR）协议无法确立源对齐或教学适用性。对于初学者口语，合成录音需要单独的输出权限、标签和来源信息。
+材料未变，可沿用采集时的授权判断。来源、所用文本或使用条款有新增或变动，或证据相互矛盾时，须重新核查。授权或上下文尚不明确的材料暂不采用。记录审查人、范围、文件哈希和排除项。可用 AI 辅助审查，也可按需试听。自动语音识别（ASR）的转写与文本吻合，仍不足以确认录音对应所引原文或适合教学。初级听力若采用合成语音，须另行确认输出音频的使用权，标明合成语音并记录来源。
 
-批量获取使用自带的Colab CLI运行时，并仅允许列出的公共数据和代码。无需Drive挂载、凭据或私有输入。硬件选择取决于实际吞吐量和成本。在释放该运行时之前，需获取并验证结果。新一批获取的非Wikiquote摘录必须多于合格的Wikiquote摘录。英语Wikiquote是唯一的每日引言来源。保留对圣经及强烈宗教内容的排除。
+批量采集使用自行管理的 Colab CLI 运行环境，只允许明确列入清单的公开数据和代码。不挂载 Drive，不传入凭据或私人资料。根据实测吞吐量和成本选择硬件。先取回并核验结果，再释放运行环境。每批新采集的合格摘录中，来自 Wikiquote 以外的摘录必须多于来自 Wikiquote 的摘录。每日引言只取自英文 Wikiquote，继续排除《圣经》和宗教色彩浓厚的材料。
 
 ## 恢复与来源追溯 {#recovery-and-provenance}
 
-在移动工作区时，单独备份 `private/corpus/spoken/`。将可恢复索引、录音、原始 HTML 和致谢信息一起保存。[获取报告](../../../content/corpus/spoken-report.json)
+迁移工作区时，单独备份 `private/corpus/spoken/`，将可供断点续传的索引、录音、原始 HTML 和署名信息保存在一起。详见[采集报告](../../../content/corpus/spoken-report.json)。
 
-一次运行一个[处理器](../../../scripts/spoken-process.mjs)。从其检查点中恢复中断的工作。[恢复测试](../../../tests/spoken-process-batch.test.mjs)
+每次只运行一个[处理程序](../../../scripts/spoken-process.mjs)。如果中途停止，从检查点继续。参见[恢复测试](../../../tests/spoken-process-batch.test.mjs)。
 
 ## 来源索引 {#source-references}
 
 - <https://commons.wikimedia.org/wiki/Category:Spoken_English_Wikipedia>
 - <https://www.mediawiki.org/wiki/API:Categorymembers>
 - <https://www.mediawiki.org/wiki/API:Imageinfo>
-- <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html>（已验证的完整修订响应）
+- <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html>（已核验该次修订的完整 API 响应）
 - <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use>
 
-保持单独的录音许可不变。文字权利和署名权与音频权利分开；CC BY-SA 内容保留其共享 alike 条款。不得以项目总许可替代这些条款。
+每段录音都保留原许可。原文的使用和署名要求与录音的许可分开核对。CC BY-SA 内容仍须遵守相同方式共享条款，项目许可不能替代这些条款。
 
 ## 可选的诊断与更新 {#optional-diagnostics-and-refresh}
 
-对于范围诊断测试，请运行 `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000`，同时安装mlx-audio-notes转录工具以及缓存模型。将实际检测到的数量与[审计报告](../../../content/corpus/spoken-audit-report.json)中的数据进行比较。Python代码及模型权重属于准备环境的一部分。
+如需抽查指定范围，请使用准备环境中已安装的 mlx-audio-notes 转写工具和已缓存的模型运行 `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000`。对照[审查报告](../../../content/corpus/spoken-audit-report.json)，区分可供核对的配对数和实际检查数。Python 和模型权重仅用于准备环境。
 
-仅在检查活动采集器后，为请求的范围刷新元数据。保留原始字节、修订版本和排除项。较早的 CC BY/CC BY-SA 录音保留其自身的署名/共享 alike 条件；刷新的目录元数据不得接受被拒的录音。
+更新元数据前，先检查正在运行的采集任务，只更新指定范围。保留原始文件、修订记录和排除项。已有的 CC BY 和 CC BY-SA 录音仍按各自的许可署名，并在适用时以相同方式共享。更新目录时不得重新纳入已排除的录音。
 
-使用 [阅读和Wikiquote工作流](../../../scripts/wikiquote-colab-cli.md) 和 [听觉工作流](../../../scripts/listening-colab.md) 进行云端准备。有关本地包的详情，请参见 [主题打包](../../../community-content.md)，关于发布检查请参见 [发布运行手册](../../../docs/release-runbook.md)。
+云端采集参见[阅读与 Wikiquote 语料](../../../scripts/wikiquote-colab-cli.md)和[听力语料](../../../scripts/listening-colab.md)。制作本地资源包可查阅[主题打包](../../../community-content.md)，发布前的检查见[发布手册](../../../docs/release-runbook.md)。

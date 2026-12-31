@@ -8,6 +8,10 @@ description: "Pasang teks, rekaman, atau kamus dari Pustaka atau berkas ZIP yang
 3. Jika punya ZIP yang sesuai, pilih **Impor ZIP** di **Impor sumber daya**. Jika impor beberapa paket terhenti, ulangi hanya paket yang belum selesai.
 4. Putuskan koneksi dan buka kembali kamus, tabel atau latihan yang terpasang. Untuk latihan menyimak, putar juga rekamannya.
 
+Latihan menyimak tingkat A1 dimulai dengan kata per kata. Untuk berlatih secara luring, unduh **Bunyi dan rekaman IPA** di bagian **Referensi**. Untuk kalimat pendek, unduh juga **Menyimak pemula** di bagian **Menyimak**.
+
+Jika paket berubah saat mengantre, pilih **Coba lagi**. Periksa pilihan dan ukuran totalnya, lalu pilih **Unduh** lagi.
+
 Saat latihan menyimak dibuat otomatis, rekaman yang diperlukan diunduh lebih dahulu. Jika statusnya **Tersimpan sebagian**, Anda sudah bisa memulai latihan. Tunggu hingga statusnya **Terpasang** untuk memakai seluruh paket secara luring. Jika unduhan terhenti, pilih paket lalu tekan **Unduh** atau **Hapus**.
 
 ![Sumber IPA di pustaka sudah dipilih dan siap diunduh](/docs-media/id/offline-resources.webp)
@@ -19,4 +23,4 @@ Profil dan bahan belajar sama-sama dapat berupa ZIP. Pulihkan profil di bagian c
 Jika ZIP berisi riwayat belajar, ikuti [petunjuk pemulihan profil](doc:backup-sync).
 
 > [!TIP]
-> Pilihan luring pada dokumentasi menyimpan artikel dan gambar bahasa saat ini. Bahan latihan dan profil dikelola secara terpisah.
+> Pilihan luring pada dokumentasi menyimpan artikel dan gambar bahasa saat ini. Bahan latihan dan profil dikelola secara terpisah. Tunggu hingga muncul **Tersedia luring** sebelum memutuskan koneksi. Jika **Perbarui salinan luring** gagal, salinan sebelumnya tetap dapat dibaca.

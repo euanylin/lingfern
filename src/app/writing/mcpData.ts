@@ -1,3 +1,4 @@
+import { graphemePrefix } from '../../shared/graphemes';
 import { z } from 'zod';
 import { containsCredential } from '../../shared/assistant';
 import { mcpTool, type McpKind, type McpTool } from '../../shared/writingMcp';
@@ -69,19 +70,22 @@ export function validateMcp(schema:McpTool['inputSchema'], value:unknown, signal
   if (!schema) return;
   return new Promise<void>((resolve,reject)=>{
     const worker=new Worker(new URL('./mcpSchema.worker.ts',import.meta.url),{type:'module'});
-    const timer=setTimeout(()=>finish(Error('MCP_UNSUPPORTED')),5000);
+    const unsupported=()=>finish(Error('MCP_UNSUPPORTED'));
+    const timer=setTimeout(unsupported,5000);
     const abort=()=>finish(signal.reason);
     function finish(error?:unknown) {
       clearTimeout(timer);
       signal.removeEventListener('abort',abort);
       worker.terminate();
-      if (error) reject(error);
-      else resolve();
+      if (error === undefined) resolve();
+      else reject(error);
     }
     signal.addEventListener('abort',abort,{once:true});
     worker.onmessage=({data})=>finish(data==='ok'?undefined:Error(data==='invalid'?code:'MCP_UNSUPPORTED'));
-    worker.onerror=()=>finish(Error('MCP_UNSUPPORTED'));
-    worker.postMessage({schema,value});
+    worker.addEventListener('error',unsupported);
+    worker.addEventListener('messageerror',unsupported);
+    try { worker.postMessage({schema,value}); }
+    catch { unsupported(); }
   });
 }
 
@@ -121,5 +125,5 @@ export async function mcpResult(chosen:Entry,value:unknown,keys:readonly string[
   }
   const raw=JSON.stringify(data);
   if (raw.length<=32_000) return raw;
-  return JSON.stringify({truncated:true,originalLength:raw.length,excerpt:raw.slice(0,15_000).replace(/[\uD800-\uDBFF]$/,'')});
+  return JSON.stringify({truncated:true,originalLength:raw.length,excerpt:graphemePrefix(raw, 15_000)});
 }

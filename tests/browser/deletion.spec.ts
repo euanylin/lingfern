@@ -66,3 +66,76 @@ for (const width of [320, 1440]) test(`completed practice only offers deletion i
     return { session: await data.sessions.get(id), answers: await data.attempts.where('sessionId').equals(id).count() };
   }, id)).toEqual({ session: undefined, answers: 0 });
 });
+
+for (const linked of [false, true]) test('an open delete confirmation preserves later changes to ' + (linked ? 'the paired session' : 'the same session'), async ({ page, context }) => {
+  await page.goto('/today');
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  const { id, target } = await page.evaluate(async paired => {
+    const data = await import('/src/data/db.ts' as string);
+    const { default: reading } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    const { default: listening } = await import('/tests/fixtures/content/a1-listening.json' as string);
+    const [first, other] = paired ? await data.createCombinedPractice(reading, listening) : [await data.createSession(reading)];
+    return { id: first.id, target: other?.id ?? first.id };
+  }, linked);
+  await page.goto('/progress');
+  const editor = await context.newPage();
+  await editor.goto('/today');
+  await expect(editor.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  const remove = page.locator('.history-entry-heading').filter({ has: page.locator('a[href="/learn/' + id + '"]') }).locator('.history-delete');
+  await remove.click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: '确认删除', exact: true });
+  await expect(confirm).toBeVisible();
+  await editor.evaluate(async id => {
+    const data = await import('/src/data/db.ts' as string);
+    await data.claimSession(id, 'second-tab');
+    await data.saveDraft(id, 'second-tab', 1);
+    await data.releaseSession(id, 'second-tab');
+  }, target);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  const state = () => editor.evaluate(async id => {
+    const data = await import('/src/data/db.ts' as string);
+    return { count: await data.sessions.count(), answer: (await data.sessions.get(id))?.draft };
+  }, target);
+  expect(await state()).toEqual({ count: linked ? 2 : 1, answer: 1 });
+  await remove.click();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  expect((await state()).count).toBe(0);
+});
+
+for (const webLocks of [true, false]) test('a stale fallback lease recovers after a clock correction and reload (Web Locks ' + webLocks + ')', async ({ page }) => {
+  const now = Date.UTC(2026, 8, 14, 10);
+  await page.clock.setFixedTime(new Date(now));
+  if (!webLocks) await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+  await page.goto('/today');
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  const id = await page.evaluate(async () => {
+    const data = await import('/src/data/db.ts' as string);
+    const { default: lesson } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    const session = await data.createSession(lesson);
+    await data.claimSession(session.id, 'closed-tab');
+    await data.saveDraft(session.id, 'closed-tab', 1);
+    await data.sessions.update(session.id, { leaseUntil: Date.now() + 7 * 86_400_000 });
+    return session.id;
+  });
+  await page.goto('/learn/' + id);
+  await expect(page.locator('main [role="alert"]')).toBeVisible();
+  const read = () => page.evaluate(async id => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const { owner, leaseUntil, draft } = await sessions.get(id);
+    return { owner, leaseUntil, draft };
+  }, id);
+  await expect.poll(read).toEqual({ owner: 'closed-tab', draft: 1, leaseUntil: now + 15_000 });
+  await page.clock.setFixedTime(new Date(now + 14_999));
+  await page.reload();
+  await expect(page.locator('main [role="alert"]')).toBeVisible();
+  await page.clock.setFixedTime(new Date(now + 15_001));
+  await page.reload();
+  await expect(page.locator('.material-workspace')).toBeVisible();
+  const restored = await read();
+  expect(restored.owner).not.toBe('closed-tab');
+  expect(restored.draft).toBe(1);
+});

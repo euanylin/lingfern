@@ -200,6 +200,34 @@ test('cached shell restores correct public and private metadata while offline', 
   await expect(page.locator('head link[rel=canonical]')).toHaveCount(0);
 });
 
+test('cached root navigation preserves the requested language and query metadata', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'ar' });
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + '/settings');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    for (const offline of [false, true]) {
+      await context.setOffline(offline);
+      for (const search of ['', '?utm_source=entry', '?utm_unknown=entry']) {
+        const response = (await page.goto(origin + '/' + search))!;
+        expect(response.fromServiceWorker()).toBe(true);
+        const seo = pageSeo('/', search, 'ar');
+        const entry = await page.evaluate(source => {
+          const doc = new DOMParser().parseFromString(source, 'text/html');
+          return { lang: doc.documentElement.lang, dir: doc.documentElement.dir,
+            text: doc.querySelector('main[data-site-entry] p')?.textContent,
+            robots: doc.querySelector('meta[name=robots]')?.getAttribute('content') };
+        }, await response.text());
+        expect(entry).toEqual({ lang: 'ar', dir: 'rtl', text: seo.description, robots: seo.robots });
+        expect(response.headers()['content-language']).toBe('ar');
+        expect(response.headers()['x-robots-tag']).toBe(seo.robots);
+        expect(response.headers()['cache-control']).toBe(search ? 'private, no-store' : 'no-cache');
+      }
+    }
+  } finally { await context.close(); }
+});
+
 test('cached navigation has the fixed tab title and destination metadata before client scripts run', async ({ page, context }) => {
   await page.goto(origin + '/settings');
   await page.evaluate(() => navigator.serviceWorker.ready);

@@ -1,18 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawModelConstituency, drawTree, treeText } from '../src/shared/tree';
 import { movementPairs } from '../src/shared/tree-movement';
-import { resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lookup as installed } from './fixtures/treeWordNet';
 
-const base = 'public/dictionary/oewn-2025';
-const buckets = new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(letter =>
-  [letter, JSON.parse(readFileSync(`${base}/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync(`${base}/forms.json`, 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup: PosLookup = word => {
-  const counts = resolvePos(word, buckets, forms);
-  return parts.filter(part => counts[part]).map(part => [part, counts[part]] as const);
-};
+// Keep unknown words empty to exercise the parser without fallback readings.
+const lookup = (word: string) => installed(word) ?? [];
 
 describe.each([['offline', undefined], ['WordNet', lookup]] as const)('clause audit (%s)', (_, pos) => {
   function expectStructure(source: string, fragments: string[], dependencies: string[] = [], chains?: number) {
@@ -99,24 +91,24 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('clause au
     expectStructure('She slept in.', ['[PRT [RP in]]'], ['3 in 2 compound:prt'], 0);
   });
 
-  it('preserves the embedded predicate with new antecedents, predicate words and clause boundaries', () => {
-    expectStructure('The change came as a welcome surprise to the engineers who had believed the bridge to be unsafe.',
+  it.each([
+    ['The change came as a welcome surprise to the engineers who had believed the bridge to be unsafe.',
       ['[JJ welcome] [NN surprise]', '[WP who₁]] [S t₁'], ['3 came 0 root', '4 as 7 case', '13 believed 10 acl:relcl',
-        '15 bridge 13 obj', '18 unsafe 13 xcomp'], 1);
-    expectStructure('The news came as a relief to the doctors who considered the treatment to be effective and the director canceled the meeting.',
-      [], ['4 as 6 case', '11 considered 9 acl:relcl', '16 effective 11 xcomp', '20 canceled 3 conj']);
-    expectStructure('During the public meeting, the announcement came as a surprise to the local volunteers who had believed the main hall to be available on Saturday morning, and the chair moved the workshop to a smaller room where the children could continue their rehearsal without disturbing the library.',
+        '15 bridge 13 obj', '18 unsafe 13 xcomp'], 1],
+    ['The news came as a relief to the doctors who considered the treatment to be effective and the director canceled the meeting.',
+      [], ['4 as 6 case', '11 considered 9 acl:relcl', '16 effective 11 xcomp', '20 canceled 3 conj']],
+    ['During the public meeting, the announcement came as a surprise to the local volunteers who had believed the main hall to be available on Saturday morning, and the chair moved the workshop to a smaller room where the children could continue their rehearsal without disturbing the library.',
       [], ['8 came 0 root', '9 as 11 case', '18 believed 15 acl:relcl', '21 hall 18 obj', '24 available 18 xcomp',
-        '29 and 32 cc', '31 chair 32 nsubj', '32 moved 8 conj']);
-    expectStructure('The discovery of a structural problem came as a shock to staff who had believed the building to be safe, and the librarian cancelled all the meetings planned for both the reading room and the hall.',
+        '29 and 32 cc', '31 chair 32 nsubj', '32 moved 8 conj']],
+    ['The discovery of a structural problem came as a shock to staff who had believed the building to be safe, and the librarian cancelled all the meetings planned for both the reading room and the hall.',
       [], ['7 came 0 root', '8 as 10 case', '15 believed 12 acl:relcl', '17 building 15 obj', '20 safe 15 xcomp',
-        '25 cancelled 7 conj']);
-    expectStructure('News of the emergency evacuation at the local public swimming pool came as a great shock to nearby residents who had believed the facility to be safe, and the mayor promptly asked the county safety department to begin a complete review of its most recent inspection report.',
+        '25 cancelled 7 conj']],
+    ['News of the emergency evacuation at the local public swimming pool came as a great shock to nearby residents who had believed the facility to be safe, and the mayor promptly asked the county safety department to begin a complete review of its most recent inspection report.',
       [], ['12 came 0 root', '13 as 16 case', '22 believed 19 acl:relcl', '24 facility 22 obj', '27 safe 22 xcomp',
-        '33 asked 12 conj']);
-    expectStructure('The staff discussed the plan with the doctor who considered the method to be effective.',
-      [], ['3 discussed 0 root', '10 considered 8 acl:relcl', '12 method 10 obj', '15 effective 10 xcomp']);
-  });
+        '33 asked 12 conj']],
+    ['The staff discussed the plan with the doctor who considered the method to be effective.',
+      [], ['3 discussed 0 root', '10 considered 8 acl:relcl', '12 method 10 obj', '15 effective 10 xcomp']],
+  ] satisfies Parameters<typeof expectStructure>[])('preserves the embedded predicate in %s', expectStructure);
 
   it('preserves finite and reduced as-clauses, purpose infinitives and overt for-subjects', () => {
     expectStructure('The writer spoke as the two editors who had considered the text to be unsuitable entered the room.',

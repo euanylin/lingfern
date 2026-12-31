@@ -1,5 +1,172 @@
 import { expect, test } from '@playwright/test';
 
+test('recovers a legacy manual move without replacing unsubmitted input', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { saveTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { drawTree, moveConstituent } = await import('/src/shared/tree.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const source = '[CP C [TP [NP John] [VP [T did] leave]]]';
+    const diagram = drawTree(source);
+    const id = (label: string) => diagram.nodes.find((node: { label: string }) => node.label === label).id;
+    const step = { diagram, source, selected: id('did'), sourceState: 'phrase', form: 'constituency', generated: false };
+    const moved = moveConstituent(diagram, step.selected, id('C'));
+    const marker = moved.nodes[diagram.nodes.length].id;
+    const legacy = JSON.parse(JSON.stringify(moved).replaceAll('"' + marker + '"', '"n999"'));
+    await saveTreeDraft(profile.id, { ...step, diagram: legacy, sourceState: 'edited-phrase', past: [step] });
+  });
+  await page.reload();
+  const head = page.getByRole('treeitem', { name: 'did₁', exact: true });
+  await expect(head).toBeVisible();
+  const pending = 'Keep this text for the next draw.';
+  await source.fill(pending);
+  await expect.poll(() => page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const saved = await readTreeDraft((await profiles.toCollection().first()).id);
+    return [saved.source, !!saved.diagram.analysis];
+  })).toEqual([pending, false]);
+  await page.reload();
+  await expect(source).toHaveValue(pending);
+  await head.click();
+  await page.getByRole('button', { name: '取消移位', exact: true }).click();
+  await expect(page.getByRole('treeitem', { name: 'C', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'did', exact: true })).toBeVisible();
+  await expect(source).toHaveValue(pending);
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(head).toBeVisible();
+  await page.getByRole('button', { name: '重做', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { treeText } = await import('/src/shared/tree.ts' as string);
+    const saved = await readTreeDraft((await profiles.toCollection().first()).id);
+    return [treeText(saved.diagram), saved.source];
+  })).toEqual(['[CP C [TP [NP John] [VP [T did] leave]]]', pending]);
+});
+
+test('reopens a legacy phonetic title only for its exact work and snapshot', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  const pending = 'This sentence is still a draft.';
+  const saved = await page.evaluate(async pending => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { saveTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { recordTree } = await import('/src/data/lookupHistory.ts' as string);
+    const { drawTree, treeSource } = await import('/src/shared/tree.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const diagram = drawTree('[Saved [N phonetics]]');
+    const workId = crypto.randomUUID();
+    const snapshotId = await recordTree(profile.id, 'ph', diagram);
+    const active = { diagram: drawTree('[Active A B]'), source: '[Active A B]', workId: crypto.randomUUID(), generated: false, form: 'constituency' };
+    await saveTreeDraft(profile.id, active, [{ ...active, diagram, workId, title: 'pʰ', snapshotId, source: pending, sourceState: 'input' }]);
+    return { workId, snapshotId, diagram, original: treeSource(diagram) };
+  }, pending);
+  await page.goto('/library/trees?q=ph');
+  await expect(page.locator('#tree-label')).toHaveValue('Saved');
+  await expect(source).toHaveValue(pending);
+  await expect(page).toHaveURL(/\/library\/trees\?q=ph$/);
+  await source.fill(pending + ' Continued.');
+  const read = () => page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { readLookupHistory } = await import('/src/data/lookupHistory.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const draft = await readTreeDraft(profile.id);
+    const history = await readLookupHistory(profile.id);
+    return { draft, history };
+  });
+  const draft = { workId: saved.workId, snapshotId: saved.snapshotId, title: 'pʰ', source: pending + ' Continued.' };
+  const history = [{ id: saved.snapshotId, term: 'ph', diagram: saved.diagram }];
+  await expect.poll(read).toMatchObject({ draft, history });
+  expect((await read()).draft.diagram).toEqual(saved.diagram);
+  await page.reload();
+  await expect(source).toHaveValue(draft.source);
+  await page.locator('#tree-label').fill('Local edit');
+  await expect.poll(read).toMatchObject({
+    draft: { ...draft, diagram: { analysis: { original: saved.original } } },
+    history,
+  });
+  await page.reload();
+  await expect(page.locator('#tree-label')).toHaveValue('Saved');
+  await expect(source).toHaveValue(saved.original);
+  expect((await read()).draft.diagram.nodes[0].label).toBe('Local edit');
+});
+
+test('tree history falls back to the root for a missing selected node on undo and redo', async ({ page }) => {
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { saveTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { drawTree } = await import('/src/shared/tree.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const step = (source: string) => ({
+      diagram: drawTree(source), form: 'constituency', source, generated: false, sourceState: 'input', selected: 'missing',
+    });
+    await saveTreeDraft(profile.id, {
+      ...step('(Now (One) (Two))'), past: [step('(Before (A) (B))')], future: [step('(After (C) (D))')],
+    });
+  });
+  await page.reload();
+  const label = page.locator('#tree-label');
+  await expect(label).toHaveValue('Now');
+  for (const [action, root] of [['撤销', 'Before'], ['重做', 'Now'], ['重做', 'After']]) {
+    await page.getByRole('button', { name: action, exact: true }).click();
+    await expect(label).toHaveValue(root);
+    await expect(page.getByRole('treeitem', { name: root, exact: true })).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
+for (const action of ['select', 'edit']) test(`a stale tree tab cannot overwrite newer work on ${action}`, async ({ page, context }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('(Original (One) (Two))');
+  await source.press('Enter');
+  const storedRoot = () => page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const diagram = (await readTreeDraft(profile.id))?.diagram;
+    return diagram?.nodes.find((node: { id: string }) => node.id === diagram.root)?.label;
+  });
+  await expect.poll(storedRoot).toBe('Original');
+  const other = await context.newPage();
+  await other.goto('/library/trees');
+  await expect(other.locator('#tree-label')).toHaveValue('Original');
+  await other.locator('#tree-label').fill('Latest');
+  await expect.poll(storedRoot).toBe('Latest');
+  const alert = page.locator('.tree-page [role=alert]');
+  if (action === 'select') {
+    await page.getByRole('treeitem', { name: 'One', exact: true }).click();
+    await expect(page.locator('#tree-label')).toHaveValue('One');
+    await expect(alert).toHaveCount(0);
+  } else {
+    await source.fill('Keep this unfinished sentence.');
+    await expect(alert).toContainText('其他窗口已有修改');
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('link', { name: '今日', exact: true }).first().click();
+    await expect(source).toHaveValue('Keep this unfinished sentence.');
+    const reopen = alert.getByRole('button', { name: '刷新页面' });
+    page.once('dialog', dialog => dialog.dismiss());
+    await reopen.click();
+    await expect(source).toHaveValue('Keep this unfinished sentence.');
+    page.once('dialog', dialog => dialog.accept());
+    await reopen.click();
+    await expect(page.locator('#tree-label')).toHaveValue('Latest');
+  }
+  expect(await storedRoot()).toBe('Latest');
+  if (action === 'edit') {
+    await page.locator('#tree-label').fill('Resumed');
+    await expect.poll(storedRoot).toBe('Resumed');
+  }
+});
+
 test('an unsaved tree blocks update activation and retains its editable source', async ({ page }) => {
   await page.goto('/settings');
   await page.evaluate(() => {
@@ -145,6 +312,27 @@ test('opens an oversized named snapshot and keeps edits recoverable in the draft
   await expect(page.locator('#tree-label')).toHaveValue('EditedWide');
 });
 
+test('saved tree names preserve extensions without overwriting the stem', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const save = page.locator('.tree-save-actions').getByRole('button', { name: '保存', exact: true });
+  const dialog = page.getByRole('dialog');
+  const snapshots = [['Lesson', 'First'], ['Lesson.pdf', 'Second']];
+  for (const [name, label] of snapshots) {
+    await source.fill('(' + label + ' (A) (B))');
+    await source.press('Enter');
+    await expect(page.getByRole('treeitem', { name: label, exact: true })).toBeVisible();
+    await save.click();
+    await dialog.getByRole('textbox').fill(name);
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  for (const [name, label] of snapshots) {
+    await page.goto('/library/trees?q=' + name);
+    await expect(page.getByRole('treeitem', { name: label, exact: true })).toBeVisible();
+  }
+});
+
 test('restores automatic drafts, keeps named saves separate and reopens cleared boards on the example', async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
@@ -171,7 +359,7 @@ test('restores automatic drafts, keeps named saves separate and reopens cleared 
   await page.reload();
   await expect(source).toHaveValue('unfinished sentence');
   await expect(page.getByRole('treeitem', { name: 'AfterSave', exact: true })).toBeVisible();
-  // Named history stays an explicit snapshot, rather than being overwritten by automatic edits.
+  // Automatic edits leave the named snapshot intact.
   await page.goto('/library/trees?q=named%20tree');
   await expect(page.getByRole('treeitem', { name: 'Edited', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'AfterSave', exact: true })).toHaveCount(0);

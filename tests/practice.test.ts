@@ -5,7 +5,7 @@ import a1Reading from './fixtures/content/a1-reading.json';
 import a2Reading from './fixtures/content/a2-reading.json';
 import a1Listening from './fixtures/content/a1-listening.json';
 import { practiceSelectionMatches } from '../src/shared/practiceSelection';
-import { lessonSchema } from '../src/shared/content';
+import { asTestLesson, lessonSchema } from '../src/shared/content';
 import { activeCombinedPractice, activeCorpusPractice, selectPractice } from '../src/data/practice';
 import { goalReviews } from '../src/data/goalReview';
 import type { Attempt, Session } from '../src/data/db';
@@ -40,6 +40,19 @@ it('resumes the first eligible combined skill without changing its saved pair or
   expect(activeCombinedPractice([listening, reading])).toEqual({ session: listening, peers: [listening, reading] });
   listening.status = 'completed';
   expect(activeCombinedPractice([listening, reading])).toBeUndefined();
+});
+
+it('skips newer groups when either lesson falls outside the active selection', () => {
+  const pair = (id: string) => lessons.slice(0, 2).map(lesson => ({
+    ...session(lesson, 'active', id + lesson.skill), practiceGroupId: id,
+  }));
+  const earlier = pair('eligible'), newer = pair('newer'), latest = pair('latest');
+  newer[0].lesson = { ...newer[0].lesson, themes: ['science'] };
+  latest[1].lesson = { ...latest[1].lesson, themes: ['science'] };
+  earlier[0].status = 'completed';
+  const matches = (lesson: Session['lesson']) => !lesson.themes?.includes('science');
+  expect(activeCombinedPractice([...latest, ...newer], matches)).toBeUndefined();
+  expect(activeCombinedPractice([...latest, ...newer, ...earlier], matches)).toEqual({ session: earlier[1], peers: earlier });
 });
 
 it('keeps combined recovery restrictions equivalent across incomplete, deleted and mixed groups', () => {
@@ -96,6 +109,16 @@ it('keeps reading and listening choices separate, preferring a saved task', () =
     .toMatchObject({ lesson: lessons[1], reason: 'retry' });
 });
 
+it('resumes the latest active session across UTC precisions', () => {
+  const older = session(lessons[0], 'active', 'older', '2026-09-27T10:00:00Z');
+  for (const lesson of [lessons[0], lessons[2]]) {
+    const latest = session(lesson, 'active', 'latest', '2026-09-27T10:00:00.016Z');
+    for (const saved of [[older, latest], [latest, older]]) {
+      expect(selectPractice(lessons, saved, [], 'reading')?.session).toBe(latest);
+    }
+  }
+});
+
 it('offers a resumable practice instead of a newer archived snapshot', () => {
   const open = session(lessons[0], 'active', 'open');
   const archived: Session = { ...session(lessons[0], 'active', 'archived', '2026-09-28T10:00:00Z'), recordsDeleted: true };
@@ -138,6 +161,39 @@ it('schedules different-material success without advancing for same-day repetiti
   expect(afterFailure).toMatchObject({ state: 'with_help', independentMaterials: 2, nextSuggestedAt: '2026-09-30T10:02:00.000Z', lastResult: 'incorrect' });
   expect(afterFailure.recent.at(-1)).toMatchObject({ rootId: first.lesson.materials[1].rootId, result: 'incorrect', supportLevel: 0 });
   expect(selectPractice(lessons, [first, second], two, 'reading', undefined, new Date('2026-10-02T00:00:00Z'))).toMatchObject({ reason: 'review' });
+});
+
+it('keeps a simultaneous mistake on the one-day interval regardless of material IDs', () => {
+  for (const roots of [['a', 'b', 'c'], ['c', 'b', 'a']]) {
+    const lesson = asTestLesson(lessons[0]);
+    const third = structuredClone(lesson.materials[1]);
+    third.id += '-extra';
+    for (const question of third.questions) question.id += '-extra';
+    lesson.materials.push(third);
+    lesson.materials.forEach((material, index) => { material.rootId = roots[index]; });
+    const done = session(lessonSchema.parse(lesson));
+    const answers = lesson.materials.flatMap((_, index) => responses(done, index, index !== 0))
+      .map(row => ({ ...row, submittedAt: '2026-09-27T10:00:00.000Z' }));
+    for (const saved of [answers, answers.toReversed()]) {
+      expect(goalReviews(lessons, [done], saved, tomorrow).get('reading:A1:place-and-item'))
+        .toMatchObject({ lastResult: 'incorrect', independentMaterials: 2, nextSuggestedAt: '2026-09-28T10:00:00.000Z' });
+      expect(selectPractice(lessons, [done], saved, 'reading', undefined, tomorrow)?.reason).toBe('retry');
+    }
+  }
+});
+
+it('keeps guided and independent results distinct when submitted at the same time', () => {
+  for (const roots of [['a', 'b'], ['b', 'a']]) {
+    const lesson = structuredClone(lessons[0]);
+    lesson.materials.forEach((material, index) => { material.rootId = roots[index]; });
+    const done = session(lesson);
+    for (const assistance of [{ hintLevel: 0 }, { hintLevel: 1 }, { hintLevel: 0, dictionaryUsed: true }]) {
+      const saved = [...responses(done).map(row => ({ ...row, assistance })), ...responses(done, 1)];
+      expect(goalReviews(lessons, [done], saved, tomorrow).get('reading:A1:place-and-item'))
+        .toMatchObject({ lastResult: 'assisted', independentMaterials: 1 });
+      expect(selectPractice(lessons, [done], saved, 'reading', undefined, tomorrow)?.reason).toBe('retry');
+    }
+  }
 });
 
 it('ignores partial and interrupted checks when deriving an independent material result', () => {

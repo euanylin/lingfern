@@ -4,9 +4,11 @@ description: "Exportiere dein Profil als ZIP-Datei und prüfe den Umfang der Syn
 ---
 
 1. Öffne auf dem alten Gerät [Einstellungen](https://lingfern.com/settings) → **Backup**. Prüfe das Profil und wähle **Backup herunterladen**. Gib der unverschlüsselten ZIP-Datei einen erkennbaren Namen und bewahre sie geschützt auf.
-2. Exportiere unbenannte Bäume als JSON und große Word-Dateien als DOCX. Nutze für Schlüssel **Verschlüsselte Schlüsselsicherung**. Installiere Materialpakete und Audio auf dem neuen Gerät erneut.
-3. Importiere die ZIP-Datei im Sicherungsbereich des neuen Geräts. Prüfe Profilname und Eintragszahlen vor der Wiederherstellung in einem eigenen Profil. Kontrolliere Verlauf, Lesezeichen, Dokumente und frühere Stände.
-4. Für laufende Synchronisierung verbinde GitHub und bestätige das Kontoprofil. Verknüpfe und prüfe ein eigenes privates Repository. Wähle **Jetzt synchronisieren** und prüfe die letzte erfolgreiche Uhrzeit.
+2. Exportiere unbenannte und wichtige Bäume als JSON und große Word-Dateien als DOCX. Nutze für Schlüssel **Verschlüsselte Schlüsselsicherung**. Installiere Materialpakete und Audio auf dem neuen Gerät erneut.
+3. Importiere die ZIP-Datei im Sicherungsbereich des neuen Geräts. Prüfe Profilname und Anzahl der Einträge. Die Vorschau zählt jede verfügbare Antwort, jedes genutzte Lernmaterial und jedes Lesezeichen nur einmal, auch wenn die ZIP-Datei eine lokale und eine synchronisierte Kopie enthält. Stelle die Daten in einem eigenen Profil wieder her und prüfe Verlauf, Lesezeichen, Dokumente und frühere Stände.
+4. Wähle in den Einstellungen **GitHub verbinden**. Wenn du nach einem Profil gefragt wirst, wähle **Aktuelles Profil für dieses Konto kopieren**, um eine Kopie der aktuellen oder wiederhergestellten Daten zu synchronisieren. **Zum Kontoprofil wechseln** öffnet das Kontoprofil, ohne die lokalen Daten damit zusammenzuführen.
+5. Ist bereits ein Repository verknüpft, prüfe den Namen und den Synchronisierungsstatus. Erstelle für die erste Verknüpfung ein eigenes **privates** Repository mit einer README-Datei. Gewähre der GitHub App nur darauf Zugriff. Wähle in den Einstellungen **Autorisierte Repositorys suchen**, das gewünschte Repository und dann **Repository prüfen**. Prüfe die Angaben vor dem Klick auf **Verknüpfung bestätigen**. Die automatische Synchronisierung kann direkt nach der Profilwahl oder der Bestätigung beginnen.
+6. Gehört das Repository zu einem anderen Profil, wechsle zu diesem Profil oder wähle ein anderes Repository. Wenn du online bist und die automatische Synchronisierung aktiviert ist, wähle **Jetzt synchronisieren** und prüfe die Zeit unter **Letzte erfolgreiche Synchronisierung**.
 
 ![Schaltflächen zum Herunterladen und Wiederherstellen einer Sicherung unter dem aktuellen Profil](/docs-media/de/backup-sync.webp)
 
@@ -16,5 +18,21 @@ Vergleiche auf beiden Geräten je eine abgegebene Antwort, ein Lesezeichen und e
 
 Eine bestimmte Fassung findest du über [den Versionsverlauf des Dokuments](doc:restore) auf dem bisherigen Gerät.
 
+Schließe die Synchronisierung auf dem ersten Gerät ab, bevor du wechselst. Änderungen an verschiedenen Lücken, Tabellenzellen, Zuordnungen oder Teilen einer schriftlichen Antwort lassen sich einzeln zusammenführen. Bei Sortieraufgaben wird die gesamte Reihenfolge synchronisiert.
+
+Wenn zwei Geräte dasselbe Feld ändern, zeigt eine unterstrichene Nummer in der **Antwortübersicht** an, dass eine weitere Antwort vorliegt. Öffne vor der Abgabe bei dieser Aufgabe **Weitere synchronisierte Antworten** und wähle **Diese Antwort verwenden**, um nur dieses Feld zu ersetzen. Die ZIP-Datei enthält für die Übung nur den aktuellen Entwurf. Synchronisiere nach dem Wiederherstellen erneut. Bei unvollständigen Daten oder einer veralteten App können Alternativen fehlen.
+
+Bewahre die ursprüngliche ZIP-Datei auf. Beim erneuten Packen können die Verweise auf die synchronisierten Fassungen offener Übungen verloren gehen. Lässt sich ein wiederhergestellter Entwurf nicht sicher zusammenführen, bleibt er auf diesem Gerät. Die synchronisierte Fassung bleibt unverändert. Vergleiche beide vor der Abgabe.
+
+Wenn du dieselbe Übung auf zwei Geräten abgibst, lässt Lingfern Fragen mit widersprüchlichen Antworten in der Statistik aus. Fehlt eine der ursprünglichen Antworten, bleiben manche Konflikte unerkannt.
+
+Ist dieselbe Frage als beantwortet und als übersprungen markiert, zählt sie bei einem gültigen Vermerk zum Überspringen bis zur Klärung des Konflikts nicht für die Statistik. Dieser optionale Vermerk steht im Kommentar zum ZIP-Eintrag `syncEvents.json`. Beim erneuten Packen oder beim Export mit einer älteren Version von Lingfern kann er verloren gehen.
+
+Wenn du eine Übung wegen gelöschter Einträge nicht mehr abgeben kannst, wähle im [Verlauf](doc:resume) den Titel der Übung aus und lade die verbliebenen Antworten herunter.
+
+Löschst du eine Übung oder einen Test auf einem anderen Gerät oder wählst du dort **Neu starten**, entfernt die Synchronisierung den bisherigen Eintrag auch hier. Nur im noch offenen Tab bleiben die dort bearbeiteten, nicht abgegebenen Antworten vorübergehend verfügbar. Wähle vor dem Verlassen **Aktuelle Antwort herunterladen**. Der Eintrag wird dadurch weder wiederhergestellt noch erneut synchronisiert. Bei gerätegebundenen Tests entfällt diese Option.
+
+Nach Abschluss eines gerätegebundenen Tests können die Ergebnisübersicht, die Fragen und die abgegebenen Antworten synchronisiert werden. Der vollständige Test und die installierten Audiodateien bleiben auf dem ursprünglichen Gerät.
+
 > [!TIP]
-> Fragen, ursprüngliche Antworten, unterstützte Dokumente und gespeicherte Chats können ins private Repository gelangen. Behalte die alten Daten und die Sicherung bis zum Abschluss der Prüfung.
+> Die Profil-ZIP-Datei enthält Entwürfe und Bilder für den Begleiter des Tages. Die Synchronisierung kann sie auch in das private Repository hochladen. Das private Repository kann vollständige Übungstexte, Fragen, Musterlösungen, deine Entwürfe und abgegebenen Antworten, unterstützte Dokumente und gespeicherte Chats enthalten. Große importierte Lektionen werden unter Umständen nicht vollständig übertragen. Behalte die alten Daten und die Sicherung bis zum Abschluss der Prüfung.

@@ -1,12 +1,14 @@
 import { unpackZip } from '../../data/zip';
-import { importDocument, zipImportLimit } from './formats';
+import { officePackageLimits } from '../../shared/writing';
+import { decodeWritingText } from './files';
+import { importDocument } from './formats';
 
-const decoder = new TextDecoder('utf-8', { fatal: true });
 const elements = (node: Document | Element, name: string) => [...node.getElementsByTagNameNS('*', name)];
-const textRuns = (node: Element) => elements(node, 't').filter(run => run.parentElement?.localName !== 'rPh').map(run => run.textContent ?? '').join('');
+const children = (node: Element, name: string) => [...node.children].filter(child => child.namespaceURI === node.namespaceURI && child.localName === name);
+const hidden = (node: Element) => /^(?:true|1|on)$/i.test(node.getAttribute('hidden') ?? '');
 
 function parseXml(bytes: Uint8Array) {
-  const source = decoder.decode(bytes);
+  const source = decodeWritingText(bytes);
   if (/<!DOCTYPE/i.test(source)) throw new Error('ATTACHMENT_TYPE');
   const xml = new DOMParser().parseFromString(source, 'application/xml');
   if (xml.doctype || elements(xml, 'parsererror').length) throw new Error('ATTACHMENT_TYPE');
@@ -16,6 +18,10 @@ function parseXml(bytes: Uint8Array) {
 const presentationNamespaces = [
   'http://schemas.openxmlformats.org/presentationml/2006/main',
   'http://purl.oclc.org/ooxml/presentationml/main',
+];
+const drawingNamespaces = [
+  'http://schemas.openxmlformats.org/drawingml/2006/main',
+  'http://purl.oclc.org/ooxml/drawingml/main',
 ];
 const spreadsheetNamespaces = [
   'http://schemas.openxmlformats.org/spreadsheetml/2006/main',
@@ -104,33 +110,91 @@ function referencedParts(files: Record<string, Uint8Array>, slides: boolean) {
   return { sections, strings: strings ? readPart(strings) : undefined };
 }
 
+function slideParagraphs(slide: Element) {
+  if (/^(?:0|false|off)$/i.test(slide.getAttribute('show') ?? '')) return [];
+  const scene = children(slide, 'cSld')[0];
+  const shapes = scene && children(scene, 'spTree')[0];
+  if (!shapes) return [];
+  // A non-visual property belongs to its enclosing shape or group.
+  const concealed = new Set<Element>();
+  for (const property of shapes.getElementsByTagNameNS(slide.namespaceURI, 'cNvPr')) {
+    const shape = property.parentElement?.parentElement;
+    if (shape && hidden(property)) concealed.add(shape);
+  }
+  // A compatibility branch and its fallback represent the same content.
+  const understood = [...presentationNamespaces, ...drawingNamespaces, ...documentRelationshipNamespaces];
+  for (const group of shapes.getElementsByTagNameNS('http://schemas.openxmlformats.org/markup-compatibility/2006', 'AlternateContent')) {
+    const active = children(group, 'Choice').find(choice => {
+      const required = choice.getAttribute('Requires')?.trim();
+      return required && required.split(/\s+/).every(prefix => understood.includes(choice.lookupNamespaceURI(prefix) ?? ''));
+    }) ?? children(group, 'Fallback')[0];
+    for (const branch of group.children) if (branch !== active) concealed.add(branch);
+  }
+  return elements(shapes, 'p').filter(paragraph => {
+    if (!drawingNamespaces.includes(paragraph.namespaceURI ?? '') || paragraph.parentElement?.localName !== 'txBody') return false;
+    for (let node: Element | null = paragraph.parentElement; node; node = node.parentElement) {
+      if (node.localName === 'extLst' || concealed.has(node)) return false;
+    }
+    return true;
+  });
+}
+
+// Spreadsheet rich text and DrawingML paragraphs use runs. Read their direct
+// text only, excluding phonetic hints, properties and extension payloads.
+function textRuns(node: Element, slide = false) {
+  return [...node.children].map(run => {
+    if (run.namespaceURI !== node.namespaceURI) return '';
+    if (slide && run.localName === 'br') return '\n';
+    if (!slide && run.localName === 't') return run.textContent ?? '';
+    return run.localName === 'r' || slide && run.localName === 'fld' ? children(run, 't')[0]?.textContent ?? '' : '';
+  }).join('');
+}
+
+function hiddenColumns(sheet: Element) {
+  let columns: Uint8Array | undefined;
+  for (const group of children(sheet, 'cols')) for (const col of children(group, 'col')) {
+    if (!hidden(col)) continue;
+    const first = Number(col.getAttribute('min')), last = Number(col.getAttribute('max'));
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first) throw new Error('ATTACHMENT_TYPE');
+    // XLSX columns run from A (1) to XFD (16384).
+    columns ??= new Uint8Array(16385);
+    columns.fill(1, first, last + 1);
+  }
+  return columns;
+}
+
+function columnNumber(address: string) {
+  const letters = /^([A-Z]{1,3})\d+$/i.exec(address)?.[1].toUpperCase();
+  if (!letters) throw new Error('ATTACHMENT_TYPE');
+  let number = 0;
+  for (const letter of letters) number = number * 26 + letter.charCodeAt(0) - 64;
+  return number;
+}
+
 function cellText(cell: Element, strings: string[]) {
-  const raw = elements(cell, 'v')[0]?.textContent ?? '';
+  const raw = children(cell, 'v')[0]?.textContent ?? '';
   const kind = cell.getAttribute('t');
-  if (kind === 'inlineStr') return textRuns(cell);
+  if (kind === 'inlineStr') return textRuns(children(cell, 'is')[0] ?? cell);
   if (kind === 's' && raw) {
     if (!/^\d+$/.test(raw) || strings[Number(raw)] === undefined) throw new Error('ATTACHMENT_TYPE');
     return strings[Number(raw)];
   }
   if (kind === 'b' && (raw === '0' || raw === '1')) return raw === '1' ? 'TRUE' : 'FALSE';
-  const formula = elements(cell, 'f')[0]?.textContent;
+  const formula = children(cell, 'f')[0]?.textContent;
   return raw || (formula ? '=' + formula : '');
 }
 
 export async function attachmentDocumentText(file: File, extension: string) {
-  if (extension === 'docm') {
-    return importDocument(new File([file], 'attachment.docx'), true);
-  }
   if (extension === 'odt' || extension === 'rtf') return importDocument(file, true);
 
   // Read only document XML, never macros or embedded objects.
   const files = unpackZip(new Uint8Array(await file.arrayBuffer()), {
-    ...zipImportLimit, maxFiles: 350, allowDirectories: true, officeNames: true,
+    ...officePackageLimits, allowDirectories: true, officeNames: true,
     allowName: name => name.length <= 240, error: 'ATTACHMENT',
   });
   const slides = extension.startsWith('ppt');
   const { sections: sectionsInOrder, strings: sharedStrings } = referencedParts(files, slides);
-  const strings = !slides && sharedStrings ? elements(parseXml(sharedStrings), 'si').map(textRuns) : [];
+  const strings = !slides && sharedStrings ? children(parseXml(sharedStrings).documentElement, 'si').map(item => textRuns(item)) : [];
   const sections: string[] = [];
   let length = 0;
   for (const { title, bytes } of sectionsInOrder) {
@@ -138,12 +202,21 @@ export async function attachmentDocumentText(file: File, extension: string) {
     if (slides && (!presentationNamespaces.includes(xml.namespaceURI ?? '') || xml.localName !== 'sld')) throw new Error('ATTACHMENT_TYPE');
     if (!slides && (xml.localName !== 'worksheet' || (xml.namespaceURI && !spreadsheetNamespaces.includes(xml.namespaceURI)))) throw new Error('ATTACHMENT_TYPE');
     const lines: string[] = [];
-    for (const row of elements(xml, slides ? 'p' : 'row')) {
+    const columns = slides ? undefined : hiddenColumns(xml);
+    const rows = slides ? slideParagraphs(xml) : children(children(xml, 'sheetData')[0] ?? xml, 'row');
+    for (const row of rows) {
+      if (!slides && hidden(row)) continue;
       const cells: string[] = [];
-      for (const cell of slides ? [row] : elements(row, 'c')) {
-        const value = slides ? textRuns(cell) : cellText(cell, strings);
-        if (!value) continue;
+      let column = 0;
+      for (const cell of slides ? [row] : children(row, 'c')) {
         const address = !slides && cell.getAttribute('r');
+        if (columns) {
+          // A missing address follows the preceding cell, even when it was empty.
+          column = address ? columnNumber(address) : column + 1;
+          if (columns[column]) continue;
+        }
+        const value = slides ? textRuns(cell, true) : cellText(cell, strings);
+        if (!value) continue;
         const line = address ? address + ': ' + value : value;
         length += line.length + 1;
         if (length > 200_000) throw new Error('ATTACHMENT_SIZE');

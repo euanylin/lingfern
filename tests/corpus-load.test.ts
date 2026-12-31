@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { loadCorpus } from '../src/data/corpus';
 import { communityPacks, type CommunityPackageRecord } from '../src/data/db';
-import { inspectCommunityPack } from '../src/data/communityPack';
+import { installedPack } from './fixtures/installedPack';
 import { sourcePacks } from '../src/data/sourcePacks';
 import { regressionSourcePacks, readSourcePackFixture } from './fixtures/source-pack-regression';
 import textReview from '../content/corpus/text-review-report.json';
@@ -130,7 +130,7 @@ it('withholds rejected roots from every installed-source loader without deleting
   const profileId = 'withholding-regression', rejected = 'wikipedia-article-16640011';
   try {
     for (const skill of ['reading', 'listening']) {
-      const pack = await inspectCommunityPack(readSourcePackFixture(skill === 'reading' ? 'wikipedia-reading-001' : 'wikipedia-listening-010'));
+      const pack = await installedPack(readSourcePackFixture(skill === 'reading' ? 'wikipedia-reading-001' : 'wikipedia-listening-010'));
       if (pack.corpus) {
         const index = pack.corpus.records.findIndex(record => record.id.startsWith('wikipedia-'));
         expect(index).toBeGreaterThanOrEqual(0);
@@ -164,7 +164,7 @@ it('uses the current site listening edition for new practice while retaining old
   const { loadSpokenCorpora } = await import('../src/data/corpus');
   const profileId = 'listening-edition-regression';
   const entry = sourcePacks.find(pack => pack.skill === 'listening')!;
-  const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + entry.path)));
+  const pack = await installedPack(readFileSync('public' + entry.path));
   const oldHash = 'f'.repeat(64);
   const old = { ...pack, ...listeningCopy(pack, oldHash) };
   try {
@@ -186,7 +186,7 @@ it('loads the complete expanded site catalogue without raising the custom-packag
   expect(entries.length).toBeGreaterThan(100);
   try {
     for (const entry of entries) {
-      const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + entry.path)));
+      const pack = await installedPack(readFileSync('public' + entry.path));
       await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: '2026-10-12T00:00:00.000Z' });
     }
     expect(await loadSpokenCorpora(profileId)).toHaveLength(entries.length);
@@ -263,7 +263,7 @@ it('loads more than 3,000 distinct topic-expansion works through verified small 
 it('counts immutable catalogue reading packs separately from custom imports', async () => {
   const { loadReadingCorpus } = await import('../src/data/corpus');
   const reading = sourcePacks.find(pack => pack.skill === 'reading')!;
-  const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + reading.path)));
+  const pack = await installedPack(readFileSync('public' + reading.path));
   const profileId = 'catalogue-reading-capacity';
   const stamp = '2026-11-24T00:00:00.000Z';
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Offline'); }));

@@ -95,8 +95,7 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider|'re
       if (part.type === 'refusal') throw Error('PROVIDER_BLOCKED');
       if (format === 'google' && record(part.functionCall)) {
         if (part.functionCall.partialArgs || part.functionCall.willContinue) throw Error('INVALID_TOOL');
-        if (!part.functionCall.id) evidenceOnly=true;
-        tool.start(nextGoogleCall++,part.functionCall.name,part.functionCall.args??{},true,part.functionCall.id??crypto.randomUUID());
+        tool.start(nextGoogleCall++,part.functionCall.name,part.functionCall.args??{},true,part.functionCall.id??undefined);
       } else if (format === 'anthropic' && part.type === 'tool_use') {
         tool.start(index,part.name,part.input,true,part.id);
       } else if (typeof part.text === 'string' && (format === 'google' || part.type === 'text' || part.type === 'output_text')) {

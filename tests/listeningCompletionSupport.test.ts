@@ -38,7 +38,7 @@ const assertDemo = (lesson: Lesson) => {
   expect(lesson.workedExample!.en).toContain('Example:'); expect(lesson.workedExample!.en).not.toMatch(/made-up|unscored|illustrative|虚构|虛構|不评分|不評分/i);
 };
 
-it('fills the real seed9 advanced listening gap without changing assessed material, scoring or Test', () => {
+it('fills the real seed 9 advanced listening gap without changing assessed material, scoring or Test', () => {
   const lesson = generate('B2');
   expect(lesson.materials[0].id).toBe('corpus-a207303e8239bd8efd5ba2675423ce8a99591edbd0987cb6f29246a5644b8891');
   expect(corpusWorkedExample(lesson.materials[0], 9, 'B2', true)).toBeUndefined();

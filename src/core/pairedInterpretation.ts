@@ -25,7 +25,9 @@ export function pairedInterpretation(
   if (new Set(frames.map(frame => frame.interpretation)).size !== 4) return;
   const [a, b] = pairs[Math.floor(seed / 4) % pairs.length];
   const left = frames[a], right = frames[b];
-  const states = [[0, 0], [1, 1], [2, 0], [0, 2]];
+  const variant = Math.floor(seed / (pairs.length * 4));
+  const errorA = 1 + variant % 2, errorB = 1 + Math.floor(variant / 2) % 2;
+  const states = [[0, 0], [errorA, errorB], [errorA, 0], [0, errorB]];
   const rotation = seed % states.length;
   const ordered = states.slice(rotation).concat(states.slice(0, rotation));
   const leftOptions = [left, ...left.errors], rightOptions = [right, ...right.errors];

@@ -1,3 +1,4 @@
+import { isImeKey, preventRepeatedEnter } from './ime';
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { followMotionPreference } from './motion';
 import { useExitPresence } from './DisclosurePanel';
@@ -271,6 +272,7 @@ export function SettingsPicker(props: Props) {
     }
   }
   function move(event: KeyboardEvent, index: number) {
+    if (isImeKey(event.nativeEvent)) return;
     const grid = visualOptions && open && scroll.current;
     const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1;
     const direction = grid && getComputedStyle(grid).direction === 'rtl' ? -1 : 1;
@@ -297,7 +299,7 @@ export function SettingsPicker(props: Props) {
     }
   }
   // Focus before Safari dispatches blur and click.
-  const triggerButton = <button ref={trigger} className={variant === 'button' ? 'button' : 'setting-trigger'} type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' || selectedText === label ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
+  const triggerButton = <button ref={trigger} className={variant === 'button' ? 'button' : 'setting-trigger'} type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' || selectedText === label ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={present ? `${id}-options` : undefined} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
       {variant === 'button' && <span>{label}</span>}
       {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{props.fieldIcon ?? label}</span>}
       <span>
@@ -306,7 +308,7 @@ export function SettingsPicker(props: Props) {
       </span>
       {(variant === 'setting' || variant === 'heading' || props.buttonChevron) && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>;
-  return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+  return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onKeyDownCapture={preventRepeatedEnter} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     {(variant === 'setting' || variant === 'field') && <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>}
     {variant === 'heading' ? <h1>{triggerButton}</h1> : triggerButton}
     {present && <div ref={menu} id={`${id}-options`} className="setting-menu" data-titled={!!props.menuTitle || undefined} data-visual={visualOptions || undefined} popover={props.floating ? 'manual' : undefined} data-open={open} inert={!open || blocked} aria-hidden={!open || blocked} role={dialog ? 'dialog' : 'listbox'} aria-label={label} aria-busy={pending || undefined} aria-multiselectable={!dialog && props.multiple || undefined}

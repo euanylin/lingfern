@@ -3,18 +3,18 @@ title: "Satzsegmentierung und Annotation lokaler Korpora"
 description: "Ermittle die Modelle für die einzelnen Schritte und prüfe Satzgrenzen, Wortarten und Abhängigkeiten im Kontext, bevor du die ausgewählten Passagen zusammenführst."
 ---
 
-Überprüfen Sie Satzgrenzen, Part-of-Speech-Labels und Abhängigkeiten im Kontext. Ein einzelner Tag kann allein keinen gültigen Störfaktor oder ein Lernniveau festlegen.
+Prüfe Satzgrenzen, Wortarten und Abhängigkeiten im Kontext. Ein einzelnes Tag sagt weder aus, ob eine falsche Antwort als Ablenkung taugt, noch, welchem Lernniveau ein Text entspricht.
 
-Die [Modellversion](https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0) enthält die erforderliche spaCy-Version in den [Kompatibilitätsmetadaten](https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json). Halten Sie die Einzelangaben zu der Bibliothek, dem Modell und der Trainingsquelle neben diesem Dokument.
+Die [Modellbeschreibung](https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0) nennt in den [Kompatibilitätsdaten](https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json) die unterstützten spaCy-Versionen. Bewahre die separaten Hinweise zur Bibliothek, zum Modell und zu den Quellen der Trainingsdaten zusammen mit dieser Datei auf.
 
-Mit einem isolierten Umfeld und der festgelegten spaCy-Version sowie der offiziellen Modell-Wheel reproduzieren. Die installierte Paketliste befindet sich in private/corpus/spoken/nlp-environment.txt. Aus dem Projektroot ausführen.
+Verwende eine isolierte Umgebung mit der festgelegten spaCy-Version und dem offiziellen Wheel des Modells. Die installierten Pakete sind in private/corpus/spoken/nlp-environment.txt aufgeführt. Führe den Befehl im Stammverzeichnis des Projekts aus.
 
 ```sh
 private/nlp-env/bin/python scripts/annotate-corpus.py private/corpus/spoken/processed.json private/corpus/spoken/nlp-annotations.jsonl --self-check
 ```
 
-Ein neues Ausgabepath verwenden. Modell und Sidecars bleiben privat. Der exakte normalisierte Anzeigetext, der zur Berechnung der Abstände verwendet wurde, wird erhalten.
+Wähle einen neuen Ausgabepfad. Halte das Modell und die Begleitdateien privat. Lass den normalisierten Anzeigetext für die Berechnung der Zeichenpositionen unverändert.
 
 ## Endgültige Einbindung der Textauszüge {#final-passage-integration}
 
-Jede endgültige Passage nach Textänderungen erneuern. Prüfen Sie Offset, Quellenrechte und redaktionelle Nutzung vor Akzeptanz der Metadaten. Behalten Sie die Aufnahmeidentität, die Attribution und die Qualitätskontrolle. [Range-Tests](../../../tests/reading-annotations.test.ts)
+Annotiere nach Textänderungen die endgültigen Passagen erneut. Prüfe die Zeichenpositionen, die Nutzungsrechte am Ausgangsmaterial und die redaktionelle Verwendung, bevor du die Metadaten übernimmst. Behalte die Kennungen und Quellenangaben der Aufnahmen sowie alle Sperren wegen Qualitätsmängeln bei. [Tests der Textbereiche](../../../tests/reading-annotations.test.ts)

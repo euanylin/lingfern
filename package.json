@@ -47,7 +47,7 @@
     "corpus:spoken-verify": "node scripts/spoken-verify.mjs",
     "test:spoken-process": "node tests/spoken-process.mjs",
     "corpus:package": "node scripts/corpus-package.mjs && npm run offline:manifest && npm run packs:build && npm run resources:catalogue",
-    "build:fixtures": "npm run typecheck && LINGFERN_OFFLINE_FIXTURES=1 node scripts/fixture-resources.mjs && LINGFERN_OFFLINE_FIXTURES=1 vite build --mode test-fixtures --outDir /tmp/lingfern-test-fixtures-dist --emptyOutDir",
+    "build:fixtures": "npm run typecheck && LINGFERN_OFFLINE_FIXTURES=1 node scripts/fixture-resources.mjs && LINGFERN_OFFLINE_FIXTURES=1 vite build --mode test-fixtures",
     "quotes:package": "node scripts/wikiquote-package.mjs && npm run quotes:runtime && npm run resources:catalogue",
     "resources:catalogue": "node scripts/runtime-resources.mjs",
     "resources:check": "node scripts/runtime-resources.mjs --check",

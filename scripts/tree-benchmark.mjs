@@ -1,9 +1,10 @@
 // Local gold-tree evaluation. Reference text and detailed results stay outside public assets.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { normalizeTreeInput } from '../src/shared/tree-movement.ts';
 
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
 const codeFiles = [
@@ -12,7 +13,9 @@ const codeFiles = [
   'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/tree-punctuation.ts',
   'src/shared/tree-dependency-words.ts', 'src/shared/tree-udpipe.ts', 'src/shared/tree-model-clauses.ts', 'src/shared/tree-ambiguity.ts', 'src/shared/tree-diagram.ts',
   'src/shared/theory-view.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts',
-  'src/shared/tree-common-words.ts',
+  'src/shared/tree-common-words.ts', 'src/shared/tree-theory.ts', 'src/shared/tree-validation.ts',
+  'src/shared/tree-conformance.ts', 'src/shared/tree-question-review.ts', 'src/shared/graphemes.ts',
+  'src/shared/deadline.ts', 'src/shared/referenceJson.ts',
   'content/tree-inflection-pos.json', 'content/tree-clause-frames.json', 'scripts/tree-benchmark.mjs',
 ];
 const dictionaryFiles = [...'abcdefghijklmnopqrstuvwxyz0'].map(letter => `public/dictionary/oewn-2025/pos-${letter}.json`).concat('public/dictionary/oewn-2025/forms.json');
@@ -30,19 +33,24 @@ export function parseConllu(text) {
       const fields = line.split('\t');
       assert.equal(fields.length, 10, 'Expected ten CoNLL-U columns');
       if (/^\d+[-.]\d+$/u.test(fields[0])) return [];
-      assert(/^\d+$/u.test(fields[0]) && /^\d+$/u.test(fields[6]), 'Invalid word or head index');
+      assert(/^[1-9]\d*$/u.test(fields[0]) && /^(?:0|[1-9]\d*)$/u.test(fields[6]), 'Invalid word or head index');
+      assert(fields[1] && fields[7] && fields[7] !== '_', 'Missing word or dependency label');
+      assert.equal(fields[6] === '0', fields[7] === 'root', 'Inconsistent gold root label');
       return [{ id: Number(fields[0]), word: fields[1], pos: fields[3], tag: fields[4], head: Number(fields[6]), relation: fields[7] }];
     });
     assert(tokens.length > 0 && tokens.filter(token => token.head === 0).length === 1, 'Expected one gold root');
     for (const [index, token] of tokens.entries()) {
       assert(token.id === index + 1 && token.head <= tokens.length && token.head !== token.id, 'Invalid gold tree index');
-      const seen = new Set([token.id]);
-      let head = token.head;
-      while (head) {
-        assert(!seen.has(head), 'Cyclic gold tree');
-        seen.add(head);
-        head = tokens[head - 1].head;
+    }
+    const rooted = new Set([0]);
+    for (const token of tokens) {
+      if (rooted.has(token.id)) continue;
+      const path = new Set();
+      for (let head = token.id; !rooted.has(head); head = tokens[head - 1].head) {
+        assert(!path.has(head), 'Cyclic gold tree');
+        path.add(head);
       }
+      for (const id of path) rooted.add(id);
     }
     sentences.push({ id, text: source, tokens });
   }
@@ -57,8 +65,7 @@ export function dependencyTokens(diagram) {
 }
 
 export function compareDependencies(gold, predicted) {
-  // NFKC is the product's declared input normalization; no words, case or punctuation are dropped.
-  const aligned = gold.length === predicted.length && gold.every((token, index) => token.word.normalize('NFKC') === predicted[index].word.normalize('NFKC'));
+  const aligned = gold.length === predicted.length && gold.every((token, index) => normalizeTreeInput(token.word) === normalizeTreeInput(predicted[index].word));
   let correctHeads = 0, correctLabels = 0, correctLexicalLabels = 0;
   if (aligned) for (const [index, token] of gold.entries()) {
     if (token.head !== predicted[index].head) continue;
@@ -128,8 +135,11 @@ function strata(sentence) {
 
 export async function benchmark(input, output, withDictionary = true) {
   assert(input && output, 'Usage: node scripts/tree-benchmark.mjs <gold.conllu> <new-private-report.json> [--no-dictionary]');
-  // No corpus text or detailed errors may be emitted into application assets or fixtures.
-  assert(resolve(output).startsWith(resolve('private/verification') + '/'), 'Use private/verification for benchmark output');
+  const reports = resolve('private/verification');
+  assert(resolve(output).startsWith(reports + sep), 'Use private/verification for benchmark output');
+  // A linked directory must not redirect reference text into public assets.
+  const parent = realpathSync(dirname(output));
+  assert(parent === reports || parent.startsWith(reports + sep), 'Expected a private report directory');
   assert(!existsSync(output), 'A benchmark report must be written to a new path');
   const inputs = withDictionary ? dictionaryFiles : [];
   const code = hashes(codeFiles), dictionary = hashes(inputs);

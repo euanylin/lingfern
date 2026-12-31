@@ -9,6 +9,11 @@ export async function openParsers(page: Page) {
   return dialog;
 }
 
+export async function closeParsers(page: Page) {
+  await page.locator('.tree-resources-dialog .tree-shortcuts-heading button').click();
+  await expect(page.locator('.tree-resources-dialog')).toBeHidden();
+}
+
 export async function preferParser(page: Page, value: TreeEngineMode) {
   const choice = page.locator('.tree-engine-choice');
   const trigger = choice.locator('.setting-trigger');

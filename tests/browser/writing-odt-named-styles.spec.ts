@@ -14,6 +14,7 @@ function namedStyleFixture() {
     <office:styles>
       <style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
       <style:style style:name="Lead" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+      <style:style style:name="Intro" style:family="paragraph"><style:text-properties fo:font-weight="bold" fo:font-style="italic"/></style:style>
     </office:styles>
   </office:document-styles>`;
   const content = `<office:document-content ${namespaces}>
@@ -24,6 +25,7 @@ function namedStyleFixture() {
     <office:body><office:text>
       <text:p>正文 <text:span text:style-name="T1">有重点</text:span> et <text:span text:style-name="Emphasis">Résumé</text:span> / <text:span text:style-name="T2">обычный текст</text:span>.</text:p>
       <text:p><text:span text:style-name="T1">Bold edges <text:span text:style-name="T2">inner reset</text:span> bold again</text:span></text:p>
+      <text:p text:style-name="Intro">Default <text:span text:style-name="T2">Override</text:span></text:p>
       <text:p>补充资料</text:p>
     </office:text></office:body>
   </office:document-content>`;
@@ -50,6 +52,7 @@ async function expectCharacterStyles(page: Page) {
   for (const [text, bold, italic] of [
     ['有重点', true, true], ['Résumé', false, true], ['обычный текст', false, false],
     ['inner reset', false, true], ['Bold edges', true, true], ['bold again', true, true],
+    ['Default', true, true], ['Override', false, true],
   ] as const) {
     await expect(editor).toContainText(text);
     for (const word of text.split(' ')) {
@@ -59,6 +62,112 @@ async function expectCharacterStyles(page: Page) {
     }
   }
 }
+
+test('ODT emits a nested list image once and keeps formula paragraphs and scene breaks in ODT and RTF', async ({page}) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { importOffice, officePackage } = await import('/src/app/writing/officeImport.ts' as string);
+    const { renderMarkdown, rtfToMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const root = document.createElement('div');
+    root.innerHTML = renderMarkdown('Before $a$.\n\n$$\nx^2\n$$\n\n---\n\nAfter');
+    const odt = new Uint8Array(await (await exportOffice(root, 'odt', 'Formula')).arrayBuffer());
+    const rtf = await (await exportOffice(root, 'rtf', 'Formula')).text();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    root.innerHTML = '<ul><li><p>Item</p>'.repeat(9) + '<img src="' + canvas.toDataURL() + '">' + '</li></ul>'.repeat(9);
+    const list = new Uint8Array(await (await exportOffice(root, 'odt', 'List')).arrayBuffer());
+    root.innerHTML = await importOffice(list, 'odt');
+    return {
+      odt: await importOffice(odt, 'odt'), rtf: rtfToMarkdown(rtf, true),
+      pictures: Object.keys(officePackage(list)).filter(name => name.startsWith('Pictures/')).length,
+      items: root.querySelectorAll('li').length, images: root.querySelectorAll('img').length,
+    };
+  });
+  expect(result).toEqual({ odt: '<p>Before a.</p><p>x^2</p><p>* * *</p><p>After</p>', rtf: 'Before a.\n\nx^2\n\n* * *\n\nAfter',
+    pictures: 1, items: 9, images: 1 });
+});
+
+test('keeps original DOCX pictures and scales only oversized ODT and RTF pictures', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { formattedWordBody } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { importOffice, officePackage } = await import('/src/app/writing/officeImport.ts' as string);
+    const { rtfToMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeBase64 } = await import('/src/shared/base64.ts' as string);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 800;
+    const context = canvas.getContext('2d')!;
+    const pixels = context.createImageData(canvas.width, canvas.height);
+    let seed = 1;
+    // Noisy pixels stay over the per-picture limit even after the first resize.
+    for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = (seed = Math.imul(1664525, seed) + 1013904223) >>> 24;
+    context.putImageData(pixels, 0, 0);
+    const png = canvas.toDataURL();
+    const largeJpeg = canvas.toDataURL('image/jpeg', 1);
+    canvas.width = canvas.height = 2;
+    const jpeg = canvas.toDataURL('image/jpeg');
+    const root = document.createElement('div');
+    const sources = [png, jpeg, largeJpeg];
+    root.innerHTML = '<p>Before</p>' + sources.map(url => '<img src="' + url + '">').join('') + '<p>After</p>';
+    const docx = officePackage(new Uint8Array(await (await exportOffice(root, 'docx', 'Pictures')).arrayBuffer()));
+    const originals = Object.entries(docx as Record<string, Uint8Array>).filter(([name]) => name.startsWith('word/media/'))
+      .map(([, data]) => encodeBase64(data));
+    const body = await formattedWordBody(docx);
+    const odt = new Uint8Array(await (await exportOffice(body, 'odt', 'Pictures')).arrayBuffer());
+    const rtf = await (await exportOffice(body, 'rtf', 'Pictures')).text();
+    const pictures = officePackage(odt);
+    const scaled = pictures['Pictures/image-1.png'];
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encodeBase64(scaled);
+    await image.decode();
+    const resizedJpeg = pictures['Pictures/image-3.jpg'];
+    const expected = [image.src, jpeg, 'data:image/jpeg;base64,' + encodeBase64(resizedJpeg), 'Before', 'After'];
+    const html = await importOffice(odt, 'odt');
+    const markdown = rtfToMarkdown(rtf);
+    root.innerHTML = ('<img src="' + jpeg + '">').repeat(348);
+    let warnings = 0;
+    const externalCopy = await exportOffice(root, 'odt', 'Many pictures', () => { warnings++; });
+    return {
+      warnings, downloaded: externalCopy.size > 0,
+      sourceSize: Math.min(...[png, largeJpeg].map(url => atob(url.split(',')[1]).length)),
+      originals: sources.every(url => originals.includes(url.split(',')[1])),
+      size: Math.max(scaled.length, resizedJpeg.length), width: image.naturalWidth,
+      odt: expected.every(value => html.includes(value)),
+      rtf: expected.every(value => markdown.includes(value)),
+    };
+  });
+  expect(result.warnings).toBe(1);
+  expect(result.downloaded).toBe(true);
+  expect(result.sourceSize).toBeGreaterThan(768_000);
+  expect(result.originals).toBe(true);
+  expect(result.size).toBeLessThanOrEqual(768_000);
+  expect(result.width).toBeLessThan(600);
+  expect(result.odt).toBe(true);
+  expect(result.rtf).toBe(true);
+});
+
+test('preserves ODT spaces and tabs and keeps RTF rows, lists and quotes on their own lines', async ({page}) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { importDocument, rtfToMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { plainText } = await import('/src/app/writing/markdown.ts' as string);
+    const root = document.createElement('div');
+    root.innerHTML = '<p>\t  A    B<br>C</p><p>' + ' '.repeat(103) + 'é</p>';
+    const odt = await exportOffice(root, 'odt', 'Spacing');
+    const text = plainText(await importDocument(new File([odt], 'notes.odt')));
+    root.innerHTML = '<ol start="3"><li><p>one</p></li><li><p>two</p><ul><li><p>three</p></li></ul></li></ol>'
+      + '<blockquote><p>quote</p></blockquote><table><tr><th><p>A</p></th><th><p>B</p></th></tr>'
+      + '<tr><td><p>1</p></td><td><p>2</p></td></tr></table><p><u>end</u> <s>here</s></p>';
+    const rtf = await (await exportOffice(root, 'rtf', 'Rows')).text();
+    return { text, rtf, rows: rtfToMarkdown(rtf, true) };
+  });
+  expect(result.text).toBe('\t  A    B\nC\n\n' + ' '.repeat(103) + 'é');
+  expect(result.rtf).toContain('{\\ul end} {\\strike here}');
+  expect(result.rows).toBe('3. one\n\n4. two\n\n• three\n\nquote\n\nA\tB\n\n1\t2\n\nend here');
+});
 
 test('keeps named and inherited ODT character styles when editing and reopening', async ({ page }, info) => {
   await page.goto('/writing');

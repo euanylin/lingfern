@@ -1,3 +1,4 @@
+import { expectImeKey } from './ime';
 import { expect, test, type Page } from '@playwright/test';
 import { autoSyncFixture, connectSync, synced, syncNow } from './autoSyncFixture';
 
@@ -185,7 +186,7 @@ test('updates the selected preset in place and saves an independent copy by name
   await expect(button(page,'保存')).toBeVisible();
 });
 
-test('manage named presets inline and exchange changes with a second device',async({page,context,browser})=>{
+test('manage named presets inline and exchange changes with a second device',async({page,context,browser,baseURL})=>{
   test.setTimeout(90000);
   page.setDefaultTimeout(6500);
   const server=autoSyncFixture(true);
@@ -210,6 +211,7 @@ test('manage named presets inline and exchange changes with a second device',asy
   await expect(panel(page).getByRole('alert')).toContainText('该预设名称已被使用');
   await field.fill('  ');
   await expect(panel(page).locator('.preset-confirm')).toBeDisabled();
+  await expectImeKey(field, 'Escape');
   await field.press('Escape');
   await expect(row.locator('.setting-choice')).toBeFocused();
   await expect(choices(page)).toHaveText(['课堂','笔记']);
@@ -240,7 +242,7 @@ test('manage named presets inline and exchange changes with a second device',asy
   await expect(panel(page)).not.toHaveAttribute('data-closing','true');
   expect(server.uploads.some(batch=>batch.formatVersion===10)).toBe(true);
 
-  const peer=await browser.newContext({locale:'zh-CN',baseURL:'http://127.0.0.1:5173',hasTouch:true,isMobile:true,viewport:{width:360,height:740},colorScheme:'dark'});
+  const peer=await browser.newContext({locale:'zh-CN',baseURL,hasTouch:true,isMobile:true,viewport:{width:360,height:740},colorScheme:'dark'});
   try {
     await server.attach(peer);
     const other=await peer.newPage();other.setDefaultTimeout(6500);

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree, treeForms } from '../src/shared/tree';
 import { clausePatternCases, nounPhraseCases } from './fixtures/tree-clause-np-cases';
@@ -8,19 +7,9 @@ import { passiveCases, negationCases, questionCases } from './fixtures/tree-pass
 import { complementationCases, nounClauseCases } from './fixtures/tree-complement-nounclause-cases';
 import { relativeCases, nonFiniteCases, adverbialCases } from './fixtures/tree-relative-nonfinite-adverbial-cases';
 import { conditionalCases, comparisonCases, coordinationCases, inversionCases, discourseCases } from './fixtures/tree-cond-comp-coord-inv-disc-cases';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lookup } from './fixtures/treeWordNet';
 
 // Checklist 67–775 probes all nine views using grammar rules alone.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, forms);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
 const sections: [string, { id: number; sentence: string }[]][] = [
   ['clause patterns and word order (67-138)', clausePatternCases],
   ['noun phrases and articles (139-229)', nounPhraseCases],

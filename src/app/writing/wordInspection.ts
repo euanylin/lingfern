@@ -4,7 +4,8 @@ import type { writingWindow } from '../../shared/writingAi';
 import type { WordSelection } from './offsets';
 import { wordParagraphIndices } from './nativeWordPackage';
 import { twipsToCentimeters } from './pageLayout';
-import { canPatch, elements, readStories, requestedStories } from './wordTargets';
+import { canPatch, elements, readStories } from './wordTargets';
+import { hiddenWordRuns } from './wordPrivacy';
 import { word, WordEditUnsupported } from './wordRoundTrip';
 
 export function wordScope(editor:DocxEditorInstance, selection?:WordSelection) {
@@ -119,6 +120,7 @@ export function inspectFormatting(editor:DocxEditorInstance, body:Element, files
   const xml = elements(body,'p');
   const cells = tableCells(body);
   const positions = wordParagraphIndices(files);
+  const hidden = hiddenWordRuns(files, body);
   const sections = elements(body,'sectPr').length || 1;
   const page = !selection && sections===1 ? pageInfo(editor) : undefined;
   const active = new Set(rows.map(row=>row.style));
@@ -133,6 +135,11 @@ export function inspectFormatting(editor:DocxEditorInstance, body:Element, files
   for (const [i,row] of rows.entries()) {
     const index = positions.get(row.block.blockId);
     const p = index!==undefined && positions.size===xml.length ? xml[index] : undefined;
+    if (hidden.size && (!p || elements(p,'r').some(run => hidden.has(run)))) {
+      paragraphs.push({n:i+1});
+      incomplete = true;
+      continue;
+    }
     const info = describe(row,i+1,p,!!selection,cells);
     if (!selection && p && index!==undefined && info.text && canPatch(p,body,info.text)) info.target='p'+(index+1);
     paragraphs.push(info);
@@ -185,7 +192,7 @@ export function inspectFormatting(editor:DocxEditorInstance, body:Element, files
     if (values.size>1) summary[key]='mixed';
     else if (!incomplete) summary[key]=formats[0][key];
   }
-  const parts = selection ? [] : readStories(files,body,requestedStories(instruction));
+  const parts = selection ? [] : readStories(files,body,instruction);
   return {wordFormat:summary, wordLayout:{
     count:rows.length, paragraphs, formats, styles, page, ...(!selection && {sections}),
     ...(parts.length && {parts}), ...(incomplete && {incomplete:true}),

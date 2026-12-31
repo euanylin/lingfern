@@ -1,3 +1,4 @@
+import { isImeKey } from './ime';
 import { cardActivity, textEntry } from './cardInteraction';
 import { pressableControlSelector } from './pressableControl';
 
@@ -14,7 +15,7 @@ export function touchFeedback() {
   };
   const visibility = () => { if (document.hidden) cancel(); };
   const keyboard = (event: KeyboardEvent) => {
-    if (event.isComposing || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+    if (isImeKey(event) || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
     if (textEntry(event.target) && !['Tab', 'Escape'].includes(event.key)) return;
     cancel();
     document.documentElement.toggleAttribute('data-keyboard-input', true);

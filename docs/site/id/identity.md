@@ -3,71 +3,71 @@ title: "Autentikasi, sinkronisasi repositori, dan konfigurasi MCP"
 description: "Uji proses masuk GitHub, sinkronisasi repositori privat, dan koneksi MCP di lingkungan terpisah. Periksa pengaturan khusus lingkungan produksi."
 ---
 
-Gunakan pengikatan GitHub App dan Worker yang sudah ada untuk produksi `https://lingfern.com`. [`wrangler.jsonc`](../../../wrangler.jsonc) mencantumkan daftar pengikatan dan identifikasi App publik. [Pembaruan dan pemulihan](../../../docs/release-runbook.md) mendefinisikan otorisasi dan [pemeriksaan provider nyata](../../../docs/release-runbook.md#acceptance-boundaries). Catat hasil secara terpisah untuk setiap penyebaran.
+Untuk `https://lingfern.com`, gunakan GitHub App dan binding Worker yang sudah ada di lingkungan produksi. [`wrangler.jsonc`](../../../wrangler.jsonc) mencantumkan binding dan pengenal publik aplikasi. Panduan [rilis dan pemulihan](../../../docs/release-runbook.md) menjelaskan otorisasi dan [pengujian dengan penyedia sebenarnya](../../../docs/release-runbook.md#acceptance-boundaries). Catat hasil setiap penerapan secara terpisah.
 
 ## Pengembangan lokal {#local-development}
 
-Belajar lokal tidak membutuhkan kredensial jarak jauh.
+Belajar di perangkat ini tidak memerlukan kredensial layanan eksternal.
 
-Untuk tampilan pra-ujicoba yang menggunakan keadaan identitas lokal, terapkan migrasi terbaru ke database simulasi:
+Jika pratinjau memakai data autentikasi lokal, terapkan migrasi yang berlaku pada basis data yang diemulasikan secara lokal oleh Wrangler.
 
 ```sh
 npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 ```
 
-Mulai [pembaruan lokal atau server pengembangan](../../../docs/development.md#local-preview). Gunakan profil browser sementara untuk pengujian API dan pertahankan asal frontend saat memeriksa data yang disimpan.
+Jalankan [pratinjau lokal atau server pengembangan](../../../docs/development.md#local-preview). Gunakan profil peramban sementara untuk menguji API. Saat memeriksa data tersimpan, gunakan protokol, host, dan port antarmuka yang sama.
 
-Authentikasi sign-in lokal memerlukan aplikasi GitHub khusus yang telah diizinkan. Callback-nya adalah `http://127.0.0.1:8787/api/auth/callback`, dengan pengembalian instalasi `/api/auth/setup`. Untuk verifikasi penyedia real yang telah diizinkan, pilih repositori pribadi khusus dengan metadata yang dapat dibaca, isi yang dapat dibaca/tulis, dan eksipirasi token. Hindari email, administrasi, workflow, pembuatan dan penghapusan repositori dari aplikasi ini.
+Untuk masuk melalui GitHub secara lokal, gunakan GitHub App khusus pengembangan yang disetujui terpisah. Tetapkan `http://127.0.0.1:8787/api/auth/callback` sebagai URL callback dan `/api/auth/setup` sebagai jalur kembali setelah instalasi. Untuk pengujian layanan nyata yang disetujui, gunakan repositori privat khusus. Berikan akses baca untuk Metadata serta baca dan tulis untuk Contents. Aktifkan masa kedaluwarsa token. Jangan berikan izin email, administrasi, alur kerja, pembuatan atau penghapusan repositori.
 
-Simpan nilai variabel pengembangan yang diizinkan di abaikan `.dev.vars.local`. Jaga nilai server agar tidak muncul di Git, percakapan, `VITE_*`, layar tangkapan, dan backup.
+Simpan nilai pengembangan yang disetujui di `.dev.vars.local`, yang diabaikan Git. Jangan masukkan kredensial server ke Git, percakapan, variabel `VITE_*`, tangkapan layar, atau cadangan.
 
-| Variabel/penambahan | Tujuan |
+| Variabel atau binding | Tujuan |
 |---|---|
-| `GITHUB_CLIENT_ID` | Identifier klien aplikasi publik |
-| `GITHUB_CLIENT_SECRET` | Operasi kode sisi server/token |
-| `GITHUB_WEBHOOK_SECRET` | Verifikasi webhook body mentah dengan tanda tangan |
-| `TOKEN_ENCRYPTION_KEY` | Stable 32 byte acak dalam format Base64 standar untuk token GitHub |
-| `SHARE_ENCRYPTION_KEY` | Kunci Base64 berbeda berukuran 32 byte untuk pembagian sementara, permintaan agent dan respons |
-| `GITHUB_APP_SLUG` | Slug aplikasi umum yang telah diverifikasi; jika tidak, gunakan pengaturan instalasi |
-| `SYNC_ENABLED` | Harus `true` bersama pengikatan identitas yang diperlukan/kunci untuk ketersediaan sinkronisasi |
+| `GITHUB_CLIENT_ID` | ID klien publik GitHub App |
+| `GITHUB_CLIENT_SECRET` | Penukaran kode otorisasi dan pengelolaan token di server |
+| `GITHUB_WEBHOOK_SECRET` | Verifikasi tanda tangan webhook berdasarkan isi permintaan asli |
+| `TOKEN_ENCRYPTION_KEY` | Kunci tetap untuk token GitHub. Enkode 32 bita acak dalam Base64 standar |
+| `SHARE_ENCRYPTION_KEY` | Kunci tetap yang berbeda untuk berbagi sementara, permintaan agen, dan balasannya. Enkode 32 bita acak lain dalam Base64 standar |
+| `GITHUB_APP_SLUG` | Slug publik aplikasi yang terverifikasi, opsional. Jika kosong, gunakan pengaturan instalasi |
+| `SYNC_ENABLED` | Sinkronisasi memerlukan `true` beserta semua binding dan rahasia autentikasi yang diperlukan |
 
 ## Pemeliharaan lingkungan produksi {#production-maintenance}
 
-Perubahan sumber, domain, kredensial, dan migrasi memerlukan persetujuan yang konkret. Periksa konfigurasi yang terpengaruh dan simpan ID produksi. Simpan rahasia di Worker di luar ekspor sumber dan aset frontend. Perintah masuk rahasia dapat mengunggah atau mendeploy versi Worker, sehingga ikuti prosedur produksi yang disetujui.
+Dapatkan persetujuan khusus sebelum mengubah sumber daya, domain, kredensial, atau migrasi basis data. Periksa konfigurasi terkait dan pertahankan ID produksi. Simpan nilai rahasia di Worker dan jangan sertakan dalam ekspor kode sumber atau aset antarmuka. Perintah pengaturan rahasia dapat mengunggah atau menerapkan Worker. Ikuti prosedur produksi yang disetujui.
 
-Kunci token dan kunci share harus tetap terpisah dan stabil. Kehilangan kunci token membuat token dari sumber atas tidak dapat dibaca; rotasi kunci share membuat snapshot yang ada dan payload agent yang belum diproses tidak dapat dibaca. Revoke/berlaku ulang hak yang terpengaruh berdasarkan rencana rotasi/pemulihan yang telah ditinjau. Enkripsi yang dikelola oleh server bukan enkripsi ujung-ke-ujung; rollback kode tidak mengembalikan kunci atau data D1.
+Pertahankan dua kunci yang berbeda dan tetap. Hilangnya kunci token membuat token GitHub tersimpan tidak dapat dibaca. Mengganti kunci berbagi membuat cuplikan yang ada dan data tugas agen tertunda tidak dapat dibaca. Cabut izin terkait atau biarkan kedaluwarsa sesuai rencana pemulihan yang ditinjau. Server mengelola enkripsi dan dapat membaca data. Mengembalikan kode tidak memulihkan kunci atau data D1.
 
 | Endpoint | Tujuan |
 |---|---|
 | `/api/auth/callback` | Pengalihan callback otorisasi GitHub |
-| `/api/auth/setup` | Akun terverifikasi/pemasangan/pengaturan repositori |
-| `/api/auth/webhook` | Webhook GitHub yang ditandatangani |
-| `/mcp` | Streamable HTTP MCP untuk snapshot berbagi, alat katalog dan tugas agen |
-| `GET /api/ai/agents?discover=1` | Ketersediaan pairing dan klien aktif untuk peramban dan tab ini. Session login juga dapat menemukan klien OAuth yang diizinkan. |
-| `POST /api/ai/agents/pair` | Keluarkan tiket satu kali pakai, tukarkan dari klien yang dimaksud atau putuskan koneksi dari klien yang terpasang |
-| `POST /api/ai/agents/pair/{connectionId}` | Kirim, polling, konfirmasi atau batalkan pekerjaan berpasangan dengan cookie browser dan kelompok tab |
-| `POST /api/ai/agents/{connectionId}` | Kelola pekerjaan klien OAuth dengan sesi situs dan token CSRF |
-| `/oauth/authorize`, `/oauth/resume`, `/oauth/token`, `/oauth/register` | Pengaturan otorisasi provider, pemulihan, token, dan pendaftaran klien |
-| `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp` | Pengembalian OAuth |
+| `/api/auth/setup` | Verifikasi akun, instalasi aplikasi, dan konfigurasi repositori |
+| `/api/auth/webhook` | Webhook bertanda tangan dari GitHub |
+| `/mcp` | MCP melalui Streamable HTTP untuk cuplikan bersama, alat katalog, dan tugas agen |
+| `GET /api/ai/agents?discover=1` | Periksa ketersediaan pemasangan dan klien aktif untuk peramban serta grup tab ini. Pengguna yang masuk juga dapat melihat klien OAuth yang diotorisasi |
+| `POST /api/ai/agents/pair` | Terbitkan tiket sekali pakai, tukarkan dari klien tujuan, atau putuskan koneksi klien yang dipasangkan |
+| `POST /api/ai/agents/pair/{connectionId}` | Kirim, periksa, konfirmasi penerimaan, atau batalkan tugas berpasangan menggunakan cookie peramban dan grup tab |
+| `POST /api/ai/agents/{connectionId}` | Kelola tugas klien OAuth dengan sesi situs dan token CSRF |
+| `/oauth/authorize`, `/oauth/resume`, `/oauth/token`, `/oauth/register` | Otorisasi penyedia, kelanjutan proses otorisasi, penerbitan token, dan pendaftaran klien |
+| `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp` | Penemuan metadata OAuth |
 
-Webhook membutuhkan HTTPS dan verifikasi SSL yang dapat dijangkau. Pilih peristiwa `repository`; GitHub juga menyediakan `github_app_authorization`, `installation`, dan `installation_repositories`. Lokal host tanpa pengaturan tidak dapat menerima pengiriman; jangan tambahkan tunnel akses.
+Gunakan alamat HTTPS yang disetujui dan dapat dijangkau GitHub. Biarkan verifikasi SSL aktif. Pilih peristiwa `repository`. GitHub juga mengirim `github_app_authorization`, `installation`, dan `installation_repositories`. GitHub tidak dapat mengirim webhook langsung ke localhost. Jangan tambahkan terowongan akses.
 
 ## Koneksi MCP di editor tulisan {#writing-mcp-connections}
 
-Koneksi yang sama dapat digunakan untuk menulis, membangun pohon struktur, pembuatan kompani, serta penilaian membaca atau mendengarkan. Pengaturan pasangan situs, akses OAuth ke latihan bersama, dan akses ke alat eksternal memiliki izin yang terpisah. Lihat panduan [pelanggan](../../../docs/mcp-clients.md) untuk jalur setup yang sesuai.
+Satu koneksi dapat digunakan untuk menulis, menyusun pohon struktur, membuat pendamping, dan menilai latihan membaca atau menyimak. Pemasangan dengan situs, akses OAuth ke latihan yang dibagikan, dan pemanggilan alat eksternal memiliki izin terpisah. Lihat [panduan klien](../../../docs/mcp-clients.md) untuk pengaturannya.
 
-Untuk [model agen eksternal](../../../docs/mcp-clients.md#answer-website-tasks), terapkan migrasi [agen OAuth](../../../worker/migrations/0009_mcp_agents.sql) dan [pembuatan pasangan situs](../../../worker/migrations/0010_agent_pairs.sql) ke `AUTH_DB` yang dikonfigurasi sebelum mengaktifkan situs. Tetapkan `SHARE_ENCRYPTION_KEY` stabil di atas. Jaga `/api/*` dan `/mcp` ditransmisikan melalui Worker, pertahankan cookie dan header berdasarkan asal domain, dan lewati cache. Website dan agen terhubung ke sumber yang di-deploy. Peserta belajar tidak perlu relay lokal. Host statis tidak dapat menjalankan endpoint.
+Sebelum mengaktifkan [model agen eksternal](../../../docs/mcp-clients.md#answer-website-tasks), terapkan migrasi [agen OAuth](../../../worker/migrations/0009_mcp_agents.sql) dan [pemasangan situs](../../../worker/migrations/0010_agent_pairs.sql) yang telah disetujui ke basis data `AUTH_DB` yang dikonfigurasi. Tetapkan kunci tetap `SHARE_ENCRYPTION_KEY` di atas. Arahkan `/api/*` dan `/mcp` melalui Worker tanpa cache. Pertahankan cookie dan header dengan origin yang sama. Situs dan agen terhubung ke origin yang telah diterapkan. Pelajar tidak memerlukan relai lokal. Hosting statis saja tidak dapat menjalankan endpoint ini.
 
-Situs mengeluarkan undangan satu kali melalui `/api/ai/agents/pair`. Ada satu URL MCP, `/mcp`. Sebuah bearer pasangan dapat menggunakan hanya `agent_next` dan `agent_reply`. Worker membandingkan prafiks yang disimpan dan memverifikasi digest serta sewa yang disimpan, tanpa fallback ke izin akun. Klien OAuth menggunakan sumber daya terlindungi dan cakupan yang sudah ada, termasuk `mcp:read` dan `contexts:read`. Tidak perlu entri daftar izin keluar untuk kedua rute tersebut. Pratinjau lokal saja dapat membuat tabel pasangan yang terisolasi dan kunci enkripsi sementara. Mulai kembali sesi setelah memulai tampilan ulang. Jangan aktifkan `LOCAL_AUTH` pada penyebaran umum.
+Situs menerbitkan undangan sekali pakai melalui `/api/ai/agents/pair`. Klien terhubung ke `/mcp`. Token pemasangan hanya mengizinkan `agent_next` dan `agent_reply`. Worker memeriksa awalan khusus, nilai hash tersimpan, dan masa berlaku tanpa menggunakan izin akun sebagai cadangan. OAuth memakai sumber daya terlindungi dan cakupan `mcp:read` serta `contexts:read`. Kedua cara ini tidak memerlukan entri dalam daftar izin alat eksternal. Pratinjau lokal dapat membuat tabel pemasangan terisolasi dan kunci sementara. Mulai sesi baru setelah memulai ulang pratinjau. Jangan pernah mengaktifkan `LOCAL_AUTH` pada situs publik.
 
-Tetapkan `WRITING_MCP_ENDPOINTS` ke daftar URL HTTPS yang dipercaya, dipisahkan dengan koma, untuk koneksi keluar dari Writing, struktur pohon, karya pertumbuhan, dan penilaian latihan. Gunakan URL lengkap termasuk path, tepat seperti yang dimasukkan di **MCP server → Tools Eksternal** atau ekstensi Writing. Hapus parameter query, fragment, kredensial, dan port eksplisit. Daftar izin yang kosong menonaktifkan adapter keluar. Pengguna memasukkan token bearer apa pun di kontrol koneksi mereka sendiri. [Pengaturan pengguna akhir](../../../docs/writing.md#imported-extensions)
+Isi `WRITING_MCP_ENDPOINTS` dengan URL HTTPS tepercaya untuk penulisan, pohon struktur, karya pertumbuhan, dan penilaian latihan. Pisahkan dengan koma. URL lengkap beserta jalurnya harus sama persis dengan yang dimasukkan di **Server MCP → Alat eksternal** atau ekstensi penulisan. Jangan sertakan parameter kueri, fragmen, kredensial, atau nomor port. Daftar kosong menonaktifkan koneksi ke alat eksternal. Jika perlu, pengguna memasukkan token Bearer di pengaturan koneksinya sendiri. [Pengaturan pengguna](../../../docs/writing.md#imported-extensions)
 
-Untuk pengujian lokal, gunakan `npm run preview -- --var WRITING_MCP_ENDPOINTS:https://tools.example/mcp` dengan URL layanan publik yang dipercaya digantikan. Jangan kirim kredensial melalui baris perintah. Proxy memeriksa URL secara eksak dan menolak redirect. Tetapkan routing pengunduhan hanya untuk publik dan aturan CSP berdasarkan asal situs yang sama. Tidak dapat mencapai loopback pengguna atau memulai eksekutable lokal. Layanan stdio memerlukan jembatan HTTP Streamable yang diatur secara terpisah dan diotentikasi. Jangan ekspresikan shell umum, sistem file, atau proxy forwarding terbuka.
+Untuk pengujian lokal, ganti URL contoh di `npm run preview -- --var WRITING_MCP_ENDPOINTS:https://tools.example/mcp` dengan URL publik layanan tepercaya. Jangan pernah memasukkan kredensial di baris perintah. Proksi memeriksa kecocokan URL secara persis dan menolak pengalihan. Batasi permintaan ke tujuan publik dan pertahankan CSP dengan origin yang sama. Proksi tidak bisa mengakses alamat loopback perangkat pelajar atau menjalankan program lokal. Layanan stdio memerlukan jembatan Streamable HTTP yang diautentikasi dan dikelola secara terpisah. Jangan membuka akses ke shell umum, sistem berkas, atau proksi terbuka.
 
-Permintaan model dan alat menggunakan rute yang sama asal. Hanya permintaan alat yang disetujui dapat membawa token bearer sementara dari server mereka. Worker harus melihat kunci penyedia yang dipilih untuk membangun autentikasi ke arah atas. Hindari mencatat badan permintaan, header otorisasi di log, cache, dan analitik. Jalur agen menggunakan sesi situs web yang telah divalidasi, perlindungan CSRF, dan penyerahan OAuth yang terpisah. Menyimpan payload pekerjaan yang dienkripsi hingga penghapusan, pengakuan, atau pemrosesan keberakhirannya. Dua jalur ini tidak bertukar kredensial.
+Permintaan model dan alat memakai rute terpisah pada origin yang sama. Worker memakai kunci penyedia yang dipilih untuk mengautentikasi permintaan model. Kirim token alat yang berumur pendek hanya ke servernya yang disetujui. Jangan simpan isi permintaan dan header otorisasi dalam log, cache, atau analitik. Tugas yang dipasangkan memakai cookie peramban dan grup tab. Tugas OAuth memerlukan sesi masuk di situs, perlindungan CSRF, dan izin klien tersendiri. Kredensial kedua jalur tetap terpisah. Data tugas tetap terenkripsi sampai tugas dibatalkan, penerimaan dikonfirmasi, atau data kedaluwarsa dibersihkan.
 
 ## Verifikasi setelah jalur berubah {#verification-when-these-paths-change}
 
-Gunakan `npm run test:sync` dan `npm run test:mcp` dengan identitas sintetis terpisah. Catat bukti dari penyedia nyata yang diizinkan secara terpisah. [Batasan penerimaan](../../../docs/release-runbook.md#acceptance-boundaries)
+Jalankan `npm run test:sync` dan `npm run test:mcp` dengan identitas uji terisolasi. Catat secara terpisah hasil pengujian layanan nyata yang disetujui. Lihat [batas verifikasi](../../../docs/release-runbook.md#acceptance-boundaries).
 
-Izinkan lima menit untuk uji kedaluwarsa cepat opsional dengan `npm run test:mcp -- --check-share-expiry`. [Pemeriksaan siklus MCP dan sharing](../../../tests/mcp-worker.mjs)
+Pengujian opsional `npm run test:mcp -- --check-share-expiry` mempersingkat masa berlaku satu cuplikan uji yang dibagikan menjadi lima menit. Sediakan waktu tambahan untuk persiapan dan [pemeriksaan MCP serta siklus berbagi lainnya](../../../tests/mcp-worker.mjs).

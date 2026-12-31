@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { lessonSchema, questions, score, validateAnswer, answerText, practiceLocale } from '../src/shared/content';
+import { lessonSchema, savedLessonSchema, questions, score, scoreParts, validateAnswer, answerText, practiceLocale } from '../src/shared/content';
 import rawMatching from './fixtures/content/a1-matching-reading.json';
 import archivalC1 from './fixtures/retired-content/archival-c1.json';
 import archivalC2 from './fixtures/retired-content/archival-c2.json';
@@ -292,6 +292,25 @@ describe('C2 source comparison draft', () => {
 });
 
 describe('A2 information table draft', () => {
+  it('keeps mixed numbers distinct in new cells and preserves earlier cell scores', () => {
+    const lesson = lessonSchema.parse(rawA2), table = lesson.materials[0].questions[0];
+    if (!('rows' in table)) throw new Error('Expected table question');
+    const [first, second] = table.rows;
+    first.answer = '2½';
+    first.accepted = ['2½'];
+    for (const value of ['2½', '2 1/2', '２ １／２']) expect(score(table, [value, second.answer]).correct).toBe(true);
+    const answer = ['21⁄2', second.answer];
+    expect(score(table, answer).correct).toBe(false);
+    expect(scoreParts(table, answer).map(row => row.correct)).toEqual([false, true]);
+    expect(scoreParts(table, answer, { correct: true, rule: 'table-authored-variants-v1' }).map(row => row.correct)).toEqual([true, true]);
+    first.accepted = ['21⁄2', 'two and a half'];
+    expect(lessonSchema.safeParse(lesson).success).toBe(false);
+    expect(savedLessonSchema.parse(lesson)).toEqual(lesson);
+    expect(score(table, ['2½', second.answer]).correct).toBe(true);
+    expect(score(table, ['two and a half', second.answer]).correct).toBe(true);
+    expect(score(table, answer).correct).toBe(false);
+  });
+
   it('requires complete authored cells and cites both the usual rule and its exception', () => {
     const lesson = lessonSchema.parse(rawA2);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
@@ -299,7 +318,7 @@ describe('A2 information table draft', () => {
     for (const material of lesson.materials) {
       const question = material.questions[0];
       if (!('rows' in question)) throw new Error('Expected table question');
-      expect(score(question, question.rows.map(row => row.answer))).toMatchObject({ correct: true, rule: 'table-authored-variants-v1' });
+      expect(score(question, question.rows.map(row => row.answer))).toMatchObject({ correct: true, rule: 'table-authored-variants-v2' });
       expect(score(question, question.rows.map(row => row.accepted[1])).correct).toBe(true);
       expect(score(question, [...question.rows.map(row => row.answer)].reverse()).correct).toBe(false);
       expect(score(question, ['11.00', question.rows[1].answer]).correct).toBe(false);

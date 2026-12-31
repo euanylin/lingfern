@@ -4,9 +4,10 @@ description: "Add credentials, select the protocol and model, then test model di
 ---
 
 1. Go to [Settings](https://lingfern.com/settings) → [AI assistant](https://lingfern.com/settings/assistant). Under **API keys**, choose **Add key**. Verify the provider and endpoint before entering a key in the dedicated field.
-2. For OpenAI and compatible providers, choose Chat Completions or Responses from the **API** menu to match your provider. Save, then choose **Fetch available models** or enter the provider’s model ID.
-3. In **Models by feature**, assign a model to the sidebar. Reading and listening grading can share a default or use separate models.
-4. If you agree to use provider credit, choose **Test generation** to request a short reply.
+2. For OpenAI and compatible providers, choose Chat Completions or Responses from the **API** menu to match your provider. Choose **Add key** to save. Use **Fetch available models** to refresh the list.
+3. Tick the models you want, then choose **Add selected models**. To add one manually, use **Enter a model ID** and choose **Add model**.
+4. Under **Models by feature**, choose the sidebar model for **Writing**. Reading and listening grading can share a default or use separate models.
+5. Expand **Test generation**, check the model and choose **Text reply**. If you agree to use provider credit, press **Test generation** to run the test.
 
 ## When a listed model gives no reply {#check}
 

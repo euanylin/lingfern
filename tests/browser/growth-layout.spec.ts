@@ -1,3 +1,4 @@
+import { expectImeKey } from './ime';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { localeSchema } from '../../src/shared/locale';
 import { paletteIds } from '../../src/shared/palettes';
@@ -506,7 +507,10 @@ test('a slider drag and a colour visit each take one undo step, including landsc
   const panel=page.getByRole('dialog',{name:'茎干'});
   await expect(panel).toBeInViewport({ratio:.99});
   expect(await panel.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeLessThan(2);
-  await panel.getByLabel('HEX',{exact:true}).fill('ef2011');
+  const input = panel.getByLabel('HEX', { exact: true });
+  await expectImeKey(input, 'Enter');
+  await expectImeKey(input, 'Escape');
+  await input.fill('ef2011');
   await expect(hex).toHaveValue('#ef2011');
   await panel.getByLabel('R',{exact:true}).fill('2');
   await panel.getByRole('button',{name:'确认'}).click();

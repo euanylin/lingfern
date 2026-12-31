@@ -5,19 +5,19 @@ description: "Risali alle fonti di brani e registrazioni e verifica i criteri di
 
 [Decisioni di preparazione](../../../content/corpus/runtime-audit.json) · [Obiettivi didattici](../../../docs/teaching-coverage-matrix.md) · [Pacchetti installabili](../../../public/resources/catalogue.json)
 
-Conteggia separatamente articoli, estratti, registrazioni, obiettivi e ZIP. Nel catalogo, `sources.packs` elenca i pacchetti tematici per lettura e ascolto. `offline.groups` descrive i file in ciascun risorsa offline, e `downloads.packs` elenca quelle risorse che dispongono di un ZIP. Per i percorsi di installazione e per riprendere un batch, vedi [Installazione di un ZIP](../../../community-content.md#installing-a-zip).
+Contare separatamente articoli, estratti, registrazioni, obiettivi e file ZIP. Nel catalogo, `sources.packs` elenca i pacchetti tematici di lettura e ascolto, `offline.groups` descrive i file contenuti in ogni risorsa offline e `downloads.packs` indica quali risorse sono disponibili in formato ZIP. Per le modalità di installazione e la ripresa di un lotto, consultare [Installazione di un file ZIP](../../../community-content.md#installing-a-zip).
 
 ## Ambito della revisione {#review-scope}
 
-Le decisioni relative ai diritti in fase di raccolta riguardano materiale invariato. Fonti, edizioni, termini nuovi o modificati, o elementi in conflitto richiedono una revisione. Diritti non risolti o contestazioni rimangono in sospeso. Registrare il revisore, l'ambito di valutazione, i hash e le esclusioni. Una revisione assistita dall'IA è accettata. L'audizione è opzionale. L'accordo per il riconoscimento del parlato non stabilisce né l'allineamento della fonte né la pertinenza pedagogica. Per il parlato iniziale, i registri sintetici richiedono diritti separati di output, etichettatura e provenienza.
+Le valutazioni sui diritti effettuate al momento della raccolta restano valide per i materiali invariati. Verifica le fonti, le edizioni e le condizioni d’uso nuove o modificate e le eventuali evidenze contrastanti. Lascia in sospeso i materiali se i diritti o il contesto restano incerti. Registra il nome di chi ha svolto la verifica, l’ambito, gli hash e le esclusioni. Puoi avvalerti dell’IA. L’ascolto è facoltativo. La corrispondenza fra la trascrizione automatica (ASR) e il testo da sola non conferma che la registrazione corrisponda alla fonte o sia adatta alla didattica. Per le voci sintetiche destinate ai principianti, verifica a parte i diritti sull’audio generato, indica che si tratta di sintesi vocale e documenta la provenienza.
 
-L'acquisto in bulk utilizza un runtime CLI di Colab proprietario con dati e codice pubblici esplicitamente elencati. Non ci sono mount di Drive, credenziali o input privati. La scelta del hardware dipende dal throughput misurato e dal costo. Recupera e verifica i risultati prima di rilasciare quel runtime. I nuovi estratti ammissibili non-Wikiquote devono essere in numero superiore agli estratti ammissibili Wikiquote nel batch di acquisizione. English Wikiquote è la sola fonte quotidiana di citazioni. Conservare le esclusioni per la Bibbia e per materiale fortemente religioso.
+Per la raccolta in blocco, usare un ambiente di esecuzione Colab CLI gestito in proprio. Ammettere soltanto dati e codice pubblici espressamente autorizzati. Non montare Drive né fornire credenziali o dati privati. Scegliere l’hardware in base al rendimento misurato e al costo. Scaricare e verificare i risultati prima di liberare le risorse di calcolo. In ogni lotto, i nuovi estratti idonei provenienti da altre fonti devono superare in numero gli estratti idonei di Wikiquote. Le citazioni giornaliere provengono solo da Wikiquote in inglese. Restano esclusi i passi biblici e i materiali a forte connotazione religiosa.
 
 ## Recupero e tracciabilità delle fonti {#recovery-and-provenance}
 
-Fai una copia di sicurezza di `private/corpus/spoken/` durante il trasferimento dello spazio di lavoro. Mantieni insieme l'indice recuperabile, i registri, l'HTML grezzo e i crediti. [Report di acquisizione](../../../content/corpus/spoken-report.json)
+Quando si trasferisce l’area di lavoro, eseguire un backup separato di `private/corpus/spoken/`. Conservare insieme l’indice per la ripresa delle attività, le registrazioni, i file HTML originali e i crediti. [Rapporto sulla raccolta](../../../content/corpus/spoken-report.json)
 
-Esegui un [processore](../../../scripts/spoken-process.mjs) alla volta. Recupera il lavoro interrotto dai suoi checkpoint. [Test di recupero](../../../tests/spoken-process-batch.test.mjs)
+Eseguire una sola istanza del [programma di elaborazione](../../../scripts/spoken-process.mjs) alla volta. Dopo un’interruzione, ripartire dall’ultimo punto di controllo. [Test di ripristino](../../../tests/spoken-process-batch.test.mjs)
 
 ## Riferimenti alle fonti {#source-references}
 
@@ -27,12 +27,12 @@ Esegui un [processore](../../../scripts/spoken-process.mjs) alla volta. Recupera
 - <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html> (risposta completa e verificata)
 - <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use>
 
-Mantenere invariati i licenziamenti per registrazioni individuali. I diritti sul testo e l'attribuzione sono separati dai diritti sull'audio; il contenuto CC BY-SA mantiene le sue condizioni share-alike. Un licenziamento generale per progetto non deve sostituire tali termini.
+Ogni registrazione mantiene la propria licenza. Verificare i diritti sul testo e gli obblighi di attribuzione separatamente dai diritti sull’audio. Per i contenuti CC BY-SA rimane in vigore la clausola «Condividi allo stesso modo». La licenza generale del progetto non sostituisce queste condizioni.
 
 ## Diagnostica e aggiornamento facoltativi {#optional-diagnostics-and-refresh}
 
-Per un'analisi diagnostica limitata, esegui `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` con il transcrittore mlx-audio-notes installato e il modello memorizzato. Confronta le coppie disponibili con il numero effettivo verificato nel rapporto [audit report](../../../content/corpus/spoken-audit-report.json). Python e i pesi del modello appartengono all'ambiente di preparazione.
+Per verificare un campione, eseguire `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` con lo strumento di trascrizione di mlx-audio-notes già installato e il modello in cache. Nel [rapporto di verifica](../../../content/corpus/spoken-audit-report.json), confrontare il numero di coppie disponibili con quello delle coppie effettivamente controllate. Python e i pesi del modello servono solo nell’ambiente di preparazione.
 
-Aggiorna i metadati solo per uno specifico ambito dopo aver verificato i raccoglitori attivi. Conserva i byte originali, le revisioni e le esclusioni. I registri precedenti con licenza CC BY/CC BY-SA mantengono le proprie condizioni di attribuzione e condividibilità; i metadati del directory aggiornati non possono accettare registri rifiutati.
+Verificare quali processi di raccolta sono in corso, quindi aggiornare solo i metadati richiesti. Conservare i file originali, le revisioni e le esclusioni. Le registrazioni esistenti con licenza CC BY e CC BY-SA mantengono gli obblighi di attribuzione e, ove previsto, di condivisione allo stesso modo. L’aggiornamento del catalogo non deve reinserire le registrazioni escluse.
 
-Usa il flusso [reading and Wikiquote workflow](../../../scripts/wikiquote-colab-cli.md) e il flusso [listening workflow](../../../scripts/listening-colab.md) per la preparazione in cloud. Vedi il [topic packaging](../../../community-content.md) per i pacchetti locali e il [release runbook](../../../docs/release-runbook.md) per le verifiche di pubblicazione.
+Per la preparazione nel cloud, consultare le procedure per [lettura e Wikiquote](../../../scripts/wikiquote-colab-cli.md) e per [ascolto](../../../scripts/listening-colab.md). Le istruzioni sui [pacchetti tematici](../../../community-content.md) descrivono la preparazione locale. Per i controlli prima della pubblicazione, consultare la [guida alla pubblicazione](../../../docs/release-runbook.md).

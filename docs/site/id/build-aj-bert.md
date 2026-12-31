@@ -5,20 +5,20 @@ description: "Buat ulang berkas model terkompresi, bandingkan hasil numerik, lal
 
 Pada perangkat yang didukung, [pemilihan otomatis](../../../public/tree-parser/README.md#aj-bert) menggunakan AJ-BERT ketika model dan UDPipe sudah siap. Untuk perbandingan terpisah, pilih parser secara eksplisit di editor dan konfirmasi mesin aktif pada pohon hasil.
 
-Dua kernel WebAssembly khusus, potongan parameter berjumlah sembilan, kamus, dan deskripsi tensor membentuk satu model yang di-version. Simpan file [peringatan dan lisensi model](../../../public/resources/tree-aj-bert-v1/README.md) bersamanya. Hanya [paket UDPipe](../../../public/resources/tree-parser-v1/README.md) yang dibutuhkan untuk penandaan POS. [Charniak](../../../public/resources/tree-constituency-v1/README.md) menyediakan fallback opsional. Jalur AJ tidak menggunakan Stanza, vektor eksternal, atau server.
+Dua kernel WebAssembly khusus, sembilan bagian parameter, kosakata, dan deskripsi tensor membentuk satu model. Sertakan [pemberitahuan dan lisensi model](../../../public/resources/tree-aj-bert-v1/README.md) dalam paket. Penandaan kelas kata hanya memerlukan [paket UDPipe](../../../public/resources/tree-parser-v1/README.md) yang terpisah. [Charniak](../../../public/resources/tree-constituency-v1/README.md) dapat digunakan sebagai pengurai cadangan. AJ tidak menggunakan Stanza, vektor eksternal, atau server.
 
 ## Mereproduksi paket {#reproduce-the-pack}
 
-Gunakan input lokal yang telah diverifikasi di luar pohon publik dan pohon rilis. Tetapkan `inputs` ke direktori yang mengandung dua file ini. Tidak ada langkah build atau test yang mengunduh checkpoint.
+Simpan berkas masukan lokal yang telah diverifikasi di luar direktori publik dan direktori rilis. Atur `inputs` ke direktori yang berisi kedua berkas berikut. Proses kompilasi dan pengujian tidak mengunduh checkpoint.
 
 | File | Sumber | SHA-256 |
 | --- | --- | --- |
-| `ptb_bert_graph.pth` | [Periksa penulis di 2a1f6bc](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) | `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016` |
-| `vocab.txt` | [BERT besar tanpa pengaturan huruf](https://huggingface.co/google-bert/bert-large-uncased) | `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3` |
+| `ptb_bert_graph.pth` | [Checkpoint penulis pada commit 2a1f6bc](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) | `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016` |
+| `vocab.txt` | [BERT large uncased](https://huggingface.co/google-bert/bert-large-uncased) | `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3` |
 
-Host referensi tersebut adalah macOS arm64 dengan Python 3.13.14, torch 2.13.0, numpy 2.5.1, tokenizers 0.21.4, Apple clang 21.0.0 (clang-2100.5.3.3), Zig 0.14.1 dan Node 24.24.0. Gunakan tergantung pada ketergantungan JS yang terinstal. Ekspor memeriksa digest input sebelum memuat di CPU dengan mode hanya bobot PyTorch. Ini hanya menyimpan parameter inferensi dan kamus label.
+Gunakan [konfigurasi alat acuan](../../../scripts/tree-neural/aj-bert/toolchain.json) dan dependensi JavaScript yang terpasang dalam proyek. Pengekspor memeriksa hash berkas masukan, memuat bobot di CPU dengan mode khusus bobot PyTorch, lalu hanya menyimpan parameter inferensi dan label.
 
-Dijalankan dari akar repositori. Gunakan direktori privat `stage` yang baru. Titik `python`, `clang` dan `zig` pada alat yang dipinjam atau berikan jalur kompiler menggunakan `--cc` dan `--zig`.
+Jalankan perintah dari direktori utama repositori dan gunakan direktori privat baru untuk `stage`. Pastikan `python`, `clang`, dan `zig` mengarah ke alat yang ditentukan. Jalur kompiler juga dapat diberikan melalui `--cc` dan `--zig`.
 
 ```sh
 set -eu
@@ -36,13 +36,13 @@ done
 node "$tools/verify.mjs" "$stage/model1"
 ```
 
-Pembangunan menghasilkan 320 kalimat kalibrasi sintetik dengan seed 1220 dalam batch-batch sebanyak 16. Menghemat lapisan 0 hingga 23 dan menggunakan momen kedua, urutan aktivasi turun, 1.5% penurunan, blok-blok 128 kolom dan tiga perbaikan skala baris. Embedding dan enam matriks utama per lapisan BERT menggunakan kode 3-bit. Tabel posisi, proyeksi tugas, dan lapisan grafik menggunakan kode 4-bit. Skala, bias, dan normalisasi tetap menggunakan bilangan berpembulatan. Pencarian skala native menggunakan urutan reduksi cepat matematika aslinya. Implementasi perhatian browser menonaktifkan kontraksi dan matematika cepat.
+Proses build menghasilkan 320 kalimat sintetis untuk kalibrasi dengan seed 1220, dalam kelompok berisi 16 kalimat. Lapisan 0 hingga 23 dipertahankan. Proses ini menggunakan momen kedua, urutan aktivasi menurun, redaman 1.5%, blok berisi 128 kolom, dan tiga tahap penyempurnaan skala tiap baris. Embedding dan enam matriks utama setiap lapisan BERT menggunakan kode 3-bit. Tabel posisi, proyeksi tugas, dan lapisan graf menggunakan kode 4-bit. Skala, bias, dan parameter normalisasi tetap dalam format titik mengambang. Pencarian skala pada kode native mempertahankan urutan reduksi asli dalam mode fast-math. Implementasi atensi di peramban menonaktifkan penggabungan operasi aritmetika dan fast-math.
 
-Ukuran parameter yang diharapkan adalah 148,788,404 byte dan SHA-256 adalah `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`. Perbedaan kompilasi atau numerik memerlukan evaluasi ulang. Jangan overwrite versi yang telah dirilis. Bersama, [worker](../../../public/tree-parser/aj-bert-v1.js), [decoder](../../../public/tree-parser/aj-bert-model-v1.js) dan manifest menentukan struktur model, kernel, kamus, dan input POS. Format baru membutuhkan skrip yang kompatibel dan di-versi secara terpisah, aturan header, serta jalur aset.
+Ukuran parameter yang diharapkan adalah 148.788.404 byte dan SHA-256 adalah `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`. Perbedaan kompilasi atau numerik memerlukan evaluasi ulang. Jangan overwrite versi yang telah dirilis. Bersama, [Web Worker](../../../public/tree-parser/aj-bert-v1.js), [dekoder](../../../public/tree-parser/aj-bert-model-v1.js) dan manifest menentukan struktur model, kernel, kamus, dan input POS. Format baru membutuhkan skrip yang kompatibel dan di-versi secara terpisah, aturan header, serta jalur aset.
 
 ## Pemeriksaan numerik dan uji penerimaan luring {#numerical-checks-and-offline-acceptance}
 
-Perintah di atas memeriksa aritmatika kernel, pengekstrakan bit, dan perhatian, lalu membandingkan penggunaan graf dengan perhitungan ulang penuh, serta menguji kedua jalur SIMD pada teks sintetik. Gunakan `--kernels` sebagai argumen kedua setelah direktori pack untuk pemeriksaan kernel cepat. Untuk perbandingan float opsional, gunakan array JSON privat berisi `id` dan `text`. Simpan semua input pada tingkat kalimat dan hasil sementara di direktori penyimpanan privat.
+Perintah terakhir dalam blok di atas menjalankan `verify.mjs` untuk memeriksa aritmetika kernel, pembacaan bit, dan mekanisme atensi. Skrip membandingkan penggunaan ulang graf dengan penghitungan ulang seluruh graf, lalu menguji kedua jalur SIMD pada teks sintetis. Untuk memeriksa kernel saja, berikan `--kernels` sebagai argumen kedua setelah direktori paket. Untuk perbandingan opsional dengan bobot titik mengambang, simpan larik JSON privat berisi rekaman dengan `id` dan `text` di `$stage/speed.json`. Simpan masukan dan hasil sementara tiap kalimat di direktori kerja privat.
 
 ```sh
 node --input-type=module - "$stage" <<'JS'
@@ -50,7 +50,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { treebankTokens } from './public/tree-parser/hol-ccg-tokenizer-v1.js'
 const dir = process.argv[2]
 const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
-const tokens = data.map(({id, text}) => ({ id, leaves: treebankTokens(text) }))
+const tokens = data.map(({id, text, source}) => ({ id, leaves: treebankTokens(text ?? source) }))
 writeFileSync(dir + '/leaves.json', JSON.stringify(tokens), { flag: 'wx' })
 JS
 python "$tools/reference.py" "$inputs" "$stage/leaves.json" "$stage/float.jsonl"
@@ -62,12 +62,30 @@ for mode in aj standard light solo; do
 done
 ```
 
-Pemeriksaan float membandingkan ID WordPiece dan akhir kata. Perbedaan dalam tindakan grafik antara float dan bobot kuantisasi dihitung secara terpisah. Grafik lengkap kuantisasi, grafik yang disimpan, dan pelaksanaan SIMD yang ketat harus konsisten. Untuk penerimaan kasus 754, kirim array terurut dengan `id`, `text` (atau `source`) dan opsional `gold` dalam format Penn yang digunakan oleh [project scorer](../../../scripts/tree-constituency-evaluation.mjs). Skrip ini memulai server loopback, menginstal paket nyata, menutup halaman instalasi, dan menjalankan parser serta worker editor yang dibangun dalam halaman Chrome offline. Skrip hanya mencetak hasil agregat dan ringkasan. Atur `AJ_BENCH_PYTHON` ke interpreter Python dengan psutil untuk mengambil sampel RSS renderer terbesar setiap 25 ms.
+Skrip `verify.mjs` membandingkan ID WordPiece dan posisi akhir kata. Nilai `matchingFloatActions` menunjukkan jumlah contoh dengan urutan tindakan pembentukan pohon yang sepenuhnya sama saat menggunakan bobot titik mengambang dan bobot terkuantisasi. Dengan bobot terkuantisasi, penghitungan ulang graf lengkap, penggunaan ulang graf dalam tembolok, dan eksekusi SIMD ketat harus menghasilkan pohon yang sama.
 
-Pengujian waktu menggunakan posisi berbasis satu 1–124, 430 dan 452 dalam urutan kasus 754. Permintaan pertama mencakup membaca model yang sudah disimpan. Hitung median dan nilai P95 terdekat berdasarkan peringkat pada sisa 125. Putar mode AJ, standar, dan ringan di tiga proses browser yang baru per mode. Laporkan median dan run terburuk secara terpisah. Pemasangan, pengeditan halaman penuh, dan pembatalan ditangani oleh [uji coba browser](../../../tests/browser/tree-aj-bert.spec.ts).
+Untuk menguji 754 contoh, berikan larik terurut ke `benchmark.mjs`. Tiap rekaman memuat `id` dan `text` (atau `source`). Untuk menghitung F1, sertakan `gold` pada setiap rekaman dalam format Penn bertingkat yang digunakan [alat penilaian proyek](../../../scripts/tree-constituency-evaluation.mjs). Skrip menjalankan server lokal pada alamat loopback, memasang paket asli, menutup halaman pemasangan, lalu menjalankan pengurai dan Worker editor hasil kompilasi di halaman Chrome luring. Keluaran hanya memuat hasil agregat dan nilai hash. Atur `AJ_BENCH_PYTHON` ke jalur interpreter Python yang memiliki psutil untuk mengambil sampel RSS tertinggi dari satu proses perender setiap 25 milidetik.
+
+Untuk mengukur waktu, gunakan sampel terpisah dari keseluruhan 754 contoh.
+
+```sh
+node --input-type=module - "$stage" <<'JS'
+import { readFileSync, writeFileSync } from 'node:fs'
+const dir = process.argv[2]
+const data = JSON.parse(readFileSync(dir + '/speed.json', 'utf8'))
+if (!Array.isArray(data) || data.length !== 754) throw Error('Expected 754 cases')
+const sample = [...data.slice(0, 124), data[429], data[451]]
+writeFileSync(dir + '/timing.json', JSON.stringify(sample), { flag: 'wx' })
+JS
+for mode in aj standard light  standard light aj  light aj standard; do
+  node "$tools/benchmark.mjs" "$mode" "$stage/timing.json"
+done
+```
+
+Pertahankan urutan kalimat dalam setiap perbandingan. Dengan penomoran mulai dari 1, pilih contoh 1–124, 430, dan 452 dari 754 contoh. Waktu permintaan pertama mencakup pembacaan model dari tembolok. Hitung median dan P95 dengan metode peringkat terdekat untuk 125 permintaan berikutnya. Rotasikan urutan mode AJ, standar, dan ringan sesuai perulangan di atas. Jalankan setiap mode tiga kali dengan proses peramban baru setiap kali. Laporkan median dan hasil terburuk secara terpisah. [Pengujian peramban](../../../tests/browser/tree-aj-bert.spec.ts) mencakup pemasangan, penyuntingan satu halaman penuh, dan pembatalan.
 
 ## Pengemasan dan pemulihan versi sebelumnya {#packaging-and-rollback}
 
-Simpan empat file atribusi dari direktori versi bersama dengan file 13 yang dihasilkan. Daftarkan pengganti apa pun di [sumber daya offline](../../../scripts/offline-resources.mjs), keluarkan dari [penghasilan ZIP](../../../scripts/resource-packs.mjs) dan jalankan `npm run offline:manifest`, `npm run resources:catalogue`, `npm run offline:check`, `npm run packs:check`, dan `npm run resources:check`. Periksa [kredit komponen](../../../content/about-credits.json), CSP dan [buku panduan rilis](../../../docs/release-runbook.md) sebelum distribusi. Paket ini tidak mencakup checkpoint asli, state optimizer, teks Penn Treebank atau bahan evaluasi.
+Simpan empat berkas atribusi dari direktori paket bersama 13 berkas yang dihasilkan. Daftarkan paket pengganti di [sumber daya luring](../../../scripts/offline-resources.mjs), kecualikan paket itu dari [pembuatan ZIP](../../../scripts/resource-packs.mjs), lalu jalankan `npm run offline:manifest`, `npm run resources:catalogue`, `npm run offline:check`, `npm run packs:check`, dan `npm run resources:check`. Periksa [atribusi komponen](../../../content/about-credits.json), CSP, dan [panduan rilis](../../../docs/release-runbook.md) sebelum distribusi. Paket ini tidak mencakup checkpoint asli, status pengoptimal, teks Penn Treebank, atau bahan evaluasi.
 
-Untuk menghentikan penggunaan AJ-BERT secara lokal, pilih parser konstituen lain yang telah diinstal atau aturan bawaan. Fitur ini bekerja secara offline dan menyimpan pohon yang telah diedit serta ketergantungan yang telah diinstal. Kembali ke pilihan otomatis untuk memulihkan urutan biasa. Dalam pengembalian versi, hentikan penawaran versi yang terpengaruh, tetapkan versi cache yang kompatibel, dan restore skrip serta katalog terakhir yang telah divalidasi. Jika paket hilang atau tidak kompatibel, akan fallback ke pemrosesan lokal tanpa perbaikan jaringan.
+Untuk berhenti menggunakan AJ-BERT di perangkat ini, pilih pengurai konstituen lain yang terpasang atau aturan bawaan. Pilihan ini tersedia secara luring dan mempertahankan pohon yang telah disunting serta dependensi yang terpasang. Kembali ke pemilihan otomatis untuk memulihkan urutan biasa. Saat membatalkan rilis, hentikan distribusi paket yang bermasalah, pertahankan salinan yang kompatibel dalam tembolok, lalu pulihkan skrip dan katalog terakhir yang sudah diverifikasi secara bersamaan. Jika paket hilang atau tidak kompatibel, editor menggunakan pengurai lokal cadangan tanpa mencoba memperbaiki paket melalui jaringan.

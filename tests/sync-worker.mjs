@@ -71,7 +71,7 @@ try {
   assert.equal((await request('/api/sync/repositories')).status, 503);
   const afterRedirect = await control('clear-redirect');
   assert.equal(afterRedirect.calls - beforeRedirect.calls, 2); assert.equal(secondRequests, 0);
-  evidence.operations.push('Actual native workerd manual fetch returns local302; auth/Octokit reject redirected fixture responses; no second-origin request or credentials forwarded');
+  evidence.operations.push('Actual native workerd manual fetch returns a local 302 response; auth/Octokit reject redirected fixture responses; no second-origin request or credentials forwarded');
   vite = await createServer({ server: { host: '127.0.0.1', port: 5191, strictPort: true, hmr: false, ws: false } }); await vite.listen();
   browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome', headless: true });
   const context = await browser.newContext(); await context.addCookies([{ name: 'lingfern_local_session', value: cookie, url: browserOrigin }]);
@@ -185,7 +185,7 @@ try {
   assert.deepEqual(lookups[0], lookups[1]); assert.equal(lookups[0].length, 3);
   const archives = await page.evaluate(async () => { const { readSyncEvents } = await import('/src/data/sync.ts'); return Promise.all(['local-a', 'local-b'].map(async id => (await readSyncEvents(id)).filter(event => event.deviceId === 'legacy'))); });
   assert.deepEqual(archives[0], archives[1]); assert.equal(archives[0].length, 3); assert.equal(archives[0][0].payload.reviewEnabled, false);
-  evidence.operations.push('Full coordinator round merges three lookup kinds across isolated local profiles, rechecks after upload, handles provider409 by rereading before retry, and preserves original legacy wire events');
+  evidence.operations.push('Full coordinator round merges three lookup kinds across isolated local profiles, rechecks after upload, handles HTTP 409 from the provider by rereading before retry, and preserves original legacy wire events');
   sql('DELETE FROM auth_limits');
   const legacyHash = await page.evaluate(async () => {
     const { scope } = globalThis.integration;
@@ -217,7 +217,7 @@ try {
   const returned = await client('download'); assert.equal(returned.error, undefined, JSON.stringify(returned)); assert.equal(returned.value.nextCursor, undefined);
   const extendedLookups = await page.evaluate(async () => { const { readLookupHistory } = await import('/src/data/lookupHistory.ts'); return Promise.all(['local-a', 'local-b'].map(id => readLookupHistory(id))); });
   assert.deepEqual(extendedLookups[0], extendedLookups[1]); assert.ok(extendedLookups[0].some(row => row.term === 'after overflow')); assert.ok(extendedLookups[0].every(row => row.term !== 'overflow lookup'));
-  evidence.operations.push('Actual browser/Worker/provider uploads and downloads format2 decimal counters after numeric MAX, retains the original format1 hash, and converges removal/re-addition with extended observation clocks');
+  evidence.operations.push('Actual browser/Worker/provider uploads and downloads format 2 decimal counters after numeric MAX, retains the original format 1 hash, and converges removal/re-addition with extended observation clocks');
   const malformed = await page.evaluate(async () => {
     const { scope } = globalThis.integration, { canonicalJson } = await import('/src/shared/sync.ts');
     const batch = { product: 'Lingfern', formatVersion: 1, profileId: scope.profileId, deviceId: 'invalid-observation', batchId: 'invalid-observation', events: [{ id: 'invalid-observation', deviceId: 'invalid-observation', counter: 1, occurredAt: '2026-01-01T00:00:00.000Z', type: 'lookup_clear', payload: { seen: { 'numeric-boundary': Number.MAX_SAFE_INTEGER } } }] };
@@ -229,7 +229,7 @@ try {
   const invalidUpload = await request('/api/sync/batches', malformed);
   assert.equal(invalidUpload.status, 400); assert.deepEqual(await invalidUpload.json(), { error: 'SYNC_INTEGRITY' });
   assert.equal((await control('stats')).writes, writesBeforeInvalid);
-  evidence.operations.push('Worker rejects a correctly hashed but causally impossible observation with400 SYNC_INTEGRITY before any provider write');
+  evidence.operations.push('Worker rejects a correctly hashed but causally impossible observation with HTTP 400 SYNC_INTEGRITY before any provider write');
 
   sql('DELETE FROM auth_limits');
   await page.evaluate(async () => {
@@ -250,7 +250,7 @@ try {
   assert.equal(writingVersions.imported.length, 1);
   assert.equal(writingVersions.imported[0].version.markdown, '# Draft');
   assert.deepEqual(writingVersions.drafts, []);
-  evidence.operations.push('Writing format4 travels through the browser, Worker and synthetic GitHub repository; download leaves the local draft untouched until adopted');
+  evidence.operations.push('Writing format 4 travels through the browser, Worker and synthetic GitHub repository; download leaves the local draft untouched until adopted');
   sql('DELETE FROM auth_limits');
   await page.evaluate(async () => {
     const { commitGarden, readGarden } = await import('/src/data/garden.ts');
@@ -343,7 +343,7 @@ try {
   await control('redirect'); const disconnected = await request('/api/auth/disconnect', { confirm: true });
   assert.equal(disconnected.status, 200); assert.deepEqual(await disconnected.json(), { disconnected: true, providerRevoked: false });
   assert.equal((await (await request('/api/session')).json()).account, null); assert.equal(secondRequests, 0);
-  evidence.operations.push('Actual workerd grant DELETE redirect reports providerRevoked false, still revokes local identity/session, and sends0requests to second origin');
+  evidence.operations.push('Actual workerd grant DELETE redirect reports providerRevoked false, still revokes local identity/session, and sends no requests to the second origin');
   evidence.status = 'passed'; evidence.requests = sent.length; evidence.provider = await control('stats');
 } catch (error) { evidence.status = 'failed'; evidence.failure = String(error); throw error; }
 finally {

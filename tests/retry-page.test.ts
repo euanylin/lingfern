@@ -36,6 +36,20 @@ it('refreshes only same-origin public module preloads with reload caching before
   expect(fetcher).toHaveBeenCalledTimes(2); expect(reload).toHaveBeenCalledTimes(2);
 });
 
+it('waits for a shared editor chunk before reloading the document', async () => {
+  const { retryPage } = await import('../src/app/retryPage');
+  const shared = 'https://lingfern.test/assets/word-libs~NativeWord-abc12345.js';
+  fail(shared + '?private=1'); fail(shared + '#fragment');
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockImplementation(async () => script());
+  vi.stubGlobal('fetch', fetcher);
+  await expect(retryPage(new AbortController().signal, [shared, '/api/session.js'])).rejects.toThrow('MODULE_RETRY_FAILED');
+  expect(reload).not.toHaveBeenCalled();
+  fail(shared);
+  await retryPage(new AbortController().signal, [new URL(shared).pathname]);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([shared, shared]);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
 it.each(['http', 'html', 'network'])('keeps failed modules available for the next explicit retry after %s failure', async failure => {
   const { retryPage } = await import('../src/app/retryPage'); fail();
   const fetcher = vi.fn().mockImplementationOnce(async () => {
@@ -104,4 +118,18 @@ it('cancels other in-flight preload requests when one recovery fails', async () 
   }));
   await expect(retryPage(new AbortController().signal)).rejects.toThrow('MODULE_RETRY_FAILED');
   expect(pendingSignal?.aborted).toBe(true); expect(reload).not.toHaveBeenCalled();
+});
+
+it('releases a detached module body and leaves retry available after a timeout', async () => {
+  const { retryPage } = await import('../src/app/retryPage'); fail();
+  vi.useFakeTimers();
+  const cancel = vi.fn(() => new Promise<void>(() => {}));
+  const body = new ReadableStream<Uint8Array>({ cancel });
+  const response = new Response(body, { headers: { 'Content-Type': 'text/javascript' } });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response).mockImplementation(async () => script()));
+  const pending = expect(retryPage(new AbortController().signal)).rejects.toMatchObject({ name: 'TimeoutError' });
+  await vi.advanceTimersByTimeAsync(10_000); await pending;
+  expect(body.locked).toBe(false); expect(cancel).toHaveBeenCalledTimes(1); expect(reload).not.toHaveBeenCalled();
+  await retryPage(new AbortController().signal);
+  expect(reload).toHaveBeenCalledTimes(1); expect(vi.getTimerCount()).toBe(0);
 });

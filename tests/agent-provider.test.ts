@@ -79,8 +79,22 @@ it('only gives native instructions when the Worker cannot issue tickets',()=>{
   const text=setupPrompt({site:'https://example.org',endpoint:'https://example.org/mcp',locale:'zh-Hans'});
   expect(text).toContain('agent_next({models})');
   expect(text).toContain('agent_reply');
-  expect(text).toContain('OAuth');
-  expect(text).not.toMatch(/connectLingfern|invite\.runner|tools\/list|--preview/);
+  expect(text).toContain('Handle any returned job');
+  expect(text).toContain('verify the authorized client and model');
+  expect(text).toContain('OAuth provides no pairing code');
+  expect(text).not.toMatch(/connectLingfern|invite\.runner|tools\/list|--preview|matching code|(?:check|match) the code/i);
+});
+
+it('asks for a connection code only on the website pairing route',()=>{
+  const text=setupPrompt({site:'https://example.org',endpoint:'https://example.org/mcp',locale:'en',
+    ticket:crypto.randomUUID(),runner:'https://example.org/agent.py',sha256:'a'.repeat(64)});
+  const routes=text.split('\n\n');
+  const oauth=routes.find(row=>row.includes('agent_next({models})'));
+  const http=routes.find(row=>row.startsWith('For hosted HTTP'));
+  expect(oauth).toContain('OAuth provides no pairing code');
+  expect(oauth).toContain('Handle any returned job');
+  expect(http).toContain('link.name with its code');
+  expect(http).toContain('match the code in the original tab');
 });
 
 it('auto-discovers a single recipient but never substitutes another client after expiry or disconnect',()=>{

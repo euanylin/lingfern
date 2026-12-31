@@ -37,9 +37,20 @@ function nestedDoubleQuotes(input: string) {
 export function prepareQuotations(input: string) {
   const marks: string[] = [];
   const pairs = nestedDoubleQuotes(input) ?? new Map<number, string>();
+  // Use the unit token for both feet and inches, then restore each original mark.
+  for (const { index, 0: span } of input.matchAll(/(?<=\d)['′]\s*\d{1,2}(?:\.\d+)?(?="|′′)/gu)) {
+    pairs.set(index, ' ″ ');
+    pairs.set(index + span.length, ' ″ ');
+  }
   // A straight mark immediately following a numeral can denote
   // inches. A quoted number or title already has an opening mark.
   if (/\d["′]/u.test(input)) {
+    // Reserve the last quote of direct speech containing one or more measurements.
+    const speech = /(?<!\S)"(?:[^"\r\n]|(?<=\d)"(?=\s+\p{L}))*[.!?,]"(?=$|\s)/gu;
+    for (const { index, 0: span } of input.matchAll(speech)) {
+      if (pairs.has(index)) continue; // Balanced nested quotes already identify the inner number.
+      for (const unit of span.matchAll(/(?<=\d)"(?=\s+\p{L})/gu)) pairs.set(index + unit.index, ' ″ ');
+    }
     let quoted = false;
     for (const { index: i, 0: mark } of input.matchAll(/"|′′/gu)) {
       if (pairs.has(i)) continue;
@@ -76,7 +87,7 @@ export function prepareQuotations(input: string) {
     }
   }
   if (!pairs.size) return { text: input, marks };
-  const text = input.replace(/[\x60"'‘’“”]|′′/gu, (mark, i) => {
+  const text = input.replace(/[\x60"'‘’“”]|′′?/gu, (mark, i) => {
     if (pairs.get(i) === '') return '';
     if (pairs.has(i) || mark === '“' || mark === '”') {
       marks.push(pairs.get(i + 1) === '' ? input.slice(i, i + 2) : mark);

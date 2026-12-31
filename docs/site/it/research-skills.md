@@ -1,12 +1,12 @@
 ---
-title: "Origine degli strumenti di ricerca in linguistica applicata"
-description: "Identifica la versione originale delle competenze di ricerca incluse in Scrittura, gli adattamenti per il browser, le verifiche e i crediti."
+title: "Strumenti di ricerca in linguistica applicata per la scrittura"
+description: "Verifica una citazione con un estratto della fonte e individua i requisiti da controllare sul sito della rivista."
 ---
 
-Questa versione adattata per il browser utilizza il codice scritto da Euan [upstream commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Il materiale originale rimane nella sua forma originale. La licenza Lingfern non permette la riutilizzazione di tale materiale.
+Le 13 competenze di ricerca dell’assistente di scrittura sono adattate dalla raccolta [Applied Linguistics Research Skill Pack](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a) di Euan. Al materiale originale continuano ad applicarsi le condizioni della sua licenza.
 
-Per riprodurre la versione originale, esegui `python3 scripts/build_skill_pack.py` in un checkout pulito di quel commit, poi `python3 tests/verify_package.py --archive outputs/distribution/applied-linguistics-skills.pyz`. L'hash SHA-256 dell'installer è `680357273c093c854a245f291467c61a79dc4aec4e379a2b75385bc25f2b0076`.
+Per verificare una citazione, seleziona `/citation-auditor` e fornisci l’affermazione del tuo articolo, il riferimento bibliografico e il brano pertinente. Chiedi quali parti dell’affermazione trovano riscontro nel brano e quali richiedono altre prove.
 
-- Le voci 13 utilizzano i nomi e le descrizioni delle competenze dell'installer. Le istruzioni per il browser sostituiscono i comandi del shell locale con indicazioni per compiti e le dimensioni di revisione provenienti da `scripts/decisions.py` (`TASKS`). Mantenere l'ordine di registrazione Lingfern esistente per preservare gli ID delle competenze salvati.
-- I riferimenti combinano indicazioni per il progetto con `AXES`, `CONTRASTS` e i controlli di sezione e astratti correlati da `scripts/writing_rules.py`. Il modello li applica al testo fornito. Il browser esegue controlli Python.
-- I file della rivista rappresentano i cinque insiemi parziali di regole in `payload/journals/*.json`. Conservare, durante l'aggiornamento, la categoria, la fonte, la data, l'applicabilità e lo stato di verifica di ogni regola. Un'immagine non può stabilire la conformità attuale.
+Il modello di scrittura scelto esamina il materiale fornito. Il browser non esegue controlli in Python. Le guide integrate coprono parte dei requisiti di cinque riviste. Prima dell’invio, consulta sul sito della rivista le istruzioni in vigore per il tuo tipo di articolo.
+
+La somma di controllo SHA-256 del programma di installazione originale è `680357273c093c854a245f291467c61a79dc4aec4e379a2b75385bc25f2b0076`.

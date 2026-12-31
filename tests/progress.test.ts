@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { compareTimestamps } from '../src/shared/timestamps';
 import rawLearning from './fixtures/content/a1-reading.json';
 import rawCheck from './fixtures/content/a1-check-reading.json';
 import { asTestLesson, lessonSchema, questions } from '../src/shared/content';
@@ -68,6 +69,13 @@ it('resolves ordinary Test completion summaries from their exact snapshot withou
     expect((await mergeLearningRecords([], [], [], [...base, pages[0]])).activity).toEqual([]);
     const paged = await mergeLearningRecords([], [], [], [...base, pages[1], pages[0], pages[1]]);
     expect(fernActivity(paged.activity)).toEqual({ reading: 3, listening: 0, tests: 1 });
+    const mismatchedRoot = structuredClone(weights);
+    mismatchedRoot.payload.items[0].rootId = 'different-root';
+    expect((await mergeLearningRecords([], [], [], [...base, mismatchedRoot])).activity).toHaveLength(3);
+    const duplicate = syncEventSchema.parse({ ...weights, id: 'duplicate-page', payload: {
+      ...weights.payload, page: { index: 1, count: 2 }, items: weights.payload.items.slice(0, 2),
+    } });
+    expect((await mergeLearningRecords([], [], [], [...base, pages[0], duplicate])).activity).toEqual([]);
     await syncEvents.delete(['local-guest', weights.id]);
     await settings.put({ key: 'profile:local-guest:syncBootstrap', value: '1' });
     await Promise.all([bootstrapSyncEvents('local-guest'), bootstrapSyncEvents('local-guest')]);
@@ -77,6 +85,44 @@ it('resolves ordinary Test completion summaries from their exact snapshot withou
     const mismatched = events.map(event => event.type === 'completion' ? { ...event, payload: { ...event.payload, mode: 'check' as const } } : event);
     expect((await mergeLearningRecords([lesson], [], [], mismatched)).summaries).toEqual([]);
   } finally { await Promise.all(db.tables.map(table => table.clear())); }
+});
+
+it('indexes large lessons once per projection and matches question IDs within each saved snapshot and root', async () => {
+  const lesson = lessonSchema.parse({ ...learning, materials: learning.materials.map((material, index) => ({
+    ...material, questions: Array.from({ length: 200 }, (_, i) => ({ ...material.questions[0], id: `q:${index}:${i}` })),
+  })) });
+  const owner = { ...session('saved', lesson), contentHash: 'a'.repeat(64) };
+  const second = session('another', structuredClone(lesson));
+  second.lesson.materials[0].title = 'Revised source';
+  second.lesson.materials[0].rootId = 'revised-root';
+  const template = response(owner, 0, 'template', true);
+  const items = questions(lesson);
+  const rows = items.map(({ material, question }) => ({
+    ...template, id: owner.id + ':' + question.id, questionId: question.id, rootId: material.rootId,
+  }));
+  const events = rows.map((row, i) => syncEventSchema.parse({
+    id: 'completion-' + i, counter: i + 1, deviceId: 'remote', type: 'completion', occurredAt: row.submittedAt,
+    payload: { recordId: row.id, sessionId: row.sessionId, rootId: row.rootId, questionId: row.questionId,
+      goalId: lesson.goalId, skill: lesson.skill, level: lesson.targetLevel, mode: 'practice', contentHash: owner.contentHash,
+      correct: true, assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 } },
+  }));
+  let reads = 0;
+  for (const { question } of items) {
+    const id = question.id;
+    Object.defineProperty(question, 'id', { get() { reads++; return id; } });
+  }
+  const alternate = response(second, 0, 'alternate', true);
+  const wrongRoot = { ...alternate, sessionId: owner.id, id: 'invalid' };
+  const local = progressRecords([], [owner, second], [...rows, alternate, wrongRoot, rows[0]]);
+  expect(local.valid).toHaveLength(rows.length + 1);
+  expect(local.valid.find(entry => entry.attempt.id === alternate.id)?.materialTitle).toBe('Revised source');
+  const invalid = syncEventSchema.parse({ ...events[0], id: 'mismatch', payload: {
+    ...events[0].payload, recordId: 'invalid', rootId: wrongRoot.rootId,
+  } });
+  const remote = await mergeLearningRecords([], [owner], [], [...events, invalid]);
+  expect(remote.unavailable).toEqual([invalid]);
+  expect(progressRecords([], [], [], remote.summaries).valid).toHaveLength(rows.length);
+  expect(reads).toBeLessThan(items.length * 10);
 });
 
 it('resolves hashed goal references from a saved lesson without changing events or accepting mismatches', async () => {
@@ -118,6 +164,34 @@ it('groups genuine first responses by goal and root without turning repeats or o
   expect(result.valid).toHaveLength(5);
   expect(goal.entries.map(entry => entry.mark)).toEqual(['○', '○', '×', '●']);
   expect(goal.entries.filter(entry => entry.attempt.rootId === original.rootId && entry.attempt.questionId === original.questionId)).toHaveLength(1);
+});
+
+it('compares UTC timestamps without discarding sub-millisecond digits or changing ties', () => {
+  const base = '2026-09-27T10:00';
+  for (const ending of [':00.0Z', ':00.000000Z']) {
+    expect(compareTimestamps(base + ':00Z', base + ending)).toBe(0);
+  }
+  expect(compareTimestamps(base + ':00.1Z', base + ':00.1000Z')).toBe(0);
+  expect(compareTimestamps(base + ':00.10001Z', base + ':00.1Z')).toBeGreaterThan(0);
+  expect(compareTimestamps(base + ':00.10001Z', base + ':00.10002Z')).toBeLessThan(0);
+});
+
+it('orders first responses and review evidence by time across saved UTC precisions', () => {
+  const owners = [session('early'), session('late')];
+  for (const [first, last] of [['00Z', '00.800Z'], ['00.001Z', '00.001001Z']]) {
+    const times = [first, last].map(end => '2026-09-27T10:00:' + end);
+    const rows = owners.flatMap((owner, i) => [2, 3].map(index => ({
+      ...response(owner, index, owner.id + index, i === 0), submittedAt: times[i],
+    })));
+    for (const records of [rows, rows.toReversed()]) {
+      const result = progressRecords([], owners, records);
+      expect(result.goals[0].entries.map(entry => entry.mark)).toEqual(['◐', '◐']);
+      const [review] = goalReviews([], owners, records, new Date('2026-09-27T11:00:00Z')).values();
+      expect(review).toMatchObject({ lastPracticedAt: times[1], lastResult: 'incorrect', state: 'with_help' });
+      expect(review.recent.map(item => item.at)).toEqual(times);
+      expect(selectPractice([learning], owners, records, 'reading', undefined, new Date('2026-09-29T10:00:00Z'))?.reason).toBe('retry');
+    }
+  }
 });
 
 it('retains first responses for distinct root and question IDs containing colons', () => {
@@ -169,6 +243,14 @@ it('merges matching summaries without original answers, restores aliases once an
   const conflict = syncEventSchema.parse({ ...events[0], id: 'different-event', occurredAt: '2026-09-27T11:00:00.000Z' });
   const ambiguous = await mergeLearningRecords([learning], [], [], [...events, conflict]);
   expect(ambiguous.conflicting.has('record-0')).toBe(true); expect(ambiguous.summaries).toHaveLength(3);
+  const second = { ...response(local, 1, 'another-answer', true), syncRecordId: 'record-1' };
+  const duplicate = { ...events[1], id: 'same-completion' };
+  const partial = await mergeLearningRecords([learning], [local], [original, second], [...events, duplicate, conflict]);
+  expect(partial.conflicting).toEqual(new Set(['record-0']));
+  expect(partial.records).toEqual([second]);
+  expect(partial.historyRecords).toEqual([original, second]);
+  expect(partial.summaries).toHaveLength(2);
+  expect(fernActivity(progressRecords([learning], [local], partial.records, partial.summaries).valid).reading).toBe(0.75);
   const future = remote.summaries.map(row => ({ ...row, event: { ...row.event, occurredAt: '2099-01-01T00:00:00.000Z' } }));
   expect(goalReviews([learning], [], [], new Date('2026-09-30T12:00:00Z'), future).get('reading:A1:place-and-item')).toMatchObject({ clockAnomaly: true, state: 'new', nextSuggestedAt: undefined });
 });

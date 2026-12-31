@@ -73,6 +73,8 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
   const [active, setActive] = useState(0), [fernActive, setFernActive] = useState(true);
   const [width, setWidth] = useState(0), [reduced, setReduced] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 1 });
+  // Prerendered controls cannot respond until the first layout.
+  const pending = viewport.width === 0;
   const screenRatio = viewport.width / viewport.height;
   const inputFrame = useRef(0);
   const stage = useRef<HTMLDivElement>(null), frame = useRef(0), current = useRef(0), destination = useRef(0);
@@ -420,7 +422,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     go(index);
   }
   function previewNav(index: number, mobile = false) {
-    return <nav className={mobile ? 'mobile-nav welcome-mobile-nav' : 'desktop-nav'} dir="ltr" data-display={mobile ? 'both' : 'text'} aria-label={app.navigation}>
+    return <nav className={mobile ? 'mobile-nav welcome-mobile-nav' : 'desktop-nav'} inert={pending} dir="ltr" data-display={mobile ? 'both' : 'text'} aria-label={app.navigation}>
       {previewPages.map((name, target) => <a key={name} className="nav-link" href={`/${name}`} aria-current={index === target ? 'page' : undefined}
         onClick={event => { event.preventDefault(); selectCard(target); }}>
         {mobile && <NavIcon name={name}/>}<span className="nav-label" dir="auto">{titles[name]}</span>
@@ -483,8 +485,8 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
       </div>;
     })}</div>
       <div className="welcome-controls">
-        <div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
-      <button type="button" className="primary welcome-start" onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>
+        <div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" disabled={pending} aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
+      <button type="button" className="primary welcome-start" disabled={pending} onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>
     </div>
   </section>;
 }

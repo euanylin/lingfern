@@ -1,19 +1,24 @@
 ---
 title: "AJ-BERT para el análisis de constituyentes en inglés"
-description: "Consulta cuándo se da prioridad a AJ-BERT en el navegador, cómo se convirtió y verificó el modelo y qué requisitos tiene su ejecución local."
+description: "Qué recursos necesita AJ-BERT y qué ocurre si falta memoria en el dispositivo."
 ---
 
-Este modelo se ejecuta en un trabajador de CPU local. Con selección automática, el editor lo intenta primero para árboles de constituencia en inglés en dispositivos compatibles cuando tanto AJ-BERT como UDPipe estén listos. Seleccionar otro parser conserva tus recursos instalados y los diagramas existentes. [Selección del parser](../../../public/tree-parser/README.md#aj-bert)
+Si tienes instalados AJ-BERT y [UDPipe](../../../public/resources/tree-parser-v1/README.md) en un móvil, una tableta o un ordenador compatible, la selección automática prueba primero AJ-BERT para los árboles de constituyentes en inglés. UDPipe proporciona las etiquetas gramaticales que ves en el árbol. [Charniak](../../../public/resources/tree-constituency-v1/README.md) es una alternativa opcional. Cambiar de analizador conserva el árbol actual. [Elegir analizador](../../../public/tree-parser/README.md#aj-bert)
 
-## Fuentes y cambios {#sources-and-changes}
+## Modelo y fuentes {#sources-and-changes}
 
-- Kaiyu Yang & Jia Deng, [Strongly Incremental Constituency Parsing with Graph Neural Networks](https://github.com/princeton-vl/attach-juxtapose-parser). [PTB BERT · punto de control](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) · BSD-2-Clause. [Código fuente](https://github.com/princeton-vl/attach-juxtapose-parser/blob/main/LICENSE) · misma licencia. Mantenga el [copyright, condiciones y disclamación](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) y [avisos](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) con el paquete.
-- El [vocabulario de BERT-large-uncased](https://huggingface.co/google-bert/bert-large-uncased) no ha sido modificado. El modelo contextual está incorporado en el checkpoint finetuned. Véase la [Licencia Apache 2.0](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt).
-- Lingfern convirtió todas las capas contextuales 24 y la tabla de embeddings de palabra en índices de 3 bits con escalado de filas. Las matrices de tareas y los embeddings de posición utilizan índices de 4 bits. Los sesgos y la normalización por capas mantienen valores en punto flotante. La conversión omite el pooler no utilizado y el estado de entrenamiento. La calibración offline utiliza solo oraciones generadas. El enfoque de cuantización se basa en [GPTQ](https://arxiv.org/abs/2210.17323).
-- La implementación en navegador utiliza [tokenización de Treebank](../../../public/tree-parser/hol-ccg-tokenizer-v1.js) siguiendo NLTK, un codificador local WordPiece, WebAssembly SIMD, decisiones greedy de anclaje/juxtaposición y proyecciones de gráficos almacenadas en caché. Utiliza el [modelo y entorno de ejecución UDPipe instalados por separado](../../../public/resources/tree-parser-v1/README.md) para las etiquetas POS mostradas. El [paquete Charniak](../../../public/resources/tree-constituency-v1/README.md) es opcional para el fallback. Estos paquetes mantienen sus propios términos.
+El análisis se ejecuta en la CPU del dispositivo con segmentación Treebank y WordPiece, WebAssembly SIMD y el algoritmo de adjunción y yuxtaposición. Las 24 capas contextuales y los vectores de palabras usan índices de 3 bits. Las matrices de tarea y los vectores de posición usan índices de 4 bits. Los sesgos y la normalización de capas conservan los valores de coma flotante.
 
-## Integridad y limitaciones {#integrity-and-limitations}
+- Kaiyu Yang & Jia Deng · [Strongly Incremental Constituency Parsing with Graph Neural Networks](https://github.com/princeton-vl/attach-juxtapose-parser)
+- [PTB BERT](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) · [Código fuente](https://github.com/princeton-vl/attach-juxtapose-parser/blob/main/LICENSE) · [BSD-2-Clause](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [Avisos](../../../public/resources/tree-aj-bert-v1/NOTICE.txt)
+- [BERT-large-uncased](https://huggingface.co/google-bert/bert-large-uncased) · [Apache-2.0](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt) · [GPTQ](https://arxiv.org/abs/2210.17323) · [Treebank](../../../public/tree-parser/hol-ccg-tokenizer-v1.js)
 
-El hash del punto de control de origen SHA-256 es `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016`. El hash del vocabulario SHA-256 es `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3`. Los parámetros empaquetados tienen 148,788,404 bytes con SHA-256 `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`. El catálogo en tiempo de ejecución verifica los archivos individuales. El cargador versionado consume nueve shards del caché instalado. Una validación fallida, plataforma inadecuada o error de recurso permite un fallback local. Una instalación exitosa sola no garantiza suficiente memoria para el inferencia.
+## Comprobación de archivos y límites {#integrity-and-limitations}
 
-No se distribuyen datos del Penn Treebank ni oraciones de evaluación con este modelo. Los términos de los [corpus de LDC](https://www.ldc.upenn.edu/data-management/using/licensing) se aplican independientemente de la licencia del checkpoint. Una tarjeta de modelo no puede establecer el historial de todos los acuerdos sobre los datos de entrenamiento.
+El navegador verifica los nueve archivos de parámetros. Ocupan 148.788.404 bytes en disco. La inferencia puede exigir más memoria. Si falla la comprobación o el dispositivo no admite el modelo, el editor puede usar otro analizador local.
+
+- Modelo original · SHA-256 `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016`
+- Vocabulario · SHA-256 `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3`
+- Parámetros del paquete · SHA-256 `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`
+
+Conserva con el paquete el aviso de derechos de autor, las condiciones y la exención de responsabilidad. No se incluyen datos de Penn Treebank ni frases de evaluación. Los corpus de [LDC](https://www.ldc.upenn.edu/data-management/using/licensing) tienen sus propias condiciones.

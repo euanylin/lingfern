@@ -1,10 +1,50 @@
-import { openWritingPanels, replaceWritingText } from './writing-workspace';
-import { expect, test } from '@playwright/test';
+import { expectImeKey } from './ime';
+import { failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
+import { expect, test, type Locator } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { type Locale } from '../../src/shared/locale';
 import { paletteIds } from '../../src/shared/palettes';
 
 const origin = 'http://127.0.0.1:8787';
+
+async function holdMenuTrigger(trigger: Locator, first: Locator) {
+  const { keyboard } = trigger.page();
+  await trigger.focus();
+  await keyboard.down('Enter');
+  try {
+    await expect(first).toBeFocused();
+    // Catch accidental activation without creating, exporting or restoring a document.
+    await first.evaluate(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      button.setAttribute('data-clicked', '');
+    }, { once: true }));
+    await keyboard.down('Enter');
+    await expect(first).not.toHaveAttribute('data-clicked', '');
+    await expect(first).toBeFocused();
+  } finally { await keyboard.up('Enter'); }
+  await keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+}
+
+test('writing menus reference only mounted panels', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  await openWritingPanels(page, 'documents');
+  for (const kind of ['archive', 'file', 'history']) {
+    const trigger = page.locator(`.writing-${kind}-trigger`);
+    const id = `writing-${kind}-menu`;
+    await expect(trigger).toBeVisible();
+    await expect(trigger).not.toHaveAttribute('aria-controls');
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-controls', id);
+    await expect(page.locator('#' + id)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(trigger).not.toHaveAttribute('aria-controls');
+    await expect(trigger).toBeFocused();
+    if (kind !== 'history') await holdMenuTrigger(trigger, page.locator('#' + id).locator('button:enabled').first());
+  }
+});
 
 test('both title fields keep whole graphemes and preserve text after the caret', async ({ page }) => {
   await page.goto('/writing');
@@ -49,6 +89,30 @@ async function createDoc(rail: import('@playwright/test').Locator, title: string
   await expect(rail.locator('.writing-documents-title').first()).toHaveText(title);
   await expect(rail.locator('.writing-documents-title')).toContainText([title]);
 }
+
+test('a restored tab keeps its document when another tab selects and renames a different one', async ({ page, context }) => {
+  await page.goto('/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, 'First document');
+  await createDoc(rail, 'Second document');
+  const other = await context.newPage();
+  try {
+    await other.goto('/writing');
+    const title = other.locator('.writing-filename');
+    await expect(title).toHaveValue('Second document');
+    await openWritingPanels(other, 'documents');
+    await rail.locator('.writing-documents-open').filter({ hasText: 'First document' }).click();
+    const first = page.locator('.writing-filename');
+    await expect(first).toHaveValue('First document');
+    await first.fill('Renamed first document');
+    await first.press('Enter');
+    await expect(other.locator('#writing-documents .writing-documents-title')).toContainText(['Renamed first document']);
+    await expect(title).toHaveValue('Second document');
+    await other.reload();
+    await expect(title).toHaveValue('Renamed first document');
+  } finally { await other.close(); }
+});
 
 async function openModelSettings(page: import('@playwright/test').Page) {
   await openWritingPanels(page, 'assistant');
@@ -384,11 +448,26 @@ test('multi-selection supports whole-row clicks, modifier keys and batch trash',
   const boxes = rail.locator('.writing-row-select');
   const checks = rail.getByRole('checkbox');
   await expect(checks).toHaveCount(3);
+  for (const key of ['Control+a', 'Meta+a']) {
+    await checks.first().press(key);
+    await expect(rail.getByRole('checkbox', { checked: true })).toHaveCount(3);
+    await checks.first().press('Escape');
+    await expect(rail.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  }
   const titleStart = () => rows.first().locator('.writing-documents-title').evaluate(title =>
     title.getBoundingClientRect().left - title.closest('.writing-documents-row')!.getBoundingClientRect().left);
   const start = await titleStart();
   await rows.first().hover();
   expect(await titleStart()).toBe(start);
+  await rows.first().focus();
+  await page.keyboard.down('Space');
+  try {
+    await expect(checks.first()).toBeChecked();
+    await page.keyboard.down('Space');
+  } finally { await page.keyboard.up('Space'); }
+  await expect(checks.first()).toBeChecked();
+  await rows.first().press('Space');
+  await expect(checks.first()).not.toBeChecked();
   await checks.first().press('Space');
   await expect(checks.first()).toBeChecked();
   expect(await titleStart()).toBe(start);
@@ -424,6 +503,7 @@ test('multi-selection supports whole-row clicks, modifier keys and batch trash',
   const trashed = rail.locator('.writing-trash-row').first();
   const title = trashed.locator('.writing-documents-title');
   const checkbox = trashed.getByRole('checkbox');
+  await holdMenuTrigger(trashed.locator('.writing-documents-more'), trashed.getByRole('menuitem').first());
   await expect(checkbox).toBeVisible();
   const trashTitle = (await title.boundingBox())!;
   await title.click();
@@ -431,6 +511,8 @@ test('multi-selection supports whole-row clicks, modifier keys and batch trash',
   expect((await title.boundingBox())!.x).toBe(trashTitle.x);
   await checkbox.press('Space');
   await expect(checkbox).not.toBeChecked();
+  await checkbox.press('ControlOrMeta+a');
+  await expect(rail.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await rail.getByRole('button', { name: '返回', exact: true }).click();
 
   // Escape clears a selection instead of leaving it active.
@@ -439,6 +521,34 @@ test('multi-selection supports whole-row clicks, modifier keys and batch trash',
   await expect(rail.getByText('已选择 1 项')).toBeVisible();
   await rail.locator('.writing-documents-open').first().press('Escape');
   await expect(rail.getByText(/已选择/)).toHaveCount(0);
+});
+
+test('document search accepts multiline equations and clears without closing the panel', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('.writing-file-menu input[type=file]').setInputFiles(['x', 'y'].map(name => ({
+    name: name + '.md', mimeType: 'text/markdown', buffer: Buffer.from('See $$' + name + '^2$$ today'),
+  })));
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  const field = rail.getByRole('searchbox');
+  const titles = rail.locator('.writing-documents-title');
+  await expect(titles).toHaveCount(2);
+  await field.fill('See\n\n$$\nx^2\n$$\n\ntoday');
+  await expect(titles).toHaveText('x');
+  await field.press('Escape');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+  await expect(titles).toHaveCount(2);
+  await field.fill('$$');
+  await field.press('End');
+  await field.press('Enter');
+  await page.keyboard.insertText('y^2\n$$');
+  await expect(field).toHaveValue('$$\ny^2\n$$');
+  await expect(titles).toHaveText('y');
+  await rail.getByRole('button', { name: '清除搜索' }).click();
+  await expect(field).toBeFocused();
+  await expect(titles).toHaveCount(2);
 });
 
 test('select-all respects the active search and batch export ships only the selection', async ({ page }) => {
@@ -450,8 +560,17 @@ test('select-all respects the active search and batch export ships only the sele
   await createDoc(rail, '报告二');
   await createDoc(rail, '笔记');
 
-  await rail.getByRole('searchbox', { name: '搜索文档' }).fill('报告');
+  const search = rail.getByRole('searchbox', { name: '搜索文档' });
+  await search.fill('报告');
   await expect(rail.locator('.writing-documents-open')).toHaveCount(2);
+  await search.press('End');
+  await search.press('ControlOrMeta+a');
+  expect(await search.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 2]);
+  await expect(rail.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  const first = rail.getByRole('checkbox').first();
+  await first.press('ControlOrMeta+a');
+  await expect(rail.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await first.press('Escape');
   await rail.getByRole('button', { name: '全选' }).click();
   await expect(rail.getByText('已选择 2 项')).toBeVisible();
 
@@ -479,6 +598,56 @@ test('select-all respects the active search and batch export ships only the sele
   await expect(page.locator('#writing-file-menu')).toBeHidden();
   await expect(rail.locator('.writing-documents-title')).toHaveCount(5);
   for (const title of ['报告一', '报告二']) await expect(rail.getByText(title, { exact: true })).toHaveCount(2);
+});
+
+async function nestedDocument(page: import('@playwright/test').Page) {
+  await page.setViewportSize({ width: 920, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, 'Field notes');
+  await rail.locator('.writing-documents-more').click();
+  await rail.getByRole('menuitem', { name: '移动到文件夹' }).click();
+  const input = rail.getByRole('combobox', { name: '移动到文件夹' });
+  await input.fill('a/b/c/d/e/f/g/h/i/j/k/Articles');
+  await input.press('Enter');
+  await expect(rail.locator('.writing-documents-folder')).toHaveText('Articles1');
+  return rail;
+}
+
+test('deep folders keep the document and menu reachable in a narrow rail', async ({ page }) => {
+  const rail = await nestedDocument(page);
+  const list = rail.locator('.writing-documents-scroll');
+  const open = rail.locator('.writing-documents-open');
+  for (const dir of ['ltr', 'rtl']) {
+    await rail.evaluate((el, value) => el.setAttribute('dir', value), dir);
+    expect(await list.evaluate(el => el.scrollWidth - el.clientWidth), dir).toBeLessThanOrEqual(1);
+    expect((await open.boundingBox())!.width, dir).toBeGreaterThanOrEqual(44);
+    await open.focus();
+    await page.keyboard.press('Tab');
+    await expect(rail.locator('.writing-documents-more')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(rail.getByRole('menuitem').first()).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(rail.locator('.writing-documents-more')).toBeFocused();
+  }
+});
+
+test('search results collapse independently of the document folders', async ({ page }) => {
+  const rail = await nestedDocument(page);
+  const folder = rail.locator('.writing-documents-folder');
+  const search = rail.getByRole('searchbox');
+  await folder.click();
+  await search.fill('Field');
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
+  await folder.press('Enter');
+  await expect(folder).toHaveAttribute('aria-expanded', 'false', { timeout: 2000 });
+  await expect(rail.locator('.writing-documents-open')).toHaveCount(0);
+  await search.fill('notes');
+  await expect(rail.locator('.writing-documents-open')).toBeVisible();
+  await search.clear();
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('collapsed folders stay out of selection and keyboard navigation', async ({ page }) => {
@@ -537,6 +706,72 @@ test('mobile move browses existing folders without focusing the path field', asy
     await rail.locator('.writing-documents-move button[type=submit]').tap();
     await expect(rail.getByRole('list', { name: 'Notes', exact: true })).toContainText('Move fixture');
   } finally { await page.close(); }
+});
+
+for (const fixture of [{
+  name: 'Research.txt', mimeType: 'text/plain', label: 'punctuation',
+  text: 'A double-blind trial on 2026-12-29 measured 3.14 g. Contact test@example.org. A & B.',
+  terms: ['double-blind', '2026-12-29', '3.14', 'test@example.org', 'A & B', 'double\\-blind'],
+  absent: 'no match',
+}, {
+  name: 'Research.md', mimeType: 'text/markdown', label: 'code and emphasis',
+  text: 'Compute `x*y*z` today. A **bold and *italic*** statement. Read [the result](https://example.org/p) here. '
+    + 'Compare **this *term* again** today. ' + 'ordinary text '.repeat(700) + 'p_*<u>one</u>* here. **End**\n\n'
+    + 'Compare [the examples][ref] today.\n\n' + 'A **short** paragraph in a scholarly draft. '.repeat(210)
+    + 'A **truly _great_** item.\n\n[ref]: https://example.org',
+  terms: ['Compute x*y*z today', 'bold and italic statement', 'Read the result here', 'https://example.org/p',
+    'Compare this term again today', 'p_*one* here', 'here. End', 'the examples today', 'truly great item'],
+  absent: 'Compute xyz today',
+}]) {
+  test(`document and trash search find imported ${fixture.label} and retain Markdown searches`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await page.goto('/writing');
+    await openWritingPanels(page, 'documents');
+    const rail = page.locator('#writing-documents');
+    await page.locator('.writing-file-trigger').click();
+    await page.locator('#writing-file-menu input[type=file]').setInputFiles({
+      name: fixture.name, mimeType: fixture.mimeType, buffer: Buffer.from(fixture.text),
+    });
+    const search = rail.getByRole('searchbox');
+    for (const deleted of [false, true]) {
+      const row = rail.locator(deleted ? '.writing-trash-row' : '.writing-documents-row');
+      await expect(row).toContainText('Research');
+      await search.fill(fixture.absent);
+      await expect(row).toHaveCount(0);
+      for (const term of fixture.terms) {
+        await search.fill(term);
+        await expect(row).toContainText('Research');
+      }
+      if (!deleted) {
+        await rail.locator('.writing-documents-more').click();
+        await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+        await rail.locator('.writing-documents-trash-link').click();
+      }
+    }
+  });
+}
+
+test('a pending folder move never follows a document into or out of the trash', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto('/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await rail.getByRole('button', { name: '新建文档' }).click();
+  const more = rail.locator('.writing-documents-more').first();
+  const move = rail.locator('.writing-documents-move');
+  await more.click();
+  await rail.getByRole('menuitem', { name: '移动到文件夹' }).click();
+  await expect(move).toBeVisible();
+  await more.click();
+  await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+  await rail.locator('.writing-documents-trash-link').click();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
+  await expect(move).toHaveCount(0);
+  await more.click();
+  await rail.getByRole('menuitem', { name: '恢复' }).click();
+  await rail.getByRole('button', { name: '返回' }).click();
+  await expect(more).toBeVisible();
+  await expect(move).toHaveCount(0);
 });
 
 test('trash view restores a document into the folder it came from', async ({ page }) => {
@@ -643,6 +878,9 @@ test('trash deletes a single document permanently and can be emptied, without to
   await expect(rail.getByRole('button', { name: '清空回收站' })).toBeDisabled();
   await rail.getByRole('button', { name: '全选' }).click();
   await expect(rail.getByText('已选择 1 项')).toBeVisible();
+  await rail.getByRole('button', { name: '永久删除' }).click();
+  await expect(rail.locator('.writing-batch-confirm')).toContainText('历史版本和关联对话');
+  await rail.locator('.writing-batch-confirm').getByRole('button', { name: '取消' }).click();
   await rail.getByRole('button', { name: '取消选择' }).click();
   await search.clear();
   await expect(rail.locator('.writing-trash-row')).toHaveCount(2);
@@ -654,6 +892,7 @@ test('trash deletes a single document permanently and can be emptied, without to
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(rail.locator('.writing-trash-confirm')).toContainText('此操作无法撤销');
+  await expect(rail.locator('.writing-trash-confirm')).toContainText('历史版本和关联对话');
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
   await more.click();
@@ -664,6 +903,7 @@ test('trash deletes a single document permanently and can be emptied, without to
 
   // Cancelling the bulk confirmation changes nothing.
   await rail.getByRole('button', { name: '清空回收站' }).click();
+  await expect(rail.locator('.writing-trash-confirm')).toContainText('历史版本和关联对话');
   await rail.locator('.writing-trash-confirm').first().getByRole('button', { name: '取消' }).click();
   await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
 
@@ -725,7 +965,7 @@ test('writing rail labels meet AA contrast in every palette and both display mod
         const meta = document.querySelector('.writing-documents-meta');
         const folder = document.querySelector('.writing-documents-folder');
         const total = document.querySelector('.writing-documents-total');
-        const search = document.querySelector('.writing-documents-search > input')!;
+        const search = document.querySelector('.writing-documents-search > [role=searchbox]')!;
         const measure = (element: Element | null) => element
           ? Number(contrast(getComputedStyle(element).color, surface(element.parentElement)).toFixed(2)) : 0;
         const placeholder = contrast(getComputedStyle(search, '::placeholder').color, surface(search.parentElement));
@@ -738,7 +978,7 @@ test('writing rail labels meet AA contrast in every palette and both display mod
   expect(failures).toEqual([]);
 });
 
-test('batch trash reports a partial storage failure after the selection clears', async ({ page }) => {
+test('batch trash reports a partial storage failure without replaying the failed deletion', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'documents');
@@ -746,22 +986,116 @@ test('batch trash reports a partial storage failure after the selection clears',
   await createDoc(rail, '甲');
   await createDoc(rail, '乙');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) {
-      if (this.name === 'writingDocuments') {
-        IDBObjectStore.prototype.put = put;
-        throw new DOMException('Synthetic storage failure', 'QuotaExceededError');
-      }
-      return put.apply(this, args);
-    };
-  });
+  await failNextDocumentWrite(page);
   await rail.getByRole('button', { name: '全选' }).click();
   await rail.getByRole('button', { name: '移到回收站' }).click();
   await rail.getByRole('button', { name: '确认', exact: true }).click();
   await expect(rail.getByText('完成 1 项，失败 1 项。')).toBeVisible();
   await expect(rail.locator('.writing-documents-open')).toHaveCount(1);
   await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
+  await rail.locator('.writing-documents-open').click();
+  await page.locator('.writing-home').click();
+  await expect(page).toHaveURL(origin + '/today');
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  await expect(rail.locator('.writing-documents-open')).toHaveCount(1);
+  await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
+});
+
+test('a failed restore stays in the trash until explicitly requested again', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '保留');
+  await createDoc(rail, '待还原');
+  await rail.locator('.writing-documents-more').first().click();
+  await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+  await rail.locator('.writing-documents-trash-link').click();
+  const restore = async () => {
+    await rail.locator('.writing-trash-row .writing-documents-more').click();
+    await rail.getByRole('menuitem', { name: '恢复' }).click();
+  };
+  await failNextDocumentWrite(page);
+  await restore();
+  await expect(page.locator('.writing-main > [role=alert]')).toBeVisible();
+  await rail.getByRole('button', { name: '返回', exact: true }).click();
+  await page.locator('.writing-history-trigger').click();
+  await expect(page.locator('#writing-history-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rail.locator('.writing-documents-title')).toHaveText(['保留']);
+  await rail.locator('.writing-documents-trash-link').click();
+  await restore();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(0);
+});
+
+test('a pending trash write locks only its own title and row actions', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '保留');
+  await createDoc(rail, '待删除');
+  await page.evaluate(() => {
+    let held = true;
+    window.addEventListener('finish-trash', () => { held = false; }, { once: true });
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (this.name === 'writingDocuments' && value.deleted) {
+        IDBObjectStore.prototype.put = put;
+        // Keep this transaction open until the controls have been checked.
+        const hold = () => { if (held) this.get(0).onsuccess = hold; };
+        hold();
+      }
+      return put.call(this, value, ...args);
+    };
+  });
+  const actions = (title: string) => rail.locator('.writing-documents-row').filter({ hasText: title }).locator('.writing-documents-more');
+  await actions('待删除').click();
+  await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+  const title = page.locator('.writing-filename');
+  try {
+    await expect(title).toBeDisabled();
+    await expect(actions('待删除')).toBeDisabled();
+    await expect(actions('保留')).toBeEnabled();
+  } finally { await page.evaluate(() => window.dispatchEvent(new Event('finish-trash'))); }
+  await expect(title).toHaveValue('保留');
+  await expect(title).toBeEnabled();
+  await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
+});
+
+test('a conflicting rename does not block saving or switching another document', async ({ page }) => {
+  await page.goto('/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, 'First');
+  await createDoc(rail, 'Second');
+  // Simulate a competing commit before the live query receives its new revision.
+  await page.evaluate(async () => {
+    const { db } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    const row = await db.table('writingDocuments').filter(item => item.title === 'First').first();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.backendDB().transaction('writingDocuments', 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore('writingDocuments').put({ ...row, revision: crypto.randomUUID(), title: 'Peer' });
+    });
+  });
+  await rail.locator('.writing-documents-row').filter({ hasText: 'First' }).locator('.writing-documents-more').click();
+  await rail.getByRole('menuitem', { name: '重命名' }).click();
+  const rename = rail.getByRole('textbox', { name: '重命名' });
+  await rename.fill('Local');
+  await rename.press('Enter');
+  await replaceWritingText(page, 'Keep the second body');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page, 'assistant');
+  const composer = page.locator('#writing-assistant .writing-chat-compose');
+  await composer.locator('textarea').fill('Explain the selected wording.');
+  await expect(composer.locator('button[type="submit"]')).toBeEnabled();
+  await openWritingPanels(page, 'documents');
+  await rail.locator('.writing-documents-open').filter({ hasNotText: 'Second' }).click();
+  await expect(page.locator('.writing-filename')).toHaveValue('Local');
+  await expect(page.locator('.writing-main > [role=alert]')).toContainText('另一标签页已修改文档');
+  await rail.locator('.writing-documents-open').filter({ hasText: 'Second' }).click();
+  await expect(page.locator('#root .docx-pages')).toContainText('Keep the second body');
 });
 
 async function controlsOutside(panel: import('@playwright/test').Locator, selector: string) {
@@ -1003,6 +1337,7 @@ test('keyboard cancellation and Back return focus to the Writing controls that o
   await page.getByRole('menuitem', { name: '重命名', exact: true }).press('Enter');
   const rename = page.getByRole('textbox', { name: '重命名', exact: true });
   await expect(rename).toBeFocused();
+  await expectImeKey(rename, 'Escape');
   await rename.press('Escape');
   await expect(more).toBeFocused();
   await page.locator('.writing-documents-row').getByRole('checkbox').press('Space');
@@ -1011,6 +1346,7 @@ test('keyboard cancellation and Back return focus to the Writing controls that o
   await move.press('Enter');
   const folder = batch.getByRole('combobox', { name: '移动到文件夹', exact: true });
   await expect(folder).toBeFocused();
+  await expectImeKey(folder, 'Escape');
   await folder.press('Escape');
   await expect(move).toBeFocused();
   const trash = batch.getByRole('button', { name: '移到回收站', exact: true });

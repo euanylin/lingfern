@@ -1,10 +1,12 @@
 ---
 title: "Модели Stanza для английских деревьев составляющих"
-description: "Проверьте модель PTB3, символьные модели и векторы слов, способ преобразования в ONNX и необходимость отдельной установки UDPipe."
+description: "Как Stanza объединяет слова в группы и какая модель определяет части речи."
 ---
 
-Дополнительный браузерный движок использует английскую модель Stanford NLP PTB3-revised character-LM, обе символьные модели 1billion и векторы слов CoNLL17 в пределах заданных 250,000 записей. В [репозитории моделей Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) указана лицензия Apache-2.0. [Лицензия Stanza](../../../public/licenses/stanza/LICENSE).
+Установите также [UDPipe](../../../public/resources/tree-parser-v1/README.md) для определения границ слов и присвоения тегов Penn Treebank. Stanza объединяет слова в группы без связей и следов перемещения. Редактор сверяет слова с исходным предложением и отмечает выявленные перемещения в дереве модели. Если разбор не проходит проверку, редактор пробует установленный Charniak и при необходимости применяет встроенные правила.
 
-Порт Lingfern преобразует нейронные операции в формат ONNX и квантизирует выбранные веса для хранения в формате с подписанными 8-битными значениями. Браузер сохраняет в порядке следования жадные переходные ограничения Stanza. Отдельно установленный пакет UDPipe обеспечивает слова и теги части речи по стандарту Penn Treebank. Распарсиватель не генерирует ни перемещения, ни следы. Редактор проверяет сохранение слов и сохраняет существующее дерево правил, если в нём присутствует перемещение.
+Процессор устройства использует модель PTB3-revised, две символьные модели 1billion и 250 000 записей английских векторов CoNLL. Часть весов ONNX хранится в виде знаковых восьмибитных чисел. Разбор учитывает ограничения Stanza на переходы при симметричном обходе.
 
-Модель работает локально с использованием сборки для CPU WebAssembly [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1). [Лицензия MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) и [уведомления о сторонних компонентах](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
+- [Stanford NLP](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) · [Apache-2.0](../../../public/licenses/stanza/LICENSE)
+- [Векторы слов CoNLL](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use) · CC BY-NC-SA 4.0
+- [ONNX Runtime Web](https://registry.npmjs.org/onnxruntime-web/1.31.1) · [MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) · [Уведомления](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)

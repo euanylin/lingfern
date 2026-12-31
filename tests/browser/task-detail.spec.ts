@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { confirmTask } from './task-start';
+import { completeWorkspace } from './workspace';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
+import { groupedListening } from '../fixtures/workspace-lessons';
 
 async function counts(page: import('@playwright/test').Page) {
   return page.evaluate(async () => {
@@ -178,9 +180,62 @@ test('combined preview omits both estimates while retaining actual audio duratio
   });
   const dialog = page.getByRole('dialog');
   await expect(dialog).not.toContainText(/Estimated time|预计用时|預計用時/);
-  await expect(dialog.locator('section dl dt')).toHaveText(languagePacks.en.taskDetail.audio);
-  await expect(dialog.locator('section dl dd')).toContainText(`${seconds} ${languagePacks.en.taskDetail.seconds}`);
+  const t = languagePacks.en.taskDetail;
+  await expect(dialog.locator('section dl dt')).toHaveText([t.types, t.audio]);
+  await expect(dialog.locator('section dl dd').last()).toContainText(`${seconds} ${languagePacks.en.taskDetail.seconds}`);
   await expect(dialog.locator('audio,.passage')).toHaveCount(0);
+});
+
+for (const mode of ['practice', 'test']) test('word recording credits protect the prompt in combined ' + mode, async ({ page }) => {
+  await page.goto('/today');
+  const { lesson, id } = await page.evaluate(async mode => {
+    const { mountTaskDetail } = await import('/tests/fixtures/mountTaskDetail.ts' as string);
+    const { default: reading } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    const { wordListeningLesson } = await import('/src/core/wordListening.ts' as string) as typeof import('../../src/core/wordListening');
+    const { asTestLesson } = await import('/src/shared/content.ts' as string);
+    const { createSession } = await import('/src/data/db.ts' as string);
+    const generated = wordListeningLesson(await (await fetch('/ipa/SOURCES.json')).json(), new Set(), 0)!;
+    const lesson: typeof generated = mode === 'test' ? asTestLesson(generated) : generated;
+    mountTaskDetail({ lesson: reading, additionalLesson: lesson, locale: 'en', profileId: 'local-guest',
+      action: 'Practice', available: true, busy: false, startError: '', onStart: async () => {}, onClose: () => {} });
+    return { lesson, id: (await createSession(lesson)).id };
+  }, mode);
+  const credits = page.locator('.task-detail-credits');
+  await expect(page.getByRole('dialog').locator('section dl')).toContainText(languagePacks.en.taskDetail.kinds.completion);
+  for (const material of lesson.materials) {
+    await expect(credits).toContainText(material.title);
+    await expect(credits).toContainText(material.credit!.license);
+    await expect(credits).not.toContainText(material.audio!.sourceUrl);
+  }
+  await expect(credits.locator('a')).toHaveCount(mode === 'test' ? 0 : 2);
+  await page.goto('/learn/' + id);
+  const source = page.locator('.material-workspace .source');
+  await source.locator('summary').click();
+  await expect(source).toContainText(lesson.materials[0].credit!.license);
+  await expect(source).not.toContainText(lesson.materials[0].audio!.sourceUrl);
+  await expect(source.locator('a')).toHaveCount(mode === 'test' ? 0 : 1);
+  await completeWorkspace(page, lesson);
+  await expect(source.locator('a')).toHaveCount(1);
+  const url = await source.locator('a').getAttribute('href');
+  expect(lesson.materials.map(m => m.credit!.sourceUrl)).toContain(url);
+  await expect(source.locator('a')).toHaveText(url!);
+});
+
+for (const combined of [false, true]) test(`${combined ? 'combined' : 'listening'} preview counts a shared recording only once`, async ({ page }) => {
+  const listening = groupedListening();
+  const [first, shared, other] = listening.materials;
+  expect(shared.audio).toEqual(first.audio);
+  const seconds = Math.round(first.audio!.duration + other.audio!.duration);
+  await page.goto('/today');
+  await page.evaluate(async ({ listening, combined }) => {
+    const { mountTaskDetail } = await import('/tests/fixtures/mountTaskDetail.ts' as string);
+    const { default: reading } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    mountTaskDetail({ lesson: combined ? reading : listening, additionalLesson: combined ? listening : undefined,
+      locale: 'en', profileId: 'local-guest', action: 'Practice', available: true, busy: false, startError: '', onStart: async () => {}, onClose: () => {} });
+  }, { listening, combined });
+  const t = languagePacks.en.taskDetail;
+  const audio = page.getByRole('dialog').locator(`dt:text-is("${t.audio}") + dd`);
+  await expect(audio).toContainText(`${seconds} ${t.seconds}`);
 });
 
 test('community preview reads each owner once while retaining every media and profile check', async ({ page }) => {
@@ -192,7 +247,13 @@ test('community preview reads each owner once while retaining every media and pr
     const hash = 'd'.repeat(64), profileId = 'synthetic-preview-profile', lesson = structuredClone(raw);
     lesson.communityPackageId = hash; lesson.sourceId = `community:${hash}:synthetic`;
     lesson.materials.forEach((material: { audio: { src: string } }, index: number) => { material.audio.src = `/audio/community-${hash}/synthetic-${index}.mp3`; });
-    const pack = { profileId, hash, id: 'synthetic-preview', lessons: [], sources: [{ id: 'synthetic', title: 'Synthetic source', author: 'Synthetic author', license: 'CC0' }], state: 'ready', installedAt: '2026-10-25T00:00:00Z' };
+    lesson.materials[0].sourceId = lesson.materials[1].sourceId = 'text';
+    lesson.materials[1].audio = { ...lesson.materials[0].audio };
+    const pack = { profileId, hash, id: 'synthetic-preview', lessons: [], sources: [
+      { id: 'synthetic', title: 'Synthetic source', author: 'Synthetic author', license: 'CC0' },
+      { id: 'text', title: 'Synthetic passage', author: 'Synthetic writer', attribution: 'Text credit', license: 'Example' },
+      { id: 'unused', title: 'Unrelated work', author: 'Other author', license: 'Example' },
+    ], state: 'ready', installedAt: '2026-10-25T00:00:00Z' };
     await communityPacks.put(pack);
     const cache = await caches.open(`lingfern-community-${hash}`);
     for (const material of lesson.materials) await cache.put(material.audio.src, new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/mpeg' } }));
@@ -201,8 +262,11 @@ test('community preview reads each owner once while retaining every media and pr
     communityPacks.get = (key: unknown) => { if (Array.isArray(key) && key[0] === profileId && key[1] === hash) Reflect.get(window, 'previewReads').owners++; return get(key); };
     Cache.prototype.match = async function (...args) {
       const response = await match.apply(this, args);
-      if (response && String(args[0]).includes(hash)) { const blob = response.blob.bind(response); response.blob = () => { Reflect.get(window, 'previewReads').media++; return blob(); }; }
-      return response;
+      if (!response?.body || !String(args[0]).includes(hash)) return response;
+      const body = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        flush() { Reflect.get(window, 'previewReads').media++; },
+      }));
+      return new Response(body, { headers: response.headers, status: response.status });
     };
     const props = { lesson, locale: 'en', profileId, action: 'Synthetic start', available: true, busy: false, startError: '', onStart: async () => {}, onClose: () => mounted.root.unmount() };
     const mounted = mountTaskDetail({ ...props, key: 'ready' });
@@ -212,12 +276,18 @@ test('community preview reads each owner once while retaining every media and pr
       else { await communityPacks.delete([profileId, hash]); await communityPacks.put({ ...pack, profileId: 'other-synthetic-profile' }); }
       mount(state);
     });
-    return lesson.materials.length;
+    return lesson.materials.length - 1;
   });
   const dialog = page.getByRole('dialog'), start = dialog.getByRole('button', { name: 'Synthetic start', exact: true });
   await expect(start).toBeEnabled();
   expect(await page.evaluate(() => Reflect.get(window, 'previewReads'))).toEqual({ owners: 1, media: count });
-  await expect(dialog).toContainText('Synthetic source');
+  const credits = dialog.locator('.task-detail-credits');
+  await expect(credits).toContainText('Synthetic source');
+  await expect(credits).toContainText('Synthetic passage · Word 1 · Word 2');
+  await expect(credits.getByText('Synthetic writer · Text credit', { exact: true })).toHaveCount(1);
+  await expect(credits.getByText('Dvortygirl', { exact: true })).toHaveCount(1);
+  await expect(credits).not.toContainText('Unrelated work');
+  await expect(credits.locator('a')).toHaveCount(0);
   await page.evaluate(() => Reflect.get(window, 'changePreview')('missing'));
   await expect(dialog.locator('.error')).toBeVisible(); await expect(start).toBeDisabled();
   await page.evaluate(() => Reflect.get(window, 'changePreview')('different-owner'));

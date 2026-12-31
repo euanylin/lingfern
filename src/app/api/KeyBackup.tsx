@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { mergeAiKeys, openAiKeys, sealAiKeys } from '../../data/aiVault';
 import { keyBackupTarget, uploadKeyBackup, type KeyBackupTarget } from '../../data/syncClient';
 import { messages } from '../../locales';
-import { keyBackupFile, vaultFileLimit } from '../../shared/aiVault';
+import { keyBackupFile, vaultFileLimit, vaultKeyLimit } from '../../shared/aiVault';
 import type { Locale } from '../../shared/locale';
 import { AnimatedDetails } from '../AnimatedDetails';
 import { downloadTextFile } from '../downloadTextFile';
@@ -10,7 +10,7 @@ import { secretFieldProps } from '../writing/secretField';
 import { WritingIcon } from '../writing/WritingIcon';
 import type { ApiCopy } from './copy';
 
-type Status = 'idle' | 'busy' | 'prepared' | 'restored' | 'error' | 'setup' | 'failed'
+type Status = 'idle' | 'busy' | 'prepared' | 'restored' | 'error' | 'setup' | 'failed' | 'limit'
   | { step: 'confirm' | 'uploading' | 'uploaded'; target: KeyBackupTarget };
 
 export function KeyBackup({ profileId, api, locale, inSettings, visible, hasKeys }: {
@@ -78,8 +78,10 @@ export function KeyBackup({ profileId, api, locale, inSettings, visible, hasKeys
       if (controller.signal.aborted) return;
       if (action !== 'github') setPassphrase('');
       setStatus(result);
-    } catch {
-      if (!controller.signal.aborted) setStatus(upload || action === 'github' ? 'failed' : 'error');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof Error && error.message === 'AI_KEY_LIMIT') setStatus('limit');
+      else setStatus(upload || action === 'github' ? 'failed' : 'error');
     } finally {
       if (operation.current === controller) operation.current = undefined;
     }
@@ -118,6 +120,7 @@ export function KeyBackup({ profileId, api, locale, inSettings, visible, hasKeys
         </div>}
         {step === 'setup' && <p role="status" className="writing-model-status"><a href="/settings#github-identity" target={inSettings ? undefined : '_blank'} rel="noopener">{api.githubSetup}</a></p>}
         {(step === 'prepared' || step === 'restored') && <p role="status" className="writing-model-status">{step === 'prepared' ? api.keysPrepared : t.keysRestored}</p>}
+        {step === 'limit' && <p role="alert" className="error">{api.keyLimit.replace('{count}', String(vaultKeyLimit))}</p>}
         {(step === 'error' || step === 'failed') && <p role="alert" className="error">{step === 'failed' ? api.githubFailed : t.error}</p>}
       </div>
     </AnimatedDetails>

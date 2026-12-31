@@ -1,10 +1,12 @@
 ---
 title: "Modelos Stanza para árvores de constituintes em inglês"
-description: "Confira o modelo PTB3, os modelos de caracteres, os vetores de palavras, a conversão para ONNX e a necessidade de instalar o UDPipe separadamente."
+description: "Entenda como o Stanza agrupa as palavras em sintagmas e qual modelo fornece as etiquetas gramaticais."
 ---
 
-O motor de navegador opcional utiliza o checkpoint de linguagem caracterizada (character-LM) revisado do PTB3 em inglês do Stanford NLP, com dois modelos de 1 bilhão de caracteres, e os vetores de palavras do checkpoint ConLL17 limitados às entradas configuradas 250,000. O [repositório do modelo do Stanford](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) declara Apache-2.0. [Licença do Stanza](../../../public/licenses/stanza/LICENSE).
+Instale também o [UDPipe](../../../public/resources/tree-parser-v1/README.md) para delimitar palavras e fornecer as etiquetas gramaticais do Penn Treebank. O Stanza agrupa as palavras em sintagmas. O editor compara as palavras com a frase original e pode acrescentar vestígios de movimento à árvore gerada pelo modelo. Se a árvore não passar na validação, o editor tenta o próximo analisador disponível ou usa as regras internas.
 
-O portador Lingfern converte as operações neurais para ONNX e quantiza os pesos selecionados para armazenamento de 8 bits assinados. O navegador mantém as restrições de transição greedy em ordem, do Stanza. O pacote UDPipe instalado separadamente fornece palavras e etiquetas de POS do Penn Treebank. O parser não emite links de movimento nem rastros. O editor valida a preservação de palavras e mantém a árvore de regras existente quando ela contém movimento.
+A CPU local usa o modelo PTB3-revised, dois modelos de caracteres 1billion e 250 mil entradas dos vetores de inglês do CoNLL. Alguns pesos do ONNX usam inteiros de 8 bits com sinal. A análise segue as restrições de transição do sistema in-order do Stanza.
 
-O modelo executa localmente com a versão com CPU do WebAssembly do [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1). [Licença MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) e [notificações de terceiros](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
+- [Stanford NLP](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) · [Apache-2.0](../../../public/licenses/stanza/LICENSE)
+- [Vetores de palavras do CoNLL](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use) · CC BY-NC-SA 4.0
+- [ONNX Runtime Web](https://registry.npmjs.org/onnxruntime-web/1.31.1) · [MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) · [Avisos](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)

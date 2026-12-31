@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawModelConstituency, drawTree, treeText, type TreeDiagram } from '../src/shared/tree';
 import { movementPairs } from '../src/shared/tree-movement';
 import { syntaxTerminals } from '../src/shared/tree-validation';
 import { posLookup } from '../src/shared/wordnet-pos';
+import { buckets, forms } from './fixtures/treeWordNet';
 
-const dictionary = (file: string) => JSON.parse(readFileSync('public/dictionary/oewn-2025/' + file + '.json', 'utf8'));
-const lookup = posLookup(new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(key => [key, dictionary('pos-' + key)])), dictionary('forms'));
+const lookup = posLookup(buckets, forms);
 
 function checkArc(tree: TreeDiagram, word: string, parent: string, role: string) {
   const token = tree.nodes.find(node => node.label === word)!;

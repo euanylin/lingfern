@@ -5,6 +5,35 @@ const account = { account: { id: 1234, login: 'synthetic-learner' }, csrfToken: 
 
 test.afterEach(async ({ page }) => { expect(await page.pageErrors()).toEqual([]); });
 
+for (const failure of ['open', 'send']) test('unavailable tab notifications do not block settings or disconnect on ' + failure, async ({ page }) => {
+  await page.addInitScript(mode => {
+    const Channel = window.BroadcastChannel;
+    window.BroadcastChannel = class extends Channel {
+      constructor(name: string) {
+        if (mode === 'open' && name.startsWith('lingfern-')) throw new DOMException('Blocked', 'SecurityError');
+        super(name);
+      }
+      override postMessage(value: unknown) {
+        if (this.name.startsWith('lingfern-')) throw new DOMException('Closed', 'InvalidStateError');
+        super.postMessage(value);
+      }
+    };
+  }, failure);
+  let requests = 0;
+  await page.route('**/api/session', route => route.fulfill({ json: requests ? { account: null, syncAvailable: false } : account }));
+  await page.route('**/api/auth/disconnect', route => {
+    requests++;
+    return route.fulfill({ json: { disconnected: true, providerRevoked: true } });
+  });
+  await page.goto('/settings');
+  const status = page.locator('.github-status-line');
+  await expect(status).toHaveAttribute('data-status', 'connected');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '断开 GitHub 身份', exact: true }).click();
+  await expect(status).toHaveAttribute('data-status', 'signed-out');
+  expect(requests).toBe(1);
+});
+
 test('a stalled session body releases the request and allows the automatic retry', async ({ page }) => {
   await page.addInitScript(() => {
     const request = window.fetch;

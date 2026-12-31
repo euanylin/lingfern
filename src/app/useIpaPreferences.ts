@@ -35,42 +35,50 @@ export function selectLanguages(current: IpaPreferences, selected: string[], det
   return { primary, marks, phonemesOnly, comparison: isLanguage(comparison) && comparison !== primary ? comparison : undefined };
 }
 
-// Like the tree draft, this is a local, profile-scoped tool setting. Do not emit a new sync event.
+// IPA preferences stay on this device.
 export function useIpaPreferences(profileId: string, disabled: boolean) {
   const key = `profile:${profileId}:ipaChart`;
   const [value, setValue] = useState<IpaPreferences>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'read' | 'write'>();
+  const [reload, setReload] = useState(0);
   const [pending, setPending] = useState(false);
   const revision = useRef(0);
   useEffect(() => {
     if (disabled) return;
-    let cancelled = false;
+    const request = ++revision.current;
+    setError(undefined);
+    setValue(undefined);
+    setPending(false);
     void settings.get(key).then(row => {
-      if (!cancelled) setValue(readIpaPreferences(row?.value));
+      if (revision.current === request) setValue(readIpaPreferences(row?.value));
     }, () => {
-      if (!cancelled) { setValue(defaults); setError(true); }
+      if (revision.current === request) setError('read');
     });
-    return () => { cancelled = true; };
-  }, [key, disabled]);
+    return () => { revision.current++; };
+  }, [key, disabled, reload]);
 
   function save(next: IpaPreferences) {
     if (!value || disabled || pending) return;
     const request = ++revision.current;
     setPending(true);
-    setError(false);
+    setError(undefined);
     void db.transaction('rw', settings, profiles, async () => {
       const [active, profile] = await Promise.all([settings.get('activeProfile'), profiles.get(profileId)]);
       if (active?.value !== profileId || !profile) throw new Error('IPA_PROFILE_CHANGED');
       await settings.put({ key, value: JSON.stringify(next) });
     }).catch(() => {
-      if (revision.current === request) setError(true);
+      if (revision.current === request) setError('write');
     }).finally(() => {
-      // A reload as soon as the selection appears must see the committed row.
-      // On failure keep the requested value available for the existing retry.
+      // Show the selection after the write settles and keep it for retry on failure.
       if (revision.current !== request) return;
       setValue(next);
       setPending(false);
     });
   }
-  return { preferences: value ?? defaults, ready: !!value && !disabled, pending, error, save };
+  function retry() {
+    if (disabled || pending) return;
+    if (error === 'read') setReload(previous => previous + 1);
+    else if (error === 'write' && value) save(value);
+  }
+  return { preferences: value ?? defaults, ready: (!!value || error === 'read') && !disabled, pending, error, save, retry };
 }

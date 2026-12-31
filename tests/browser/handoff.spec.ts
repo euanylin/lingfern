@@ -1,5 +1,56 @@
-import { openSnapshot, completeWorkspace } from './workspace';
+import { openSnapshot, completeWorkspace, currentSnapshot } from './workspace';
 import { expect, test } from '@playwright/test';
+import reading from '../fixtures/content/a1-reading.json' with { type: 'json' };
+
+test('feedback opens on demand and retains drafts and new notes through a failed and delayed read', async ({ page }) => {
+  const { lesson, id } = await openSnapshot(page, 'a1-reading', true);
+  await page.evaluate(async () => {
+    const { feedbackNotes } = await import('/src/data/db.ts' as string);
+    const where = feedbackNotes.where.bind(feedbackNotes);
+    const pending = new Promise<void>(resolve => window.addEventListener('release-note-read', () => resolve(), { once: true }));
+    let reads = 0;
+    document.documentElement.dataset.noteReads = '0';
+    feedbackNotes.where = (key: string) => key !== 'attemptId' ? where(key) : {
+      equals: (id: string) => ({ toArray: async () => {
+        document.documentElement.dataset.noteReads = String(++reads);
+        if (reads === 1) throw new Error('Synthetic read failure');
+        const rows = await where(key).equals(id).toArray();
+        document.documentElement.dataset.noteSnapshot = 'ready';
+        await pending;
+        return rows;
+      } }),
+    };
+  });
+  await completeWorkspace(page, lesson);
+  await expect(page.locator('.ai-handoff')).toHaveCount(2);
+  await expect(page.locator('.ai-handoff textarea, .sharing-upload')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-note-reads', '0');
+  await page.evaluate(async attemptId => {
+    const { feedbackNotes } = await import('/src/data/db.ts' as string);
+    await feedbackNotes.add({ id: crypto.randomUUID(), profileId: 'local-guest', attemptId, kind: 'text',
+      content: 'Existing synthetic note.', unknownReferences: false, createdAt: new Date().toISOString() });
+  }, id + ':' + lesson.materials[0].questions[0].id);
+  const panel = page.locator('.ai-handoff').first(), summary = panel.locator(':scope > summary');
+  await summary.click();
+  const error = panel.locator('.ai-import').getByRole('alert');
+  await expect(error).toContainText('暂时无法读取本地记录');
+  const pasted = panel.getByLabel('粘贴纯文本反馈');
+  await pasted.fill('Additional synthetic note.');
+  await panel.getByRole('button', { name: '检查反馈' }).click();
+  await summary.click();
+  await expect(pasted).toBeHidden();
+  await summary.click();
+  await expect(pasted).toHaveValue('Additional synthetic note.');
+  await expect(page.locator('html')).toHaveAttribute('data-note-reads', '1');
+  await error.getByRole('button', { name: '重试' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-note-snapshot', 'ready');
+  await panel.getByRole('button', { name: '保存为笔记' }).click();
+  await expect(pasted).toHaveValue('');
+  await page.evaluate(() => window.dispatchEvent(new Event('release-note-read')));
+  await expect(panel.locator('.ai-import .ai-preview')).toHaveText(['Existing synthetic note.', 'Additional synthetic note.']);
+  await expect(page.locator('html')).toHaveAttribute('data-note-reads', '2');
+  await expect(page.locator('.ai-handoff').last().locator('textarea')).toHaveCount(0);
+});
 
 test('saved feedback can be selectively exported without contacting an AI site', async ({ page, browserName }) => {
   const external: string[] = [];
@@ -190,8 +241,19 @@ test('pending JSON feedback reads cannot save an older preview and unlock after 
   await expect(page.locator('.slot-result')).toHaveText([/✓/, /✓/]);
 });
 
-test('material excerpt is selected from the original text and clearly labelled in export', async ({ page }) => {
-  const { lesson } = await openSnapshot(page, 'a1-reading', true);
+for (const multiline of [false, true]) test(multiline
+  ? 'material excerpt keeps the visible selection across mixed line endings'
+  : 'material excerpt is selected from the original text and clearly labelled in export', async ({ page }) => {
+  if (multiline) {
+    const sample = structuredClone(reading);
+    const block = sample.materials[0].blocks[0];
+    block.text = 'Sun\r\nMoon\r\nStar\r' + block.text;
+    await page.goto('/today');
+    const id = await page.evaluate(async input =>
+      (await (await import('/src/data/db.ts' as string)).createSession(input)).id, sample);
+    await page.goto('/learn/' + id);
+  } else await openSnapshot(page, 'a1-reading', true);
+  const lesson = await currentSnapshot(page);
   await completeWorkspace(page, lesson);
   const handoff = page.locator('.ai-handoff').first();
   await page.getByText('询问 AI').first().click();

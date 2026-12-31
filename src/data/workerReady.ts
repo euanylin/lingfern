@@ -1,4 +1,11 @@
-import { installationIdle, observeRegistration, watchInstallProgress, withDeadline } from './workerLifecycle';
+import { activating, installationIdle, observeRegistration, watchInstallProgress, withDeadline } from './workerLifecycle';
+
+export type PreparationProgress = (fraction?: number) => void;
+
+export async function prepareDownload(signal: AbortSignal, report?: PreparationProgress) {
+  try { await waitForOfflineWorker(signal, report); }
+  finally { report?.(); }
+}
 
 export async function waitForOfflineWorker(signal?: AbortSignal, progress?: (fraction: number) => void) {
   signal?.throwIfAborted();
@@ -13,7 +20,7 @@ export async function waitForOfflineWorker(signal?: AbortSignal, progress?: (fra
       registration = await container.register('/sw.js', { scope: '/' });
       operation.throwIfAborted();
     }
-    if (registration && (!registration.active || registration.active.state === 'activating')) {
+    if (registration && (!registration.active || activating(registration.active))) {
       const reg = registration;
       extend(installationIdle);
       watchInstallProgress(container, reg, operation, extend, progress);

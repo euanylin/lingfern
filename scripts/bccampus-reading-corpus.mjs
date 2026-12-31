@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { sha, readFrozenSources, paragraphOffsets, beginnerOffsets } from './open-reading-corpus.mjs';
+import { sha, readFrozenSources, paragraphOffsets, beginnerOffsets } from './reading-source.mjs';
 export const bccampusSourceReviewSha256 = 'fbdd2c6913afd7c78dd7b2e12e1a013738f5de5de22b8d0671bd37377500aa32';
 export const bccampusBeginnerReviewSha256 = 'ff8af72a0b6904697752dcc0a62df60268ed901ec874313fcf839fe51c8860ed';
 const readJson = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));

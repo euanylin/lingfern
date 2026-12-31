@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { offlineGroupReady } from '../src/data/offline';
+import { offlineGroupReady, offlineGroups } from '../src/data/offline';
 import { createTreeParser } from '../src/data/treeParser';
 import { projectTreeModel, treeText } from '../src/shared/tree';
 
-vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn() }));
+vi.mock('../src/data/offline', () => ({
+  offlineGroupReady: vi.fn(),
+  offlineGroups: ['tree-parser', 'tree-dependency'].map(id => ({ id, version: 'v1' })),
+}));
 vi.mock('../src/data/runtimeResources', () => ({ loadCachedRuntimeResources: vi.fn() }));
 
 const source = 'Birds sing.';
@@ -27,6 +30,7 @@ class MockWorker extends EventTarget {
 }
 
 beforeEach(() => {
+  offlineGroups.forEach(group => { group.version = 'v1'; });
   installed.clear();
   installed.add('tree-parser');
   installed.add('tree-dependency');
@@ -53,6 +57,22 @@ test('selects the enhanced tree only with both packs, reuses it, and returns to 
   expect(treeText((await parser.parse(source,signal,'dependency'))!)).toContain('1 Birds 2 dep');
   expect(launches).toEqual(['/tree-parser/dependency-v1.js','/tree-parser/worker-v1.js']);
   parser.dispose();
+});
+
+test('discards both the enhanced parse and retained tags if the tagger changes during projection', async () => {
+  const parser = createTreeParser(async input => {
+    if (input.dependencyEngine) offlineGroups[0].version = 'v2';
+    return projectTreeModel(input);
+  });
+  replies.push([{ original: old }, enhanced], [enhanced]);
+  try {
+    const fresh = await parser.parseWithReadings(source, signal, 'dependency');
+    expect(fresh?.parser).toBe('tree-parser');
+    expect(treeText(fresh!.diagram)).toContain('1 Birds 2 nsubj');
+    expect(launches).toEqual(['/tree-parser/dependency-v1.js', '/tree-parser/worker-v1.js']);
+  } finally {
+    parser.dispose();
+  }
 });
 
 test('compares the retained first pass without another inference, including on a cache hit', async () => {

@@ -7,76 +7,76 @@ Gunakan prosedur ini untuk publikasi yang diizinkan atau pemulihan produksi. Ver
 
 ## Cakupan uji penerimaan {#acceptance-boundaries}
 
-Gunakan bukti yang diterima kembali hanya ketika sumber, konfigurasi, dan perilaku yang dimaksud tetap sesuai. Penerimaan situs web rutin mencakup aksesibilitas lokal dan regresi responsif. Matriks perangkat fisik, penyedia layanan, atau pemeriksaan khusus diperlukan hanya jika pengelola menetapkan cakupan tersebut.
+Gunakan kembali bukti yang telah diterima hanya jika kode sumber, konfigurasi, dan perilaku yang diuji masih sama. Uji penerimaan rutin situs mencakup pengujian regresi aksesibilitas dan tata letak responsif di lingkungan lokal. Matriks pengujian terpisah untuk perangkat fisik, operator seluler, atau pemeriksaan teks hanya diperlukan jika pengelola menetapkannya dalam lingkup pekerjaan.
 
-Validasi identitas nyata dan sinkronisasi lintas perangkat dengan akun sintetik yang diizinkan dan repositori. Sertakan isolasi akun, perubahan secara offline secara bersamaan, retry, dan penghapusan. Gunakan saham sintetik sementara untuk memverifikasi kedaluwarsa MCP, penemuan, pemberian kembali, dan penolakan pembawa. Pengamatan jangka panjang dengan kedaluwarsa alami, pemulihan kunci, dan kinerja jaringan nasional membutuhkan bukti yang berbeda.
+Uji proses masuk yang sebenarnya dan sinkronisasi antarperangkat dengan akun dan repositori uji yang diizinkan. Periksa isolasi akun, perubahan serentak saat luring, percobaan ulang, dan penghapusan. Bagikan data uji untuk waktu singkat guna memeriksa penemuan melalui MCP, kedaluwarsa dan pencabutan akses, serta penolakan token Bearer yang tidak valid. Pengamatan jangka panjang hingga akses berakhir secara alami, pemulihan setelah kehilangan kunci, dan kinerja jaringan nasional memerlukan bukti terpisah.
 
-Pembelajaran dan audit sumber membentuk dasar dukungan terhadap kombinasi tugas dan sumber yang diuji. Laporan perilaku praktik yang diukur secara independen dari kemampuan atau hasil pembelajaran. [Matriks cakupan pembelajaran](../../../docs/teaching-coverage-matrix.md)
+Audit materi pembelajaran dan sumber hanya memastikan dukungan untuk kombinasi tugas dan sumber yang diperiksa. Laporkan hasil pengamatan selama latihan secara terpisah dari penilaian kemahiran atau hasil belajar. [Matriks cakupan pembelajaran](../../../docs/teaching-coverage-matrix.md)
 
-Pilih [cek lokal](../../../docs/development.md#checks) untuk perilaku yang terpengaruh. Sertakan kegagalan transaksi dan impor, konflik, penghapusan dan pengulangan, isolasi akun, kedaluwarsa dan pemberhentian, serta pemulihan update offline jika relevan. Catat hasil sintetik dan hasil dari penyedia nyata secara terpisah.
+Pilih [pemeriksaan lokal](../../../docs/development.md#checks) sesuai dengan fungsi yang terdampak. Jika relevan, uji kegagalan transaksi dan impor, konflik, penghapusan dan pemrosesan ulang peristiwa, pemisahan akun, kedaluwarsa dan pencabutan izin, serta pemulihan setelah pembaruan luring. Catat hasil simulasi dan hasil pengujian dengan penyedia layanan sebenarnya secara terpisah.
 
 ## Otorisasi dan urutan langkah {#authorization-and-order}
 
-Permintaan publikasi situs web mengizinkan urutan ini. Jalankan periksa lokal yang relevan, verifikasi penyebaran langsung melalui Cloudflare, kemudian sinkronkan sumber yang sama ke GitHub tanpa CI dari GitHub. Gunakan pengecualian periksa utama terbatas hanya saat diperlukan. Persiapan dan verifikasi lokal menggunakan tampilan pra-ujicoba lokal.
+Permintaan publikasi situs mengizinkan urutan berikut. Jalankan pemeriksaan lokal yang relevan, lakukan deployment langsung ke Cloudflare dan verifikasi hasilnya, lalu sinkronkan kode sumber yang sama ke GitHub tanpa menjalankan GitHub CI. Gunakan pengecualian terbatas untuk pemeriksaan main hanya jika perlu. Gunakan pratinjau lokal untuk persiapan dan pengujian lokal.
 
-Untuk pekerjaan dokumentasi saja di luar pembangunan dan aset yang disajikan di situs web, gunakan [uji coba repositori](../../../tests/repository.test.mjs). Publikasi sumber yang independen membutuhkan cakupan yang diizinkan secara khusus. Kecuali utama di bawah ini dibatasi pada urutan rilis situs web yang telah diverifikasi.
+Untuk pekerjaan dokumentasi saja di luar pembangunan dan aset yang disajikan di situs web, gunakan [uji coba repositori](../../../tests/repository.test.mjs). Publikasi kode sumber secara terpisah memerlukan izin tersendiri. Pengecualian pemeriksaan cabang main di bawah ini hanya berlaku untuk proses rilis situs yang sudah diverifikasi.
 
 Pengaturan membuat [petunjuk koneksi](../../../src/app/api/agentPrompt.ts) sesuai metode yang tersedia. Proses build mengambil konektor HTTP untuk klien yang dihosting dari [panduan agen](../../../docs/lingfern-agent.en.md). [Informasi tentang aplikasi, kredit, dan deskripsi halaman terjemahan](../../../docs/development.md#guides-and-about) juga disediakan bersama situs, seperti peringatan di bawah `public/`.
 
-Jaga Checks dan Deploy dinonaktifkan di GitHub. Simpan [pengawasan verifikasi](../../../tests/ci-verification.test.mjs) dan gunakan rahasia dengan prinsip minimum hak akses. Pemenuhan, pengiriman, atau pengulangan workflow memerlukan otorisasi eksplisit dari pengelola. Gunakan `[skip ci]` sebagai pengawasan komit di tambahan.
+Biarkan alur kerja Checks dan Deploy di GitHub tetap nonaktif. Pertahankan [mekanisme verifikasi](../../../tests/ci-verification.test.mjs) dan berikan izin minimum pada kredensial. Pengaktifan, pemicuan, atau pengulangan alur kerja memerlukan persetujuan tegas dari pengelola proyek. Tambahkan `[skip ci]` pada pesan commit sebagai perlindungan tambahan.
 
-Perubahan pada sumber daya/akun/domain, migrasi yang tidak kompatibel baru, rotasi rahasia, pemulihan data produksi, tindakan yang merusak, atau pengecualian terhadap perlindungan yang lebih luas membutuhkan cakupan eksplisit. Penerbitan rutin mempertahankan akun, Worker, domain, pengikatan, dan rahasia stabil yang ada. Tidak pernah meminta nilai rahasia dalam percakapan.
+Perubahan pada sumber daya/akun/domain, migrasi yang tidak kompatibel baru, rotasi rahasia, pemulihan data produksi, tindakan yang merusak, atau pengecualian terhadap perlindungan yang lebih luas memerlukan persetujuan tegas secara terpisah. Penerbitan rutin mempertahankan akun, Worker, domain, pengikatan, dan rahasia stabil yang ada. Jangan pernah meminta nilai rahasia dalam percakapan.
 
 ## 1. Siapkan kode sumber yang tepat {#1-prepare-the-exact-source}
 
 1. Periksa salinan kerja, posisi terkini cabang jarak jauh, perlindungan cabang, dan status Cloudflare. Pertahankan pekerjaan yang belum di-commit dan riwayat Git. Jangan gunakan reset, clean, atau force-push. Ikuti [prosedur pencadangan proyek](../../../docs/project-backups.md) sebelum menyunting dan sebelum menyerahkan hasil kecuali pengelola secara tegas mengecualikan pencadangan.
 2. Selesaikan proses [pemeriksaan lokal](../../../docs/development.md#checks) yang relevan pada sumber yang stabil.
 3. Periksa kembali batas ekspor saat ini di `scripts/release-files.mjs`. `npm run release:files -- --check` memeriksa sumber yang diizinkan tanpa membuat salinan. Jika publikasi membutuhkan ekspor, berikan tujuan absolut baru. Gunakan inventaris yang diresolusi oleh skrip dari sumber yang telah dipertimbangkan.
-4. Catat hash sumber, versi Node/lockfile, konfigurasi dan hash migrasi, katalog sumber daya, flag build, serta ukuran dan SHA setiap file yang dilepaskan. Keluarkan file pribadi seperti asli, bukti, kredensial, profil nyata, data browser, backup, ketergantungan, dan output diagnosis. Hindari peringatan pihak ketiga dan pertahankan sumber asli; sumber yang tidak diubah tidak perlu audit hak baru secara umum.
-5. Untuk rilis situs web, buat sekali dari sumber yang telah divalidasi. Jalankan `npm run check:dist`, `npm run deploy:check` dan `npm run test:worker -- --isolated` pada output tersebut. Gunakan hasil-hasil tersebut dari [cek lokal](../../../docs/development.md#checks) ketika input dan output tidak berubah. Cek uji coba memverifikasi penggabungan. Penerimaan tahap staging dan produksi mengikuti bagian berikut.
+4. Catat hash kode sumber, konfigurasi, dan migrasi, versi Node dan berkas kunci dependensi, katalog sumber daya, opsi build, serta ukuran dan SHA setiap berkas yang dirilis. Kecualikan materi asli dan bukti yang bersifat pribadi, kredensial, profil asli pengguna, data peramban, cadangan, dependensi, dan hasil diagnostik. Pertahankan pemberitahuan pihak ketiga dan patuhi pembatasan publikasi yang berlaku untuk setiap sumber. Sumber yang tidak berubah tidak memerlukan audit ulang menyeluruh atas hak penggunaan.
+5. Untuk merilis situs, lakukan build satu kali dari kode sumber yang telah ditinjau. Jalankan `npm run check:dist`, `npm run deploy:check`, dan `npm run test:worker -- --isolated` pada hasil build tersebut. Gunakan kembali hasil [pemeriksaan lokal](../../../docs/development.md#checks) jika masukan dan hasil build tidak berubah. Simulasi memeriksa proses pengemasan. Langkah uji penerimaan di lingkungan staging dan produksi dijelaskan di bawah ini.
 
 ## 2. Pertahankan konfigurasi produksi {#2-preserve-production-configuration}
 
-Periksa [konfigurasi Worker](../../../wrangler.jsonc) terhadap [release guard](../../../scripts/release-config.mjs) dan [uji isolasi lokal](../../../tests/repository.test.mjs). [Pengaturan identitas](../../../worker/identity-setup.md) mencakup callback, izin, dan pengelolaan kunci.
+Bandingkan [konfigurasi Worker](../../../wrangler.jsonc) dengan [pemeriksaan prasyarat rilis](../../../scripts/release-config.mjs) dan [pengujian isolasi lokal](../../../tests/repository.test.mjs). [Pengaturan identitas](../../../worker/identity-setup.md) mencakup URL panggilan balik, izin, dan pengelolaan kunci.
 
-Jangan menjalankan ulang migrasi yang sudah ada atau mengeksport data produksi pribadi untuk rilis biasa. Periksa kebutuhan migrasi dan pemulihan ketika jalur-jalur tersebut benar-benar berubah; rollback kode tidak memulihkan perubahan D1 atau perubahan kunci.
+Untuk rilis biasa, jangan jalankan kembali migrasi yang sudah diterapkan dan jangan ekspor data privat dari lingkungan produksi. Periksa kebutuhan migrasi dan pemulihan bila komponen terkait berubah. Mengembalikan kode ke keadaan semula tidak membatalkan perubahan pada D1 atau kunci.
 
 ## 3. Terapkan dan verifikasi {#3-deploy-and-verify}
 
-Gunakan login Cloudflare lokal yang sudah ada dengan [fungsi rilis terlindungi](../../../scripts/deploy-verified.mjs). Entry CLI dan `npm run deploy` memerlukan konteks GitHub Actions yang dilindungi. Untuk rilis lokal, gunakan fungsi bersama dengan operasi Wrangler yang telah autentikasi. [Uji staging, promosi, dan rollback](../../../tests/deployment.test.mjs)
+Untuk deployment dari komputer lokal, gunakan sesi Cloudflare yang sudah ada dan jalankan [fungsi rilis terlindungi](../../../scripts/deploy-verified.mjs) dengan operasi Wrangler terautentikasi. Titik masuk CLI dan `npm run deploy` memerlukan lingkungan GitHub Actions yang terlindungi. [Pengujian staging, peralihan ke produksi, dan rollback](../../../tests/deployment.test.mjs)
 
-1. Catat penyebaran saat ini, konfigurasi, dan hash masuk serta Service Worker.
-2. Verifikasi kandidat yang sudah ditetapkan dan situs yang dipromosikan terhadap build yang ditutup secara bersamaan. Periksa kembali perubahan yang bersamaan sebelum menerima hasilnya.
-3. Verifikasi kontrol produksi yang terpengaruh dan perangkat update/Offline/pemeliharaan data yang relevan dalam profil sintetik terisolasi. Simpan sumber daya yang tidak dapat diubah yang diperlukan oleh snapshot instalasi yang didukung. Jangan inspeksi atau overwrite catatan peserta didik nyata.
+1. Catat deployment saat ini, konfigurasi, serta hash berkas awal dan Service Worker.
+2. Bandingkan kandidat di staging dan situs setelah pengalihan lalu lintas dengan hasil build yang sama dan sudah dikunci. Periksa lagi apakah ada perubahan bersamaan sebelum menerima hasilnya.
+3. Verifikasi kontrol produksi yang terdampak dengan profil terisolasi dan data sintetis. Bila relevan, uji pembaruan aplikasi yang terpasang, penggunaan luring, dan penyimpanan data. Pertahankan sumber daya tetap yang dibutuhkan snapshot terpasang yang didukung. Jangan melihat atau menimpa catatan pelajar sungguhan.
 
 Cloudflare memilih Worker dan himpunan aset per permintaan. Verifikasi biasa yang berhasil mencakup lokasi yang menangani probe. Permintaan terkait mungkin secara singkat menggunakan versi yang berbeda selama perubahan arus lalu lintas. [Perbedaan versi Cloudflare dan aset statis](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-Pada kegagalan, pipeline berbagi mungkin hanya memulihkan penyebaran tahap/promosi yang ditandai secara unik dan harus memverifikasi entri/SW asli. Jangan overwrite operasi lain. Setelah timeout atau hasil tidak diketahui, periksa operasi yang sudah ada sebelum mencoba mengunggah kembali, perubahan lalu lintas, atau push. Hentikan mutasi saat suspensi, kredensial tidak valid, atau penolakan akses; patuhi panduan retry/reset dari penyedia tanpa beralih akun atau token.
+Jika gagal, proses bersama hanya boleh membatalkan deployment staging atau produksi miliknya sendiri yang memiliki penanda unik. Periksa berkas awal dan Service Worker asli. Jangan timpa deployment operator lain. Jika waktu habis atau hasilnya belum jelas, periksa operasi yang sedang berlangsung sebelum mengulangi unggahan, pengalihan lalu lintas, atau push. Hentikan perubahan jika layanan ditangguhkan, kredensial tidak valid, atau akses ditolak. Ikuti petunjuk penyedia tentang percobaan ulang atau pengaturan ulang tanpa mengganti akun atau token.
 
 ## 4. Sinkronkan GitHub tanpa menjalankan CI {#4-synchronize-github-without-ci}
 
-Setelah penerimaan produksi, sinkronkan sumber yang telah diverifikasi secara identik dalam satu komitmen maju yang ditandai `[skip ci]`. Gunakan satu transfer batch dan satu perbandingan pohon jarak jauh yang lengkap. Periksa perubahan keadaan alur kerja yang tidak terduga sebelum melanjutkan.
+Setelah produksi lolos verifikasi, sinkronkan kode sumber yang sama dan telah diperiksa dalam satu commit baru bertanda `[skip ci]`. Lakukan satu transfer batch dan satu perbandingan lengkap terhadap struktur berkas jarak jauh. Selidiki perubahan status alur kerja yang tidak terduga sebelum melanjutkan.
 
-Jika blok konteks yang diperlukan `checks` tetap di dalam main, persetujuan yang berlaku hanya mencakup pengecualian terbatas ini:
+Jika pemeriksaan wajib `checks` memblokir pembaruan main, persetujuan yang berlaku hanya mencakup pengecualian berikut.
 
-1. Ambil respons kepala utama dan perlindungan cabang yang tepat saat ini.
-2. Catat perubahan dan atur agar hanya konteks `checks` saja yang diremajakan untuk forward cepat yang telah diverifikasi. Tetapkan pengawasan administrator dan semua pengaturan perlindungan lainnya, termasuk larangan force-push, penghapusan, dan pembatasan akses administrator.
-3. Fast-forward tanpa kekuatan; hentikan jika ada head yang berbeda/berkonflik atau aturan perlindungan.
-4. Restore permintaan asli secara langsung di `finally` pada setiap hasil dan bandingkan respons perlindungan sebelum dan sesudah. Gagal restorasi merupakan pekerjaan yang belum selesai dan membutuhkan penyelesaian segera.
+1. Simpan SHA lengkap dari commit terakhir di main dan tanggapan lengkap mengenai perlindungan cabang.
+2. Catat perubahan dan longgarkan sementara hanya persyaratan `checks` untuk fast-forward yang sudah diverifikasi ini. Tetap terapkan aturan kepada administrator dan pertahankan semua perlindungan lainnya, termasuk larangan force-push, penghapusan cabang, dan pengabaian aturan oleh administrator.
+3. Lakukan fast-forward saja tanpa memaksa push. Hentikan jika commit terakhir atau aturan perlindungan berubah atau terjadi konflik.
+4. Apa pun hasilnya, segera pulihkan persyaratan semula dalam `finally` dan bandingkan seluruh tanggapan perlindungan sebelum dan sesudah operasi. Jika pemulihan gagal, pekerjaan belum selesai dan masalah harus segera ditangani.
 
-Jangan buat PR yang berlebihan atau status keberhasilan sintetis. Konfirmasi nol eksekusi Action untuk SHA sumber dengan satu pembaca terbatas. Bersihkan hanya cabang yang selesai dan dimiliki oleh tugas, dengan pemeriksaan SHA yang diharapkan. Gagal sinkronisasi GitHub setelah penerimaan Cloudflare yang sehat merupakan tugas sumber data, bukan alasan untuk meredeploy atau memulai kembali situs.
+Jangan buat PR yang tidak perlu atau status berhasil palsu. Pastikan lewat satu kueri terbatas bahwa Actions tidak dijalankan untuk SHA kode sumber itu. Hapus hanya cabang tugas ini yang sudah selesai dan mendapat izin penghapusan tegas setelah memeriksa SHA yang diharapkan. Jika sinkronisasi GitHub gagal setelah verifikasi Cloudflare berhasil, perbaiki sinkronisasi sumber tanpa mengulang deployment atau melakukan rollback situs.
 
-Catat secara rinci sumber dan informasi mengenai cara pembuatan/penyebaran aplikasi tersebut, versi Cloudflare yang digunakan, proses penyebaran aplikasi ke berbagai tempat, informasi mengenai aset yang digunakan dan rute yang digunakan untuk penyebaran aplikasi tersebut. Catat juga informasi mengenai commit di GitHub, jumlah kali eksekusi proses kerja, proses pemulihan sistem, serta segala hal yang berkaitan dengan pemulihan sistem tersebut. Gunakan aturan penyebaran versi preview lokal ([local preview delivery rule](../../../AGENTS.md)) untuk pertimbangan akhir.
+Catat bukti sumber dan hasil build yang tepat, versi dan penerapan Cloudflare, hasil verifikasi aset dan rute, commit GitHub, jumlah eksekusi alur kerja, pemulihan perlindungan cabang, serta tindakan pemulihan lain. Ikuti [aturan penyerahan pratinjau lokal](../../../AGENTS.md) dalam jawaban akhir.
 
 ## Batas pemulihan {#recovery-boundaries}
 
 | Gagal | Lingkup pemulihan | Bukti yang diperlukan |
 |---|---|---|
-| Frontend/Worker yang buruk | Pipeline dengan perlindungan dapat memulihkan upaya gagalnya sendiri; rolback manual membutuhkan cakupan eksplisit | Koreksi versi sebelumnya, entri/SW/resources dan pertahankan revokasi |
-| Skema tidak kompatibel | Hentikan penulisan yang terpengaruh; periksa perbaikan maju atau disetujui secara terpisah untuk pemulihan terisolasi | Sesi dan revokasi yang otoritatif dipertahankan; rollback kode tidak membatalkan D1 |
-| Sumber daya tidak dapat diubah hilang | Pulihkan byte/daftar yang disetujui dan tidak dapat diubah | Hash eksak dan snapshot yang terinstal mendukung dibuka secara aman |
-| Kunci hilang/rotasi | Rencana token/kunci share | Tidak ada pemberian ulang untuk pengalokasian yang telah kedaluwarsa/dibatalkan; snapshot proyek tidak mengandung kunci |
-| Gagal browser/profil | Ekspor data yang disimpan; validasi dan impor ke profil baru | Profile asli tidak diubah; jawaban/snapshot dan batasan perangkat ketat dipertahankan |
-| Kerusakan jarak jauh/kuota | Hindari ID batch yang belum selesai dan status ulang terbatas | Ditambahkan pembelajaran, penyimpanan lokal dan ekspor tetap berjalan |
+| Gangguan antarmuka atau Worker | Proses terlindungi membatalkan deployment miliknya sendiri yang gagal. Rollback manual terpisah memerlukan persetujuan lingkup yang tegas | Deployment sebelumnya yang benar, berkas awal, Service Worker, dan sumber daya sudah diverifikasi. Pencabutan izin tetap berlaku |
+| Skema tidak kompatibel | Hentikan penulisan yang terdampak. Terapkan perbaikan yang telah ditinjau atau lakukan pemulihan terisolasi dengan persetujuan tersendiri | Catatan sesi dan pencabutan izin resmi tetap ada. Rollback kode tidak membatalkan perubahan D1 |
+| Sumber daya tetap hilang | Pulihkan byte asli dan katalog yang disetujui | Hash sama persis dan snapshot terpasang yang didukung dapat dibuka kembali dengan aman |
+| Kunci hilang atau diganti | Terapkan rencana terpisah untuk kunci token dan kunci berbagi | Izin kedaluwarsa atau dicabut tidak diaktifkan kembali. Snapshot proyek tidak memuat kunci |
+| Masalah peramban atau profil | Ekspor data yang tersisa, verifikasi, lalu impor ke profil baru | Profil asli tidak berubah. Jawaban, snapshot, dan pembatasan perangkat yang ketat dipertahankan |
+| Gangguan layanan jarak jauh atau kuota habis | Pertahankan ID batch tertunda dan status percobaan ulang yang dibatasi | Belajar dengan materi terpasang, penyimpanan lokal, dan ekspor tetap berfungsi |
 
-Gunakan [buku panduan pembuatan salinan proyek](../../../docs/project-backups.md) untuk proses pemulihan sumber daya lokal, pengecualian, dan pengekstrakan data yang tidak diperlukan.
+Lihat [panduan pencadangan proyek](../../../docs/project-backups.md) untuk memulihkan kode sumber lokal, memeriksa apa saja yang dikecualikan dari cadangan, dan memahami aturan penyimpanan cadangan.

@@ -1,5 +1,6 @@
 import { followMotionPreference } from './motion';
 import { keyboardClick } from './cardInteraction';
+import { preventRepeatedEnter } from './ime';
 import { SingleLineField } from './SingleLineField';
 import './MaterialWorkspace.css';
 import { useLayoutEffect, useRef } from 'react';
@@ -46,11 +47,11 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
   };
   if ('gaps' in question) return <fieldset disabled={disabled} className="gap-passage" lang="en" dir="ltr"><legend className="sr-only">{question.prompt}</legend>{question.passage.split(/(\{\{g\d+\}\})/).map((part, index) => {
     const gapIndex = question.gaps.findIndex(gap => `{{${gap.id}}}` === part);
-    return gapIndex < 0 ? <span key={index}>{part}</span> : <label className="inline-gap" key={part}><span>{start + gapIndex}</span><SingleLineField id={`answer-${question.id}-${gapIndex}`} aria-label={`${start + gapIndex}. ${question.prompt}`} maxLength={80} autoCapitalize="off" value={Array.isArray(answer) ? answer[gapIndex] ?? '' : ''} onChange={event => setCell(gapIndex, event.target.value, question.gaps.length)}/></label>;
+    return gapIndex < 0 ? <span key={index}>{part}</span> : <label className="inline-gap" key={part}><span>{start + gapIndex}</span><SingleLineField pastedLineBreak=" " id={`answer-${question.id}-${gapIndex}`} aria-label={`${start + gapIndex}. ${question.prompt}`} maxLength={80} autoCapitalize="off" value={Array.isArray(answer) ? answer[gapIndex] ?? '' : ''} onChange={event => setCell(gapIndex, event.target.value, question.gaps.length)}/></label>;
   })}</fieldset>;
   if ('criteria' in question) return <fieldset disabled={disabled}>{question.parts ? question.parts.map((prompt, index) => <label className="response-answer" key={index}><span lang="en" dir="ltr">{start + index}. {prompt}</span><textarea autoComplete="off" id={`answer-${question.id}-${index}`} lang="en" dir="ltr" rows={5} maxLength={4000} value={Array.isArray(answer) ? answer[index] ?? '' : ''} onChange={event => setCell(index, event.target.value, question.parts!.length)}/></label>) : <label className="response-answer"><span lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.responseInstruction}</span><textarea autoComplete="off" id={`answer-${question.id}-0`} lang="en" dir="ltr" rows={5} maxLength={4000} value={typeof answer === 'string' ? answer : ''} onChange={event => onChange(event.target.value)}/></label>}</fieldset>;
   if ('pairs' in question) return <fieldset disabled={disabled} className="matching-answers" lang="en" dir="ltr"><legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.matchingInstruction}</legend>{question.pairs.map((pair, index) => <SettingsPicker floating key={pair.label} label={`${start + index}. ${pair.label}`} value={Array.isArray(answer) ? answer[index] ?? '' : ''} options={[{ value: '', label: t.matchingChoose, lang: locale }, ...question.choices.map(value => ({ value, label: value, lang: 'en' }))]} disabled={disabled} onChange={value => setCell(index, value, question.pairs.length)}/>)}</fieldset>;
-  if ('rows' in question) return <fieldset disabled={disabled}><legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.tableInstruction}</legend><div className="answer-table">{question.rows.map((row, index) => <label key={row.label}><span lang="en">{start + index}. {row.label}</span><SingleLineField id={`answer-${question.id}-${index}`} lang="en" dir="ltr" inputMode={/^\d{4}$/.test(row.answer) ? 'numeric' : 'text'} maxLength={60} value={Array.isArray(answer) ? answer[index] ?? '' : ''} onChange={event => setCell(index, event.target.value, question.rows.length)}/></label>)}</div></fieldset>;
+  if ('rows' in question) return <fieldset disabled={disabled}><legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.tableInstruction}</legend><div className="answer-table">{question.rows.map((row, index) => <label key={row.label}><span lang="en">{start + index}. {row.label}</span><SingleLineField pastedLineBreak=" " id={`answer-${question.id}-${index}`} lang="en" dir="ltr" inputMode={/^\d{4}$/.test(row.answer) ? 'numeric' : 'text'} maxLength={60} value={Array.isArray(answer) ? answer[index] ?? '' : ''} onChange={event => setCell(index, event.target.value, question.rows.length)}/></label>)}</div></fieldset>;
   if ('steps' in question) {
     const selected = Array.isArray(answer) ? answer : [];
     const remaining = question.steps.filter(step => !selected.includes(step));
@@ -77,7 +78,7 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
       if (keyboard) sequenceFocus.current = () => choices.current?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(step)}"]`);
       onChange(selected.filter(item => item !== step));
     }
-    return <fieldset disabled={disabled}>
+    return <fieldset disabled={disabled} onKeyDownCapture={preventRepeatedEnter}>
       <legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.sequenceInstruction}</legend>
       <ol className="sequence-order" ref={sequence}>{selected.map((step, index) => <li key={step}><span lang="en">{step}</span>
         <div className="sequence-controls">
@@ -89,7 +90,7 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
       <div className="sequence-choices" ref={choices}>{remaining.map((step, index) => <button type="button" key={step} value={step} lang="en" onClick={event => add(step, index, keyboardClick(event.nativeEvent))}>{step} ＋</button>)}</div>
     </fieldset>;
   }
-  if ('kind' in question && question.kind === 'completion') return <fieldset disabled={disabled}><label className="completion-answer"><span lang={instructionLocale} dir={localeDirection(instructionLocale)}>{listening ? instructions.completionInstruction : messages('app_type_the_missing_word_from')[instructionLocale]}</span><SingleLineField id={`answer-${question.id}-0`} lang="en" dir="ltr" maxLength={80} autoCapitalize="off" value={typeof answer === 'string' ? answer : ''} onChange={event => onChange(event.target.value)}/></label></fieldset>;
+  if ('kind' in question && question.kind === 'completion') return <fieldset disabled={disabled}><label className="completion-answer"><span lang={instructionLocale} dir={localeDirection(instructionLocale)}>{listening ? instructions.completionInstruction : messages('app_type_the_missing_word_from')[instructionLocale]}</span><SingleLineField pastedLineBreak=" " id={`answer-${question.id}-0`} lang="en" dir="ltr" maxLength={80} autoCapitalize="off" value={typeof answer === 'string' ? answer : ''} onChange={event => onChange(event.target.value)}/></label></fieldset>;
   const options = 'spans' in question ? question.spans.map(span => span.text) : question.options;
   return <fieldset disabled={disabled}><legend className="sr-only">{question.prompt}</legend>{options.map((option, index) => {
     const selected = answer === index;

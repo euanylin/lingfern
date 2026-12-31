@@ -1,6 +1,7 @@
+import { compareTimestamps } from '../shared/timestamps';
 import Dexie from 'dexie';
 import { db, syncClocks } from './db';
-import { vaultIterations as iterations, aiVaultBlob, aiVaultPayload, aiVaultRecord, type AiVaultBlob, type AiVaultPayload, type AiVaultRecord } from '../shared/aiVault';
+import { vaultIterations as iterations, vaultKeyLimit, aiVaultBlob, aiVaultPayload, aiVaultRecord, type AiVaultBlob, type AiVaultPayload, type AiVaultRecord } from '../shared/aiVault';
 import { agentLabel, cleanApiSettings, type ApiSettings } from '../shared/apiSettings';
 import { providerKey, writingModelIdentity, type ProtocolOptions } from '../shared/writingAi';
 
@@ -58,7 +59,7 @@ async function metadata(profileId: string) {
     id: row.id, provider: row.provider, label: row.label,disabled:row.disabled,apiMode:row.apiMode,authHeader:row.authHeader, ...(row.baseUrl ? { baseUrl: row.baseUrl } : {}),
     ...(row.model ? { model: row.model } : {}), createdAt: row.createdAt, updatedAt: row.updatedAt,
   }));
-  const valid=parsed.flatMap(item=>item.success?[item.data]:[]).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  const valid=parsed.flatMap(item=>item.success?[item.data]:[]).sort((a,b)=>compareTimestamps(b.updatedAt, a.updatedAt));
   return { rows:valid, invalid:valid.length!==rows.length };
 }
 
@@ -69,16 +70,30 @@ export async function listAiKeys(profileId: string): Promise<AiVaultRecord[]> {
 type KeyInput = ProtocolOptions & Pick<AiVaultRecord, 'id' | 'provider' | 'label' | 'baseUrl' | 'model' | 'disabled'> & { key: string };
 
 export async function saveAiKey(profileId: string, input: KeyInput) {
-  const sealed = await sealValue(providerKey.parse(input.key), await deviceKey(),binding(profileId,input));
-  return db.transaction('rw', records, secrets, api, syncClocks, () => putKey(profileId, input, sealed));
+  const [record] = await writeKeys(profileId, [{ ...input, key: providerKey.parse(input.key) }]);
+  return record;
 }
 
-async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; data: string }) {
+// Encrypt first, then check the unique incoming IDs and write in one transaction.
+async function writeKeys(profileId: string, inputs: KeyInput[]) {
+  const key = await deviceKey();
+  const sealed = await Promise.all(inputs.map(input => sealValue(input.key, key, binding(profileId, input))));
+  return db.transaction('rw', records, secrets, api, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    const existing = await records.bulkGet(inputs.map(input => [profileId, input.id]));
+    const additions = existing.filter(row => !row).length;
+    // Older profiles above the limit can still replace their existing keys.
+    if (additions && (await records.where('profileId').equals(profileId).count()) + additions > vaultKeyLimit) throw new Error('AI_KEY_LIMIT');
+    const saved: AiVaultRecord[] = [];
+    for (const [i, input] of inputs.entries()) saved.push(await putKey(profileId, input, sealed[i], existing[i]));
+    return saved;
+  });
+}
+
+async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; data: string }, existing: AiVaultRecord | undefined) {
   const now = new Date().toISOString();
   const name = input.label.trim() || (input.key.length>4?input.key.slice(-4):'••••');
   if (input.key.length>=4 && (name.includes(input.key) || input.baseUrl?.includes(input.key))) throw Error('SECRET');
-  if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
-  const existing = await records.get([profileId, input.id]);
   const model = input.model ?? existing?.model;
   const record = aiVaultRecord.parse({
     id: input.id, provider: input.provider, label: name,disabled:input.disabled,apiMode:input.apiMode,authHeader:input.authHeader,
@@ -130,7 +145,9 @@ export async function readAiCredentialState(profileId: string) {
 export async function readApiConnection(profileId: string) {
   const [value, snapshot] = await db.transaction('r', api, records, secrets, device, () =>
     Promise.all([api.get(profileId), encryptedKeys(profileId)]));
-  return { profileId, value, ...await decodeKeys(snapshot) };
+  // The IV changes on replacement but survives a label edit. Keep keys out of chat state.
+  const keyRevisions = new Map(snapshot.rows.map((row, i) => [row.id, snapshot.sealed[i]?.iv]));
+  return { profileId, value, keyRevisions, ...await decodeKeys(snapshot) };
 }
 
 export async function readAiCredentials(profileId: string) {
@@ -169,6 +186,7 @@ export async function removeAiKey(profileId: string, id: string) {
 export async function sealAiKeys(profileId: string, passphrase: string): Promise<AiVaultBlob> {
   const { rows, invalid, sealed, key: deviceSecret } = await credentialSnapshot(profileId);
   if (!rows.length || invalid) throw Error('AI_KEY_MISSING');
+  if (rows.length > vaultKeyLimit) throw new Error('AI_KEY_LIMIT');
   const entries = await Promise.all(rows.map(async (row, i) => [row.id, await openValue(sealed[i], deviceSecret,binding(profileId,row))]));
   const content = { ids: rows.map(row => row.id), secrets: Object.fromEntries(entries) };
   const payload = aiVaultPayload.parse({ records: rows, content });
@@ -188,13 +206,8 @@ export async function openAiKeys(passphrase: string, blob: AiVaultBlob): Promise
   } catch { throw new Error('AI_VAULT_PASSPHRASE'); }
 }
 
-// Encrypt before the transaction so an interrupted restore cannot leave half the keys replaced.
 export async function mergeAiKeys(profileId: string, payload: AiVaultPayload) {
   const { records: rows, content } = aiVaultPayload.parse(payload);
   if (!rows.length) return;
-  const key = await deviceKey();
-  const sealed = await Promise.all(rows.map(row => sealValue(content.secrets[row.id], key,binding(profileId,row))));
-  await db.transaction('rw', records, secrets, api, syncClocks, async () => {
-    for (const [i, row] of rows.entries()) await putKey(profileId, { ...row, key: content.secrets[row.id] }, sealed[i]);
-  });
+  await writeKeys(profileId, rows.map(row => ({ ...row, key: content.secrets[row.id] })));
 }

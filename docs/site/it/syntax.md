@@ -19,4 +19,4 @@ Passa all’albero delle dipendenze. L’etichetta `nsubj` indica che `birds` è
 Per confrontare i risultati, [verifica quale analizzatore è stato usato](doc:parsers). Per una tesi puoi [modificare i nodi ed esportare il codice LaTeX](doc:edit-trees).
 
 > [!TIP]
-> L’inglese si può analizzare in locale. Se manca un analizzatore per la lingua o il tipo di albero, Invio può trasmettere il testo all’assistente configurato. Leggi prima l’avviso.
+> L’inglese si può analizzare in locale. Se manca un analizzatore locale per la lingua o il tipo di albero, Invio può trasmettere il testo all’assistente configurato. Leggi prima l’avviso.

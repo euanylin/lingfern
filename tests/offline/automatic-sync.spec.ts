@@ -38,9 +38,13 @@ test('compiled automatic sync migrates history, preserves offline reloads, resto
   await configure(page, true); await expect(page.locator('.history')).toHaveCount(3); await settled(page);
   await page.goto('/library'); await page.getByRole('button', { name: /^通用材料/ }).last().click();
   const grammar = page.locator('.package-row').filter({ hasText: '英语用法词典' });
-  await grammar.locator('input').check(); await page.getByRole('button', { name: '下载所选资源', exact: true }).click(); await expect(grammar).toContainText('已安装');
+  await grammar.locator('input').check();
+  await page.getByRole('button', { name: '下载所选资源', exact: true }).click();
+  // The first service worker can still be filling its offline cache.
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect(grammar).toContainText('已安装');
   await page.clock.fastForward(16000); await settled(page);
-  await page.evaluate(() => navigator.serviceWorker.ready); await page.reload();
+  await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   await page.goto('/library/grammar?q=since%20%2F%20for');

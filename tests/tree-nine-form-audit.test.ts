@@ -1,21 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
 import { isTraceLabel, withoutIndex } from '../src/shared/tree-movement';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lookup } from './fixtures/treeWordNet';
 
-// Check structure and word coverage in all nine views. Attachment quality needs separate
-// review.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const formList = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, formList);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
+// This checks structure and word coverage. Attachment quality needs separate review.
 const features = new Set(['past', 'pres', 'fut', 'inf', 'modal', 'subj', '∅']);
 const norm = (value: string) => value.toLocaleLowerCase('en').replace(/[^a-z0-9]/gu, '');
 

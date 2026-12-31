@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {graphemePrefix} from '../src/shared/graphemes.ts';
 import {chromium} from '@playwright/test';
 import {processArticle} from './corpus.mjs';
 const run=promisify(execFile),hash=text=>createHash('sha256').update(text).digest('hex');
@@ -120,7 +121,7 @@ try{
    const sourceHash=hash(raw),acquiredAt=new Date().toISOString();
    records.push({id:`${family.family}-${id}`,rootId,title:extracted.title,authors:[family.author],originalUrl:url,downloadUrl:url,acquiredAt,language:'en',licence:family.licence,licenceUrl:family.policy,attribution:`${extracted.title} — ${family.author}. ${url}`,sourceHash,...(extracted.blocks.length===1?{originalText:extracted.text}:{}),reviewStatus:'draft',permissionReview:'Official agency policy archived; agency-authored plain-text paragraphs only. Images, captions, video, diagrams, quotations, navigation and third-party embedded content excluded. No new licence imposed on agency text; no endorsement. Retain hash-bound Codex text inspection separately before publication; teaching tasks are Lingfern rule-generated and are not official agency material.',editorialReview:'pending',processing:'DOM paragraph extraction and whitespace normalization only; complete raw HTML retained. NASA entire paragraphs dependent on missing diagrams, formulas or simulation controls excluded; excluded paragraphs form hard boundaries; each contiguous block generates passages separately. Fragmented sources omit originalText to prevent joined long windows. No factual rewriting; original URL determines stable numeric source/root. No audio collected.',passages});
    evidence.push({rootId,url,rawPath,rawSha256:sourceHash,textPath,textSha256:hash(extracted.text),title:extracted.title,paragraphs:extracted.paragraphs,continuousBlocks:extracted.blocks.map(block=>({...block,textSha256:hash(block.text)})),originalTextProvided:extracted.blocks.length===1,words:extracted.text.split(/\s+/).length,modifiedMetadata:extracted.updated,sourceVersion:{acquiredAt:captures.get(sourceHash)??acquiredAt,pageUpdatedMarkers:[...raw.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').matchAll(/(?:Last updated|Page Last Updated):?\s*([A-Z][a-z]+ \d{1,2}, \d{4}|\d{2}\/\d{2}\/\d{2})/gi)].map(match=>match[1]),immutableArchive:'rawSha256; official current HTML copy at acquisition, not permanent publisher revision URL'},sourceAuthor:family.author,policyUrl:family.policy,policySha256:hash(policy),decision:'pending-exact-text-inspection',excludedMedia:true});accepted++;console.log(`Collected ${family.family} ${accepted}: ${extracted.title}`);
-   }catch(error){failures.push({id,error:String(error.message).slice(0,300)});console.log(`Skipped ${family.family}: ${url} ${error.message}`);}
+   }catch(error){failures.push({id,error:graphemePrefix(String(error.message),300)});console.log(`Skipped ${family.family}: ${url} ${error.message}`);}
   }
  }
  const extra=await acquire('https://oceanservice.noaa.gov/disclaimer.html',`${directory}/policies/noaa-disclaimer.html`);policies.push({family:'noaa',url:'https://oceanservice.noaa.gov/disclaimer.html',sha256:hash(extra)});

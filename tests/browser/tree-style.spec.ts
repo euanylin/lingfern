@@ -16,6 +16,50 @@ async function idle(page:Page) {
 const toggle = (page:Page)=>page.getByRole('checkbox',{name:'移位箭头'});
 const board = (page:Page)=>page.locator('.tree-board');
 
+test('a conflicting long tree name stays editable and preserves both phonetic labels', async ({ page }) => {
+  await page.goto('/library/trees');
+  const save = page.locator('.tree-save-actions').getByRole('button', { name: '保存' });
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('textbox');
+  const confirm = dialog.getByRole('button', { name: '保存' });
+  const first = 'pʰ'.padEnd(80, 'a');
+  await source(page, '[S [N pʰ]]');
+  await expect(board(page)).toContainText('pʰ');
+  await save.click();
+  await field.fill(first);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await source(page, '[S [N ph]]');
+  await expect(board(page)).toContainText('ph');
+  await save.click();
+  await field.fill('ph'.padEnd(80, 'a'));
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toContainText('缩短');
+  await expect(field).toBeFocused();
+  await field.fill('ph');
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await idle(page);
+  for (const [name, label] of [[first, 'pʰ'], ['ph', 'ph']]) {
+    await page.goto('/library/trees?q=' + encodeURIComponent(name));
+    await expect(board(page)).toContainText(label);
+  }
+});
+
+async function copyTree(page: Page) {
+  await page.evaluate(() => {
+    let text = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async (value: string) => { text = value; },
+      readText: async () => text,
+    } });
+  });
+  await page.getByRole('button', { name: '复制文本', exact: true }).click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).not.toBe('');
+  return text;
+}
+
 async function downloadFormat(page:Page,format:string) {
   await page.getByRole('button',{name:'导出',exact:true}).click();
   const dialog=page.locator('.backup-export-dialog');
@@ -111,9 +155,6 @@ test('scripts adapt to the displayed ink and stay monochrome in uncolored export
 test('automatic phrases follow triangle and grouping choices before and after generation',async({page},info)=>{
   await page.emulateMedia({reducedMotion:'reduce',colorScheme:'dark'});
   await page.setViewportSize({width:1350,height:940});
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('/library/trees');
   await page.locator('.tree-style-trigger').click();
   const panel=page.locator('.tree-style');
@@ -138,8 +179,7 @@ test('automatic phrases follow triangle and grouping choices before and after ge
   await expect(graph.getByRole('treeitem',{name:'Which book'})).toBeVisible();
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(1);
   await expect(graph.locator('.tree-triangle')).toHaveCount(1);
-  await page.getByRole('button',{name:'复制文本',exact:true}).click();
-  expect(await page.evaluate(()=>sessionStorage.getItem('tree'))).toContain('[WHNP_1 "Which book"]');
+  expect(await copyTree(page)).toContain('[WHNP_1 "Which book"]');
   await idle(page);
   await page.reload();
   await page.locator('.tree-style-trigger').click();
@@ -165,29 +205,22 @@ test('automatic phrases follow triangle and grouping choices before and after ge
 });
 
 test('built automatic trees copy and redraw the same scripts and movement endpoints',async({page})=>{
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('http://127.0.0.1:8787/library/trees');
   const graph=board(page);
-  const copy=async()=>{
-    await page.getByRole('button',{name:'复制文本',exact:true}).click();
-    return page.evaluate(()=>sessionStorage.getItem('tree')!);
-  };
   await page.locator('.tree-style-trigger').click();
   await toggle(page).check();
   const triangles=page.getByRole('checkbox',{name:'多词短语三角形'});
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(1);
-  expect(await copy()).toContain('[WHNP_1 [WP who]] [S t_1 ');
+  expect(await copyTree(page)).toContain('[WHNP_1 [WP who]] [S t_1 ');
   await triangles.check();
-  const folded=await copy();
+  const folded=await copyTree(page);
   expect(folded).toContain('[WHNP_1 [WP who]] [S t_1 ');
   expect(folded).not.toContain('->');
   await source(page,folded);
   await expect(page.locator('#tree-generated-reference')).toHaveCount(0);
   await expect(graph.locator('.tree-movement-index')).toHaveText(['₁','₁']);
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(1);
-  expect(await copy()).toBe(folded);
+  expect(await copyTree(page)).toBe(folded);
   await triangles.uncheck();
   await source(page,'Which book did Mary read?');
   await expect(graph.getByRole('treeitem',{name:'Which',exact:true})).toHaveCount(1);
@@ -201,7 +234,7 @@ test('built automatic trees copy and redraw the same scripts and movement endpoi
   await panel.getByRole('checkbox',{name:'X⁰'}).check();
   await panel.getByRole('button',{name:'应用到当前树'}).click();
   await expect(panel).not.toBeVisible();
-  const text=await copy();
+  const text=await copyTree(page);
   expect(text).toContain('[V^0 read]');
   expect(text).toContain('[NP_1 [Det Which]');
   expect(text).not.toContain('<-7');
@@ -212,22 +245,19 @@ test('built automatic trees copy and redraw the same scripts and movement endpoi
   await expect(graph.locator('sup').first()).toHaveText('0');
   await expect(graph.locator('.tree-movement-index')).toHaveCount(4);
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(2);
-  expect(await copy()).toBe(text);
+  expect(await copyTree(page)).toBe(text);
   await toggle(page).uncheck();
-  const hidden=await copy();
+  const hidden=await copyTree(page);
   expect(hidden).not.toContain('->');
   expect(hidden).toContain('NP_1');
   await source(page,hidden);
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(0);
   await toggle(page).check();
   await expect(graph.locator('.tree-movement-tip')).toHaveCount(2);
-  expect(await copy()).toBe(text);
+  expect(await copyTree(page)).toBe(text);
 });
 
 test('built X-bar arrows stop at the intermediate T trace before and after paste',async({page})=>{
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('http://127.0.0.1:8787/library/trees');
   const graph=board(page);
   await page.locator('.tree-form .setting-trigger').click();
@@ -250,58 +280,47 @@ test('built X-bar arrows stop at the intermediate T trace before and after paste
     expect(hops).toEqual(expect.arrayContaining([['V','T'],['T','are₂'],['t₁','NP₁']]));
   };
   await checkChain();
-  await page.getByRole('button',{name:'复制文本',exact:true}).click();
-  await source(page,await page.evaluate(()=>sessionStorage.getItem('tree')!));
+  await source(page,await copyTree(page));
   await expect(page.locator('#tree-generated-reference')).toHaveCount(0);
   await checkChain();
 });
 
 test('rejects malformed notation without replacing the last valid tree or its links',async({page},info)=>{
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('http://127.0.0.1:8787/library/trees');
   await page.locator('.tree-style-trigger').click();
   await toggle(page).check();
   await page.getByRole('checkbox',{name:'同名节点自动编号'}).check();
   const canonical='[CP [WhP_1 [Wh Which] [Wh′ [N book]]] [C′ [C did_2] [TP [NP "the student"] [T′ [T t_2 ->3] [VP [V′ [V read] [NP t_1]]]]]]]';
   const graph=board(page);
-  const copy=async()=>{
-    await page.getByRole('button',{name:'复制文本',exact:true}).click();
-    return page.evaluate(()=>sessionStorage.getItem('tree')!);
-  };
   await source(page,canonical);
   const paths=graph.locator('.tree-movement-line');
   await expect(paths).toHaveCount(2);
   const routes=await paths.evaluateAll(items=>items.map(item=>item.getAttribute('d')));
-  expect(await copy()).toBe(canonical);
+  expect(await copyTree(page)).toBe(canonical);
   for (const [invalid,reason] of [[canonical.replace('WhP_1','WhP_1<-7'),'叶节点'],['# Lingfern tree xbar\n[TP Kim]','括号树'],['[S Kim [V left ->8]]','叶节点']]) {
     await source(page,invalid);
     await expect(page.getByRole('alert')).toContainText(reason);
     expect(await paths.evaluateAll(items=>items.map(item=>item.getAttribute('d')))).toEqual(routes);
-    expect(await copy()).toBe(canonical);
+    expect(await copyTree(page)).toBe(canonical);
   }
   await source(page,canonical);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(paths).toHaveCount(2);
   expect(await paths.evaluateAll(items=>items.map(item=>item.getAttribute('d')))).toEqual(routes);
-  expect(await copy()).toBe(canonical);
+  expect(await copyTree(page)).toBe(canonical);
   await graph.screenshot({path:info.outputPath('coindices.png')});
   await source(page,'[CP [DP_i [D Which] [N book]] [TP [DP Jo] [VP [V⁰ read] [DP t_i]]]]');
   await expect(paths).toHaveCount(1);
   await expect(graph.locator('sup')).toHaveText('0');
-  expect(await copy()).toBe('[CP [DP_i [D Which] [N book]] [TP [DP Jo] [VP [V^0 read] [DP t_i]]]]');
+  expect(await copyTree(page)).toBe('[CP [DP_i [D Which] [N book]] [TP [DP Jo] [VP [V^0 read] [DP t_i]]]]');
   await source(page,'( (S (NP-SBJ (NNP Kim)) (VP (VBD left)) (. .)))');
   await expect(graph).toContainText('Kim');
-  expect(await copy()).toBe('[S [NP-SBJ [NNP Kim]] [VP [VBD left]] [. .]]');
+  expect(await copyTree(page)).toBe('[S [NP-SBJ [NNP Kim]] [VP [VBD left]] [. .]]');
 });
 
 test('the projected copula points at was across the editor, clipboard and downloads',async({page},info)=>{
   test.setTimeout(60000);
   await page.emulateMedia({reducedMotion:'reduce',colorScheme:'dark'});
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('http://127.0.0.1:8787/library/trees');
   await source(page,'The man who caught the ball was a famous football star');
   const graph=board(page);
@@ -366,11 +385,7 @@ test('the projected copula points at was across the editor, clipboard and downlo
   expect(branches.hasStem).toBe(false);
   expect(branches.clearance).toBeGreaterThan(2);
   await graph.screenshot({path:info.outputPath('was.png')});
-  const copy=async()=>{
-    await page.getByRole('button',{name:'复制文本',exact:true}).click();
-    return page.evaluate(()=>sessionStorage.getItem('tree')!);
-  };
-  const text=await copy();
+  const text=await copyTree(page);
   expect(text).toContain('[T was_2]');
   expect(text).toContain('[V t_2 ->9]');
   expect(text).not.toContain('T_2<-');
@@ -398,7 +413,7 @@ test('the projected copula points at was across the editor, clipboard and downlo
   await source(page,text);
   await expect(page.locator('#tree-source')).toHaveValue(text);
   expect((await endpoint()).error).toBeLessThan(2);
-  expect(await copy()).toBe(text);
+  expect(await copyTree(page)).toBe(text);
 });
 
 test('a complex question keeps its branches, triangles and movement tracks in each alignment and download',async({page},info)=>{
@@ -661,9 +676,6 @@ test('style memory survives clears, reload, older saved trees and an explicit re
 
 test('style controls, bracket highlighting, live redraw and directional arrows share one layout',async({page},info)=>{
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async(text:string)=>{sessionStorage.setItem('tree',text);},
-  }}));
   await page.goto('/library/trees');
   await page.locator('.tree-style-trigger').click();
   await toggle(page).check();
@@ -735,8 +747,7 @@ test('style controls, bracket highlighting, live redraw and directional arrows s
   }
   await source(page,'[TP [NP Kim] [VP left]]');
   await expect(board(page)).toContainText('left');
-  await page.getByRole('button',{name:'复制文本',exact:true}).click();
-  expect(await page.evaluate(()=>sessionStorage.getItem('tree'))).toBe('[TP [NP Kim] [VP left]]');
+  expect(await copyTree(page)).toBe('[TP [NP Kim] [VP left]]');
   await page.locator('.tree-style-trigger').click();
   await panel.getByRole('button',{name:'恢复默认',exact:true}).press('Enter');
   await expect(panel.getByRole('slider')).toHaveValue('100');

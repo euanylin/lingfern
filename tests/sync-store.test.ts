@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import Dexie from 'dexie';
 import { syncConflictReport, appendSyncEvent, confirmSyncUpload, nextSyncUpload, confirmSyncBatch, pendingSyncBatch, readSyncEvents, readSyncDownload, knownSyncFiles, receiveSyncPage, receiveSyncBatch } from '../src/data/sync';
 import { canonicalJson, projectSyncEvents, syncByteLimit, validateSyncBatch, type SyncEvent } from '../src/shared/sync';
+import { initialDisplay, theoryPresets } from '../src/shared/tree-theory';
 
 const databases: Dexie[] = [];
 function device() {
@@ -137,6 +138,35 @@ it('commits a complete page atomically, retries duplicates and quarantines confl
 });
 
 
+for (const phase of ['lookup', 'commit']) it(`waits for out-of-order receipt checks during ${phase}`, async () => {
+  const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  const batches = await Promise.all([1, 2].map(async counter => {
+    const { batch, hash } = await validateSyncBatch({
+      product: 'Lingfern', formatVersion: 1, profileId: 'p', deviceId: 'peer', batchId: 'batch-' + counter,
+      events: [{ id: 'event-' + counter, deviceId: 'peer', counter, occurredAt: '2026-01-01T00:00:00.000Z',
+        type: 'saved_item', payload: { memoryId: 'sense-' + counter, saved: true } }],
+    });
+    return { batch, hash, blobSha: String(counter).repeat(40) };
+  }));
+  const known = batches.map(({ batch: { deviceId, batchId }, blobSha }) => ({ deviceId, batchId, blobSha }));
+  const page = { scope, commit: 'c'.repeat(40), cursor: 'first', total: 2, files: known.map(file => ({ ...file, bytes: 2000 })) };
+  await receiveSyncPage('p', { ...page, batches }, database, scope);
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  const first = vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(async (...args) => {
+    const result = await digest(...args);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    return result;
+  });
+  try {
+    if (phase === 'lookup') expect(await knownSyncFiles('p', scope, known, database)).toEqual(known);
+    else {
+      await receiveSyncPage('p', { ...page, cursor: 'second', batches: [] }, database, { ...scope, previousCursor: 'first' });
+      expect(await readSyncDownload('p', scope, database)).toMatchObject({ cursor: 'second', processed: 2 });
+    }
+    expect(first).toHaveBeenCalledTimes(2);
+  } finally { first.mockRestore(); }
+});
+
 it('persists account-bound receipts and progress with page data, rejects stale tabs and missing cached batches', async () => {
   const source = device(), destination = device();
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, source);
@@ -199,7 +229,7 @@ it.each(['complete', 'peer', 'partial', 'old format', 'wrong count', 'replay', '
   'advances only an uninterrupted append together with its receipt (%s)', async scenario => {
     const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
     const parent = 'b'.repeat(40), commit = 'c'.repeat(40);
-    const prior = { ...scope, format: scenario === 'old format' ? 10 : 11, commit: parent, cursor: 'page',
+    const prior = { ...scope, format: scenario === 'old format' ? 11 : 12, commit: parent, cursor: 'page',
       total: 1, processed: scenario === 'partial' ? 0 : 1, ...(scenario === 'partial' && { nextCursor: 'continue' }) };
     await database.table('syncDownloads').put(prior);
     await database.table('syncReceipts').put({ ...scope, deviceId: 'peer', batchId: 'history' });
@@ -278,9 +308,11 @@ it('exports both validated conflict copies without mutations or foreign-profile 
     expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, database)).toBe('conflict');
     const before = await Promise.all(database.tables.map(table => table.toArray()));
     const report = await syncConflictReport('p', incoming.hash, database);
-    expect(report.incoming).toEqual({ batch: incoming.batch, hash: incoming.hash });
-    expect(report.originalEvents).toEqual([original.batch.events[0]]);
-    expect(report.originalBatch).toEqual(batchId === 'fixed' ? { batch: original.batch, hash: original.hash } : undefined);
+    const prior = { ...event, payload: { saved: true } };
+    expect(report.incoming).toEqual({ batch: { ...incoming.batch, events: [{ ...event, payload: { saved: false } }] }, hash: incoming.hash });
+    expect(report.originalEvents).toEqual([prior]);
+    expect(report.originalBatch).toEqual(batchId === 'fixed' ? { batch: { ...original.batch, events: [prior] }, hash: original.hash } : undefined);
+    expect(report.conflictingEventIds).toEqual([event.id]);
     expect(await Promise.all(database.tables.map(table => table.toArray()))).toEqual(before);
     await expect(syncConflictReport('other', incoming.hash, database)).rejects.toThrow('NOT_FOUND');
     await expect(syncConflictReport('p', '../invalid', database)).rejects.toThrow('SYNC_INTEGRITY');
@@ -288,6 +320,76 @@ it('exports both validated conflict copies without mutations or foreign-profile 
   await expect(nextSyncUpload('p', { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) }, database)).rejects.toThrow('SYNC_BATCH_CONFLICT');
 });
 
+
+it('keeps private payloads out of conflict reports while identifying changes hidden by redaction', async () => {
+  const at = '2026-09-30T00:00:00.000Z', id = crypto.randomUUID(), hash = 'a'.repeat(64);
+  const privateText = 'privatea', scope = { area: 'tree', target: privateText };
+  const examples = [
+    { formatVersion: 3, events: [
+      { type: 'setting', payload: { key: 'aiKeys', value: JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iterations: 210000, salt: privateText.repeat(3), iv: privateText.repeat(2), data: privateText.repeat(5) }) } },
+      { type: 'lookup', payload: { kind: 'tree', term: privateText, lookedUpAt: at, diagram: { root: 'n', nodes: [{ id: 'n', children: [], label: privateText }] } } },
+      { type: 'lookup_remove', payload: { kind: 'dictionary', term: privateText, seen: {} } },
+      { type: 'lookup_clear', payload: { seen: { [privateText]: 1 } } },
+      { type: 'saved_item', payload: { memoryId: privateText, saved: true } },
+      { type: 'exposure', payload: { sessionId: privateText, rootId: privateText, questionId: privateText, materialId: privateText, variantGroup: privateText } },
+      { type: 'completion', payload: { recordId: privateText, sessionId: privateText, rootId: privateText, questionId: privateText, goalId: privateText, contentHash: hash, skill: 'reading', level: 'B1', mode: 'practice', correct: true, assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 } } },
+      { type: 'deletion', payload: { target: 'record', targetId: privateText } },
+      { type: 'installation', payload: { contentId: privateText, contentHash: hash, wanted: true } },
+      { type: 'completion_timing', payload: { sourceId: privateText, sourceHash: hash, time: at } },
+      { type: 'review_timing', payload: { memoryId: privateText, sourceId: privateText, sourceHash: hash, time: at } },
+      { type: 'memory_review', payload: { memoryId: privateText, rating: 1, configId: privateText, assistance: { answerRevealed: false, hintUsed: false } } },
+    ] },
+    { formatVersion: 4, events: [
+      { type: 'writing_version', payload: { id, revision: crypto.randomUUID(), parents: [], updatedAt: at, deleted: false, title: privateText, folder: privateText, markdown: privateText, docx: privateText, originalDocx: privateText } },
+    ] },
+    { formatVersion: 5, events: [
+      { type: 'growth_piece', payload: { hash, data: privateText.repeat(1000) } },
+      { type: 'growth_change', payload: { id: privateText, apply: true, look: {}, art: { body: [hash], assets: { [privateText]: [hash] } } } },
+    ] },
+    { formatVersion: 6, events: [{ type: 'growth_activity', payload: { contentHash: hash, skill: 'reading', mode: 'practice', items: [{ rootId: privateText, questionId: privateText, slots: 1 }] } }] },
+    { formatVersion: 7, events: [
+      { type: 'assistant_part', payload: { id, scope, role: 'assistant', content: privateText, changes: privateText } },
+      { type: 'assistant_chat', payload: { id, scope, updated: 1, parts: [id] } },
+    ] },
+    { formatVersion: 8, events: [{ type: 'submitted_answer', payload: { recordId: privateText, sessionId: privateText, questionId: privateText, rootId: privateText, contentHash: hash, title: privateText, prompt: privateText, answer: privateText } }] },
+    { formatVersion: 9, events: [{ type: 'practice_part', payload: { sessionId: privateText, contentHash: hash, kind: 'progress', revision: id, digest: hash, index: 0, count: 1, text: privateText } }] },
+    { formatVersion: 10, events: [{ type: 'tree_preset', payload: { id, mode: 'syntax', preset: { name: privateText, theory: theoryPresets.bare, display: initialDisplay, language: 'en' } } }] },
+  ];
+  for (const { formatVersion, events } of examples) {
+    const database = device(), batchId = formatVersion >= 6 ? `lf${formatVersion}-${crypto.randomUUID()}` : 'fixed';
+    const original = await validateSyncBatch({ product: 'Lingfern', formatVersion, profileId: 'p', deviceId: 'remote', batchId,
+      events: events.map((item, index) => ({ ...item, id: `event-${index}`, deviceId: 'remote', counter: index + 1, occurredAt: at })) });
+    const incoming = await validateSyncBatch(JSON.parse(JSON.stringify(original.batch).replaceAll(privateText, 'privateb')));
+    await receiveSyncBatch('p', original.batch, original.hash, database);
+    expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, database)).toBe('conflict');
+    const before = await Promise.all(database.tables.map(table => table.toArray()));
+    const report = await syncConflictReport('p', incoming.hash, database);
+    expect(JSON.stringify(report), `format ${formatVersion}`).not.toMatch(/private[ab]/);
+    expect(report).toMatchObject({ incoming: { hash: incoming.hash }, originalBatch: { hash: original.hash },
+      conflictingEventIds: original.batch.events.map(event => event.id) });
+    expect(await Promise.all(database.tables.map(table => table.toArray()))).toEqual(before);
+  }
+});
+
+it('compares colliding event IDs across batches and types without flagging equal or new events', async () => {
+  const database = device();
+  const common = { deviceId: 'remote', occurredAt: '2026-09-30T00:00:00.000Z', counter: '9007199254740992' };
+  const same = { ...common, id: 'same', type: 'preferences', payload: { interests: [], purpose: 'pleasure', completed: true, step: 4 } };
+  const original = await validateSyncBatch({ product: 'Lingfern', formatVersion: 2, profileId: 'p', deviceId: 'remote', batchId: 'before',
+    events: [same, { ...common, id: 'changed', type: 'lookup', payload: { kind: 'grammar', term: 'private query', lookedUpAt: common.occurredAt } }] });
+  const incoming = await validateSyncBatch({ ...original.batch, batchId: 'after', events: [same,
+    { ...common, id: 'changed', type: 'saved_item', payload: { memoryId: 'private bookmark', saved: true } },
+    { ...common, id: 'new', type: 'setting', payload: { key: 'theme', value: 'dark' } }] });
+  await receiveSyncBatch('p', original.batch, original.hash, database);
+  expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, database)).toBe('conflict');
+  const report = await syncConflictReport('p', incoming.hash, database);
+  expect(report.conflictingEventIds).toEqual(['changed']);
+  expect(report.originalBatch).toBeUndefined();
+  expect(report.originalEvents.map(event => event.payload)).toEqual([{}, { kind: 'grammar' }]);
+  expect(report.incoming.batch.events.map(event => event.payload)).toEqual([{}, { saved: true }, { key: 'theme' }]);
+  expect(report.originalEvents[0].counter).toBe(common.counter);
+  expect(JSON.stringify(report)).not.toMatch(/private|pleasure|dark/);
+});
 
 it('returns the immutable batch another reader seals between the pending and event queries', async () => {
   const database = device();
@@ -363,5 +465,33 @@ it('checks quarantine before offering an earlier pending batch', async () => {
   const incoming = await validateSyncBatch({ ...pending.batch, deviceId: 'zzz',
     events: pending.batch.events.map(event => ({ ...event, deviceId: 'zzz' })) });
   expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, database)).toBe('conflict');
+  await expect(nextSyncUpload('p', scope, database)).rejects.toThrow('SYNC_BATCH_CONFLICT');
+});
+
+it('stops reading batch bodies after finding an upload across receipt pages', async () => {
+  const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  const deviceId = 'source', batches = database.table('syncBatches');
+  const rows = await Promise.all(Array.from({ length: 64 }, async (_, i) => {
+    const batchId = 'batch-' + String(i).padStart(2, '0');
+    const { batch, hash } = await validateSyncBatch({ product: 'Lingfern', formatVersion: 1, profileId: 'p', deviceId, batchId,
+      events: [{ id: 'event-' + i, deviceId, counter: i + 1, occurredAt: '2026-04-01T00:00:00.000Z',
+        type: 'saved_item', payload: { memoryId: 'word-' + i, saved: true } }] });
+    return { profileId: 'p', deviceId, batchId, batch, hash, state: 'confirmed' };
+  }));
+  await batches.bulkAdd([...rows].reverse());
+  const receipts = rows.slice(0, 21).map(({ batchId, hash }) => ({ ...scope, deviceId, batchId, hash }));
+  await database.table('syncUploads').bulkAdd(receipts.slice(0, 10));
+  await database.table('syncReceipts').bulkAdd(receipts.slice(10).map(row => ({ ...row, blobSha: 'c'.repeat(40) })));
+  let reads = 0;
+  const observe = (row: unknown) => { reads++; return row; };
+  batches.hook('reading', observe);
+  try { expect(await nextSyncUpload('p', scope, database)).toEqual(rows[21]); }
+  finally { batches.hook('reading').unsubscribe(observe); }
+  expect(reads).toBeLessThan(rows.length);
+  expect(await nextSyncUpload('p', { ...scope, bindingVersion: 'b'.repeat(43) }, database)).toEqual(rows[0]);
+  await database.table('syncUploads').put({ ...receipts[16], hash: rows[15].hash });
+  await database.table('syncReceipts').put({ ...receipts[16], hash: rows[17].hash });
+  await expect(nextSyncUpload('p', scope, database)).resolves.toEqual(rows[16]);
+  await batches.put({ ...rows.at(-1)!, state: 'conflict' });
   await expect(nextSyncUpload('p', scope, database)).rejects.toThrow('SYNC_BATCH_CONFLICT');
 });

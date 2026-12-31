@@ -4,7 +4,7 @@ import { languagePacks } from '../src/locales';
 import { writingExtension } from '../src/shared/writing';
 import { skillPacks } from '../src/app/writing/skillPacks';
 import { researchSkills } from '../src/app/writing/researchSkills';
-import { writingSkillRun, writingSkills } from '../src/app/writing/skillContext';
+import { retainedGuidance, writingSkillRun, writingSkills } from '../src/app/writing/skillContext';
 
 it('loads six valid Agent Skills with stable identities and localized search aliases', () => {
   expect(builtInSkills.map(skill => skill.name)).toEqual([
@@ -68,6 +68,37 @@ it('keeps English task labels in every locale, with translated search aliases an
   expect(combo.readOnly).toBe(true);
   expect(combo.skills.research.map(s=>s.name)).toEqual(['apling']);
   expect(combo.skills.builtIn.map(s=>s.purpose)).toEqual(['proofread']);
+});
+
+it('keeps only enabled guidance of the original kind when regenerating a Writing request', () => {
+  const skill = writingExtension.parse({ id: crypto.randomUUID(), kind: 'skill', enabled: true,
+    name: 'summary', description: '', content: 'Summarize.', files: [] });
+  const rule = { ...skill, id: crypto.randomUUID(), kind: 'rule' as const, name: 'tone', content: 'Be concise.' };
+  const current = { ...skill, content: 'Summarize in English.' };
+  const installed = () => true;
+  const prior = { builtIn: [], research: [], custom: [skill, rule] };
+  const run = writingSkillRun(prior, installed, true, false)!;
+  expect(run.repeatable).toBe(true);
+  expect(retainedGuidance(run.skills.custom, [rule, current])).toEqual([current, rule]);
+  for (const changed of [
+    { ...skill, enabled: false, content: 'Not selected.' }, { ...skill, kind: 'rule' as const },
+    { ...skill, kind: 'plugin' as const, content: '{"commands":[{"name":"Note","prompt":"Private prompt"}]}' },
+    { ...skill, kind: 'mcp' as const, content: '{"url":"https://example.com/mcp"}' },
+  ]) {
+    const custom = retainedGuidance(run.skills.custom, [changed, rule]);
+    expect(custom).toEqual([rule]);
+    // A typed request can omit a removed skill. Its label alone cannot run the task.
+    expect(writingSkillRun({ ...prior, custom }, installed, true, false)).toBeUndefined();
+    const result = writingSkills({ ...prior, custom }, installed, 'Explain')([]);
+    expect(result.requestedSkills).toEqual([{ name: 'tone', content: 'Be concise.', references: [] }]);
+    if (changed.kind !== 'rule') {
+      const stale = { ...prior, custom: [skill, { ...changed, id: rule.id }] };
+      expect(writingSkillRun(stale, installed, true, false)).toBeUndefined();
+      const load = writingSkills(stale, installed, 'Explain');
+      expect(load([]).requestedSkills).toEqual([{ name: 'summary', content: 'Summarize.', references: [] }]);
+      expect(JSON.stringify(load(['language-editor']))).not.toContain(changed.content);
+    }
+  }
 });
 
 it('loads only relevant guidance for whole packs and can resolve more installed tasks by name',()=>{

@@ -174,10 +174,12 @@ export function corpusInformationDensity(text: string, seed: number) {
   const relations = matches[0].relations.map(relation => ({ ...relation, spans: relation.quotes.map(quote => uniqueQuoteSpan(text, quote)) }));
   if (relations.length !== 4 || relations.some(relation => !relation.spans.length || relation.spans.some(span => !span))) return;
   const selected = relations.filter((_, index) => index !== Math.floor(seed / 4) % 4);
-  const outline = (changed = -1) => selected.map((relation, index) => index === changed ? relation.changed : relation.faithful).join(' ');
-  const options = [outline(), ...selected.map((_, index) => outline(index))];
+  const faithful = selected.map(relation => relation.faithful).join(' ');
+  const options = [faithful, ...selected.map((_, kept) =>
+    selected.map((relation, index) => index === kept ? relation.faithful : relation.changed).join(' '))];
   if (new Set(options).size !== options.length) return;
-  const explanations = [english('All three relationships remain attached to their original entities, mechanisms and qualifications. ' + selected.map(r => r.faithful).join(' ')), ...selected.map(relation => english(relation.reason + ' The other two correct relations cannot repair this changed relationship. Reconstruct the complete outline from the evidence.'))];
+  const explanations = [english('All three relationships remain attached to their original entities, mechanisms and qualifications. ' + faithful),
+    ...selected.map((_, kept) => english(selected.filter((_, index) => index !== kept).map(relation => relation.reason).join(' ')))];
   const evidence = selected.flatMap(relation => relation.spans.map(span => span!));
   const rotation = seed % options.length;
   return { prompt: informationDensityPrompt, options: options.slice(rotation).concat(options.slice(0, rotation)), answer: (options.length - rotation) % options.length,

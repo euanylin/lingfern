@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, webkit, type Page } from '@playwright/test';
 import { docsPath } from '../../src/shared/docs';
 import { languages } from '../../src/shared/languages';
 
@@ -29,6 +29,122 @@ test.describe('static documentation', () => {
   });
 });
 
+for (const api of ['serviceWorker', 'caches']) test(`blocked ${api} leaves the mobile catalogue and search usable`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 750 });
+  await page.addInitScript(api => {
+    Object.defineProperty(api === 'caches' ? window : navigator, api, {
+      get() { throw new DOMException('Storage denied', 'SecurityError'); },
+    });
+  }, api);
+  await page.goto('/docs/en/syntax');
+  await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+  await page.locator('[data-drawer]').click();
+  await expect(page.locator('#drawer #catalogue')).toBeVisible();
+  await expect(page.locator('.download')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-search]:visible').first().click();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('document search keeps a keyboard focus outline in system colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  for (const path of ['/docs/en', '/docs/ar/syntax']) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    await page.keyboard.press('Control+k');
+    const field = page.getByRole('searchbox');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS('outline-style', 'solid');
+    await expect(field).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('search uses the saved index when a response body is interrupted', async ({ page }) => {
+  await page.goto('/docs/ja/guide');
+  await page.evaluate(async () => {
+    const path = '/docs/ja/search.json';
+    const cache = await caches.open('lingfern-docs-recent');
+    await cache.put(path, Response.json([{
+      slug: 'writing', title: 'Writing', description: 'Overview', group: 'practice',
+      sections: [{ id: 'github-sync', heading: 'Sync', text: 'Synthetic saved phrase' }],
+    }]));
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.endsWith(path)) return original(input, init);
+      return new Response(new ReadableStream({
+        start(controller) { controller.error(new TypeError('Interrupted')); },
+      }));
+    };
+  });
+  await page.locator('[data-search]:visible').first().click();
+  await page.locator('.search-panel input').fill('synthetic saved phrase');
+  await expect(page.locator('.search-panel ol a')).toHaveAttribute('href', '/docs/ja/writing#github-sync');
+});
+
+for (const action of ['reopen', 'retype', 'move', 'submit']) test(`document search respects the latest key during initial loading (${action})`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const release = Promise.withResolvers<void>();
+  await page.route('**/docs/en/search.json', async route => {
+    await release.promise;
+    await route.fulfill({ json: [{
+      slug: 'writing', title: 'Writing', description: 'Markdown', group: 'practice',
+      sections: [{ id: 'github-sync', heading: 'Sync', text: 'Markdown' }],
+    }] });
+  });
+  try {
+    await page.goto('/docs/en/syntax');
+    const query = page.getByRole('searchbox');
+    await page.locator('[data-search]:visible').first().click();
+    await query.fill('Markdown');
+    await expect(query).toHaveAttribute('aria-busy', 'true');
+    await query.press('Enter');
+    if (action === 'reopen') {
+      await query.press('Escape');
+      await expect(query).toBeHidden();
+      await page.keyboard.press('Control+k');
+      await expect(query).toBeFocused();
+    } else if (action === 'retype') {
+      await query.fill('');
+      await query.fill('Markdown');
+    } else if (action === 'move') await query.press('ArrowDown');
+    release.resolve();
+    if (action === 'submit') {
+      await expect(page).toHaveURL('/docs/en/writing#github-sync');
+      return;
+    }
+    const first = page.locator('#hits a').first();
+    await expect(first).toBeVisible();
+    await expect(action === 'move' ? first : query).toBeFocused();
+    await expect(page).toHaveURL('/docs/en/syntax');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/docs/en/writing#github-sync');
+  } finally { release.resolve(); }
+});
+
+for (const path of ['/docs/en', '/docs/en/syntax']) test('Tab keeps focus on the latest search result at ' + path, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/docs/en/search.json', route => route.fulfill({ json: [
+    { slug: 'dictionary', title: 'Dictionary', description: '', group: 'practice', sections: [] },
+    { slug: 'writing', title: 'Writing', description: '', group: 'practice', sections: [] },
+  ] }));
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+  await page.keyboard.press('Control+k');
+  const field = page.getByRole('searchbox'), first = page.locator('#hits a').first();
+  await field.fill('Dictionary');
+  await expect(first).toHaveAttribute('href', '/docs/en/dictionary');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  await field.fill('Writing');
+  await field.press('Tab');
+  await expect(first).toHaveAttribute('href', '/docs/en/writing');
+  await page.clock.runFor(200);
+  await expect(first).toBeFocused();
+});
+
 test('the syntax example produces the illustrated phrases and dependencies', async ({ page }) => {
   await page.goto('/docs/zh-hans/syntax');
   const example = await page.locator('#steps code').first().innerText();
@@ -44,6 +160,30 @@ test('the syntax example produces the illustrated phrases and dependencies', asy
   await page.getByRole('option', { name: '依存树', exact: true }).click();
   await expect(page.getByText('nsubj', { exact: true })).toBeVisible();
   await expect(page.getByText('det', { exact: true })).toBeVisible();
+});
+
+test('a missing diagram renderer leaves one source block and a working retry button', async ({ page }) => {
+  const path = docsPath('en', 'syntax');
+  const chart = '<div class="code-block" data-lang="mermaid"><pre><code>graph LR\n  A-->B</code></pre></div>';
+  await page.route(path, async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('</article>', chart + '<button class="enhanced diagram">Draw</button></article>');
+    await route.fulfill({ response, body });
+  });
+  const asset = '**/assets/mermaid.core-*.js';
+  await page.route(asset, route => route.abort('failed'));
+  await page.goto(path);
+  const button = page.getByRole('button', { name: 'Draw', exact: true });
+  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/assets/mermaid.core-'));
+  await button.click();
+  await failed;
+  await expect(button).toBeVisible();
+  await expect(page.locator('.code-block[data-lang=mermaid]')).toHaveCount(1);
+  await page.unroute(asset);
+  await button.click();
+  await expect(page.locator('[data-kind=mermaid] svg')).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expect(page.locator('.code-block[data-lang=mermaid]')).toHaveCount(1);
 });
 
 test('narrow articles keep translated controls and labelled table rows in view', async ({ page }) => {
@@ -63,6 +203,216 @@ test('narrow articles keep translated controls and labelled table rows in view',
     await expect(cells.first()).toHaveCSS('display', 'table-cell');
     await page.setViewportSize({ width: 320, height: 700 });
   }
+});
+
+test.describe('documentation language changes', () => {
+  test.use({ viewport: { width: 390, height: 680 }, locale: 'fr', reducedMotion: 'reduce' });
+
+  async function serveCachedEdition(page: Page, path = '/docs/writing') {
+    await page.route('**' + path, async route => {
+      const response = await route.fetch({ url: new URL('/docs/ja/writing', route.request().url()).href });
+      const body = (await response.text()).replace('<html ', '<html data-docs-fallback ');
+      await route.fulfill({ response, body });
+    });
+  }
+
+  test('the current language choice follows the check mark when the browser and explicit language agree', async ({ page }) => {
+    await page.goto('/docs/fr');
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    const menu = page.locator('.language');
+    const current = menu.locator('[aria-current=true]');
+    await expect(current).toHaveAttribute('data-choice', 'browser');
+    for (const choice of ['fr', 'browser']) {
+      await menu.locator('summary').click();
+      await expect(current.locator('.i-tick')).toBeVisible();
+      await menu.locator(`[data-choice=${choice}]`).click();
+      await expect(current).toHaveAttribute('data-choice', choice);
+      await expect(menu).not.toHaveAttribute('open', '');
+    }
+  });
+
+  test('a cached edition survives a server outage while the browser still reports online', async ({ page }) => {
+    await serveCachedEdition(page);
+    await page.route('**/docs/fr/writing', route => route.fulfill({ status: 503 }));
+    await page.goto('/docs/writing#github-sync');
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+    await expect(page).toHaveURL('/docs/writing#github-sync');
+  });
+
+  for (const [event, path] of [
+    ['storage', '/docs/writing'], ['languagechange', '/docs/writing'], ['storage', '/docs/ja/writing'],
+  ]) test(`a cached article survives a subsequent ${event} during an outage (${path})`, async ({ page }) => {
+    await serveCachedEdition(page, path);
+    await page.route('**/docs/de/writing', route => route.fulfill({ status: 503 }));
+    await page.goto(path + '#github-sync');
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+    await page.evaluate(event => {
+      if (event === 'storage') {
+        const key = 'lingfern-interface-v1', newValue = JSON.stringify({ locale: 'de', followBrowser: false });
+        localStorage.setItem(key, newValue);
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+      } else {
+        Object.defineProperty(navigator, 'languages', { value: ['de'] });
+        window.dispatchEvent(new Event('languagechange'));
+      }
+    }, event);
+    await expect(page.locator('#notice')).toBeVisible();
+    await expect(page).toHaveURL(path + '#github-sync');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+  });
+
+  test('an explicit language change can retry from a cached article without saving a failed choice', async ({ page }) => {
+    await serveCachedEdition(page, '/docs/ja/writing');
+    const methods: string[] = [];
+    let unavailable = true;
+    await page.route('**/docs/de/writing', route => {
+      methods.push(route.request().method());
+      return unavailable ? route.fulfill({ status: 503 }) : route.continue();
+    });
+    await page.goto('/docs/ja/writing#github-sync');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+    const preference = () => page.evaluate(() => localStorage.getItem('lingfern-interface-v1'));
+    const previous = await preference();
+    const choice = page.locator('.language [data-choice=de]');
+    await page.locator('.language summary').click();
+    await choice.click();
+    await expect(page.locator('#notice')).toBeVisible();
+    await expect(page).toHaveURL('/docs/ja/writing#github-sync');
+    expect(await preference()).toBe(previous);
+    expect(methods).toEqual(['HEAD']);
+    unavailable = false;
+    await choice.click();
+    await expect(page).toHaveURL('/docs/de/writing#github-sync');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+    expect(JSON.parse((await preference())!)).toMatchObject({ locale: 'de', followBrowser: false });
+    expect(methods).toEqual(['HEAD', 'HEAD', 'GET']);
+  });
+
+  test('a late offline lookup respects the reader’s language choice', async ({ page }) => {
+    await serveCachedEdition(page);
+    await page.addInitScript(() => {
+      const match = caches.match.bind(caches);
+      caches.match = async (request, options) => {
+        if (request !== '/docs/fr/writing') return match(request, options);
+        await new Promise<void>(resolve => {
+          window.addEventListener('resume-cache', () => resolve(), { once: true });
+          document.documentElement.dataset.lookup = 'waiting';
+        });
+        return new Response('Cached article');
+      };
+    });
+    const navigations: string[] = [];
+    page.on('request', request => {
+      if (request.isNavigationRequest()) navigations.push(new URL(request.url()).pathname);
+    });
+    await page.goto('/docs/writing#github-sync');
+    await expect(page.locator('html')).toHaveAttribute('data-lookup', 'waiting');
+    await page.locator('.language summary').click();
+    await page.locator('.language [data-choice=ja]').click();
+    await expect(page.locator('.language')).not.toHaveAttribute('open', '');
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('resume-cache'));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    expect(navigations).toEqual(['/docs/writing']);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page).toHaveURL('/docs/writing#github-sync');
+  });
+
+  test('WebKit lets a tap reach the language and topic links', async ({ baseURL }) => {
+    const browser = await webkit.launch({ channel: '' });
+    try {
+      const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 810 }, hasTouch: true, serviceWorkers: 'block' });
+      await page.goto('/docs/en/writing');
+      await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+      await page.locator('#github-sync').evaluate(el => el.scrollIntoView());
+      await page.locator('.language summary').tap();
+      await page.locator('.language [data-choice=fr]').tap();
+      await expect(page).toHaveURL('/docs/fr/writing#github-sync');
+      await page.goto('/docs/fr');
+      await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+      await page.locator('.topics summary').tap();
+      const topic = page.locator('.topics nav a').first();
+      const href = await topic.getAttribute('href');
+      await topic.tap();
+      await expect(page).toHaveURL('/docs/fr' + href);
+    } finally { await browser.close(); }
+  });
+
+  for (const [article, initial, section] of [
+    ['writing', '', 'github-sync'],
+    ['writing', '#editing-and-navigation', 'github-sync'],
+    ['structure-tree', '#英语长句和标点', '标点和引语'],
+    ['structure-tree', '#标点和引语', '标点和引语'],
+    ['syntax', '#steps', 'check'],
+  ]) test(`keeps the reading section in ${article}${initial} after scrolling to ${section}`, async ({ page }) => {
+    await page.goto('/docs/en/' + article + initial);
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    const heading = page.locator('#' + section);
+    await heading.evaluate(async el => {
+      await document.fonts.ready;
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    await expect(heading).toBeInViewport();
+    expect(decodeURIComponent(new URL(page.url()).hash)).toBe(initial);
+    const summary = page.locator('.language summary');
+    if (initial === '#editing-and-navigation') {
+      await summary.press('Home');
+      await expect(page.locator('.language [data-choice=browser]')).toBeFocused();
+      await page.keyboard.press('Enter');
+    } else {
+      await summary.click();
+      await page.locator('.language [data-choice=fr]').click();
+    }
+    await expect(page).toHaveURL(url => url.pathname === '/docs/fr/' + article && decodeURIComponent(url.hash) === '#' + section);
+    await expect(heading).toBeInViewport();
+  });
+
+  test('switching language after returning to the top leaves the old section behind', async ({ page }) => {
+    await page.goto('/docs/en/writing#github-sync');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+    await page.locator('.reading-bar').click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.locator('.language summary').click();
+    await page.locator('.language [data-choice=fr]').click();
+    await expect(page).toHaveURL('/docs/fr/writing');
+    await expect(page.locator('h1')).toBeInViewport();
+  });
+
+  test('the desktop language menu stays within reach of the current section', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 780 });
+    await page.goto('/docs/en/writing#editing-and-navigation');
+    const heading = page.locator('#github-sync');
+    await heading.evaluate(async el => { await document.fonts.ready; el.scrollIntoView(); });
+    const menu = page.locator('.language summary');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const top = await heading.evaluate(el => el.getBoundingClientRect().top);
+    await menu.click();
+    expect(Math.abs(await heading.evaluate(el => el.getBoundingClientRect().top) - top)).toBeLessThan(1);
+    await page.locator('.language [data-choice=fr]').click();
+    await expect(page).toHaveURL('/docs/fr/writing#github-sync');
+    await expect.poll(() => heading.evaluate(el =>
+      el.getBoundingClientRect().top - document.querySelector('.reader-tools')!.getBoundingClientRect().bottom,
+    )).toBeGreaterThan(0);
+  });
+
+  test('another tab changes the language without resetting the desktop reading section', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 780 });
+    await page.goto('/docs/en/writing#editing-and-navigation');
+    await page.locator('#github-sync').evaluate(el => el.scrollIntoView());
+    await expect(page.locator('.toc [aria-current=location]')).toHaveAttribute('href', '#github-sync');
+    const other = await context.newPage();
+    await other.goto('/docs/en');
+    await other.locator('.language summary').click();
+    await other.locator('.language [data-choice=fr]').click();
+    await expect(page).toHaveURL('/docs/fr/writing#github-sync');
+    await expect(page.locator('#github-sync')).toBeInViewport();
+  });
 });
 
 test.describe('documentation picker scrollbars', () => {
@@ -111,7 +461,7 @@ test('article progress ends with the prose and the entire track returns to the t
   const { middle, end } = await page.locator('.prose').evaluate(async el => {
     await document.fonts.ready;
     const rect = el.getBoundingClientRect();
-    const start = rect.top - document.querySelector('header')!.offsetHeight;
+    const start = rect.top - document.querySelector('header')!.offsetHeight - document.querySelector<HTMLElement>('.reader-tools')!.offsetHeight;
     const end = Math.ceil(rect.bottom - innerHeight);
     return { middle: (start + end) / 2, end };
   });

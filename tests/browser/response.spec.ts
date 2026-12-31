@@ -42,4 +42,26 @@ test('open responses restore drafts and optional self-assessment without automat
   await page.getByRole('button', { name: '已保存作答: 2', exact: true }).click();
   await expect(page.locator('.history-entry-records .result-status')).toHaveText(['已保存 · 未自动评分', '已保存 · 未自动评分']);
   await expect(page.locator('.history-entry-records')).toContainText(response);
+  const reviewer = await page.context().newPage();
+  try {
+    await reviewer.goto('/today');
+    await reviewer.evaluate(async id => {
+      const { attempts, sessions, claimSession, sessionLockName, savePracticeGrades, releaseSession } =
+        await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+      const first = await attempts.where('sessionId').equals(id).first();
+      const question = (await sessions.get(id))!.lesson.materials.flatMap(row => row.questions)
+        .find(q => q.id === first?.questionId);
+      if (!first || !question || !('criteria' in question)) throw new Error('Expected an open response');
+      await navigator.locks.request(sessionLockName(id), async () => {
+        await claimSession(id, 'reviewer', Date.now(), first.profileId, true);
+        try {
+          await savePracticeGrades(id, 'reviewer', [{ attemptId: first.id, grade: {
+            criteria: question.criteria.map(() => ({ points: 1, reason: 'Peer assessment' })),
+            gradedAt: new Date().toISOString(), model: 'synthetic',
+          } }]);
+        } finally { await releaseSession(id, 'reviewer'); }
+      });
+    }, id);
+    await expect(page.locator('.history-entry-records .api-grade-result')).toContainText('Peer assessment');
+  } finally { await reviewer.close(); }
 });

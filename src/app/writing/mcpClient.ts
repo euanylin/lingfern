@@ -1,14 +1,6 @@
 import { z } from 'zod';
-import { portableMcpConfig } from '../../shared/writing';
+export { readMcpEndpoint } from '../../shared/writing';
 import { mcpClientInfo, legacyProtocol, modernMcp, mcpCapabilities, mcpKinds, mcpRpc, sessionId, writingMcpRequest, type McpKind, type WritingMcpMethod } from '../../shared/writingMcp';
-
-export function readMcpEndpoint(config: string) {
-  const writingMcpEndpoint=portableMcpConfig.shape.url;
-  const value = z.object({ url: writingMcpEndpoint.optional(), mcpServers: z.record(z.string(), z.object({ url: writingMcpEndpoint.optional() })).optional() }).parse(JSON.parse(config));
-  const endpoints = [...new Set([value.url, ...Object.values(value.mcpServers ?? {}).map(item => item.url)].filter((url): url is string => !!url))];
-  if (endpoints.length !== 1) throw new Error('MCP_CONFIG');
-  return endpoints[0];
-}
 
 const reply=z.object({session:sessionId.nullable(),message:mcpRpc.nullable(),changed:z.array(z.enum(mcpKinds)).optional()});
 const legacyHello=z.object({protocolVersion:legacyProtocol,capabilities:mcpCapabilities});

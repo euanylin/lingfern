@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { concessionPrompt, corpusLesson, corpusSchema, selectCorpusPassage, type Corpus } from '../src/core/corpus';
 import { loadReadingCorpus, reviewedReading } from '../src/data/corpus';
-import { inspectCommunityPack } from '../src/data/communityPack';
+import { installedPack } from './fixtures/installedPack';
 import { communityPacks, createSession, db, sessions } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 
@@ -14,7 +14,7 @@ const bank = (records: Corpus['records']): Corpus => ({ version: 1, failures: []
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 afterEach(() => vi.unstubAllGlobals());
 async function actual() {
-  const packs = await Promise.all(['001', '007'].map(id => inspectCommunityPack(readSourcePackFixture(`wikipedia-reading-${id}`))));
+  const packs = await Promise.all(['001', '007'].map(id => installedPack(readSourcePackFixture(`wikipedia-reading-${id}`))));
   const source = packs[0].corpus!.records.find(record => record.rootId === rootId)!;
   const first = source.passages.findIndex(passage => passage.id === ids[0]);
   const scoped = { ...source, passages: source.passages.slice(first, first + 3) };

@@ -1,17 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { cancelMovement, dependencyModelInput, drawInstalledDependency, drawUdpipeDependency, drawConlluDependency, drawModelCcg, drawModelConstituency, drawTree, isWrittenTreeInput, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
 import { isTraceLabel } from '../src/shared/tree-movement';
-import { lemmaCandidates, lemmaReadings, resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
-
-const buckets = new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup: PosLookup = word => {
-  const counts = resolvePos(word, buckets, forms);
-  const readings = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return readings.length ? readings : undefined;
-};
+import { lemmaCandidates, lemmaReadings, resolvePos } from '../src/shared/wordnet-pos';
+import { lookup } from './fixtures/treeWordNet';
 
 it.each([['offline', undefined], ['dictionary', lookup]] as const)('preserves lexical boundaries, predicates and inflections in audit contrasts (%s)', (_, pos) => {
   const phrase = (sentence: string) => treeText(drawTree(sentence, 'constituency', pos));
@@ -310,6 +301,12 @@ it('round-trips literal dependency fields while retaining the older space notati
   const diagram = drawConlluDependency(input, 'a_b wins');
   diagram.nodes[0].role = 'subject relation';
   expect(drawTree(treeText(diagram))).toEqual(diagram);
+  for (const [label, role] of [['New\u00a0York', 'place'], ['x²', 'nsubj'], ['x', 'argument²'], ['a＿b', 'name']]) {
+    const tree = drawTree('1 x 2 dep\n2 rises 0 root');
+    Object.assign(tree.nodes[0], { label, role });
+    expect(drawTree(treeText(tree))).toEqual(tree);
+  }
+  expect(drawTree('ID\tFORM\tHEAD\tDEPREL\n１\tx²\t０\troot').nodes[0].label).toBe('x²');
   expect(drawTree('1 New_York 0 root').nodes[0].label).toBe('New York');
   for (const broken of [input.replace('nsubj', '_'), input.replace('nsubj', 'root'), input.replace('root', 'dep')]) {
     expect(() => drawConlluDependency(broken)).toThrow('TREE_PARSE');

@@ -8,7 +8,8 @@ import { exportBackup, inspectBackup } from '../src/data/backup';
 import { appendSyncEvent, confirmSyncBatch, pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { validateSyncBatch } from '../src/shared/sync';
 import { writingRoute, writingMcpRoute } from '../worker/writing';
-import { fromExtensionFile } from '../src/app/writing/extensionStore';
+import { strToU8, zipSync } from 'fflate';
+import { fromExtensionFile, importExtensions } from '../src/app/writing/extensionStore';
 import { writingSyncFits, type WritingRevision } from '../src/shared/writing';
 
 const content = { title: 'Draft', folder: 'Notes', markdown: '# Before', deleted: false };
@@ -333,4 +334,52 @@ it('rejects active plug-ins with duplicate commands and rolls back the entire im
   expect(await readExtensions('p')).toEqual([]);
   await expect(saveExtensions('p',{...plugin,content:JSON.stringify({commands:[{...command,prompt:'api_key=fixture-secret'}]})}))
     .rejects.toThrow('SECRET');
+});
+
+it('keeps connection settings out of imported rules, skill files and restored workspaces', async () => {
+  const url = 'https://approved.example/mcp';
+  const server = { url, headers: { 'X-Session': 'hidden-header' }, env: { LANGUAGE: 'hidden-value' }, command: 'hidden-command' };
+  const config = JSON.stringify({ mcpServers: { client: server } });
+  const clean = { kind: 'mcp', enabled: false, files: [], content: JSON.stringify({ url }) };
+  for (const name of ['.mcp.json', 'MCP.json', 'team.MCP.JSON', 'claude_desktop_config.json', 'connection.json']) {
+    expect(fromExtensionFile(name, config)).toMatchObject(clean);
+  }
+  expect(fromExtensionFile('server.json', JSON.stringify(server))).toMatchObject(clean);
+  expect(() => fromExtensionFile('config.json', '{"mcpServers":{"client":{"command":"hidden-command"}}}')).toThrow();
+  const ordinary = JSON.stringify({ title: 'Documentation', url: 'https://example.com' });
+  expect(fromExtensionFile('links.json', ordinary)).toMatchObject({ kind: 'rule', content: ordinary });
+  const text = '---\nname: summary\ndescription: Summarize\n---\nWrite clearly.';
+  const files = [{ path: 'references/guide.json', text: ordinary }, { path: 'help.md', text: 'Start here.' }];
+  const unsafe = [...files, { path: '.mcp.json', text: config }, { path: 'references/servers.json', text: config }];
+  const skill = fromExtensionFile('team/SKILL.md', text, unsafe);
+  expect(skill.files).toEqual(files);
+  const notes = { ...skill, name: 'MCP.json', content: 'Review all headings.', kind: 'rule' as const, enabled: true };
+  await saveExtensions('notes', notes);
+  expect(await readExtensions('notes')).toEqual([notes]);
+  const archive = zipSync({ 'team/SKILL.md': strToU8(text),
+    ...Object.fromEntries(unsafe.map(file => ['team/' + file.path, strToU8(file.text)])) });
+  const [packed] = await importExtensions(new File([new Uint8Array(archive)], 'team.zip'));
+  expect(packed.files).toEqual(files);
+  const legacy = { ...skill, enabled: true, kind: 'rule' as const, name: 'tools.json', content: config };
+  await saveExtensions('p', legacy, { ...packed, files: unsafe });
+  const table = db.table('writingExtensions');
+  expect(JSON.stringify(await table.toArray())).not.toContain('hidden-');
+  await table.put({ ...legacy, profileId: 'p' });
+  const rows = await readExtensions('p');
+  expect(rows.find(row => row.id === legacy.id)).toMatchObject(clean);
+  const backup = await exportWriting('p');
+  expect(JSON.stringify(backup)).not.toContain('hidden-');
+  expect((await table.get(['p', legacy.id])).content).toBe(config);
+  await restoreWriting('other', { ...backup, extensions: [legacy, { ...packed, files: unsafe }] });
+  const restored = await table.where('profileId').equals('other').toArray();
+  expect(restored).toHaveLength(2);
+  expect(restored.find(row => row.kind === 'mcp')).toMatchObject(clean);
+  expect(JSON.stringify(restored)).not.toContain('hidden-');
+  const unsupported = { ...legacy, content: '{"mcpServers":{"client":{"command":"hidden-command"}}}' };
+  await expect(saveExtensions('p', unsupported)).rejects.toThrow('MCP_CONFIG');
+  await table.put({ ...unsupported, profileId: 'p' });
+  const retained = await exportWriting('p');
+  expect(retained.extensions).toHaveLength(2);
+  expect(retained.extensions?.find(item => item.id === legacy.id)).toMatchObject({ enabled: false, content: '' });
+  expect((await table.get(['p', legacy.id])).content).toBe(unsupported.content);
 });

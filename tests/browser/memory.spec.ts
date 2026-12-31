@@ -95,8 +95,8 @@ test('stars toggle a single sense and bookmarks open the chosen default online d
 
 
 for (const [locale, width, theme, input] of [['zh-Hans', 1440, 'light', 'mouse'], ['zh-Hant', 375, 'dark', 'touch'], ['en', 320, 'light', 'keyboard']] as const) {
-  test(`saved-word stars match dictionary controls and persist until refresh at ${width} ${locale}`, async ({ browser }) => {
-    const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5173', viewport: { width, height: 812 }, locale: 'zh-CN', colorScheme: theme, hasTouch: input === 'touch', isMobile: input === 'touch', reducedMotion: input === 'keyboard' ? 'reduce' : 'no-preference' });
+  test(`saved-word stars match dictionary controls and persist until refresh at ${width} ${locale}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 812 }, locale: 'zh-CN', colorScheme: theme, hasTouch: input === 'touch', isMobile: input === 'touch', reducedMotion: input === 'keyboard' ? 'reduce' : 'no-preference' });
     try {
       const page = await context.newPage();
       await page.goto('/today');
@@ -236,7 +236,7 @@ for (const width of [1440, 375]) for (const theme of ['light', 'dark'] as const)
     const context = await browser.newContext({ viewport: { width, height: 812 }, colorScheme: theme });
     try {
       const page = await context.newPage();
-      await page.goto('http://127.0.0.1:5173/today');
+      await page.goto('/today');
       await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
       await page.evaluate(async () => {
         const path = '/src/data/memory.ts', { saveSense } = await import(path);
@@ -246,7 +246,7 @@ for (const width of [1440, 375]) for (const theme of ['light', 'dark'] as const)
           ['dad', 'an informal term for a father; probably derived from baby talk'],
         ]) await saveSense('local-guest', `reference-${term}`, term, definition);
       });
-      await page.goto('http://127.0.0.1:5173/library/saved');
+      await page.goto('/library/saved');
       await expect(page.locator('.saved-words-list')).toHaveCount(1);
       const rows = page.locator('.saved-word');
       await expect(rows).toHaveCount(3);

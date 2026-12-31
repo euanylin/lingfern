@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { graphemePrefix, graphemeSegments, segmentAt } from './graphemes';
 import { publicHost } from './publicEndpoint';
 import { dialogue, envelope, previousAction, visibleAnswer } from './assistant';
 import { writingContent, writingLimit } from './writing';
-import { checkWordTargets, editRanges, formatFields, wordPatches, writingFormat, type WordTargets } from './wordAssistant';
+import { checkWordTargets, editRanges, maskQuotedText, readingWordParts, formatFields, wordPatches, writingFormat, type WordTargets } from './wordAssistant';
 export type { WritingFormat } from './wordAssistant';
 
 // Route legacy DeepSeek models through the compatible endpoint.
@@ -49,7 +50,7 @@ export const modelRefinement = (value: { provider: WritingProvider; baseUrl?: st
 };
 
 export const providerKey = z.string().regex(/^[!-~]{1,4096}$/);
-export const anthropicMaxTokens = z.number().int().positive().safe().optional();
+export const anthropicMaxTokens = z.number().int().positive().optional();
 const writingModelShape = {
   anthropicMaxTokens,
   provider: writingProvider,
@@ -78,7 +79,7 @@ export type WritingMessage = z.infer<typeof writingMessage>;
 // and never include local proposal metadata in a provider's message objects.
 export function assistantMessages(history: readonly WritingMessage[], content: string, count: number, length: number) {
   const messages: WritingMessage[] = [{ role:'user', content }];
-  const clip = (text:string) => text.slice(0,length).replace(/[\uD800-\uDBFF]$/, '');
+  const clip = (text:string) => graphemePrefix(text,length).replace(/[\uD800-\uDBFF]$/, '');
   let remaining = writingConversationLimit - content.length;
   for (let i = history.length-1; i > 0 && i >= history.length-count+1; i--) {
     const answer = history[i], question = history[i-1];
@@ -117,7 +118,7 @@ export const writingAiRequest = z.object({
   intent: z.enum(['ask', 'edit']).optional(),
   messages: z.array(writingMessage).min(1).max(21).refine(messages => messages.reduce((size, item) => size + item.content.length, 0) <= writingConversationLimit),
   attachments: z.array(writingAttachment).max(writingAttachmentLimit)
-    .refine(items => items.reduce((size, item) => size + attachmentBudgetCost(item), 0) <= writingAttachmentBudget, { message: 'ATTACHMENT_BUDGET' })
+    .refine(items => items.reduce((size, item) => size + attachmentBudgetCost(item), 0) <= writingAttachmentBudget, { error: 'ATTACHMENT_BUDGET' })
     .default([]),
 }).strict().superRefine(modelRefinement);
 export const writingModelListRequest = z.object({
@@ -137,14 +138,70 @@ export const writingModelListResponse = z.object({
 // A formatting request is an edit even when it does not ask for a rewrite.
 export const writingFormatRequest = /排版|格式|行距|段[前后後距]|[缩縮]排|[缩縮][进進]|[页頁][边邊]距|[颜顏]色|高亮|[上下][标標]|字[体體型号號]|[换換]成?.{0,16}[体體]|加粗|粗[体體]|斜[体體]|下[划劃][线線]|[删刪]除[线線]|居中|(?:左|右|两端|兩端)[对對][齐齊]|\b(?:format(?:ting)?|layout|typography|fonts?|typefaces?|(?:line|paragraph) spacing|indents?|indentation|margins?|highlight|superscript|subscript|bold|italic(?:s|ize)?|underline|strikethrough|align(?:ment|ed)?|cent(?:er|re)|justify)\b/iu;
 
-// Embedded pictures are local resources, not useful text for a language
-// model. Keep their positions but never put their bytes into chat history.
-const embeddedImage = /data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/]+=*/gi;
-export function assistantSource(source: string) {
+function beforeSpace(text: string, offset: number) {
+  while (offset && /\s/.test(text[offset - 1])) offset--;
+  return offset;
+}
+
+function imageLink(text: string, offset: number) {
+  const end = beforeSpace(text, text[offset - 1] === '<' ? offset - 1 : offset);
+  return end >= 2 && text[end - 2] === ']' && (text[end - 1] === '(' || text[end - 1] === ':');
+}
+
+function imageQuote(source: string, start: number) {
+  const end = beforeSpace(source, start);
+  const mark = source[end - 1];
+  if (mark === '<') return '>';
+  if (mark !== '"' && mark !== "'") return;
+  const attr = beforeSpace(source, end - 1);
+  if (/(?:=|url\()$/i.test(source.slice(Math.max(0, attr - 4), attr))) return mark;
+}
+
+function imageDataEnd(source: string, start: number, payload: number) {
+  const link = imageLink(source, start);
+  const quote = imageQuote(source, start);
+  if (quote) {
+    const end = source.indexOf(quote, payload);
+    if (end < 0) throw Error('SCOPE');
+    return end;
+  }
+  // Markdown destinations can contain escaped and balanced parentheses.
+  const delimiter = link ? /[()\\\s<>]/g : /[()\\\s<>"']/g;
+  delimiter.lastIndex = payload;
+  let depth = 0;
+  for (let match; (match = delimiter.exec(source));) {
+    if (match[0] === '\\') delimiter.lastIndex++;
+    else if (match[0] === '(') depth++;
+    else if (match[0] === ')' && depth) depth--;
+    else return match.index;
+  }
+  return source.length;
+}
+
+export function assistantSource(source: string, range?: { start: number; end: number; split?: { text: string } }) {
+  const start = range?.start ?? 0, end = range?.end ?? source.length;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > source.length) throw Error('SCOPE');
   const images: {data:string; markdown:boolean}[] = [];
   const prefix = source.includes('lingfern-image:') ? 'lingfern-image:' + crypto.randomUUID() + ':' : 'lingfern-image:';
-  const imageLink = (text:string,start:number) => /\]\(\s*<?$/.test(text.slice(Math.max(0,start-64),start));
-  const markdown = source.replace(embeddedImage, (data,offset) => prefix + images.push({data,markdown:imageLink(source,offset)}));
+  // Scan before slicing. Stop at the next image header to bound work on incomplete URLs.
+  const token = /(?:"[^"\r\n]*"|(?:[^\s,;=()<>:"]|:(?!\s*image\/))+)/;
+  const pattern = new RegExp(String.raw`data:\s*image\/[\w.+-]+(?=\s*[;,])(?:\s*[;=](?:\s*${token.source})?)*\s*,`, 'gi');
+  const parts: string[] = [];
+  let position = start;
+  for (let match; (match = pattern.exec(source)) && match.index < end;) {
+    const offset = match.index;
+    pattern.lastIndex = imageDataEnd(source, offset, pattern.lastIndex);
+    if (pattern.lastIndex <= start) continue;
+    if (offset < start || pattern.lastIndex > end) throw Error('SCOPE');
+    const data = source.slice(offset, pattern.lastIndex);
+    const text = source.slice(position, offset);
+    parts.push(text, prefix + images.push({ data, markdown: imageLink(text, text.length) }));
+    position = pattern.lastIndex;
+  }
+  // A partial mark has no balanced source slice. Send only the verified selection.
+  const split = range?.split?.text;
+  if (split !== undefined && (images.length || /data:\s*image\//i.test(split))) throw Error('SCOPE');
+  const markdown = split ?? parts.join('') + source.slice(position, end);
   function restore(replacement: string) {
     if (!images.length) return replacement;
     let index = 0;
@@ -160,62 +217,212 @@ export function assistantSource(source: string) {
   return { markdown, restore };
 }
 
-// Explicit prohibitions can narrow scope. Never infer positive consent from words.
-export function writingReadOnly(instruction: string) {
+// A prohibition can narrow a request. It cannot grant permission to edit.
+const contentTarget = /(?:any (?:part )?of )?(?:(?:the|this|my|our) )?(?:(?:original|source|current|selected|entire|whole|existing) )?(?:(?:document|draft|paper|essay|article|report|manuscript)(?: text)?|text|it|file|section|passage|paragraph|writing|content|wording|tree|design|artwork|work|selection|source)/;
+const keepUnchanged = new RegExp(String.raw`\b(?:leave|keep) ${contentTarget.source} (?:unchanged|intact)\b`, 'iu');
+const deniedAction = /\b(?:no editing|(?:do not|don['’]t|never|without) (?:ever |want you to )?(?:directly )?(?:(?:make|making|apply|applying) (?:(?:any|the) )?(?:edits?|changes?|modifications?)(?: to)?|edit(?:ing)?|rewrit(?:ing|e)|revis(?:ing|e)|modify(?:ing)?|chang(?:e|ing)|polish(?:ing)?|alter(?:ing)?|touch(?:ing)?))/;
+const deniedEnd = /(?=\s*(?:$|[,.!?;:。！？、،؛؟।—–])|\s+(?:directly|at all|in any way|in place|or\s+(?:rewrite|edit|revise|change|modify)\b))/;
+const englishEnd = new RegExp(`(?: (?:yet|for now|right now|at this stage|at the moment|for the time being))?${deniedEnd.source}`);
+const englishFullDenial = new RegExp(`${deniedAction.source}(?: anything(?: (?:in|on|to) ${contentTarget.source})?)?${englishEnd.source}`, 'iu');
+const englishDenial = new RegExp(`${deniedAction.source} (?:${contentTarget.source}|(?:(?:the|my|our) )?original|(?:a|one) (?:single )?word)${englishEnd.source}`, 'iu');
+// Only an object-specific prohibition can coexist with a formatting request.
+const chineseStop = /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:[给給]我)?(?:直接)?/;
+const chineseEdit = /(?:做出?|作出?|[进進]行|[应應]用)(?:任何|任意)?(?:修改|改[动動写寫]|更改|[变變]更|[编編][辑輯]|修[订訂])(?:或改[动動])?/;
+const chineseObject = /[对對](?:我[们們]?的)?(?:[这這此本该該][个個篇份棵段]?)?(?:原文|原稿|本文|正文|文章|文[档檔件]|[内內]容|文本|文字|作品|[设設][计計]|[树樹]|[论論]文|作文|稿件)(?:的?(?:原文|正文|[内內]容|文字))?/;
+const chineseSkip = /(?:不需要|(?:先|[暂暫][时時])不)(?:直接)?/;
+const chineseFullDenial = new RegExp(`(?:${chineseStop.source}|${chineseSkip.source})(?:${chineseEdit.source}|修改|改[动動]?|更改|[变變]更|[编編][辑輯]|[动動碰](?:任何(?:[东東]西|[内內]容|文字))?)${deniedEnd.source}`, 'u');
+const chineseObjectDenial = new RegExp(`${chineseStop.source}${chineseObject.source}${chineseEdit.source}${deniedEnd.source}`, 'u');
+
+const wholeWork = /(?:我[们們]?的)?(?:[这這此本该該][个個篇份棵]?)?(?:原文|原稿|全文|本文|正文|文字|[内內]容|文本|文[档檔件稿]|稿件|文章|[论論]文|作文|作品|[设設][计計]|[树樹])/;
+const maintain = /(?:保持|[维維]持)/;
+
+// Advice alone stays in chat. A request for alternative rewrites can still use the preview.
+const noEdits = [
+  /^(?:[请請]你?)?(?:先|[只仅僅])?保留原文(?:不[变變])?[。.!]?$/u,
+  // A standalone instruction protects the whole work. A following clause can request an addition.
+  new RegExp(`^(?:[请請]你?)?(?:先|[暂暫][时時])?(?:${maintain.source}${wholeWork.source}|[让讓]?${wholeWork.source}[请請]?${maintain.source})(?:不[变變]|原[样樣])[。.!]?$`, 'u'),
+  new RegExp(`^(?:please )?(?:leave|keep) (?:${contentTarget.source}|(?:the )?original) (?:exactly )?(?:unchanged|intact|as[ -]is|as it is)[.!]?$`, 'iu'),
+  /(?<!不要|不用|不必|不是|[别別勿不])[只仅僅](?:需要|需|要|限)?(?:[读讀]|分析|(?:[做作]|[进進]行)?(?:[评評][审審]|[审審]查)|出[报報]告|(?:[给給](?:我|出)?|提供|提出)?(?:一[点點些]|些)?(?:[评評][审審])?(?:建[议議]|意[见見]|反[馈饋]))/u,
+  /\b(?:(?:read|review|report|advice|feedback|comments?|suggestions?)[ -]only|no (?:direct )?(?:edits?|changes?)|(?<!\b(?:not|don['’]t|never) )(?:only|just) (?:(?:give|offer|provide|send|want|need) (?:me )?)?(?:some |a )?(?:review|feedback|advice|comments?|suggestions?))\b/iu,
+  /(?:レビュー|アドバイス|助言|提案|フィードバック)(?:のみ|だけ)|(?:검토|조언|제안|피드백)만/u,
+  /\b(?:(?:seulement|uniquement) (?:(?:des )?(?:conseils|suggestions)|un avis)|nur (?:Feedback|Ratschläge|Vorschläge|(?:um )?eine Einschätzung))\b/iu,
+  /\b(?:s[oó]lo|apenas|somente|soltanto) (?:(?:dei|algunos) )?(?:consejos|sugerencias|sugestões|conselhos|consigli|suggerimenti|una revisión|uma análise|un parere)\b/iu,
+  /только (?:отзыв|советы|рекомендации|предложения)|(?:مراجعة|نصائح|اقتراحات|ملاحظات) فقط|(?:केवल|सिर्फ़?) (?:समीक्षा|सुझाव|सलाह)|\b(?:hanya (?:ulasan|saran|masukan)|(?:ulasan|saran|masukan) saja)\b/iu,
+  /(?:編集|変更|修正)しないで|(?:何も|(?:本文|原文|文章|テキスト|文書)[をは])(?:書き換え|変え|直さ)ないで/u,
+  /(?:수정|편집|변경)하지\s*(?:마|말)|(?:아무것도|(?:원문|본문|문서|텍스트)[을를은는])\s*(?:바꾸|고치)지\s*(?:마|말)/u,
+  /\bne (?:pas (?:modifier|réécrire)|(?:modifi(?:e|ez)|réécri(?:s|vez)) pas|faites aucune modification\b)/iu,
+  /\bno (?:edites?|modifiques?|cambies|reescribas)\b|\bnão (?:edite|altere|modifique|reescreva)\b/iu,
+  /\bnon (?:modificare|riscrivere|correggere)\b|\bnichts? (?:bearbeiten|ändern|umschreiben)/iu,
+  /не (?:редактируй|изменяй|меняй|переписывай)|ничего не исправляй|لا (?:تعد[ّل]+|تغير|تغيّر|تحرر|تقم بتعديل)/iu,
+  /(?:बदलाव|परिवर्तन|संपादन|संशोधन) (?:न|मत) कर|(?:न|मत) बदल|\bjangan (?:ubah|sunting|edit|mengubah|mengedit|menyunting)\b/iu,
+  /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:直接)?(?:[调調]整|[优優]化|修改|更改|改)(?:文[档檔]的?)?(?:排版|格式)|\b(?:do not|don['’]t|never) (?:reformat|(?:change|adjust|modify) (?:the )?(?:formatting|layout))\b/iu,
+  // A qualifier after "nothing" can limit the prohibition to one property.
+  ...[
+    /\bne (?:changez?|modifi(?:e|ez)) rien(?: (?:au|dans le) (?:texte|document))?|\bno hagas? (?:ningún cambio|cambios)(?: en (?:el|mi|este) (?:texto|documento|ensayo))?/,
+    /\bnão (?:mude nada|faça (?:nenhuma alteração|alterações))(?: no (?:texto|documento))?|\bnon (?:apportare (?:alcuna modifica|modifiche)|cambiare nulla)(?: (?:al|nel) (?:testo|documento))?/,
+    /(?:ändere|ändern Sie) nichts(?: am (?:Text|Dokument))?|\bjangan (?:lakukan|melakukan|buat|membuat) perubahan(?: apa pun)?(?: (?:pada|di) (?:teks|dokumen)(?: ini)?)?/,
+  ].map(pattern => new RegExp(`(?:${pattern.source})${deniedEnd.source}`, 'iu')),
+  keepUnchanged,
+  englishFullDenial,
+  chineseFullDenial,
+];
+// Preserve restrictions on individual properties while recognizing the text itself.
+const chineseVerb = /(?:[润潤]色|改[写寫动動变變]?|[修删刪]改|修[订訂]|[编編][辑輯]|替[换換]|(?:更改|[变變]更)(?=$|[，。、！,!.]|[这這此]|文[档檔件]|[内內]容|原文|正文|作品|全文|文字|[树樹]))/;
+const sourceText = /原文的(?:任何|任意)?(?:[内內]容|文字|文本|句子|段落|部分|一[个個]字)/;
+const property = /[写寫动動变變]|原文的|(?:(?:我[们們]?|原文|正文|文中|文章|句子|段落|[这這]一?[段句](?:[话話]|文字)?)(?:[里裡中])?的?)?(?:原意|含[义義]|意思|[语語][气氣]|[数數][据據字]|引用|字[体體号號])/;
+const chineseDenial = new RegExp(`${chineseStop.source}${chineseVerb.source}(?:${sourceText.source}|(?!${property.source}))`, 'u');
+
+const untouched = new RegExp(
+  `(?:[请請]你?)?(?:先|[暂暫][时時])?(?:${chineseStop.source}[动動碰]|${chineseSkip.source}(?:[动動碰]|${chineseVerb.source}))${wholeWork.source}${deniedEnd.source}`, 'u');
+
+// Quoted replacement text can itself be an example instruction. Keep any
+// unquoted constraints on the edit in force.
+function requestText(instruction: string) {
   const text = instruction.normalize('NFKC').replace(/\s+/gu,' ').trim();
-  const restricted = /[只仅僅](?:需|要)?(?:[读讀]|分析|[审審]查|出[报報]告|[给給]建[议議])|\b(?:(?:read|review|report|advice|suggestions?)[ -]only|no (?:edits?|changes?|rewrites?)|(?:leave|keep) (?:the )?(?:original )?(?:text|draft|document|manuscript|it) unchanged)\b/iu;
-  const denial = /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:直接)?(?:[润潤]色|改[写寫动動变變]?|修改|修[订訂]|[编編][辑輯]|替[换換])(?![写寫动動变變]|原文的|原意|含[义義]|意思|[语語][气氣]|[数數][据據字]|引用|字[体體号號])|\b(?:do not|don['’]t|never|without) (?:directly )?(?:(?:make|making) (?:any )?(?:edits?|changes?)|edit(?:ing)?|rewrit(?:ing|e)|revis(?:ing|e)|modify(?:ing)?|chang(?:e|ing)|polish(?:ing)?)(?:\s+(?:(?:the|this|my) )?(?:original )?(?:document|text|draft|it|file|manuscript|section|passage|paragraph|paper|tree))?(?=[\s,.!?]*$|[,.!?]|\s+(?:directly|or\s+(?:rewrite|edit|revise|polish)\b))/iu;
-  const noChanges = /(?:編集|変更|修正)しないで|(?:수정|편집|변경)하지\s*마|ne\s+(?:pas\s+(?:modifier|réécrire)|(?:modifi(?:e|ez)|réécri(?:s|vez))\s+pas)|\bno (?:edites?|modifiques?|cambies|reescribas)\b|nicht (?:bearbeiten|ändern|umschreiben)|\bnão (?:edite|altere|modifique|reescreva)\b|\bnon (?:modificare|riscrivere|correggere)\b|не (?:редактируй|изменяй|меняй|переписывай)|لا (?:تعد[ّل]+|تغير|تغيّر|تحرر)|(?:बदलाव|संपादन|संशोधन) (?:न|मत) कर|(?:न|मत) बदल|\bjangan (?:ubah|sunting|edit|mengubah|menyunting)\b/iu;
-  const noLayout = /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:直接)?(?:[调調]整|[优優]化|修改|更改|改)(?:文[档檔]的?)?(?:排版|格式)|\b(?:do not|don['’]t|never) (?:reformat|(?:change|adjust|modify) (?:the )?(?:formatting|layout))\b/iu;
-  return restricted.test(text) || noChanges.test(text) || noLayout.test(text)
-    || denial.test(text) && !explicitFormatOnly(text);
+  if (!/^(?:(?:please )?(?:replace|rename|change|set)\b|(?:[请請](?:你)?)?(?:把|[将將]|改[成為为]|替[换換]))/iu.test(text)) return text;
+  return maskQuotedText(text);
 }
+
+export function writingReadOnly(instruction: string) {
+  const text = requestText(instruction);
+  return noEdits.some(pattern => pattern.test(text))
+    || (englishDenial.test(text) || chineseDenial.test(text) || chineseObjectDenial.test(text)
+      || untouched.test(maskQuotedText(text))) && !explicitFormatOnly(text);
+}
+
+// A request to explain a sentence ends before any additional editing task.
+const explainSentence = [
+  /^(?:この|その)(?:文|文章)を説明して(?:ください)?$/u,
+  /^이 문장(?:을|에 대해) 설명해 ?(?:줘|주세요)$/u,
+  /^(?:expliquez? cette phrase|explique esta frase|explicar? esta (?:oración|frase)|erkläre diesen Satz|spiega questa frase)$/iu,
+  /^(?:объясни(?:те)? это предложение|اشرح هذه الجملة|इस वाक्य को समझाएँ|jelaskan kalimat ini)$/iu,
+];
 
 // These recognisers can only narrow a turn. Never use them to select a
 // document, grant tool access or infer a positive edit command.
 export function assistantQuestion(instruction:string) {
-  const text = instruction.normalize('NFKC').replace(/\s+/gu,' ').trim();
+  const request = instruction.normalize('NFKC').trim();
+  const text = request.replace(/\s+/gu,' ');
   const anotherTask = /(?:\b(?:and|then)\s+(?:please\s+)?|[,.!?]\s*(?:please\s+)?)(?:edit|write|change|make|apply|fix|correct|polish|format|improve|update|add|replace|revise|rewrite|generate|undo|remove)\b/iu;
-  const continuation = /(?:[并並再]|[后後]|[,.!?。]\s*)[请請帮幫我]*(?:[处處]理|[调調]整|[优優]化|改|修改|修[订訂正]|[纠糾][错錯]|[补補]充|排版|[润潤]色|替[换換]|[删刪]除|加粗|生成|撤[销銷])/u;
-  if (anotherTask.test(text) || continuation.test(text)) return false;
-  const explanation = /^(?:(?:(?:could|can|would) you )?(?:please )?(?:explain|describe|summari[sz]e|read|tell me (?:about|why|what|how))\b|(?:[请請](?:你|[问問])?)?(?:介[绍紹]|描述|[说說]明|解[释釋]|[读讀]取|[阅閱][读讀]))/iu;
-  if (explanation.test(text)) return true;
+  const continuation = /(?:[并並再]|[后後]|[,.!?。]\s*)[请請帮幫我]*(?:[处處]理|[调調]整|[优優]化|改|修改|修[订訂正]|[纠糾][错錯]|[补補]充|排版|[润潤]色|替[换換]|[删刪]除|加粗|生成|新建|另存|(?:(?:把|[将將])[^,.!?。]{1,18})?(?:[写寫][入进進]|插入|追加)|撤[销銷])/u;
+  const actions = maskQuotedText(text);
+  if (anotherTask.test(actions) || continuation.test(actions)) return false;
+  const explanation = /^(?:(?:(?:could|can|would) you )?(?:please )?(?:(?:only |just )?read|explain|describe|summari[sz]e|tell me (?:about|why|what|how))\b|(?:[请請](?:你|[问問])?)?(?:[帮幫]我)?(?:介[绍紹]|描述|[说說]明|解[释釋]|[总總][结結]|概括|[归歸][纳納]|[读讀](?:取|一下|(?=本文|原文|正文|文[档檔件]|[页頁][眉首脚腳尾]|[脚腳尾批][注註]|註腳))|[阅閱][读讀]))/iu;
+  const sentence = text.replace(/[。.!?؟।]$/u,'').trimEnd();
+  if (explanation.test(text) || readingWordParts(request) || explainSentence.some(pattern => pattern.test(sentence))) return true;
   if (/^(?:[请請][问問]|[这這]篇(?:文章|文[档檔])的?)?(?:格式|排版|行距|段距|[页頁][边邊]距).{0,12}(?:哪[里裡]|如何|怎[么麼]|是否|有哪些)/u.test(text)) return true;
   if (/^(?:why|what|how|where|which|when|who)\s+(?:is|are|does|do|should|can|would|could|did|was|were|has|have)\b|^(?:[请請][问問])?(?:[为為]什[么麼]|如何|怎[么麼][样樣]|能否[解說说]|可否[解說说])|^(?:[这這].{0,20})?(?:有什[么麼][问問][题題]|有哪些[问問][题題]|[对對]不[对對]|[对對][吗嗎]|合理[吗嗎]|[该該]怎[么麼]改)/iu.test(text)) return true;
   if (/^(?:[请請](?:你|帮我|幫我)?|[帮幫]我)?(?:看看|看一下|分析一下|探[讨討]|[讨討][论論]|比[较較]一下|評估一下|评估一下)/u.test(text)
     || /(?:有[没沒]有(?:[语語]病|[问問][题題]|[错錯][误誤])|(?:是否|能否).{0,18}(?:通[顺順]|合理|成立|自然|正[确確])|(?:合[适適]|通[顺順]|自然|正[确確]|成立|恰[当當]|可以|合理|[对對])(?:[吗嗎]|[么麼]))[?。! ]*$/u.test(text)
     || /^(?:could|can|would) you (?:please )?(?:explain|describe|compare|discuss|review|evaluate|check (?:whether|if)|tell me)\b/iu.test(text)) return true;
   if (!/[?؟]$/u.test(text)) return false;
-  const english = /^(?:what|why|where|when|which|who|how|is|are|does|do you|did|was|were|have|has|would it|can i|could i)\b/iu;
+  const english = /^(?:any (?:feedback|suggestions?|advice|comments?)|what|why|where|when|which|who|how|is|are|does|do you|did|was|were|have|has|would it|can i|could i)\b/iu;
   const chinese = /[为為]什[么麼]|什[么麼]|怎[样樣么麼]|如何|哪些|哪[个個种種]|是否|哪[里裡]|[几幾][个個]/u;
-  const other = /^¿?(?:pourquoi|comment|quel(?:le)?s?|por qué|cómo|qué|warum|wie|was|wieso|por que|como|qual|perché|cosa|apa|bagaimana|mengapa)(?=\s|\?)|^(?:почему|как |что |зачем|لماذا|كيف |ما |هل |क्या |क्यों |कैसे |왜 |어떻게 |なぜ|どうして|どの)|(?:ですか|ますか|인가요|나요)\?$/iu;
-  return english.test(text) || chinese.test(text) || other.test(text);
+  const other = /^¿?(?:pourquoi|comment|quel(?:le)?s?|por qué|cómo|qué|cuál(?:es)?|warum|wie|was|wieso|por que|como|qual|perché|cosa|apa|bagaimana|mengapa)(?=\s|\?)|^(?:(?:[аи] )?(?:почему|как |что |зачем|чем |в ч[её]м )|لماذا|كيف |ما |هل |क्या |क्यों |कैसे |왜 |어떻게 |なぜ|どうして|どの)|(?:ですか|ますか|인가요|나요)\?$/iu;
+  // In Japanese and Hindi the question word can follow the topic.
+  const japanese = /か\?$/u.test(text) && /何|なぜ|どうして|どのよう|どんな|どこ|どれ|どちら/u.test(text);
+  const hindi = / क्यों (?:लगता|लगती|लगते|है|हैं) /u.test(text)
+    || / (?:क्यों|क्या|कैसे|कहाँ) /u.test(text) && / (?:है|हैं|था|थे|थी)\s*\?$/u.test(text);
+  return english.test(text) || chinese.test(text) || other.test(text) || japanese || hindi;
+}
+
+// Require an explicit request for alternative wording. Preserving the
+// original as a comparison copy alone does not restrict an edit.
+const alternativeWording = [
+  /^(?:[请請]你?)?(?:[给給](?:我|出)|提供|列出)(?:[两兩二三几幾]|[2-9])[个個种種](?:[备備][选選]|更自然的?|不同的?)?(?:[写寫]法|表[达達]|[说說]法|版本|方案)(?:[,、] *(?:先)?保留原文)?$/u,
+  /^(?:please )?(?:suggest|give me|offer) (?:two|three|several|[2-9]) (?:more natural |alternative )?(?:phrases|phrasings|expressions|versions|alternatives|options)(?: and (?:leave|keep) the original unchanged)?$/iu,
+  /^(?:別の|自然な)?(?:言い方|表現|代案)を[二三23]つ提案して(?:ください)?(?:。原文はそのままにして)?$/u,
+  /^(?:원문은 유지하고 )?(?:(?:더 자연스러운 )?표현을 (?:두|세) 가지|(?:두|세) 가지 대안을) 제안해 ?(?:줘|주세요)$/u,
+  /^propose(?:-moi)? (?:deux|trois) (?:variantes|alternatives|formulations)(?: plus naturelles)?(?: en conservant le texte actuel)?$/iu,
+  /^¿?(?:dame|propón) (?:dos|tres) (?:alternativas|expresiones)(?: más naturales)?(?: y conserva el original)?$/iu,
+  /^(?:gib mir (?:zwei|drei) Alternativen|schlage (?:zwei|drei) (?:natürlichere )?Formulierungen vor(?: und lass das Original stehen)?)$/iu,
+  /^(?:dê-me|sugira) (?:duas|três) (?:alternativas|formas)(?: mais naturais)?(?: e mantenha o original)?$/iu,
+  /^proponi(?:mi)? (?:due|tre) (?:alternative|formulazioni)(?: più naturali)?(?: e lascia intatto l[’']originale)?$/iu,
+  /^предложи(?:те)? (?:мне )?(?:два варианта|две (?:более естественные )?формулировки)(?:,? (?:и )?сохрани исходный текст)?$/iu,
+  /^اقترح (?:صياغتين|عبارتين)(?: بديلتين| أكثر سلاسة)?(?: واترك الأصل كما هو)?$/u,
+  /^(?:मूल पाठ बनाए रखें और )?(?:मुझे )?(?:दो|तीन) (?:विकल्प|(?:अधिक स्वाभाविक )?रूप) (?:दीजिए|सुझाएँ)$/u,
+  /^(?:berikan|sarankan) (?:dua|tiga) (?:alternatif|ungkapan)(?: yang lebih alami)?(?: dan pertahankan teks asli)?$/iu,
+];
+
+const editAdvice = /(?:提[供出]?|列出|展示|[给給](?:我|出)?)(?:一[点點些]|些)?(?:修改|改[进進]|排版|格式)(?:建[议議]|意[见見])/u;
+const onlyAdvice = new RegExp(`(?<!不要|不用|不必|不是|[别別勿不])[只仅僅](?:需要|需|要)?${editAdvice.source}`, 'u');
+const previewAdvice = new RegExp(`先${editAdvice.source}`, 'u');
+
+// Writing also previews alternatives. The other editors may be asked to create them.
+function asksForSuggestionsOnly(text: string) {
+  return /(?<!\b(?:not|don['’]t|never) )\b(?:only|just) suggest\b/iu.test(text) || onlyAdvice.test(text);
+}
+
+export function editSuggestionsOnly(instruction: string) {
+  return asksForSuggestionsOnly(maskQuotedText(requestText(instruction)));
 }
 
 export function suggestionsRequested(instruction:string) {
-  return /\b(?:only suggest|suggest (?:an? |some |two |three )?(?:edits?|changes?|revisions?|rewrites?|alternatives?)|(?:another|(?:two|three|several|\d+)(?: different)?) (?:options?|alternatives?|versions?|rewrites?))\b|(?:[两兩二三几幾]|[2-9])(?:个|個|[种種]|份)(?:不同的?)?(?:版本|[写寫]法|修改方案)|(?:先|只)(?:提|列出|展示|[给給]我?)修改建[议議]/iu.test(instruction.normalize('NFKC'));
+  const request = maskQuotedText(requestText(instruction)).replace(/[。.!?؟।]$/u,'').trimEnd();
+  if (asksForSuggestionsOnly(request) || previewAdvice.test(request) || alternativeWording.some(pattern => pattern.test(request))) return true;
+  return /\b(?:(?<!\b(?:not|don['’]t|never) (?:only|just) )suggest (?:an? |some |two |three )?(?:edits?|changes?|revisions?|rewrites?|alternatives?)|(?:another|(?:two|three|several|\d+)(?: different)?) (?:options?|alternatives?|versions?|rewrites?))\b|(?:[两兩二三几幾]|[2-9])(?:个|個|[种種]|份)(?:不同的?)?(?:版本|[写寫]法|修改方案)/iu.test(request);
 }
 
 function explicitFormatOnly(normalized:string) {
   if (!writingFormatRequest.test(normalized)) return false;
   const only = /[只仅僅](?:要|需)?(?:(?:修改|更改|改|[调調]整)?(?:格式|排版|字[体體号號])|加粗|居中)|\b(?:format(?:ting)? only|only (?:format|(?:change|adjust|edit) (?:the )?(?:format(?:ting)?|font|typeface|alignment)))\b/iu;
   const preserve = /不(?:要|用)?(?:修改|改[写寫动動变變]?)(?:正文|文字|[内內]容|原文)|\b(?:without|don['’]t|do not) (?:chang(?:e|ing)|rewrit(?:e|ing)|edit(?:ing)?) (?:the )?(?:text|words|wording)\b/iu;
-  return only.test(normalized) || preserve.test(normalized);
+  const restriction = untouched.test(normalized) ? untouched : preserve;
+  const action = normalized.replace(restriction,'').replace(/^[\s,.!?;:。！？、—–]*(?:just |[只仅僅](?:需|要)?)?/iu,'');
+  if (assistantQuestion(action) || restriction === untouched && /不要|不用|不需要|[无無]需|[别別勿]/u.test(action)) return false;
+  return only.test(normalized) || restriction.test(normalized) && formatAdjustment(action);
+}
+
+// Match complete layout instructions, so a second task or a quoted example
+// cannot silently turn a mixed request into a formatting-only operation.
+const layoutCommands = [
+  /^(?:[请請])?(?:把|[将將])…(?:加粗|居中|[设設][为為]斜[体體])$/u,
+  /^(?:[请請](?:你|[帮幫]我)?)?(?:把|[将將])?(?:[标標][题題]|正文|全文|[选選]中(?:的文字)?|第[一二三四五六七八九十0-9]+段)(?:[设設]置|[调調]整|改|[换換])?(?:成|[为為])?\s*\d+(?:[.,]\d+)?\s*(?:倍行距|磅(?:[宋黑楷仿][体體宋]|[A-Za-z]+(?: [A-Za-z]+){0,3})?)$/u,
+  /^(?:please )?(?:format (?:the |this |my )?(?:document|text|paragraph|selection|draft)|use (?:single|double)(?: line)? spacing)$/iu,
+  /^(?:please )?(?:set|change) (?:the |this |my )?(?:text|title|body|heading|selection|(?:first |second |third )?paragraph) to \d+(?:[.,]\d+)?\s*(?:line spacing|pt(?: (?!then\b)[a-z]+){0,4})$/iu,
+  /^(?:タイトル|見出し)を中央(?:揃え|寄せ)(?:に)?(?:し(?:て)?(?:ください)?)?$/u,
+  /^(?:(?:本文の)?行間を\s*\d+(?:\.\d+)?\s*(?:行|倍)|本文を\s*\d+(?:\.\d+)?\s*(?:ライン間隔|行間隔))に(?:設定)?して(?:ください)?$/u,
+  /^제목을 가운데 정렬(?:해(?: 주세요)?|하세요)?$/u,
+  /^(?:(?:본문(?:의)? )?줄 간격을 \d+(?:\.\d+)?배?|본문을 \d+(?:\.\d+)? ?줄 간격)(?:으)?로 설정(?:해(?: 주세요)?|하세요)$/u,
+  /^(?:centr(?:e|ez) le titre|centr[ae] el título|zentriere (?:den Titel|die Überschrift)|centralize o título|centra il titolo)$/iu,
+  /^(?:règle|réglez|fixez?) l[’']interligne(?: du corps du texte| du texte)? (?:sur|à) \d+(?:[.,]\d+)?$/iu,
+  /^(?:estable(?:ce|zca)|ajust[ae]|configur[ae]) el interlineado(?: del cuerpo(?: del texto)?| del texto)? (?:en|a) \d+(?:[.,]\d+)?$/iu,
+  /^(?:setze|stelle) den Zeilenabstand(?: des Textkörpers| im Text)? auf \d+(?:[.,]\d+)?(?: ein)?$/iu,
+  /^(?:ajuste|defina) o espaçamento(?: entre linhas)?(?: do corpo(?: do texto)?| do texto)? (?:para|em|como) \d+(?:[.,]\d+)?$/iu,
+  /^imposta l[’']interlinea(?: del corpo(?: del testo)?| del testo)? a \d+(?:[.,]\d+)?$/iu,
+  /^(?:выровняй(?:те)? заголовок по центру|установи(?:те)? (?:в основном тексте )?межстрочный интервал \d+(?:[.,]\d+)?(?: в основном тексте)?)$/iu,
+  /^(?:وسّ?ط العنوان|اضبط تباعد الأسطر(?: في المتن)? على \p{Nd}+(?:[.٫]\p{Nd}+)?)$/u,
+  /^(?:शीर्षक को (?:केंद्र|बीच) में रखें|(?:मुख्य पाठ (?:का|की) )?(?:पंक्ति अंतराल|लाइन स्पेसिंग) \p{Nd}+(?:\.\p{Nd}+)? (?:सेट )?करें)$/u,
+  /^(?:tengahkan judul|ratakan judul ke tengah|atur spasi baris(?: isi| teks utama)? (?:menjadi|ke) \d+(?:[.,]\d+)?)$/iu,
+];
+
+function layoutCommand(text: string) {
+  const parts = text.replace(/[。.!।]$/u, '').split(/\s*(?:[,.](?!\d)|[、;।。]|하고 (?=본문)| و(?=اضبط)| (?:and|et|y|und|e|и|और|dan) )\s*/iu);
+  return parts.every(part => layoutCommands.some(rule => rule.test(part)));
+}
+
+export function writingFormatIntent(text: string) {
+  const normalized = maskQuotedText(text.normalize('NFKC').replace(/\s+/gu, ' ').trim());
+  if (explicitFormatOnly(normalized) || layoutCommand(normalized)) return 'format';
+  if (!writingFormatRequest.test(normalized)) return;
+  // A layout request must not authorize changing the words. Mixed
+  // writing-and-formatting instructions still need the full protocol.
+  const writing = /新建|另存|改名|[润潤]色|[纠糾][错錯]|[语語]法|翻[译譯]|生成|[撰续續写寫]|[增补補]|[删刪]除(?![线線])|替[换換]|[修更]改(?:正文|文字|[内內]容)|\b(?:create|write|draft|rewrite|revise|translate|correct|grammar|proofread|generate|insert|delete|replace|add|reword|polish|rephrase|paraphrase|summari[sz]e)\b/iu;
+  const wording = /(?:[标標][题題]|正文|[内內]容|文字)(?:改[成为為]|[换換]成|[设設][为為])\s*…|\b(?:improve|fix|change|revise) (?:the )?(?:wording|spelling|sentence|prose|content)\b|\b(?:change|set) (?:the )?(?:text|title|heading) to …/iu;
+  return !writing.test(normalized) && !wording.test(normalized) && formatAdjustment(normalized) ? 'format' : 'mixed';
 }
 
 export function formatOnlyRequest(text: string) {
-  const normalized = text.normalize('NFKC').replace(/\s+/gu,' ').trim();
-  if (explicitFormatOnly(normalized)) return true;
-  if (!writingFormatRequest.test(normalized)) return false;
-  // A layout request must not authorize changing the words. Mixed
-  // writing-and-formatting instructions still need the full protocol.
-  const writing = /新建|另存|改名|[润潤]色|[纠糾][错錯]|[语語]法|翻[译譯]|生成|[撰续續写寫]|[增补補]|[删刪]除(?![线線])|替[换換]|[修更]改(?:正文|文字|[内內]容)|\b(?:create|write|draft|rewrite|revise|translate|correct|grammar|proofread|generate|insert|delete|replace|add|reword)\b/iu;
-  if (writing.test(normalized)) return false;
+  return writingFormatIntent(text) === 'format';
+}
+
+function formatAdjustment(normalized:string) {
   const adjust = /(?:[调調]整|[规規]范|整理|美化|[优優]化|[统統]一|[设設]置|更改|修改).{0,24}(?:格式|排版|行距|段距|[缩縮][进進排]|[页頁][边邊]距|字[体體号號]|[颜顏]色)/u;
   const setting = /(?:格式|排版|字[体體号號]|行距|段[距前后後]|[缩縮][进進排]|[页頁][边邊]距).{0,32}(?:[优優]化|[处處]理|[调調]整|[规規]范|[设設]|[调調改][成為为])/u;
   const target = /(?:[标標][题題]|正文|全文|[选選]中|[这這]段).{0,16}(?:居中|加粗|斜[体體]|[对對][齐齊]|下[划劃][线線]|倍行距)/u;
   const english = /\b(?:set|change|increase|decrease|improve|fix|standardize|standardise|adjust|tidy|optimi[sz]e|clean up) (?:the |this |my |body |title |document['’]s )*(?:font|typeface|layout|formatting|typography|(?:line |paragraph )?spacing|indents?|indentation|margins?)\b/iu;
-  return [adjust,setting,target,english].some(pattern=>pattern.test(normalized));
+  const emphasis = /\b(?:make .{1,32} (?:bold|italic|underlined)|(?:bold|italicize|underline|highlight|cent(?:er|re)) (?:it|the|this|my))\b|(?:^|[,.!。])\s*(?:[请請]|直接)?(?:加粗|居中|[设設][为為]斜[体體])/iu;
+  return [adjust,setting,target,english,emphasis].some(pattern=>pattern.test(normalized));
 }
 
 // Bound only text supplied by the model. A short patch can preserve millions of local characters.
@@ -436,20 +643,29 @@ function draftRows(rows: unknown[], doc: AuthorizedText) {
   return text && style ? [{ ...text, format:style.format }] : rows;
 }
 
-// Large documents stay local. A follow-up read is confined to the authorized
-// excerpt, and a patch must quote text actually shown to the model.
+// Keep UTF-16 source offsets when fitting whole graphemes into the request.
 export function writingWindow(markdown:string, offset?:number, budget = writingMessageLimit) {
   if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0 || offset >= markdown.length)) throw Error('SCOPE');
-  const boundary = (index:number) => index > 0 && /[\uDC00-\uDFFF]/.test(markdown[index]) ? index-1 : index;
-  const sample = (from:number,count:number) => markdown.slice(from,boundary(from+count));
-  // JSON escaping, references and tool output also consume the message
-  // budget. Resize all samples together and keep the requested offset inside.
+  const segments = graphemeSegments(markdown);
+  const boundary = (index:number) => segmentAt(markdown,segments,index)?.index ?? markdown.length;
+  const excerpt = (at:number,size:number) => {
+    let start = boundary(Math.max(0,at-Math.floor(size/2)));
+    let end = boundary(start+size);
+    // A long combining sequence can push the requested character out of the window.
+    if (end <= at) {
+      start = boundary(at);
+      end = boundary(start+size);
+      if (end <= at) throw Error('CONTEXT');
+    }
+    return {offset:start,markdown:markdown.slice(start,end)};
+  };
+  // Escaping and tool results also count toward the message budget.
   for (let size = 16000; size >= 250; size = Math.floor(size/2)) {
     const edge = Math.floor(size * 15/16);
-    const start = boundary(Math.max(0, (offset ?? 0) - Math.floor(size/2)));
-    const view = { partial:true, length:markdown.length, start:sample(0,edge),
-      end:markdown.slice(boundary(Math.max(0,markdown.length-edge))),
-      ...(offset !== undefined && {excerpt:{offset:start,markdown:sample(start,size)}}) };
+    const beforeTail = segmentAt(markdown,segments,markdown.length-edge-1);
+    const view = { partial:true, length:markdown.length, start:markdown.slice(0,boundary(edge)),
+      end:markdown.slice(beforeTail ? beforeTail.index + beforeTail.segment.length : 0),
+      ...(offset !== undefined && {excerpt:excerpt(offset,size)}) };
     if (JSON.stringify(view).length <= budget) return view;
   }
   throw Error('CONTEXT');
@@ -464,7 +680,7 @@ export function writingPlan(raw: string, document: AuthorizedText | undefined, r
   if (answer.success) return { kind:'answer' as const, text:visibleAnswer(answer.data.answer) };
   const prior = previousAction.safeParse(value);
   if (prior.success) {
-    if (readOnly || prior.data.intent === 'redo') throw Error('SCOPE');
+    if (readOnly || layout?.partsOnly || prior.data.intent === 'redo') throw Error('SCOPE');
     return { kind:'previous' as const, ...prior.data };
   }
   const action = changeRequest.safeParse(value);
@@ -484,6 +700,7 @@ export function writingPlan(raw: string, document: AuthorizedText | undefined, r
   // fallback. Restrict every row to the same targets advertised for this turn.
   const allowNew = !partial && !document?.selection && !alternatives;
   if (readOnly || parsed.data.some(row => row.id === 'new' ? !allowNew : row.id !== document?.id)) throw Error('SCOPE');
+  if (layout?.partsOnly && parsed.data.some(row=>!row.wordPatches || row.wordPatches.some(patch=>/^p\d+$/.test(patch.target)))) throw Error('SCOPE');
   if (document?.markdown?.trim() === '' && parsed.data.some(row=>row.format && row.replacement === undefined)) throw Error('WRITING_PATCH');
   for (const row of parsed.data) {
     if (row.id === 'new' || blankPage(document) && !row.wordPatches) {

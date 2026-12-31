@@ -165,7 +165,7 @@ for (const { topic, record, passage } of valid) {
   scoped.record.passages.push(passage);
   byTopic.set(key, scoped);
 }
-const records = [...byRoot.values()].sort((a, b) => a.rootId.localeCompare(b.rootId));
+const records = [...byRoot.values()].sort((a, b) => a.rootId.localeCompare(b.rootId, 'en'));
 let bundledRecords = records;
 if (bulkReading) {
   const offline = await json('content/offline-resources.json');
@@ -195,7 +195,7 @@ if (bulkReading) {
       selected.set(record.rootId, record);
       bytesLeft -= bytes;
     }
-    bundledRecords = [...selected.values()].sort((a, b) => a.rootId.localeCompare(b.rootId));
+    bundledRecords = [...selected.values()].sort((a, b) => a.rootId.localeCompare(b.rootId, 'en'));
   }
   assert(bundledRecords.length > 0 && corpusShards({ version: 1, records: bundledRecords, failures: [] })
     .reduce((total, shard) => total + Buffer.byteLength(shard), 0) <= budget);

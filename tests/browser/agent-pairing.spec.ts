@@ -10,6 +10,27 @@ import {openWritingPanels,replaceWritingText} from './writing-workspace';
 
 const settings='/settings/assistant';
 test.use({serviceWorkers:'block'});
+test('the CLI accepts both MCP copies of a valid escape-heavy task',()=>{
+  execFileSync('python3',['-I','-c',String.raw`
+import io, json, runpy
+from unittest.mock import Mock
+Connection = runpy.run_path('scripts/lingfern-agent.py')['Connection']
+client = Connection.__new__(Connection)
+client.site, client.network = 'http://127.0.0.1:8787', Mock()
+task = dict(agent='codex', model='example', prompt='\\' * 1_900_000,
+            images=[dict(mime='image/png', data='A' * 2_000_000)])
+assert len(json.dumps(dict(action='send', task=task)).encode()) < 6_000_000
+task['job'] = '00000000-0000-4000-8000-000000000001'
+result = dict(structuredContent=task, content=[dict(type='text', text=json.dumps(task))])
+wire = json.dumps(dict(jsonrpc='2.0', id=1, result=result)).encode()
+response = io.BytesIO(wire)
+response.headers = Mock()
+response.headers.get_content_type.return_value = 'application/json'
+client.network.open.return_value = response
+assert client.post('/mcp', {})['result']['structuredContent'] == task
+`]);
+});
+
 test('the copied invitation runs the CLI adapters with isolated models for Writing, Reading and Listening',async({page})=>{
   test.setTimeout(150000);
   const directory=await mkdtemp(join(tmpdir(),'lingfern-session-'));
@@ -187,6 +208,14 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await effort.press('End');
     await expect(effort).toHaveAttribute('aria-valuetext','中');
     await page.keyboard.press('Escape');
+    const failures=()=>events.join('').split('Model failed.').length-1;
+    for (const prompt of ['Test malformed event','Test invalid text']) {
+      const before=failures();
+      await ask(prompt);
+      await expect.poll(failures,{timeout:16000}).toBe(before+1);
+      await expect(panel.getByRole('alert')).toContainText('Agent 未返回结果');
+      expect(claude.exitCode).toBeNull();
+    }
     await ask('Check current options');
     await expect(panel.getByRole('log')).toContainText('Claude received medium effort.',{timeout:16000});
     await page.setViewportSize({width:390,height:844});

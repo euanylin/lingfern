@@ -2,7 +2,7 @@ import exclusions from '../content/daily-quote-exclusions.json';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
-import { selectCorpusPassage, corpusLesson, corpusMaterial, corpusMaterialRoot, corpusSchema, filterCorpusRoots, type Corpus } from '../src/core/corpus';
+import { selectCorpusPassage, corpusLesson, corpusMaterial, corpusMaterialRoot, corpusSchema, filterCorpusPassages, filterCorpusRoots, registerCorpusSeenText, unseenCorpusPassages, type Corpus } from '../src/core/corpus';
 import { reviewedReading } from '../src/data/corpus';
 import { claimSession, createSession, db, sessions, submit } from '../src/data/db';
 import { asTestLesson, questions, score } from '../src/shared/content';
@@ -88,6 +88,15 @@ it('keeps exposure and unfamiliar-root filtering at the original-work boundary a
     expect(score(question, question.answer).correct).toBe(true);
     expect(score(question, 'incorrect').correct).toBe(false);
   }
+});
+
+it('skips a duplicate passage ID in another work when pairing ordinary reading questions', () => {
+  const first = ordinary(970001), copy = ordinary(970002);
+  const different = ordinary(970003, 'Careful readers examine thoughtful descriptions. The writer preserves complete evidence and considers another interpretation.');
+  const draw = (records: typeof first[]) => corpusLesson(corpusSchema.parse({ version: 1, records, failures: [] }),
+    new Set(), 3, 220, 'B1', [], 'completion', undefined, undefined, false);
+  expect(draw([first, copy])).toBeUndefined();
+  expect(draw([first, copy, different])?.materials.map(material => material.rootId)).toEqual([first.rootId, different.rootId]);
 });
 
 it('rejects apparent transfer to the same original Gutenberg work and identical text under another page', () => {
@@ -276,4 +285,41 @@ it('keeps at least 3000 separate source-bound reading quotes with scorable gener
    expect(score(question,question.answer)?.correct).toBe(true);
   }
  }
+});
+
+it('keeps longer reading history across root, passage and ordinary-book filters', () => {
+  const full = withOrdinary(bank(source(1, 100)));
+  const first = full.records[0], original = first.passages[0];
+  const prior = original.text + ' ' + 'Readers compared each story with the earlier version. '.repeat(80).trim();
+  first.originalText = prior;
+  const other = structuredClone(full);
+  const seen = new Set([hash(prior)]);
+  registerCorpusSeenText(first, hash(prior), prior);
+  const draw = (corpus: Corpus) => corpusLesson(corpus, seen, 0, 400, 'B1', [], 'completion');
+  expect(draw(full)).toBeUndefined();
+  const books = filterCorpusRoots(full, new Set(['gutenberg-book-100']));
+  expect(draw(books)).toBeUndefined();
+  const extra = full.records[1].passages[0];
+  first.passages.push(extra);
+  const selection = filterCorpusPassages(full, (record, passage) => record !== first || passage.id === original.id);
+  expect(selection.records[0].passages).toEqual([original]);
+  expect(draw(selection)).toBeUndefined();
+  expect(draw(other)?.materials[0].blocks[0].text).toBe(original.text);
+});
+
+it('excludes a longer window even when only its unread section matches a topic', () => {
+  const full = ordinaryBank();
+  const first = full.records[0], prior = first.passages[0];
+  const rest = 'A computer helps students use software in the classroom. '.repeat(65).trim();
+  const combined = prior.text + ' ' + rest;
+  const later = [rest, combined].map(text => ({ id: hash(text), text, wordCount: text.split(/\s+/).length }));
+  first.passages.push(...later);
+  const seen = new Set([prior.id]);
+  for (const original of [combined, undefined]) {
+    first.originalText = original;
+    const matching = filterCorpusPassages(full, (_, passage) => passage.text.includes('software'));
+    const selected = filterCorpusRoots(matching, new Set()).records[0];
+    expect(unseenCorpusPassages(selected, seen)).toEqual([later[0]]);
+    expect(unseenCorpusPassages(selected, new Set())).toEqual(later);
+  }
 });

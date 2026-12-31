@@ -17,7 +17,13 @@ For example, try 我读书 (“I read books”). With **DP TP CP**, inspect the 
 
 ## Build and edit a tree {#建树与编辑}
 
-**Syntax tree** supports constituency trees, simplified constituency trees, feature-labelled trees, X′ structures, bare phrase structures, dependency trees and CCG derivations. Enter an English sentence, phrase, bracketed tree or indented outline. Press Enter to generate a tree or Shift+Enter for a new line. Right-click or press and hold a node to open its menu. Enable **Move**, drag a constituent to a new parent, then press Esc to leave move mode. In a dependency tree, moving changes the head and preserves word order.
+**Syntax tree** supports constituency trees, simplified constituency trees, feature-annotated trees, X′ structures, bare phrase structures, dependency trees and CCG derivations. Enter an English sentence, phrase, bracketed tree or indented outline. Press `Enter` to draw the tree or `Shift+Enter` for a new line.
+
+- With focus on a node, use `↑` and `↓` to visit the previous or next visible node in tree order. `←` goes to the visible parent and `→` to the first visible child. `Home` and `End` jump to the first and last nodes. Moving focus keeps the selection in place.
+- Press Space to select a node, then `Enter` to edit its label. Right-click, long-press or press `Shift+F10` to open the node menu. Press `8` to see the shortcuts.
+- Where available, enable **Move** and drag a constituent to its new parent. For keyboard control, press `5` on the starting node to enter move mode, find the new parent with the arrow keys and press `Enter`. Press `Esc` to exit. In a dependency tree this changes the head and preserves word order.
+
+Direct dependents of the same head follow the displayed word order. Screen readers can report a node’s level, position among siblings, parent label and dependency relation. Repeated labels include a count. For `Kim`, the description `saw · nsubj · 1/2` means it is the subject of `saw` and the first of two nodes labelled `Kim`.
 
 Open **Style** beside the title to change how the tree looks. Only relevant options appear. For example, **Movement arrows** appears when the tree has visible movement relations or leaf connections. The editor remembers your settings in this local profile for new and regenerated syntax trees. Opening a saved tree restores its own style. Viewing it leaves your preferences unchanged. Changing one setting on an older tree updates only that preference. Select **Restore defaults** to apply the default style to this tree and future trees. The editor remembers the movement arrow switch separately.
 
@@ -37,9 +43,9 @@ Open **Parser** above the syntax tree, or choose a tree type under **Offline con
 
 Choose a parser manually or clear the checkbox to keep the current parser. Each local profile stores a separate choice for each tree type. Installing a model leaves manual choices intact. A temporary fallback applies when the chosen model is missing. Reinstall it to resume using it or select the checkbox to restore automatic selection.
 
-| Tree type | Optional models | If the model is unavailable or the result fails validation |
+| Tree type | Optional models | If the selected model is unavailable or the result fails validation |
 | --- | --- | --- |
-| Constituency tree | AJ-BERT, Stanza, Charniak | If AJ-BERT or Stanza is unavailable, try an installed copy of Charniak, then the built-in rules |
+| Constituency tree | AJ-BERT, Stanza, Charniak | If the selected parser is AJ-BERT or Stanza, try Charniak if installed. Use the built-in rules as a last resort. |
 | Dependency tree | Stanza, UDPipe | Stanza can fall back to UDPipe, then the built-in rules |
 | CCG derivation tree | Hol-CCG | Use the built-in rules. Some derivations may be incomplete. |
 | X′, bare phrase structure, simplified constituency and feature-labelled trees | Stanza, Charniak | Stanza can fall back to Charniak, then the built-in rules |
@@ -54,7 +60,7 @@ The **Parser** button shows your preference. When you generate an English tree, 
 2. Check that the resources you need are selected, then choose **Download and install**. Once the download finishes, select **Parse again** or press Enter in the source field. AJ-BERT is available only for English constituency trees and requires a browser with WebAssembly SIMD support.
 3. If a file fails verification, reconnect, expand **Download again** and repair only the package named in the message. If memory is limited, choose **Charniak · Lightweight**. Selecting **Stanza · Standard** manually locks in standard mode. To restore the default order, select **Automatically use the most accurate installed parser** again.
 
-Automatic selection considers the resources available when parsing begins. If AJ-BERT processes a sentence but its result fails validation, the editor skips Stanza, tries an installed copy of Charniak and then falls back to the built-in rules. This avoids loading two large models for one sentence. Download AJ-BERT, the two Stanza packages and Hol-CCG from the Library. The morphology dictionaries come with the app. You can use them without installing any syntax models.
+Automatic selection considers the resources available when parsing begins. If the first choice is AJ-BERT and it is paused or its result fails validation, the editor skips Stanza, tries an installed copy of Charniak and then falls back to the built-in rules. This avoids loading two large models for one sentence. Download AJ-BERT, the two Stanza packages and Hol-CCG from the Library. The morphology dictionaries come with the app. You can use them without installing any syntax models.
 
 In long sentences, pay particular attention to the main predicate, clause boundaries and gaps. Compare the readings one by one if several are available.
 
@@ -104,7 +110,7 @@ Copular questions follow the [English UD guidelines for copulas](https://univers
 
 ### Labelled bracket notation {#带标签的括号记法}
 
-Copying a syntax tree produces [labelled square brackets](https://lexicon.hum.uu.nl/zoek.pl?lemma=Labeled+bracketing&lemmacode=577). Each pair starts with a category, followed by its children in word order, as in `[S [NP [DT The] [NN student]] [VP [VBD left]]]`. Put multiword text in double quotes to keep it in one leaf, as in `[NP "the student"]`. Pasting unchanged text back into the CCG derivation you copied retains its tree type. Use JSON to restore the type and analysis settings on another device or a fresh canvas.
+When you copy a dependency tree, each row lists the word number, word form, head number and dependency relation. Other syntax trees use [labelled square brackets](https://lexicon.hum.uu.nl/zoek.pl?lemma=Labeled+bracketing&lemmacode=577). Each pair starts with a category, followed by its children in word order, as in `[S [NP [DT The] [NN student]] [VP [VBD left]]]`. Put multiword text in double quotes to keep it in one leaf, as in `[NP "the student"]`. Pasting unchanged text back into the CCG derivation you copied retains its tree type. Use JSON to restore the type and analysis settings on another device or a fresh canvas.
 
 Give the phrase and its trace the same index. In `[CP [DP_i [D Which] [N book]] [C′ [C did] [TP [DP Jo] [VP [V read] [DP t_i]]]]]`, for example, `t_i` corresponds to the entire `DP_i`. You can also write `DP_1` and `t_1`. Use `V^0` for a head with a superscript. Letter indices also work for lower copies, as in `[DPᵢ Kim]` and `⟨Kim⟩ᵢ`. Keep the index for successive moves. If there are several lower positions, select **Unlink move** at the one you want to restore.
 
@@ -147,12 +153,12 @@ Enter another word and press Enter to change the example. For `unlockable`, the 
 | What you know | What to enter | What the editor does |
 | --- | --- | --- |
 | Word form | `governmental` | Shows the steps `govern` (V) → `government` (N) → `governmental` (Adj) |
-| Morpheme boundaries | `govern + ment + al`、`happy + -ness` | Looks for a supported derivation. With evidence for boundaries alone, it keeps the parts side by side for you to check the hierarchy. |
+| Morpheme boundaries | `govern + ment + al`, `happy + -ness` | Looks for a supported derivation. With evidence for boundaries alone, it keeps the parts side by side for you to check the hierarchy. |
 | Order of formation | `govern → government → governmental` | Builds intermediate levels in the given order. You can also use `->`. Check the steps yourself. |
-| Known hierarchy or custom template | `[blackboards [blackboard black board] -s]` | Keeps the branch order you supplied. Select a node to edit its label. |
+| Known hierarchy or custom template | `[blackboards [blackboard black board] -s]` | Keeps the branch order you supplied. |
 | Build by hand | Edit `X` in a blank tree | Add children one level at a time from the node menu. Save an existing draft first if needed. You can undo clearing. |
 
-Drag a node to change its parent. Move it left or right to reorder siblings. Select a node to edit its label. The editor restores your current draft automatically. Before moving to another word, choose **Save** and give the tree a name so you can reopen it from history. To change word classes, features or special relations, ask the assistant or edit the exported JSON and import it again.
+Drag a node to change its parent. Move it left or right to reorder siblings. Double-click a node to edit its label. The editor restores your current draft automatically. Before moving to another word, choose **Save** and give the tree a name so you can reopen it from history. To change word classes, features or special relations, ask the assistant or edit the exported JSON and import it again.
 
 ## English morphology {#英语形态覆盖}
 
@@ -182,10 +188,10 @@ Enter `inutilement` in **Morphology tree** and press **Enter**. Add `in-` to the
 | --- | --- |
 | `impossibilités` | `possible → impossible → impossibilité → impossibilités`. The negative prefix is written `im-`, and `impossible` becomes `impossibil-` before `-ité`. |
 | `malheureusement` | Compare the internal structures `mal- + heureux` and `malheur + -eux`, then check where `-ment` attaches. |
-| `heureuses`、`mangées` | Check feminine and plural marking on adjectives and past participles. A single verb ending can express several grammatical features. |
+| `heureuses`, `mangées` | Check feminine and plural marking on adjectives and past participles. A single verb ending can express several grammatical features. |
 | `désengage` | Compare five readings across the indicative, subjunctive and imperative. The labels `1SG` and `3SG` mark first- and third-person singular. The three mood labels are `Ind`, `Sub` and `Imp`, respectively. |
-| `chevaux`、`sommes` | Trace the two forms back to `cheval` and `être`, respectively. A single operation node can represent an irregular change. |
-| `porte-monnaie`、`portefeuille` | Keep the verb and noun, the hyphen and the links between forms. Only compounds with supporting evidence are analysed. |
+| `chevaux`, `sommes` | Trace the two forms back to `cheval` and `être`, respectively. A single operation node can represent an irregular change. |
+| `porte-monnaie`, `portefeuille` | Keep the verb and noun, the hyphen and the links between forms. Only compounds with supporting evidence are analysed. |
 
 When English and French share a spelling and no context is available, known English readings take priority. To compare `internationalisation`, open **Theory → Analysis language**, switch between **French** and **English** and submit the same spelling each time. Compare the intermediate verbs `internationaliser` and `internationalise`.
 
@@ -198,11 +204,11 @@ Enter a word in **Morphology tree** and press **Enter**. Once the app has finish
 | Language | Try entering | What to check |
 | --- | --- | --- |
 | Italian | `inter- + nazione + -ale` | Start with `nazione`, form `nazionale`, then add `inter-`. The surface form of the base is `nazion`. |
-| Italian | `sono`、`dimmelo` | Compare the singular and plural readings of the same spelling in `Io sono` and `Loro sono`. In the second example, look for the imperative of `dire` and two clitic pronouns. |
-| Spanish | `increíblemente`、`hablábamos` | Inspect the hierarchy in `creíble → increíble → increíblemente` and the ending that combines first person, plural and imperfect tense. |
-| Spanish | `dámelo`、`lápices` | Check the accent when a pronoun attaches and the spelling change in the plural of `lápiz`. |
-| Portuguese | `corações`、`pães`、`mãos` | Compare the plural forms of three nouns ending in `-ão`. |
-| Portuguese | `falamos`、`falámos`、`falarmos` | Compare present and past readings. Use `para nós falarmos` and `quando nós falarmos` to distinguish the personal infinitive from the future subjunctive. |
+| Italian | `sono`, `dimmelo` | Compare the singular and plural readings of the same spelling in `Io sono` and `Loro sono`. In the second example, look for the imperative of `dire` and two clitic pronouns. |
+| Spanish | `increíblemente`, `hablábamos` | Inspect the hierarchy in `creíble → increíble → increíblemente` and the ending that combines first person, plural and imperfect tense. |
+| Spanish | `dámelo`, `lápices` | Check the accent when a pronoun attaches and the spelling change in the plural of `lápiz`. |
+| Portuguese | `corações`, `pães`, `mãos` | Compare the plural forms of three nouns ending in `-ão`. |
+| Portuguese | `falamos`, `falámos`, `falarmos` | Compare present and past readings. Use `para nós falarmos` and `quando nós falarmos` to distinguish the personal infinitive from the future subjunctive. |
 
 Automatic detection keeps clear readings from the English and French dictionaries first. For forms shared by several languages, such as `fui`, select Spanish or Portuguese manually and compare `ser` with `ir`. Both `Yo fui a Madrid` and `Eu fui ao Brasil` describe going somewhere and use forms of `ir`. A single word may leave the language unclear. The dictionaries have limited coverage of irregular forms, regional variants, compounds and clitics. When in doubt, give explicit derivation steps or edit the nodes. [Lexicon sources and rebuild instructions](../../../public/licenses/romance-morphology/README.md)
 
@@ -212,11 +218,11 @@ Select a language under **Theory → Analysis language** and enter one word in t
 
 | Language | Try entering | What to look for |
 | --- | --- | --- |
-| German | `Häusern`、`Arbeitszimmer`、`aufgestanden` | Compare the vowel change and the dative plural ending in `Haus → Häuser → Häusern`. Compounds show the linking element `-s-` separately. Both parts of the participial marker `ge-…-en` attach to the same verb. |
-| Russian | `читательницами`、`книги`、`учусь`、`водопровод` | Follow the derivation before the instrumental plural ending is added. Switch between the genitive singular and nominative plural readings of `книги`. The reflexive suffix `-ся` can surface as `-сь`. In the compound `водопровод`, the linking vowel `-о-` joins two stems. |
-| Polish | `książkami`、`czytającymi`、`napisałbym`、`najpiękniejszy` | Compare the instrumental plural of nouns and participles. You can also inspect the past stem and conditional, and the superlative prefix added to a comparative. |
-| Hungarian | `barátságtalanságban`、`házainkban`、`könyvekkel` | Examine successive layers of derivation, case endings outside possessive markers and the consonant assimilation of `-vel`. |
-| Finnish | `taloissammekin`、`kädessäni` | Read from the inside out to identify the plural, case, possessive marker and clitic. Compare the spelling of `käsi` with `käde-`. |
+| German | `Häusern`, `Arbeitszimmer`, `aufgestanden` | Compare the vowel change and the dative plural ending in `Haus → Häuser → Häusern`. Compounds show the linking element `-s-` separately. Both parts of the participial marker `ge-…-en` attach to the same verb. |
+| Russian | `читательницами`, `книги`, `учусь`, `водопровод` | Follow the derivation before the instrumental plural ending is added. Switch between the genitive singular and nominative plural readings of `книги`. The reflexive suffix `-ся` can surface as `-сь`. In the compound `водопровод`, the linking vowel `-о-` joins two stems. |
+| Polish | `książkami`, `czytającymi`, `napisałbym`, `najpiękniejszy` | Compare the instrumental plural of nouns and participles. You can also inspect the past stem and conditional, and the superlative prefix added to a comparative. |
+| Hungarian | `barátságtalanságban`, `házainkban`, `könyvekkel` | Examine successive layers of derivation, case endings outside possessive markers and the consonant assimilation of `-vel`. |
+| Finnish | `taloissammekin`, `kädessäni` | Read from the inside out to identify the plural, case, possessive marker and clitic. Compare the spelling of `käsi` with `käde-`. |
 
 The isolated forms `Kinder`, `domami` and `on` also have entries in English or Italian dictionaries. Automatic mode keeps those known readings. Select German, Polish and Finnish respectively to analyse them in those languages. Unknown words, rare compounds and homographs may stay intact or have several possible segmentations. Enter `Haus + -er + -n`, `talo + -i + -ssa + -mme + -kin` or the formation steps to specify boundaries. [Lexicon sources and rebuild instructions](../../../public/licenses/paradigm-morphology/README.md)
 
@@ -226,11 +232,11 @@ Choose Indonesian or Malay under **Theory → Analysis language**. The languages
 
 | What to enter | What to look for in the morphology tree |
 | --- | --- |
-| `menulis`、`menyapu` | The bases are `tulis` and `sapu`. Expand the nodes to compare the spelling of `meN-` and changes to the initial sound of each base. Try `meN- + sapu` or `meny- + sapu`. |
-| `membacakan`、`dibacakan` | Form `bacakan` first, then compare the active and passive prefixes. You can also enter `baca → bacakan → membacakan`. |
-| `kebaikan`、`pembacaan` | Both parts attach to the same base. Try `ke- + baik + -an` or `peN- + baca + -an`. |
-| `buku-buku`、`lelaki`、`tetamu` | Compare full and partial reduplication. Check which base the copied material points to. Select Malay for the last example. |
-| `buku-bukunya`、`mereka` | Switch readings to compare possessive and determiner uses of `-nya`, or the different structures involving a pronoun and a verb. |
+| `menulis`, `menyapu` | The bases are `tulis` and `sapu`. Expand the nodes to compare the spelling of `meN-` and changes to the initial sound of each base. Try `meN- + sapu` or `meny- + sapu`. |
+| `membacakan`, `dibacakan` | Form `bacakan` first, then compare the active and passive prefixes. You can also enter `baca → bacakan → membacakan`. |
+| `kebaikan`, `pembacaan` | Both parts attach to the same base. Try `ke- + baik + -an` or `peN- + baca + -an`. |
+| `buku-buku`, `lelaki`, `tetamu` | Compare full and partial reduplication. Check which base the copied material points to. Select Malay for the last example. |
+| `buku-bukunya`, `mereka` | Switch readings to compare possessive and determiner uses of `-nya`, or the different structures involving a pronoun and a verb. |
 | Indonesian `bersepeda`, `kesehatan` and Malay `berbasikal`, `kesihatan` | Check the base and spelling in each language. A form can be valid even if a particular lexicon omits it. |
 
 The local lexicons focus on standard Latin spelling. Colloquial and dialect forms, expressions with spaces and some irregular forms may lack readings. [Sources, generation and limitations](../../../public/licenses/malindo-morphology/README.md)
@@ -242,11 +248,11 @@ Select Turkish in **Theory → Analysis language**. Automatic detection keeps ex
 | Try it yourself | What to look for |
 | --- | --- |
 | `işlevlerimizden` | `işlev + ler + imiz + den`. The plural marker comes first, followed by first-person plural possession and finally the ablative. |
-| `kitabım`、`kitap + -ım` | The root stays `kitap`. Before a vowel, the stem appears as `kitab`. |
+| `kitabım`, `kitap + -ım` | The root stays `kitap`. Before a vowel, the stem appears as `kitab`. |
 | `evleri` | Compare the accusative plural with the different possessive readings. Enter `Onların evleri güzel.` as context to help rank them. |
-| `gidiyorduk`、`geleceğim` | Check the order of progressive aspect, past tense and person marking. You can also see how the future suffix changes spelling before a person marker. |
+| `gidiyorduk`, `geleceğim` | Check the order of progressive aspect, past tense and person marking. You can also see how the future suffix changes spelling before a person marker. |
 | `gelemeyebilirsiniz` | `gel + eme + yebil + ir + siniz`. Compare the layers meaning “cannot come” and “may be unable to come”. |
-| `İstanbul’da`、`Türkiye'nin` | Keep the original case and apostrophe. Analysing a form with an apostrophe requires a proper name in the lexicon. |
+| `İstanbul’da`, `Türkiye'nin` | Keep the original case and apostrophe. Analysing a form with an apostrophe requires a proper name in the lexicon. |
 
 Supply morpheme boundaries, formation steps or a bracketed tree to refine the analysis. Plain input is treated as one word. Separately written question particles, whole sentences, unknown roots and some irregular changes may need manual work. Without a full match, the original word stays intact.
 
@@ -257,24 +263,24 @@ Select a language in **Theory → Analysis language**, enter a word and press **
 | Language | Try entering | What to check |
 | --- | --- | --- |
 | Tagalog | `lumiliban` | The base `liban`, a copy of the initial syllable and the position of the infix `um` |
-| Swahili | `amefua` | Subject, tense and aspect markers, and the verb stem. Noun class and number have separate labels. |
-| Chinese | `对接点`、`買賣`、`学生们` | Compound structure, coordination, plural marking and reduplication. Some loanwords stay intact. |
-| Japanese | `会わない`、`食べさせられました` | Dictionary form, stem changes, causative, passive, politeness and tense. Select Japanese manually for input consisting entirely of kanji. |
-| Korean | `무너졌다`、`읽으셨다` | Dictionary forms, contractions, honorifics, past tense and sentence endings |
-| Hindi | `किताबों` | One ending can express both plural and oblique case. The dictionary also covers adjective agreement, habitual aspect and some future forms. |
+| Swahili | `amefua`, `nitakuona`, `vitabu` | Compare subject and aspect in the first verb with future tense and an object marker in the second. The noun shows class and number separately. |
+| Chinese | `对接点`, `買賣`, `学生们`, `人人` | Compare compound structure, coordination, plural marking and reduplication in order. Some loanwords stay intact. |
+| Japanese | `会わない`, `食べさせられました` | Dictionary form, stem changes, causative, passive, politeness and tense. Select Japanese manually for input consisting entirely of kanji. |
+| Korean | `무너졌다`, `읽으셨다` | Dictionary forms, contractions, honorifics, past tense and sentence endings |
+| Hindi | `किताबों`, `चलती` | The noun ending marks both plural and oblique case. The verb shows habitual aspect and feminine agreement. The dictionary also covers adjective agreement and some future forms. |
 | Tamil | `மரங்களில்` | Plural marking precedes case marking. The analysis recovers stems and vowel signs from the written form. |
-| Persian | `کتاب‌ها`、`نمی‌رفتم` | The original word keeps its zero-width non-joiner. Present stems, past stems, negation and possession are handled separately. |
-| Urdu | `کتابوں` | Number, case and gender. Select the language manually when similar spellings are ambiguous. |
-| Arabic | `كتب`、`كَتَبَ`、`كُتِبَ`、`كُتُب` | Roots and patterns in Modern Standard Arabic. Written short vowels can rule out incompatible readings. |
-| Hebrew | `אבדה`、`אָבְדָה`、`אֲבֵדָה` | Compare readings without vowel points, then compare pointed verbs and nouns |
-| Vietnamese | `máy bay`、`vui vẻ` | Entries can contain a single space between syllables. Reduplication uses dictionary records and selected tone patterns. |
-| Thai | `โรงเรียน`、`เด็กๆ` | Compounds and the full span marked for repetition |
+| Persian | `کتاب‌ها`, `نمی‌رفتم`, `کتاب‌هایم` | The original word keeps its zero-width non-joiner. Compare the plural, past negation and possession. The analyser distinguishes present and past stems. |
+| Urdu | `کتابوں`, `کتابیں` | Compare oblique and direct plural forms, then check gender. Select Urdu manually if the spelling is ambiguous. |
+| Arabic | `كتب`, `كَتَبَ`, `كُتِبَ`, `كُتُب` | Roots and patterns in Modern Standard Arabic. Written short vowels can rule out incompatible readings. |
+| Hebrew | `אבדה`, `אָבְדָה`, `אֲבֵדָה` | Compare readings without vowel points, then compare pointed verbs and nouns |
+| Vietnamese | `máy bay`, `vui vẻ` | Entries can contain a single space between syllables. Reduplication uses dictionary records and selected tone patterns. |
+| Thai | `โรงเรียน`, `เด็กๆ` | Compounds and the full span marked for repetition |
 
 Local analysis accepts one lexical item. Separate checks cover spaces inside Vietnamese words, the space before a Thai repetition mark and Persian zero-width non-joiners. The editor cannot segment a pasted sentence into words. With templates, contractions and sound changes, the form at a particular level can differ from the dictionary form. Node notes show both forms and their correspondence. If evidence is limited, keep the word whole or enter boundaries, steps or a bracketed tree. [Dictionary sources and licences](../../../public/licenses/multilingual-morphology/README.md)
 
 ## Choose a theory and compare structures {#选择理论与对比结构}
 
-Choose the syntax tree type first. Constituency trees, X′ structures and bare phrase structures each have their own preset list. For the other four types, only **Skills** appears beside the title.
+Choose the syntax tree type first. Constituency trees, X′ structures and bare phrase structures each have their own preset list. For the other four types, the **Theory** button beside the title is labeled **Skills**.
 
 For example, select **X-bar**, enter `The girl loves sushi.`, open **Theory**, select **DP TP CP** and expand **Compare**. In the comparison, `The` occupies D and `girl` is inside the NP complement of D. In the clause, the subject combines with a T-headed projection to form TP, with CP at the root.
 
@@ -296,14 +302,14 @@ When GitHub sync is enabled, syntax and morphology presets sync with the learnin
 
 | Tree type | Preset | Analysis |
 | --- | --- | --- |
-| Constituency tree | NP S | Phrase structure grammar (PSG) permits multiple branches and preserves clause boundaries |
-| Constituency tree | NP S (CP) | Introduces CP according to clause type, for example in embedded clauses and questions |
-| X′ structure | NP TP (CP) | An X-bar analysis with heads, intermediate and maximal projections, NP for noun phrases and TP for clauses |
-| X′ structure | DP TP (CP) | Takes D as the head of the nominal structure and permits a null D |
-| X′ structure | DP TP CP | Adds CP to eligible main clauses in the preceding analysis |
-| X′ structure | GB NP IP CP | Government and Binding (GB) with IP, CP, VP-internal subjects and traces |
-| Bare phrase structure | BPS | Labels nodes formed by Merge with their heads and omits X′ levels and unary projections |
-| Bare phrase structure | MP DP vP TP CP | A Minimalist Program (MP) analysis with category labels on projections, adding vP and lower copies where needed |
+| Constituency | NP S | Phrase structure grammar (PSG) permits multiple branches and preserves clause boundaries |
+| Constituency | NP S (CP) | Introduces CP according to clause type, for example in embedded clauses and questions |
+| X-bar | NP TP (CP) | An X-bar analysis with heads, intermediate and maximal projections, NP for noun phrases and TP for clauses |
+| X-bar | DP TP (CP) | Takes D as the head of the nominal structure and permits a null D |
+| X-bar | DP TP CP | Adds CP to eligible main clauses in the preceding analysis |
+| X-bar | GB NP IP CP | Government and Binding (GB) with IP, CP, VP-internal subjects and traces |
+| Bare Phrase Structure | BPS | Labels nodes formed by Merge with their heads and omits X′ levels and unary projections |
+| Bare Phrase Structure | MP DP vP TP CP | A Minimalist Program (MP) analysis with category labels on projections, adding vP and lower copies where needed |
 
 In a preset, `(CP)` means the editor chooses according to clause type. BPS uses head labels. Changing advanced syntax options generates category labels according to the custom settings.
 
@@ -336,14 +342,14 @@ Select the pencil icon for **New chat** to start with an empty context and keep 
 
 The tree editor, Writing and the companion on Today share the current profile’s Writing model and reasoning effort. If no Writing model is assigned, the global default applies. Choose a model source under [Settings → AI assistant](https://lingfern.com/settings/assistant).
 
-- **API** Add a key, then retrieve the available models or enter a model ID manually.
-- **MCP server → External agent** Choose **Copy setup prompt**. Within 5 minutes, send the [prompt](../../../docs/lingfern-agent.en.md) privately to an agent that can make HTTP requests and keep listening for tasks. Keep the session running. After pairing, Lingfern automatically selects the agent and an available model. Check the connection code in the original tab before sending a request. Website pairing requires no local installation. Clients that support only native MCP can use a [separately authorised connection](../../../docs/mcp-clients.md#use-a-native-mcp-connector).
+- **API** Save the key. Add a model from the list or enter its ID and confirm. Then assign the model to Writing.
+- **MCP server → External agent** Choose **Copy setup prompt**. Within 5 minutes, send the [prompt](../../../docs/lingfern-agent.en.md) privately to an agent that can make server-side HTTP requests and keep listening for tasks. Keep the session running. After pairing, Lingfern automatically selects the agent and an available model. Check the connection code in the original tab before sending a request. Website pairing requires no local installation. Clients that support only native MCP can use a [separately authorised connection](../../../docs/mcp-clients.md#use-a-native-mcp-connector). OAuth gives the agent no pairing code. Check the authorized client and model in Lingfern before sending a request.
 
 Both sources use the same model picker. A slider appears when you can adjust reasoning effort, and a lightning button appears if the model supports **Fast mode**. Fast mode is off by default and may increase usage or cost. To consult external material, open **MCP server** in the assistant menu. Run tools manually or make them available to the next request. Check the arguments and results each time. Tool output is reference material. It cannot directly edit nodes or change the analytical framework.
 
 - Describe the task in your own words. Ask “Why is this an NP?” for an explanation or “What would change under a DP analysis?” for a comparison. To change the tree, say “Use a DP analysis this time” or “Check this and fix any errors.” To request an independent tree, send the sentence or word form with your requirements. The model may misread an implied request, so check the result.
 - In `[S [NP Birds] [VP sing]]`, for example, you can mark the subject function by changing `NP` to `NP-SBJ`. Switching to a DP analysis also requires changing the projections. If you merely rename `NP` as `DP`, validation blocks the edit and keeps the original tree.
-- The assistant can work on the whole tree by default. Select a node to limit edits to the **Selected subtree** shown in the input area. A local projection can change just one syntactic constituent. Expand **Applied** or **Changes** in a reply to inspect node changes. You can undo the last step from the corresponding reply. The editor also offers **Undo** and **Redo**.
+- The assistant can work on the whole tree by default. Select a node to limit edits to the **Selected subtree** shown in the input area. A local projection can change just one syntactic constituent. Expand **Applied** or **Changes** in a reply to inspect node changes. You can undo a change from the corresponding reply if it is still the most recent edit. The editor also offers **Undo** and **Redo**.
 - A one-off instruction affects only the analysis you receive in that turn. You can say “Use X-bar throughout this chat” or “Use IP for this tree from now on”. A chat preference lasts on the current page. A tree setting stays with its draft.
 - **AI review** only reports findings and suggestions. Select a node to locate it. Accept suggestions individually or combine compatible ones. If you see a list of alternatives, you can say “the second one” or “none of them”. Applying a different reading keeps the original tree and other valid alternatives. Select **AI fix** and send the request to correct clear errors. An invalid step stops the entire set of changes.
 - In every language, the assistant reviews, corrects and edits according to the tree type and theory on the canvas. Pending analysis settings apply only to a new tree. A subtree with its own theory retains that theory within its scope. Reviews include the internal structure of phrases collapsed into triangles.
@@ -356,10 +362,14 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 
 ## Save, transfer and export {#保存迁移和导出}
 
-- Each local profile keeps drafts, selections, chat history and undo records separately for each tree. Every chat retains its latest 20 messages. Depending on available space, a reload restores up to 10 undo and 10 redo steps. Unnamed drafts and their chats stay on this device. Profile backups exclude conversations.
-- Choose **Save** to name an analysis and reopen it from history. Give each reading a distinct name. Named snapshots sync with lookup history and are included in the profile ZIP. Saved conversations sync with learning records. To resume on another device, open the same named snapshot and select a conversation under **Chat history**. Sync retains chat text and change summaries. It cannot replay the original editing actions. Older syntax trees without analysis fields open as English syntax trees and keep their structure and nodes.
+- Each local profile keeps separate drafts, node selections, chats and undo history for each tree. Depending on available space, reloading restores up to 10 undo and 10 redo steps. Unnamed drafts and their chats stay on this device. Profile backups exclude chats.
+- If another window changes the draft, autosave stops. Before reloading, export the current tree as JSON and copy any input you haven’t turned into a tree. Confirming the reload opens the latest draft saved on this device.
+- Choose **Save** and give each analysis a distinct name so you can reopen it from Library history. The list shows the 100 most recent distinct entries across the dictionary, usage, IPA and trees combined. The names `Lesson` and `Lesson.pdf` identify separate snapshots.
+- In the Library’s **Lookup history**, select the name to open the default tree. If the saved trees differ, expand **Trees saved under this name on other devices** and use the dates and times to choose a JSON copy to download. Each device contributes at most its last verifiable, undeleted tree, which may be an older draft. Deleting the entry also removes the copies already synced under that name. Download any you want to keep first.
+- The profile ZIP includes named snapshots. With sync enabled, snapshots travel with lookup history. Each sync batch can contain up to 250 KiB, including metadata. If a single tree exceeds that limit in a batch of its own, its snapshot stays on this device. Export important trees separately as JSON.
+- Eligible saved conversations sync with learning records. To resume on another device, open the same named snapshot and select a conversation under **Chat history**. Sync retains chat text and change summaries. It cannot replay the original editing actions. If a saved tree has no analysis fields, the editor detects its language from the text in the leaves and keeps the original structure and nodes.
 - **Copy text** copies only the tree. Dependency trees use one line per item. Other trees use labelled square brackets. The text omits automatic numbering used to lay out repeated labels. When movement arrows are on, copying includes the shared indices needed for phrase movement even if the canvas hides them. Paste a single tree without explanatory lines. Use JSON to keep the structure, theory and display settings.
-- Long export names are shortened and given a short identifier. You can change the filename before saving without changing the tree.
+- If the suggested filename is too long, Lingfern shortens it and adds a short identifier. You can change the filename before saving without changing the tree.
 - In **Export**, click the extension next to the file name and select **LaTeX**.
 - **Insert the tree in a paper** — Choose **Copy preamble** and paste before `\begin{document}`. Then choose **Copy tree code** and paste where the tree should appear in the text.
 - **Compile the tree on its own** — Choose **Copy full document** and paste into an empty `.tex` file, or choose **Download** to save the same source. Compile with XeLaTeX.
@@ -373,7 +383,7 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 
 - LaTeX preserves the current display settings and expanded morphology notes. Superscripts and subscripts in node labels are typeset, and other text is escaped. For movement arrows, stacked dependency arcs or multiple branch labels, TikZ coordinates preserve the layers and direction of the connections. The exporter also uses TikZ for custom colours, fonts, sizes, alignment, level spacing, triangles or leaf connections. Very deep or wide trees scale automatically.
 - For an editable copy, export **JSON**. Paste the file contents into the original input field and press Enter to reopen the tree. JSON preserves node IDs, hierarchy, word classes, annotations, relations, analytical conventions, theory and display settings. A converted tree can also contain its earlier draft, so inspect that before sharing. The file excludes chats and keys. Brackets encode only labels and hierarchy. Use SVG, PNG, WebP, JPEG or PDF for display. SVG works well for large trees.
-- A tree can contain up to 5,000 nodes and 1,000 levels. Each node label can contain up to 200 characters. Very long sources or notes can exceed the assistant’s context or local draft capacity. If you see a capacity warning, export JSON first.
+- A tree can have up to 5,000 nodes and 1,000 levels, with up to 200 characters per label. If long source text or notes exceed the assistant’s context or local draft capacity, export JSON first. Imports accept up to 4,000,000 UTF-16 code units, including spaces and line breaks. If the exported file exceeds this limit, keep the original and shorten long notes in a copy before importing it.
 
 ## Theoretical references {#理论参考}
 

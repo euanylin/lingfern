@@ -78,6 +78,57 @@ test.describe('native reading sheet scrolling', () => {
   });
 });
 
+test('language changes keep a failed answer editable and the validation dialog open', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id } = await start(page, worksheet);
+  const zh = languagePacks['zh-Hans'], { en, ar } = languagePacks;
+  const field = page.locator('.workspace-question textarea[data-single-line]').first();
+  const alert = page.locator('.workspace-questions .error[role=alert]');
+  await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const update = sessions.update.bind(sessions);
+    sessions.update = async (id: string, changes: { draftSavedAt?: string }) => {
+      if (!changes.draftSavedAt) return update(id, changes);
+      sessions.update = update;
+      throw new Error('DISK_FULL');
+    };
+  });
+  await field.fill('retained');
+  await expect(alert).toContainText(zh.app.saveError);
+  const settings = await context.newPage();
+  try {
+    await settings.goto('/settings');
+    await selectPicker(settings, zh.app.language, 'en');
+    await expect(alert).toContainText(en.app.saveError);
+    await expect(field).toHaveValue('retained');
+    await alert.getByRole('button', { name: en.app.retry, exact: true }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.locator('.workspace-save-status')).toHaveText(en.app.saved);
+    await page.locator('.workspace-card button').last().click();
+    const submit = page.locator('.workspace-questions button[type=submit]');
+    await submit.click();
+    const dialog = page.locator('dialog[aria-describedby="workspace-validation-message"]');
+    await expect(dialog.getByRole('alert')).toHaveText(en.app.invalidAnswer);
+    await selectPicker(settings, en.app.language, 'ar');
+    await page.bringToFront();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleName(ar.workspace.submitAll);
+    await expect(dialog.getByRole('alert')).toHaveText(ar.app.invalidAnswer);
+    await expect(dialog.getByRole('button', { name: ar.taskDetail.close, exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(submit).toBeFocused();
+    await expect(alert).toHaveCount(0);
+    await page.locator('.workspace-card button').first().click();
+    await expect(field).toHaveValue('retained');
+    expect(await page.evaluate(async id => {
+      const { sessions, attempts } = await import('/src/data/db.ts' as string);
+      const session = await sessions.get(id);
+      return { answers: Object.values(session.workspace.drafts), attempts: await attempts.where('sessionId').equals(id).count() };
+    }, id)).toEqual({ answers: ['retained'], attempts: 0 });
+  } finally { await settings.close(); }
+});
+
 for (const [locale, width, theme] of [['en', 375, 'light'], ['ar', 1440, 'dark']] as const) test.describe(`validation popup ${locale}`, () => {
   test.use({ locale, colorScheme: theme, viewport: { width, height: 844 } });
   test('keeps the localized error and draft export inside a keyboard-closeable popup', async ({ page }) => {
@@ -295,6 +346,197 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   expect(await page.evaluate(() => (window as unknown as { layoutErrors: string[] }).layoutErrors)).toEqual([]);
 });
 
+test.describe('saved listening audio', () => {
+  test.use({ serviceWorkers: 'block' });
+  const pack = '/source-packs/listening-society-d8b41bd7e793.zip';
+  const t = languagePacks['zh-Hans'].app;
+
+  async function restore(page: Page) {
+    // Save a generated lesson without installing its recordings, as on a second device.
+    await page.goto('/settings');
+    const session = await page.evaluate(async path => {
+      const { inspectCommunityPack } = await import('/src/data/communityPack.ts' as string);
+      const { spokenCorpusLesson } = await import('/src/core/spokenCorpus.ts' as string);
+      const { organizePractice } = await import('/src/core/practiceOrganization.ts' as string);
+      const { createSession } = await import('/src/data/db.ts' as string);
+      const { spoken } = await inspectCommunityPack(new Uint8Array(await (await fetch(path)).arrayBuffer()));
+      const { id, lesson } = await createSession(organizePractice(spokenCorpusLesson(spoken, new Set(), 1)));
+      return { id, second: lesson.materials[1].audio.src as string };
+    }, pack);
+    await page.route('**/audio/community-*/**', route => route.fulfill({ status: 404 }));
+    await page.goto(`/learn/${session.id}`);
+    await expect(page.locator('.workspace-player [role=alert]')).toContainText(t.audioError);
+    return { repair: page.getByRole('button', { name: t.audioRepair, exact: true }), second: session.second };
+  }
+
+  test('looks up the missing recording on direct entry and retries after reconnecting', async ({ page, context }) => {
+    let requests = 0;
+    await page.route('**/resources/catalogue.json', route => ++requests === 1 ? route.fulfill({ status: 503 }) : route.continue());
+    const { repair } = await restore(page);
+    await expect.poll(() => requests).toBe(1);
+    await expect(repair).toHaveCount(0);
+    await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await context.setOffline(false);
+    await expect(repair).toBeEnabled();
+    expect(requests).toBe(2);
+    await context.setOffline(true);
+    await expect(repair).toBeDisabled();
+  });
+
+  test('keeps retry and library access without offering a download for an unlisted package', async ({ page }) => {
+    await page.route('**/resources/catalogue.json', route => route.fulfill({ json: {
+      version: 1, offline: { version: 'empty', groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] },
+    } }));
+    const { repair } = await restore(page);
+    await expect.poll(() => page.evaluate(async () =>
+      (await import('/src/data/runtimeResources.ts' as string)).runtimeResources.offline.version)).toBe('empty');
+    const alert = page.locator('.workspace-player [role=alert]');
+    await expect(alert.getByRole('button', { name: t.retry, exact: true })).toBeEnabled();
+    await expect(alert.locator('a')).toHaveAttribute('href', '/library');
+    await expect(repair).toHaveCount(0);
+  });
+
+  async function readyWithoutControl(page: Page) {
+    // An activated registration can be ready before it controls this document.
+    await page.evaluate(async () => {
+      const registration = { active: { state: 'activated' } } as ServiceWorkerRegistration;
+      Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve(registration) });
+      navigator.serviceWorker.getRegistration = async () => registration;
+      await (await import('/src/data/runtimeResources.ts' as string)).loadRuntimeResources();
+    });
+  }
+
+  test('a retained recording can be restored without rewriting the saved lesson', async ({ page, context }) => {
+    const retained = JSON.parse(readFileSync('content/corpus/retained-listening-packs.json', 'utf8'));
+    const registry = JSON.parse(readFileSync('content/corpus/topic-expansion-short-listening.json', 'utf8'));
+    const copy = retained.records.find((row: { id: string }) => row.id.startsWith('listening-campus-') && 'replacementSha256' in row);
+    await page.goto('/settings');
+    await readyWithoutControl(page);
+    const session = await page.evaluate(async ({ copy, registry }) => {
+      const { listeningSourcePack } = await import('/src/data/sourcePacks.ts' as string);
+      const { inspectCommunityPack } = await import('/src/data/communityPack.ts' as string);
+      const { spokenCorpusLesson } = await import('/src/core/spokenCorpus.ts' as string);
+      const { organizePractice } = await import('/src/core/practiceOrganization.ts' as string);
+      const { createSession } = await import('/src/data/db.ts' as string);
+      const path = listeningSourcePack(copy.replacementSha256).path;
+      const { spoken } = await inspectCommunityPack(new Uint8Array(await (await fetch(path)).arrayBuffer()));
+      const lesson: Lesson = organizePractice(spokenCorpusLesson(spoken, new Set(), 5, 90, 'B2', [], 'completion', undefined, [], false), [spoken]);
+      lesson.communityPackageId = copy.sha256;
+      for (const material of lesson.materials) {
+        const entry = registry.records.find((row: { id: string }) => material.id === 'corpus-' + row.id);
+        const audio = material.audio!;
+        audio.src = audio.src.replace(copy.replacementSha256, copy.sha256);
+        audio.sha256 = entry?.audio.previousSha256 ?? audio.sha256;
+      }
+      const { id } = await createSession(lesson);
+      return { id, clip: lesson.materials[0].id, digest: lesson.materials[0].audio!.sha256, path };
+    }, { copy, registry });
+    const recording = registry.records.find((row: { id: string }) => 'corpus-' + row.id === session.clip).audio;
+    expect(recording.previousSha256).toBeDefined();
+    expect(session.digest).toBe(recording.previousSha256);
+    await page.route('**/audio/community-*/**', route => route.fulfill({ status: 404 }));
+    await page.goto('/learn/' + session.id);
+    await readyWithoutControl(page);
+    const downloaded = page.waitForResponse(response => new URL(response.url()).pathname === session.path);
+    await page.getByRole('button', { name: t.audioRepair, exact: true }).click();
+    expect((await downloaded).ok()).toBe(true);
+    const player = page.locator('audio');
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await player.evaluate((el: HTMLAudioElement) => { el.muted = true; });
+    await context.setOffline(true);
+    await page.locator('.audio-play').click();
+    await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(.1);
+    const playing = await player.evaluate(async (el: HTMLAudioElement) => {
+      const bytes = await (await fetch(el.currentSrc)).arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      return { seconds: el.duration, digest: Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') };
+    });
+    expect(playing.digest).toBe(recording.sha256);
+    expect(Math.abs(playing.seconds - recording.duration)).toBeLessThan(.15);
+    await context.setOffline(false);
+    await page.reload();
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    const saved = await page.evaluate(async id => {
+      const { sessions } = await import('/src/data/db.ts' as string);
+      const { lesson } = await sessions.get(id);
+      return { hash: lesson.communityPackageId, digest: lesson.materials[0].audio.sha256 };
+    }, session.id);
+    expect(saved).toEqual({ hash: copy.sha256, digest: session.digest });
+  });
+
+  test('repairs an uncontrolled page with playable offline blobs and releases them on navigation', async ({ page, context }) => {
+    const { repair, second } = await restore(page);
+    await readyWithoutControl(page);
+    await page.locator('.workspace-card button').last().click();
+    const player = page.locator('audio');
+    await expect(player).toHaveAttribute('src', second);
+    await expect(repair).toBeEnabled();
+    await page.route('**' + pack, route => route.fulfill({ status: 503 }), { times: 1 });
+    await repair.click();
+    await expect(page.locator('.workspace-player [role=alert]')).toContainText(t.audioRepairFailed);
+    await repair.click();
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect(page.locator('.workspace-player [role=alert]')).toHaveCount(0);
+    const url = await player.evaluate((audio: HTMLAudioElement) => { audio.muted = true; return audio.src; });
+    await context.setOffline(true);
+    await page.locator('.audio-play').click();
+    await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(.1);
+    expect(await page.evaluate(url => fetch(url).then(response => response.ok), url)).toBe(true);
+    await page.locator('.workspace-card button').first().click();
+    await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.src)).not.toBe(url);
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => page.evaluate(url => fetch(url).then(() => true, () => false), url)).toBe(false);
+    await context.setOffline(false);
+    await page.evaluate(async path => {
+      const hash = path.split('/')[2].slice('community-'.length);
+      const cache = await caches.open('lingfern-community-' + hash);
+      if (!await cache.match(path)) throw new Error('Missing cached recording');
+      await cache.put(path, new Response('damaged', { headers: { 'Content-Type': 'audio/mpeg' } }));
+    }, second);
+    await page.locator('.workspace-card button').last().click();
+    await repair.click();
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration)).toBeGreaterThan(0);
+  });
+});
+
+test('listening progress follows late media duration changes without exposing an invalid maximum', async ({ page }) => {
+  const { lesson } = await start(page, listening);
+  const player = page.locator('audio'), slider = page.locator('.audio-timeline input');
+  await player.evaluate(audio => {
+    Object.defineProperty(audio, 'duration', { configurable: true, value: Infinity });
+    audio.dispatchEvent(new Event('loadedmetadata'));
+  });
+  await expect(slider).toBeDisabled();
+  await expect(slider).toHaveAttribute('max', String(lesson.materials[0].audio!.duration));
+  await expect(slider).not.toHaveAttribute('aria-valuetext', /Infinity|NaN/);
+  await player.evaluate(audio => {
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 75 });
+    audio.dispatchEvent(new Event('durationchange'));
+  });
+  await expect(slider).toBeEnabled();
+  await expect(slider).toHaveAttribute('max', '75');
+  await expect(slider).toHaveAttribute('aria-valuetext', '0:00 / 1:15');
+  await expect(page.locator('.audio-times span').last()).toHaveText('1:15');
+  await player.evaluate(audio => {
+    Object.defineProperty(audio, 'currentTime', { configurable: true, value: 71 });
+    audio.dispatchEvent(new Event('timeupdate'));
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 65 });
+    audio.dispatchEvent(new Event('durationchange'));
+  });
+  await expect(slider).toHaveValue('65');
+  await expect(slider).toHaveAttribute('aria-valuetext', '1:05 / 1:05');
+  await expect(page.locator('.audio-times span')).toHaveText(['1:05', '1:05']);
+  await player.evaluate(audio => {
+    Object.defineProperty(audio, 'duration', { configurable: true, value: NaN });
+    audio.dispatchEvent(new Event('durationchange'));
+  });
+  await expect(slider).toBeDisabled();
+  await expect(slider).toHaveAttribute('max', String(lesson.materials[0].audio!.duration));
+  await expect(slider).not.toHaveAttribute('aria-valuetext', /Infinity|NaN/);
+});
+
 test('same recording survives native playback, question navigation, answer edits and answer-card expansion', async ({ page }) => {
   await start(page, listening);
   const intro = page.locator('.workspace-material'), guidance = intro.locator('details.teaching');
@@ -325,24 +567,52 @@ for (const raw of [worksheet, listening]) test(`Test hides teaching, hints, dict
   await expect(page.locator('.workspace-review')).toHaveCount(0);
 });
 
-test('keeps signed completion and gap results consistent when reopening an older submission', async ({ page }) => {
+test('keeps words separate when a single-line answer spans pasted lines', async ({ page }) => {
+  const lesson: Lesson = structuredClone(reading);
+  lesson.organization = 'material-v1';
+  const first = lesson.materials[0], { blockId, hints } = first.questions[0];
+  const names = ['New York', 'New Jersey'], text = names.join(' and ');
+  const common = { blockId, hints, prompt: 'Find the names.', explanation: lesson.goal, evidence: { start: 0, end: text.length } };
+  first.blocks = [{ id: blockId, text }];
+  first.questions = [
+    { ...common, id: 'place', kind: 'completion', answer: names[0], accepted: [names[0]] },
+    { ...common, id: 'places', kind: 'table', rows: names.map((answer, i) => ({ label: 'Place ' + (i + 1), answer, accepted: [answer] })) },
+    { ...common, id: 'gaps', kind: 'gap-fill', passage: '{{g1}} and {{g2}}', gaps: names.map((answer, i) => ({
+      id: 'g' + (i + 1), maxWords: 2, answer, accepted: [answer], evidence: { start: text.indexOf(answer), end: text.indexOf(answer) + answer.length },
+    })) },
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id } = await start(page, lesson);
+  const fields = page.locator('.workspace-question textarea[data-single-line]');
+  for (const [index, name] of [names[0], ...names, ...names].entries()) {
+    await fields.nth(index).fill(name.replace(' ', '\n'));
+    await expect(fields.nth(index)).toHaveValue(name);
+  }
+  await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.drafts, id))
+    .toEqual({ place: names[0], places: names, gaps: names });
+});
+
+for (const currency of [false, true]) test(currency
+  ? 'reopens signed currency results under the original scoring rule'
+  : 'keeps signed completion and gap results consistent when reopening an older submission', async ({ page }) => {
   const { signedNumberReading } = await import('../fixtures/workspace-lessons');
-  const { id } = await start(page, signedNumberReading());
-  await page.locator('.completion-answer textarea').fill('5');
+  const { id } = await start(page, signedNumberReading(currency));
+  await page.locator('.completion-answer textarea').fill(currency ? '+£5.75' : '5');
   await page.locator('.workspace-questions form > button').click();
   const inputs = page.locator('.inline-gap textarea');
-  await inputs.nth(0).fill('5');
-  await inputs.nth(1).fill('+6');
+  await inputs.nth(0).fill(currency ? '+$5' : '5');
+  await inputs.nth(1).fill(currency ? '+€6' : '+6');
   await page.getByRole('button', { name: '提交练习', exact: true }).click();
   const results = page.locator('.workspace-review .slot-result');
   await expect(results).toHaveText([/×/, /×/, /✓/]);
-  await page.evaluate(async sessionId => {
+  await page.evaluate(async ({ sessionId, currency }) => {
     const { attempts } = await import('/src/data/db.ts' as string);
-    await attempts.where('sessionId').equals(sessionId).modify((row: { rule: string; correct: boolean }) => {
-      row.rule = row.rule.replace(/-v2$/, '-v1');
+    await attempts.where('sessionId').equals(sessionId).modify((row: { answer: unknown; rule: string; correct: boolean }) => {
+      const prefix = Array.isArray(row.answer) ? 'gap-fill-exact-source' : 'completion-authored-variants';
+      row.rule = prefix + (currency ? '-v2' : '-v1');
       row.correct = true;
     });
-  }, id);
+  }, { sessionId: id, currency });
   await page.reload();
   await expect(results).toHaveText([/✓/, /✓/, /✓/]);
   await expect(page.locator('.feedback')).toContainText('3/3');
@@ -375,6 +645,49 @@ test('real recording multi-gap input saves independently, keeps playback and rep
   await expect(page.locator('#workspace-result')).toBeVisible();
   const review = page.locator('.workspace-review').first(); await expect(review.locator('.slot-result')).toHaveText(['1: × 再看一看', '2: ✓ 回答正确']);
   expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).attempts.where('sessionId').equals(id).toArray()).filter((attempt: {correct: boolean}) => !attempt.correct).length, id)).toBe(1);
+});
+
+test('a deleted synced answer blocks resubmission and keeps the local draft available for download', async ({ page }) => {
+  const response = JSON.parse(readFileSync(new URL('../fixtures/content/b1-summary-reading.json', import.meta.url), 'utf8'));
+  const { id, lesson } = await start(page, { ...response, organization: 'material-v1' });
+  const [first, second] = questions(lesson).map(item => item.question.id);
+  const answers = { [first]: 'My first local answer.', [second]: 'My second local answer.' };
+  const input = page.locator('.workspace-question textarea');
+  await input.fill(answers[first]);
+  await page.locator('.workspace-card button').last().click();
+  await expect(page.locator(`#prompt-${second}`)).toBeVisible();
+  await input.fill(answers[second]);
+  const submit = page.locator('button[type=submit]');
+  await expect(submit).toBeEnabled();
+  await page.evaluate(async targetId => {
+    const { validateSyncBatch } = await import('/src/shared/sync.ts' as string);
+    const { receiveSyncBatch } = await import('/src/data/sync.ts' as string);
+    const { batch, hash } = await validateSyncBatch({
+      product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'remote', batchId: 'remote-deletion',
+      events: [{ type: 'deletion', id: 'remote-delete-answer', deviceId: 'remote', counter: 1,
+        occurredAt: '2026-11-01T00:00:00.000Z', payload: { target: 'record', targetId } }],
+    });
+    await receiveSyncBatch('local-guest', batch, hash);
+  }, id + ':' + first);
+  // The deletion may disable the button before the form receives a submit event.
+  await page.locator('.workspace-questions form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+  const alert = page.locator('.workspace-questions [role=alert]');
+  await expect(alert).toContainText('部分记录已删除');
+  await expect(alert.getByRole('button', { name: '重试' })).toHaveCount(0);
+  await expect(submit).toBeDisabled();
+  await page.locator('.workspace-card button').first().click();
+  await expect(input).toHaveValue(answers[first]);
+  const downloaded = page.waitForEvent('download');
+  await alert.getByRole('button', { name: '下载当前答案' }).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe('lingfern-answer-drafts.json');
+  expect(JSON.parse(readFileSync(await file.path(), 'utf8'))).toMatchObject({ sessionId: id, answers, status: 'draft' });
+  const state = await page.evaluate(async id => {
+    const { attempts, sessions } = await import('/src/data/db.ts' as string);
+    const session = await sessions.get(id);
+    return { status: session.status, drafts: session.workspace.drafts, attempts: await attempts.where('sessionId').equals(id).count() };
+  }, id);
+  expect(state).toEqual({ status: 'active', drafts: answers, attempts: 0 });
 });
 
 test('failed draft write retains the input across navigation and retries before refreshing', async ({ page }) => {

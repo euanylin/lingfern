@@ -1,23 +1,54 @@
 import { readFile } from 'node:fs/promises';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { unzipSync, zipSync } from 'fflate';
 import { offlineGroups } from '../src/data/offline';
-import { inspectResourcePack, installResourcePack } from '../src/data/resourcePack';
+import { inspectResourcePack } from '../src/data/resourcePack';
+import { resourceDigest } from '../src/data/resourceBytes';
+import { installResourcePack } from '../src/data/installImportedPack';
 import { unpackZip } from '../src/data/zip';
 import { loadRuntimeResources, runtimeResources } from '../src/data/runtimeResources';
 
-it('accepts every current official resource ZIP only after verifying its catalogue hashes', async () => {
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => Response.json(runtimeResources))); });
+afterEach(() => vi.unstubAllGlobals());
+
+it('lists every downloadable resource except the direct-only models', () => {
   const releases = runtimeResources.downloads.packs;
   expect(offlineGroups.filter(group => !releases.some(release => release.id === group.id)).map(group => group.id).sort())
     .toEqual(['tree-aj-bert', 'tree-dependency', 'tree-hol-ccg', 'tree-stanza']);
-  for (const release of releases) {
-    const group = offlineGroups.find(item => item.id === release.id && item.version === release.version)!;
-    const bytes = await readFile(`public${release.path}`);
-    const pack = await inspectResourcePack(bytes);
-    expect(pack.id).toBe(group.id);
-    expect(pack.version).toBe(group.version);
-    expect(Object.keys(pack.files)).toHaveLength(group.files.length + 1);
-  }
+});
+
+it('rejects an oversized resource archive before refreshing the catalogue', async () => {
+  await expect(inspectResourcePack(new Uint8Array(20 * 1024 * 1024 + 1))).rejects.toThrow('PACKAGE_SIZE');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('ignores JSON key order but verifies the exact fields and file order in a listed ZIP', async () => {
+  const data = new Uint8Array([1]);
+  const sha256 = await resourceDigest(data);
+  const files = ['a', 'b'].map(name => ({ sha256, bytes: 1, path: `/corpus/${name}.txt` }));
+  const group = { id: 'corpus', version: 'v2', bytes: 2, files };
+  const inspect = async (entries: unknown[], extra = {}) => {
+    const manifest = { format: 'lingfern-public-resources', version: 1, groupId: group.id, groupVersion: group.version, files: entries, ...extra };
+    const zip = zipSync({ 'manifest.json': new TextEncoder().encode(JSON.stringify(manifest)), 'corpus/a.txt': data, 'corpus/b.txt': data });
+    const pack = { id: group.id, version: group.version, path: '/packs/corpus-v2.zip', bytes: zip.length, sha256: await resourceDigest(zip) };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      version: 1, offline: { version: 'v2', groups: [group] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [pack] },
+    }));
+    return inspectResourcePack(zip);
+  };
+  await expect(inspect(files)).resolves.toMatchObject({ id: group.id, version: group.version });
+  await expect(inspect([files[1], files[0]])).rejects.toThrow('PACKAGE_MANIFEST');
+  await expect(inspect([{ ...files[0], extra: true }, files[1]])).rejects.toThrow('PACKAGE_MANIFEST');
+  await expect(inspect(files, { extra: true })).rejects.toThrow('PACKAGE_MANIFEST');
+});
+
+it.each(runtimeResources.downloads.packs)('verifies the official $id ZIP against the catalogue', async release => {
+  const group = offlineGroups.find(item => item.id === release.id && item.version === release.version)!;
+  const bytes = await readFile(`public${release.path}`);
+  const pack = await inspectResourcePack(bytes);
+  expect(pack.id).toBe(group.id);
+  expect(pack.version).toBe(group.version);
+  expect(Object.keys(pack.files)).toHaveLength(group.files.length + 1);
 });
 
 it('rejects changed bytes, foreign manifests, traversal, scripts and symlinks', async () => {

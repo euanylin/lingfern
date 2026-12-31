@@ -1,4 +1,6 @@
 import { Inflate } from 'fflate';
+import { forPackageFiles } from './packageFiles.ts';
+import { readResourceBytes } from './resourceBytes.ts';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const crcTable = Uint32Array.from({ length: 256 }, (_, code) => {
@@ -12,9 +14,22 @@ function crc32(data: Uint8Array) {
   return ~crc >>> 0;
 }
 
-export type ZipEntry = { start: number; compressed: number; size: number; method: number; directory: boolean; crc: number };
+type ZipEntry = { start: number; compressed: number; size: number; method: number; directory: boolean; crc: number; comment?: Uint8Array };
 
-export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; maxExpanded: number; maxFiles: number; validCounts?: number[]; allowDirectories?: boolean; officeNames?: boolean; writingNames?: boolean; allowName: (name: string, directory: boolean) => boolean; error: string; onEntry?: (name: string, entry: Readonly<ZipEntry>, bytes: Uint8Array) => void }) {
+type ZipOptions = {
+  maxCompressed: number;
+  maxExpanded: number;
+  maxFiles: number;
+  validCounts?: number[];
+  allowDirectories?: boolean;
+  officeNames?: boolean;
+  writingNames?: boolean;
+  allowName: (name: string, directory: boolean) => boolean;
+  error: string;
+  onEntry?: (name: string, entry: Readonly<ZipEntry>, bytes: Uint8Array) => void;
+};
+
+function zipEntries(bytes: Uint8Array, options: ZipOptions) {
   const invalid = () => new Error(`${options.error}_ZIP`);
   const oversized = () => new Error(`${options.error}_SIZE`);
   if (bytes.length > options.maxCompressed || bytes.length < 22) throw oversized();
@@ -28,6 +43,7 @@ export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; m
   const size = view.getUint32(end + 12, true);
   const start = view.getUint32(end + 16, true);
   if (count > options.maxFiles || (options.validCounts && !options.validCounts.includes(count)) || count !== view.getUint16(end + 8, true) || start + size !== end) throw invalid();
+  const documentArchive = options.writingNames || options.officeNames;
   const namePattern = options.writingNames ? /^[^\\:*?"<>|\x00-\x1f\x7f]+$/
     : options.officeNames ? /^[A-Za-z0-9_\[\]][A-Za-z0-9./_\[\] -]*$/ : /^[A-Za-z0-9][A-Za-z0-9./_-]*$/;
   const entries = new Map<string, ZipEntry>();
@@ -43,11 +59,11 @@ export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; m
     const fileType = (attributes >>> 16) & 0xf000;
     const local = view.getUint32(offset + 42, true);
     const descriptor = Boolean(flags & 8);
-    if (flags & 1 || (descriptor && !options.officeNames) || ![0, 8].includes(method) || compressed === 0xffffffff || uncompressed === 0xffffffff || local === 0xffffffff || offset + 46 + nameLength + extra + comment > end || local + 30 > start) throw invalid();
+    if (flags & 1 || (descriptor && !documentArchive) || ![0, 8].includes(method) || compressed === 0xffffffff || uncompressed === 0xffffffff || local === 0xffffffff || offset + 46 + nameLength + extra + comment > end || local + 30 > start) throw invalid();
     const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
     const directory = name.endsWith('/');
     const logical = directory ? name.slice(0, -1) : name;
-    if (directory ? !options.allowDirectories || method !== 0 || compressed || uncompressed || fileType && fileType !== 0x4000
+    if (directory ? !options.allowDirectories || uncompressed || (method === 8 && !documentArchive) || fileType && fileType !== 0x4000
       : fileType && fileType !== 0x8000 || attributes & 0x10) throw invalid();
     if (!namePattern.test(logical) || logical.split('/').some(segment => !segment || segment === '.' || segment === '..') || !options.allowName(logical, directory) || entries.has(name)) throw invalid();
     if (view.getUint32(local, true) !== 0x04034b50 || view.getUint16(local + 6, true) !== flags || view.getUint16(local + 8, true) !== method) throw invalid();
@@ -63,37 +79,87 @@ export function unpackZip(bytes: Uint8Array, options: { maxCompressed: number; m
       if (localEnd > start || view.getUint32(fields, true) !== crc
         || view.getUint32(fields + 4, true) !== compressed || view.getUint32(fields + 8, true) !== uncompressed) throw invalid();
     } else if (view.getUint32(local + 14, true) !== crc || view.getUint32(local + 18, true) !== compressed || view.getUint32(local + 22, true) !== uncompressed) throw invalid();
-    if (method === 0 && compressed !== uncompressed) throw invalid();
+    if (method === 0 ? compressed !== uncompressed : !compressed) throw invalid();
     ranges.push([local, localEnd]);
-    entries.set(name, { start: dataStart, compressed, size: uncompressed, method, directory, crc });
+    const entry: ZipEntry = { start: dataStart, compressed, size: uncompressed, method, directory, crc };
+    if (comment && options.onEntry) entry.comment = bytes.subarray(offset + 46 + nameLength + extra, offset + 46 + nameLength + extra + comment);
+    entries.set(name, entry);
     total += uncompressed;
     if (total > options.maxExpanded) throw oversized();
     offset += 46 + nameLength + extra + comment;
   }
   if (offset !== end || ranges.sort((a, b) => a[0] - b[0]).some((range, index) => index > 0 && range[0] < ranges[index - 1][1])) throw invalid();
 
-  const files: Record<string, Uint8Array> = Object.create(null);
-  for (const [name, entry] of entries) {
-    if (entry.directory) continue;
-    const packed = bytes.subarray(entry.start, entry.start + entry.compressed);
-    if (entry.method === 0) {
-      if (crc32(packed) !== entry.crc) throw invalid();
-      files[name] = new Uint8Array(packed);
-      continue;
-    }
-    const output = new Uint8Array(entry.size);
-    let length = 0;
-    const inflate = new Inflate(data => {
-      if (length + data.length > output.length) throw oversized();
-      output.set(data, length);
-      length += data.length;
-    });
-    for (let position = 0; position < packed.length; position += 8192) {
-      inflate.push(packed.subarray(position, position + 8192), position + 8192 >= packed.length);
-    }
-    if (length !== output.length || crc32(output) !== entry.crc) throw invalid();
-    files[name] = output;
+  return [...entries].map(([name, entry], index) => ({
+    name, entry, index, packed: bytes.subarray(entry.start, entry.start + entry.compressed),
+  }));
+}
+
+type Member = ReturnType<typeof zipEntries>[number];
+const chunkSize = 8192;
+
+function extract({ packed, entry }: Member, error: string) {
+  if (entry.method === 0) return new Uint8Array(packed);
+  const output = new Uint8Array(entry.size);
+  let length = 0;
+  const inflate = new Inflate(data => {
+    if (length + data.length > output.length) throw new Error(error + '_SIZE');
+    output.set(data, length);
+    length += data.length;
+  });
+  for (let offset = 0; offset < packed.length; offset += chunkSize) {
+    inflate.push(packed.subarray(offset, offset + chunkSize), offset + chunkSize >= packed.length);
   }
-  if (options.onEntry) for (const [name, entry] of entries) if (!entry.directory) options.onEntry(name, entry, files[name]);
+  if (length !== output.length) throw new Error(error + '_ZIP');
+  return output;
+}
+
+function verified(member: Member, error: string, data = extract(member, error)) {
+  if (crc32(data) !== member.entry.crc) throw new Error(error + '_ZIP');
+  return data;
+}
+
+function collect(members: Member[], contents: Uint8Array[], options: ZipOptions) {
+  const files: Record<string, Uint8Array> = Object.create(null);
+  // Publish in archive order only after every member has passed validation.
+  for (const { name, entry, index } of members) {
+    if (entry.directory) continue;
+    files[name] = contents[index];
+    options.onEntry?.(name, entry, contents[index]);
+  }
   return files;
+}
+
+export function unpackZip(bytes: Uint8Array, options: ZipOptions) {
+  const members = zipEntries(bytes, options);
+  return collect(members, members.map(member => verified(member, options.error)), options);
+}
+
+async function nativeInflate({ entry, packed }: Member, error: string) {
+  if (entry.method !== 8 || packed.length < 32 * 1024 || typeof DecompressionStream === 'undefined') return;
+  let offset = 0;
+  try {
+    const decoder = new DecompressionStream('deflate-raw');
+    // Limit input per pull so a size mismatch can stop the decoder early.
+    const source = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(packed.subarray(offset, offset + chunkSize)));
+        offset += chunkSize;
+        if (offset >= packed.length) controller.close();
+      },
+    });
+    return await readResourceBytes(source.pipeThrough(decoder), entry.size, error + '_SIZE');
+  } catch {
+    // The portable decoder handles unsupported formats and preserves ZIP error codes.
+    return undefined;
+  }
+}
+
+export async function unpackZipAsync(bytes: Uint8Array, options: ZipOptions) {
+  const members = zipEntries(bytes, options);
+  const contents: Uint8Array[] = [];
+  await forPackageFiles(members, async member => {
+    contents[member.index] = verified(member, options.error, await nativeInflate(member, options.error));
+  });
+  return collect(members, contents, options);
 }

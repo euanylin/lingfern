@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { containsCredential } from '../../shared/assistant';
 import { writingMcpEndpoint } from '../../shared/writingMcp';
-import { readMcpEndpoint } from './mcpClient';
 import { db, syncClocks } from '../../data/db';
 
-import { extensionsSchema, writingExtension, writingExtensionKinds, type WritingExtension } from '../../shared/writing';
+import { extensionsSchema, portableExtension, readMcpEndpoint, writingExtension, writingExtensionKinds, type WritingExtension } from '../../shared/writing';
 export type { WritingExtension };
 export type ExtensionKind = z.infer<typeof writingExtensionKinds>;
 type Row = WritingExtension & { profileId: string };
@@ -22,7 +21,7 @@ export async function saveExtensions(profileId: string, ...values: WritingExtens
   await db.transaction('rw', table, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     for (const value of values) {
-      const item = value.kind === 'mcp' ? { ...value, content: JSON.stringify({ url: readMcpEndpoint(value.content) }), files: [] } : value;
+      const item = writingExtension.parse(portableExtension(value));
       if (item.kind==='plugin' && item.enabled) pluginCommands(item.content);
       if (item.kind==='mcp' && item.enabled) {
         const endpoint=writingMcpEndpoint.parse(readMcpEndpoint(item.content));
@@ -32,7 +31,7 @@ export async function saveExtensions(profileId: string, ...values: WritingExtens
       }
       if (item.enabled && containsCredential(JSON.stringify(item))) throw Error('SECRET');
       if (!await table.get([profileId, item.id]) && await table.where('profileId').equals(profileId).count() >= 128) throw new Error('WRITING_EXTENSIONS');
-      await table.put({ ...writingExtension.parse(item), profileId });
+      await table.put({ ...item, profileId });
     }
   });
 }

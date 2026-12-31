@@ -74,6 +74,33 @@ it('captures completed summaries and started-check contacts without unfinished a
   expect(JSON.stringify(current.filter(event => event.type === 'exposure'))).not.toMatch(/"(?:answer|draft|blocks|correct)":/);
 });
 
+it.each([false, true])('reads existing contacts only once per submission (workspace=%s)', async workspace => {
+  const { createSession, claimSession, submit, advance, markExposure, saveWorkspaceDraft, submitWorkspace, syncEvents } = await import('../src/data/db');
+  const { default: learning } = await import('./fixtures/content/a1-reading.json');
+  const session = await createSession(learning, 'p');
+  await claimSession(session.id, 'owner');
+  await markExposure(session);
+  const [first] = await readSyncEvents('p');
+  const questions = learning.materials.flatMap(material => material.questions);
+  let reads = 0;
+  const observe = (row: { id: string }) => {
+    if (row?.id === first.id) reads++;
+    return row;
+  };
+  syncEvents.hook('reading', observe);
+  try {
+    for (const question of questions) {
+      if (workspace) await saveWorkspaceDraft(session.id, 'owner', question.id, question.answer);
+      else { await submit(session.id, 'owner', question.answer); await advance(session.id, 'owner'); }
+    }
+    if (workspace) await submitWorkspace(session.id, 'owner');
+  } finally { syncEvents.hook('reading').unsubscribe(observe); }
+  const contacts = (await readSyncEvents('p')).filter(row => row.type === 'exposure');
+  expect(contacts).toHaveLength(questions.length);
+  expect(contacts).toContainEqual(first);
+  expect(reads).toBe(1);
+});
+
 it('keeps long imported sense IDs locally and sends a deterministic bounded reference', async () => {
   const id = 'sense-'.repeat(40);
   await saveSense('p', id, 'word', 'definition');
@@ -138,6 +165,43 @@ it('captures existing originals once and preserves bookmark identities across a 
   expect(await readSyncEvents(restored)).toEqual(events);
   expect((await db.table('syncClocks').get(restored)).deviceId).not.toBe((await db.table('syncClocks').get(id)).deviceId);
 });
+
+it.each(['missing hash', 'inferred teaching', 'other hash', 'other result', 'other help'])(
+  'preserves sealed summaries and real disagreements after ZIP restore (%s)', async mode => {
+    const { createSession, claimSession, submit, advance, syncEvents, attempts, sessions } = await import('../src/data/db');
+    const { exportBackup, inspectBackup, importBackup } = await import('../src/data/backup');
+    const { learningAnswers } = await import('../src/data/progress');
+    const { default: lesson } = await import('./fixtures/content/a1-reading.json');
+    const session = await createSession(lesson, 'p');
+    await claimSession(session.id, 'owner');
+    for (const answer of [1, 2, 1]) { await submit(session.id, 'owner', answer); await advance(session.id, 'owner'); }
+    await submit(session.id, 'owner', 2);
+    await bootstrapSyncEvents('p');
+    const original = (await readSyncEvents('p')).filter(event => event.type === 'completion');
+    const first = original[0];
+    if (mode === 'missing hash') delete first.payload.scoringHash;
+    if (mode === 'inferred teaching') delete first.payload.assistance.teachingProvided;
+    if (mode === 'other hash') first.payload.scoringHash = first.payload.scoringHash === 'a'.repeat(64) ? 'b'.repeat(64) : 'a'.repeat(64);
+    if (mode === 'other result') first.payload.correct = !first.payload.correct;
+    if (mode === 'other help') first.payload.assistance.hintLevel = 1;
+    await syncEvents.put({ profileId: 'p', ...first });
+    const sealed = (await pendingSyncBatch('p'))!;
+    expect(sealed.batch.events).toContainEqual(first);
+    const restored = await importBackup(await inspectBackup(await exportBackup('p')));
+    await bootstrapSyncEvents(restored);
+    const events = await readSyncEvents(restored);
+    const rows = await sessions.where('profileId').equals(restored).toArray();
+    const answers = await attempts.where('profileId').equals(restored).toArray();
+    const result = await learningAnswers(rows, answers, events);
+    const conflict = mode.startsWith('other');
+    expect(result.historyRecords).toHaveLength(4);
+    expect(result.records).toHaveLength(conflict ? 3 : 4);
+    expect([...result.conflicting]).toEqual(conflict ? [first.payload.recordId] : []);
+    if (!conflict) expect(events.filter(event => event.type === 'completion')).toEqual(original);
+    expect(await db.table('syncBatches').get([restored, sealed.deviceId, sealed.batchId])).toMatchObject({
+      batch: sealed.batch, hash: sealed.hash,
+    });
+  });
 
 it('does not resurrect tombstoned records or stale bookmarks during legacy capture', async () => {
   const { createSession, claimSession, submit, advance } = await import('../src/data/db');

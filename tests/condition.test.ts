@@ -24,6 +24,30 @@ it('preserves full combined prerequisites without generating a sufficient-permis
   for (const seed of [-1, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) expect(() => corpusCondition(text, seed)).toThrow('INVALID_CORPUS_CONDITION');
   expect(() => corpusCondition('x'.repeat(12001), 0)).toThrow();
 });
+it('keeps complete prerequisites and rejects coordination or a parenthetical fragment', () => {
+  const second = 'The lighthouse opens only when the keeper is present (including weekends).';
+  for (const invalid of [
+    'The survey records not only when the door opens but also how many visitors enter.',
+    'The officer checks not only if visitors have a ticket but also where they bought it.',
+    'Tickets are valid only when exiting at the station (a.k.a. Central Terminal).',
+  ]) {
+    expect(corpusCondition(invalid + ' ' + neutral, 0)).toBeUndefined();
+    const text = [invalid, rule, second, neutral].join(' ');
+    for (let seed = 0; seed < 6; seed++) {
+      const task = corpusCondition(text, seed)!;
+      const target = task.spans[task.accepted[0]].text;
+      expect([rule, second]).toContain(target);
+      if (seed % 3) expect(target).toBe(seed % 3 === 1 ? rule : second);
+      for (const span of task.spans) {
+        expect(span.start).toBeGreaterThan(invalid.length);
+        expect(text.slice(span.start, span.end)).toBe(span.text);
+      }
+    }
+  }
+  const split = 'The harbour serves two stations (e.g. Central Station and South Station).';
+  expect(corpusCondition(rule + ' ' + split + ' The entrance faces the garden.', 0)).toBeUndefined();
+});
+
 it('withholds chronology, biconditionals, unresolved references and competing procedural requirements', () => {
   for (const target of [
     'It was only when the team arrived that the room opened.',

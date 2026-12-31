@@ -4,9 +4,35 @@ import raw from './fixtures/content/a1-reading.json';
 import check from './fixtures/content/a1-check-reading.json';
 import { createSession, markExposure, exposures, db, sessions, claimSession, beginCheck } from '../src/data/db';
 import { appendSyncEvent, readSyncEvents, pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
+import { exposureSchema } from '../src/shared/exposure';
 import { exportBackup, inspectBackup } from '../src/data/backup';
 
 beforeEach(async () => { vi.useRealTimers(); await Promise.all(db.tables.map(table => table.clear())); });
+it('preserves the full range of a repeated view across UTC precisions and ZIP restores', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const firstSeenAt = '2026-09-28T10:00:00Z', lastSeenAt = '2026-09-28T10:00:00.125Z';
+    vi.setSystemTime(new Date(lastSeenAt));
+    const session = await createSession(raw);
+    await markExposure(session);
+    const [row] = await exposures.toArray();
+    const old = { ...row, firstSeenAt, lastSeenAt: firstSeenAt,
+      contacts: row.contacts!.map(c => ({ ...c, firstSeenAt, lastSeenAt: firstSeenAt })) };
+    await exposures.put(old);
+    await markExposure(session);
+    const expected = { ...old, lastSeenAt, contacts: old.contacts.map(c => ({ ...c, lastSeenAt })) };
+    expect(await exposures.toArray()).toEqual([expected]);
+    const transfer = async () => (await inspectBackup(await exportBackup(session.profileId))).records.exposures;
+    expect(await transfer()).toEqual([expected]);
+
+    const reversed = { firstSeenAt: lastSeenAt, lastSeenAt: firstSeenAt };
+    await exposures.put({ ...old, ...reversed, contacts: old.contacts.map(c => ({ ...c, ...reversed })) });
+    expect(await transfer()).toEqual([expected]);
+    expect(exposureSchema.safeParse({ ...expected, lastSeenAt: '2026-09-27T10:00:00Z' }).success).toBe(false);
+    expect(exposureSchema.safeParse({ ...expected, contacts: [...expected.contacts, ...expected.contacts] }).success).toBe(false);
+  } finally { vi.useRealTimers(); }
+});
+
 it('records only the shown question, coalesces repeats and retains related variants', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-28T00:00:00Z'));
   const session = await createSession(raw);
@@ -159,4 +185,26 @@ it('rolls back a check start if its contact summary cannot commit', async () => 
   expect(await db.table('syncClocks').count()).toBe(0);
   await beginCheck(session.id, 'tab'); await beginCheck(session.id, 'tab');
   expect(await readSyncEvents(session.profileId)).toHaveLength(1);
+});
+
+it('starts a check after a synced contact is removed without loading unrelated chats', async () => {
+  const session = await createSession(check);
+  await claimSession(session.id, 'owner');
+  const rootId = check.materials[0].rootId;
+  await appendSyncEvent(session.profileId, { type: 'exposure', payload: {
+    rootId, sessionId: 'other', questionId: 'question', materialId: 'material', variantGroup: 'question',
+  } });
+  await appendSyncEvent(session.profileId, { type: 'deletion', payload: {
+    target: 'exposure_contact', targetId: rootId, sessionId: 'other', questionId: 'question',
+  } });
+  await appendSyncEvent(session.profileId, { type: 'assistant_part', payload: {
+    scope: { area: 'writing', target: 'empty' }, id: crypto.randomUUID(), role: 'assistant', content: 'x'.repeat(32_000),
+  } });
+  const events = db.table('syncEvents');
+  const read = vi.fn(row => row);
+  events.hook('reading', read);
+  try {
+    await expect(beginCheck(session.id, 'owner')).resolves.toHaveProperty('checkStartedAt');
+    expect(read.mock.calls.some(([event]) => event?.type === 'assistant_part')).toBe(false);
+  } finally { events.hook('reading').unsubscribe(read); }
 });

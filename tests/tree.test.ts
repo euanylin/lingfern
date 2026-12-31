@@ -1,18 +1,5 @@
-import { readFileSync } from 'node:fs';
 import treeFont from '../src/app/fern-tree-font.json';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
-
-// Use the same WordNet buckets as the app. tree-lexicon.test.ts covers the fallback.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const formList = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, formList);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
+import { lookup, shape } from './fixtures/treeWordNet';
 import { unzipSync, zipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
@@ -42,15 +29,6 @@ it('selects phrase heads by category and position and skips punctuation on fallb
 import Dexie from 'dexie';
 
 beforeEach(async () => { vi.restoreAllMocks(); await Promise.all(db.tables.map(table => table.clear())); });
-
-function shape(diagram: TreeDiagram) {
-  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const walk = (id: string): string => {
-    const node = byId.get(id)!;
-    return node.children.length ? `(${node.label} ${node.children.map(walk).join(' ')})` : node.label;
-  };
-  return walk(diagram.root);
-}
 
 it('draws bracketed syntax trees, ordinary trees, outlines and quoted labels', () => {
   expect(shape(drawTree('(S (NP (DT the) (NN cat)) (VP sat))'))).toBe('(S (NP (DT the) (NN cat)) (VP sat))');
@@ -262,6 +240,15 @@ it('fits long labels to their nodes and keeps joining letters together', () => {
   expect(scale * 100 * treeFont.glyphs.W[1] * 16 / 1000).toBeLessThanOrEqual(layout.nodes[0].width);
 });
 
+it.each(['می\u200cخوانم', 'ك\u200dت'])('shapes %s as a single RTL word in a syntax PDF', word => {
+  const layout = layoutTree(drawTree('[S [V ' + word + ']]'));
+  const fallback = vi.fn(() => ({ width: 1000, path: '0 0 400 400 re f' }));
+  const pdf = Buffer.from(treePdf(layout, treeFont, fallback)).toString('latin1');
+  expect(fallback).toHaveBeenCalledExactlyOnceWith(word);
+  const text = Array.from(word, char => char.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  expect(pdf).toContain('<01> <' + text + '>');
+});
+
 it('reuses missing glyphs and splits fallback fonts at the single-byte limit', () => {
   const layout = layoutTree(drawTree('(A B C)'));
   const chars = Array.from({ length: 256 }, (_, i) => String.fromCodePoint(0x4e00 + i));
@@ -376,6 +363,13 @@ it('saves a tree in lookup history, syncs it apart from ordinary lookups, and re
   expect(await findSavedTree('p', 'The cat')).toBeUndefined();
 });
 
+it.each([
+  '1 Kim 2 SBV\n2 smiles 0 HED',
+  'ID\tFORM\tHEAD\tDEPREL\n1\tKim\t2\tnsubj\n2\tsmiles\t0\ttop node',
+])('preserves the root relation in copied dependency rows', text => {
+  expect(treeText(drawTree(text))).toBe(text);
+});
+
 it('draws dependency arcs, edge roles and stacked feature labels', () => {
   const text = '1 the 2 det\n2 cat 3 nsubj\n3 sat 0 root';
   const projective = drawTree(text, 'constituency', lookup);
@@ -403,6 +397,9 @@ it('draws dependency arcs, edge roles and stacked feature labels', () => {
   const added = addChild(projective, projective.root, 'there');
   expect(added.nodes.at(-1)).toMatchObject({ label: 'there', role: 'dep' });
   expect(added.kind).toBe('dependency');
+  const sparse = drawTree('999999 runs 0 root\n17 Kim 999999 nsubj');
+  expect(treeText(addChild(sparse, sparse.root, 'today'))).toBe('1 Kim 2 nsubj\n2 runs 0 root\n3 today 2 dep');
+  expect(sparse.nodes.map(node => node.order)).toEqual([999999, 17]);
   const spaced = drawTree('1 New_York 2 nsubj\n2 sat 0 root', 'constituency', lookup);
   expect(spaced.nodes.find(node => node.order === 1)!.label).toBe('New York');
   expect(treeText(spaced)).toBe('1 New_York 2 nsubj\n2 sat 0 root');

@@ -8,11 +8,71 @@ import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { attempts, claimSession, createSession, db, exposures, feedbackNotes, markExposure, profiles, projectPreferences, saveDraft, saveFeedbackNote, saveSetting, sessions, settings, submit } from '../src/data/db';
 import { gutenbergTerms } from '../src/shared/sourceLicence';
 import { deleteLocalProfile } from '../src/data/deletion';
-import { saveWriting } from '../src/data/writing';
+import { readWritingRevisions, saveWriting } from '../src/data/writing';
+import { duplicateLabels, profileName } from '../src/app/duplicateLabels';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
+it('disambiguates localized profile names without changing names, order or exposing IDs', () => {
+  const local = '本机档案', createdAt = '2026-12-03T04:05:06.000Z';
+  const same = [
+    { value: 'private-b', label: profileName(local, local, true), createdAt },
+    { value: 'private-a', label: profileName('Local profile', local), createdAt },
+    { value: 'private-c', label: local, createdAt: '2026-12-04T10:20:30.000Z' },
+  ];
+  const initial = duplicateLabels(same, 'zh-Hans');
+  expect(initial.every(option => option.detail?.includes('2026'))).toBe(true);
+  const custom = { value: 'private-d', label: local + initial[1].detail, createdAt };
+  const options = [...same, custom, { value: 'private-e', label: profileName('Local profile', local, true), createdAt }];
+  const formatted = duplicateLabels(options, 'zh-Hans');
+  const text = formatted.map(option => option.label + (option.detail ?? ''));
+  expect(new Set(text).size).toBe(options.length);
+  expect(text.join('')).not.toContain('private-');
+  expect(text.slice(-2)).toEqual([custom.label, 'Local profile']);
+  expect(formatted.map(({ value, label }) => [value, label])).toEqual(options.map(({ value, label }) => [value, label]));
+  expect(duplicateLabels([...options].reverse(), 'zh-Hans').reverse()).toEqual(formatted);
+  expect(same.every(option => !('detail' in option))).toBe(true);
+});
+
+it('keeps duplicate account choices distinct even without a readable creation date', () => {
+  const options = duplicateLabels([
+    { value: 'local:hidden', label: 'Learner', createdAt: 'invalid' },
+    { value: 'remote:hidden', label: 'Learner' },
+    { value: 'local:other', label: 'Learner (1)' },
+  ], 'en');
+  expect(options.map(({ label, detail }) => label + (detail ?? ''))).toEqual(['Learner (2)', 'Learner (3)', 'Learner (1)']);
+});
+
 describe('local ZIP backup', () => {
+  it('can back up a restored local profile whose original ID cannot be used for sync', async () => {
+    const files = unzipSync(await exportBackup('empty'));
+    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    manifest.sourceProfileId = 'old:guest';
+    files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
+    const original = await inspectBackup(zipSync(files));
+    expect(original.records.syncClocks).toHaveLength(0);
+    const id = await importBackup(original);
+    const doc = { title: 'A draft', folder: '', markdown: 'Recovered', deleted: false };
+    await saveWriting(id, crypto.randomUUID(), undefined, doc);
+    const restored = await inspectBackup(await exportBackup(id));
+    expect(restored.records.syncClocks[0].logicalProfileId).toBe(id);
+    expect(restored.records.writingDocuments[0]).toMatchObject(doc);
+  });
+
+  it.each([false, true])('keeps the original profile event order and unknown types when exporting (missing type: %s)', async missingType => {
+    const profileId = 'event-order', events = db.table('syncEvents');
+    await settings.put({ key: `profile:${profileId}:syncBootstrap`, value: '2' });
+    const types = ['z-new', 'a-new', 'assistant_middle', 'assistant_chat', 'assistant_part', 'practice_part', 'new_item', 'word', 'Z', 'zz-new'];
+    await events.bulkAdd(types.map((type, i) => ({ profileId, id: 'b' + (types.length - i), type, payload: { index: i } })));
+    await events.add({ profileId: 'other', id: 'another', type: 'another', payload: {} });
+    if (missingType) await events.add({ profileId, id: 'no-type', payload: {} });
+    const expected = (await events.where('profileId').equals(profileId)
+      .filter(row => !['writing_version', 'practice_part', 'assistant_chat', 'assistant_part'].includes(row.type)).toArray())
+      .map(({ profileId, batchId, ...event }) => ({ profileId, batchId, event }));
+    const file = unzipSync(await exportBackup(profileId))['syncEvents.json'];
+    expect(new TextDecoder().decode(file)).toBe(JSON.stringify(expected));
+  });
+
   it.each([['writingDocuments', 5001], ['writingVersions', 20001]] as const)('rejects excess %s before exporting a profile', async (name, count) => {
     const table = db.table(name);
     const query = vi.spyOn(table, 'where').mockReturnValue({ equals: () => ({ toArray: async () => Array(count).fill({}) }) } as unknown as ReturnType<typeof table.where>);
@@ -243,7 +303,7 @@ describe('local ZIP backup', () => {
     await settings.put({ key: 'activeProfile', value: 'source' });
     await saveWriting('source', crypto.randomUUID(), undefined, { title: 'Gone', folder: 'Notes', markdown: 'body', deleted: false });
     await saveWriting('other', crypto.randomUUID(), undefined, { title: 'Kept', folder: '', markdown: 'body', deleted: false });
-    await deleteLocalProfile('source', 'source');
+    await deleteLocalProfile('source', 'source', await readWritingRevisions('source'));
     expect(await db.table('writingDocuments').where('profileId').equals('source').count()).toBe(0);
     expect(await db.table('writingDocuments').where('profileId').equals('other').count()).toBe(1);
     expect(await db.table('writingVersions').where('profileId').equals('source').count()).toBe(0);

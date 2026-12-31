@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { openTabChannel, type TabChannel } from '../data/tabChannel';
 import { jsonRequest } from '../data/syncClient';
 import { disconnectSummarySchema, sessionSummarySchema, type SessionSummary } from '../shared/auth';
 
@@ -9,7 +10,7 @@ export function useGithubSession(active: boolean, enabled: boolean) {
   const [state, setState] = useState<IdentityState>({ status: 'loading' });
   const request = useRef<AbortController | undefined>(undefined);
   const mutating = useRef(false);
-  const channel = useRef<BroadcastChannel | undefined>(undefined);
+  const channel = useRef<TabChannel>(undefined);
   const retries = useRef(0), ending = useRef(false);
   const refresh = useCallback(async (automatic = false) => {
     if (mutating.current) return;
@@ -30,7 +31,7 @@ export function useGithubSession(active: boolean, enabled: boolean) {
     finally { if (request.current === abort) request.current = undefined; }
   }, []);
   const reloadBindings = useCallback(async () => {
-    channel.current?.postMessage('bindings');
+    channel.current?.send('bindings');
     await refresh();
   }, [refresh]);
   const endSession = useCallback(async (): Promise<'done' | 'partial' | 'failed' | undefined> => {
@@ -39,7 +40,7 @@ export function useGithubSession(active: boolean, enabled: boolean) {
     request.current?.abort();
     const abort = new AbortController(); request.current = abort; mutating.current = true;
     ending.current = true;
-    channel.current?.postMessage('ending');
+    channel.current?.send('ending');
     setState({ summary, status: 'loading' });
     try {
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]);
@@ -47,18 +48,16 @@ export function useGithubSession(active: boolean, enabled: boolean) {
       if (abort.signal.aborted) return;
       ending.current = false;
       setState({ summary: { account: null, syncAvailable: false }, status: 'ready' });
-      channel.current?.postMessage('ended');
+      channel.current?.send('ended');
       return result.providerRevoked === false ? 'partial' : 'done';
-    } catch { if (!abort.signal.aborted) { ending.current = false; setState({ summary, status: 'failed' }); channel.current?.postMessage('changed'); return 'failed'; } }
+    } catch { if (!abort.signal.aborted) { ending.current = false; setState({ summary, status: 'failed' }); channel.current?.send('changed'); return 'failed'; } }
     finally { if (request.current === abort) { request.current = undefined; mutating.current = false; } }
   }, [state]);
   useEffect(() => {
     if (!enabled) return;
     let endingTimer: ReturnType<typeof setTimeout> | undefined;
     const wake = () => { if (!ending.current && document.visibilityState === 'visible' && navigator.onLine && !request.current) void refresh(); };
-    const changes = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lingfern-identity') : undefined;
-    channel.current = changes;
-    if (changes) changes.onmessage = event => {
+    const changes = openTabChannel('lingfern-identity', event => {
       if (event.data === 'bindings') {
         if (!ending.current && navigator.onLine) void refresh();
         return;
@@ -75,7 +74,8 @@ export function useGithubSession(active: boolean, enabled: boolean) {
       ending.current = false;
       setState({ status: navigator.onLine ? 'loading' : 'failed' });
       if (navigator.onLine) void refresh();
-    };
+    });
+    channel.current = changes;
     void refresh();
     window.addEventListener('online', wake); document.addEventListener('visibilitychange', wake);
     return () => { clearTimeout(endingTimer); request.current?.abort(); request.current = undefined; mutating.current = false; changes?.close(); channel.current = undefined; window.removeEventListener('online', wake); document.removeEventListener('visibilitychange', wake); };

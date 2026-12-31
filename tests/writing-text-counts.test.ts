@@ -9,7 +9,7 @@ it('keeps whole-document word and grapheme counts after line edits, moves and un
     const count = createTextCounter(locale);
     const word = new Intl.Segmenter(locale, { granularity: 'word' });
     const grapheme = new Intl.Segmenter(locale, { granularity: 'grapheme' });
-    for (const text of ['', first, [first, '', second, first].join('\n'), second + '\r\n' + first, first, '']) {
+    for (const text of ['', 'Álvaro — café。中文漢字！', '声调\u302e e\u0301', first, [first, '', second, first].join('\n'), second + '\r\n' + first, first, '']) {
       expect(count(text)).toEqual({
         words: [...word.segment(text)].filter(item => item.isWordLike).length,
         characters: [...grapheme.segment(text)].filter(item => item.segment !== '\n').length,

@@ -6,7 +6,7 @@ description: "Compare duas análises de unlockable de acordo com a ordem de incl
 1. Em [Árvore de estrutura](https://lingfern.com/library/trees), toque no título para passar a **Árvore morfológica**. Abra **Teoria** e defina **Idioma de análise** como inglês.
 2. Digite `unlockable` e pressione `Enter`. Se houver várias análises, leia uma e passe para outra.
 3. Parta da raiz `lock` e siga os ramos para fora. Veja se o primeiro elemento acrescentado é `un-` ou `-able`.
-4. Experimente `happy → happiness`. Observe a mudança na grafia e selecione um nó para corrigir o rótulo se necessário.
+4. Experimente `happy → happiness` e observe a mudança na grafia. Clique duas vezes em um nó para editar o rótulo.
 
 ## Duas estruturas e dois sentidos {#check}
 

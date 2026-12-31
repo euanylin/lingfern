@@ -170,7 +170,7 @@ function rank(language:RomanceLanguage,dict:Paradigms,word:string,choices:Candid
     /subjuntivo|congiuntivo|subjunctive|虚拟式/u.test(context);
   const imperative=(!prior.length && context.endsWith('!'))||/imperativo|imperative|祈使/u.test(context);
   const past=/\b(?:ayer|anoche|ieri|ontem|passato|pasado|pretérito|yesterday)\b|过去式/u.test(context);
-  const motion=/^(?:a|al|alla|para|à|ao|até)$/.test(tokens[index+1]??'');
+  const motion=index>=0 && /^(?:a|al|alla|para|à|ao|até)$/.test(tokens[index+1]??'');
   const crowded=choices.length>6 && new Set(choices.filter(({tree})=>isVerb(tree) && tree.info.features)
     .map(({tree})=>tree.children[0]?.label)).size>1;
   return choices.map(({tree,score,uncertain})=>{

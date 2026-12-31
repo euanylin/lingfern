@@ -78,7 +78,8 @@ try {
   assert.deepEqual(protectedResource.scopes_supported, ['mcp:read', 'contexts:read']);
   assert.equal(metadata.client_id_metadata_document_supported, true);
   const missing = await request('/mcp'); assert.equal(missing.status, 401); assert.ok(missing.headers.get('WWW-Authenticate')?.includes('resource_metadata')); assert.ok(missing.headers.get('WWW-Authenticate')?.includes('scope="mcp:read contexts:read"'));
-  const registered = await json(await request('/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'Synthetic <client>', redirect_uris: [callbackUrl, 'https://client.example/callback', 'cursor://lingfern/callback'], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }) }), 201);
+  const clientLabel = 'Synthetic <client>'.padEnd(119, '.');
+  const registered = await json(await request('/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: clientLabel + '🌱', redirect_uris: [callbackUrl, 'https://client.example/callback', 'cursor://lingfern/callback'], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }) }), 201);
   const verifier = 'v'.repeat(43), query = new URLSearchParams({ response_type: 'code', client_id: registered.client_id, redirect_uri: callbackUrl, resource: `${origin}/mcp`, scope: 'mcp:read contexts:read materials:read offline_access', state: 'synthetic-state', code_challenge: hash(verifier), code_challenge_method: 'S256' });
   const scopeLess = new URLSearchParams(query); scopeLess.delete('scope');
   const scopeLessPage = await request(`/oauth/authorize?${scopeLess}`);
@@ -191,7 +192,9 @@ try {
   const token = await json(tokenResponse, 200);
   assert.ok(token.access_token && token.refresh_token);
   const connection = (await json(await request('/api/ai/connections'), 200)).connections[0];
-  const shared = await json(await request('/api/ai/shares', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'X-CSRF-Token': csrf }, body: JSON.stringify({ profileId: 'local-guest', connectionId: connection.id, title: 'Synthetic context', text: 'Synthetic private text', confirm: true }) }), 201);
+  assert.equal(connection.name, clientLabel);
+  const shareWith = async connectionId => json(await request('/api/ai/shares', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'X-CSRF-Token': csrf }, body: JSON.stringify({ profileId: 'local-guest', connectionId, title: 'Synthetic context', text: 'Synthetic private text', confirm: true }) }), 201);
+  const shared = await shareWith(connection.id);
   const checkExpiry = process.argv.includes('--check-share-expiry');
   const expiresAt = shared.createdAt + 300;
   if (checkExpiry) {
@@ -558,6 +561,10 @@ try {
   assert.ok(!shortToken.refresh_token, 'declining persistent access must not issue a refresh token');
   const shortConnection = (await json(await request('/api/ai/connections'), 200)).connections[0];
   assert.equal(shortConnection.expiresAt - shortConnection.createdAt, 3600);
+  const shortShare = await shareWith(shortConnection.id);
+  assert.equal(shortShare.expiresAt, shortConnection.expiresAt);
+  const clientList = await rpc('tools/call', { name: 'list_shared_contexts', arguments: {} }, shortToken.access_token);
+  assert.equal(clientList.body.result.structuredContent.contexts.find(item => item.id === shortShare.id).expiresAt, shortConnection.expiresAt);
   assert.equal((await rpc('tools/call', { name: 'search_materials', arguments: { keywords: 'meeting' } }, shortToken.access_token)).body.result.isError, true);
   sql('DELETE FROM auth_limits');
   for (let count = 0; count < 10; count++) assert.notEqual((await request('/oauth/authorize')).status, 429);

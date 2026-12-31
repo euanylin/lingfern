@@ -1,10 +1,11 @@
 import { commandForSlot, commandForSlotValue, createDocxEditor, type DocxEditorInstance } from '@docx-editor.dev/core';
 import type { FormatAction } from './WordFormatting';
-import type { WordSelection } from './offsets';
+import type { DocumentSelection, WordSelection } from './offsets';
 import type { WritingContent, WritingRevision } from '../../shared/writing';
 import type { WritingFormat } from '../../shared/writingAi';
 import { inspectFormatting, paragraphSettings, selectRun, wordScope } from './wordInspection';
 import { patchTargets } from './wordTargets';
+import { wordAssistantSource } from './wordPrivacy';
 import { centimetersToTwips, maxPageLength } from './pageLayout';
 import { uniqueQuote, type WordPatches, type WordStyle } from '../../shared/wordAssistant';
 import { openDocument } from './wordDocument';
@@ -65,8 +66,9 @@ function setFormat(editor: DocxEditorInstance, format: WordStyle) {
 }
 
 async function withWordEditor<T>(base: WritingContent,
-  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element, bytes: Uint8Array<ArrayBuffer>, files: Record<string,Uint8Array>) => T | Promise<T>) {
-  const { bytes, files } = await openDocument(base);
+  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element, bytes: Uint8Array<ArrayBuffer>, files: Record<string,Uint8Array>) => T | Promise<T>,
+  previous?: string) {
+  const { bytes, files } = await openDocument(base, previous);
   const { body } = editableWordBody(files);
   const editor = createDocxEditor({ document: bytes, container: document.createElement('div') });
   try {
@@ -81,13 +83,24 @@ export function stageWordText(base: WritingContent, markdown: string) {
     if (!base.markdown?.trim() && !wordScope(editor).some(({block}) => block.acceptedText.trim())) throw new WordEditUnsupported();
     const docx = encodeWordSource(bytes);
     return docx === base.docx ? {} : { docx, originalDocx: base.originalDocx ?? base.docx };
-  });
+  }, base.markdown);
 }
 
 export { fittedLayout, sameWordFormat } from './wordInspection';
+export { requestedStoryScope, scopeWordInstruction, wordHistory } from './wordScope';
 
 export async function readWordContext(base: WritingRevision, selection?: WordSelection, instruction?:string) {
   return inspectWordSource(await openDocument(base),selection,instruction);
+}
+
+// The layout is optional. A failed privacy check must never fall back to
+// sending the unfiltered local Markdown, even in a read-only document.
+export async function wordRequestContext(base: WritingRevision, range: DocumentSelection | undefined, instruction: string) {
+  const document = await openDocument(base);
+  const source = await wordAssistantSource(document.files, base.markdown, range);
+  const snapshot = !range || range.word
+    ? await inspectWordSource(document, range?.word, instruction).catch(() => undefined) : undefined;
+  return { source, snapshot };
 }
 
 export async function inspectWordSource({bytes,files}:Pick<Awaited<ReturnType<typeof openDocument>>,'bytes'|'files'>,

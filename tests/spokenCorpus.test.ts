@@ -8,8 +8,8 @@ import fc from 'fast-check';
 import { corpusSchema, corpusRestoration, corpusWorkedExample } from '../src/core/corpus';
 import { corpusOperation, qualificationPrompt } from '../src/core/corpusPractice';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { spokenCorpusLesson, spokenCorpusSchema, maxInstalledSpokenBanks } from '../src/core/spokenCorpus';
-import { lessonSchema, questions, score, practiceLocale } from '../src/shared/content';
+import { spokenCorpusLesson, spokenCorpusSchema, maxInstalledSpokenBanks, type SpokenCorpus } from '../src/core/spokenCorpus';
+import { lessonSchema, questions, score, practiceLocale, type Lesson } from '../src/shared/content';
 
 // Keep synthetic audio metadata within invariant tests.
 function bank() {
@@ -60,15 +60,21 @@ it('accepts the numeric canonical VOA URL only for the matching source identity'
   expect(spokenCorpusSchema.safeParse({ ...corpus, records: [{ ...source, downloadUrl: url.replace('6820695', '6820696') }] }).success).toBe(false);
 });
 
+async function recordingBank(root: string, topic: string) {
+  const family = root.split('-')[0];
+  for (const entry of sourceCatalogue.packs) {
+    if (entry.skill !== 'listening' || entry.topic !== topic || !entry.sourceFamilies.includes(family)) continue;
+    const bytes = readFileSync('public' + entry.path);
+    const metadata = unzipSync(bytes, { filter: file => file.name === 'spoken.json' });
+    const raw = JSON.parse(strFromU8(metadata['spoken.json']));
+    if (raw.records.some((record: { rootId: string }) => record.rootId === root)) return (await inspectCommunityPack(bytes)).spoken!;
+  }
+  throw new Error('Missing verified recording ' + root);
+}
+
 it('binds a short VOA archive window to the verified source, audio bytes and segment times', async () => {
   const rootId = 'voa-article-6820695';
-  const archives = sourceCatalogue.packs.filter(pack => pack.skill === 'listening' && pack.topic === 'film' && pack.sourceFamilies.includes('voa'));
-  const bytes = archives.map(pack => readFileSync('public' + pack.path)).find(archive => {
-    const spoken = JSON.parse(strFromU8(unzipSync(archive)['spoken.json']));
-    return spoken.records.some((row: { rootId: string }) => row.rootId === rootId);
-  });
-  expect(bytes).toBeDefined();
-  const bank = (await inspectCommunityPack(bytes!)).spoken!;
+  const bank = await recordingBank(rootId, 'film');
   const source = bank.records.find(row => row.rootId === rootId)!;
   expect(source.clips[0].wordCount).toBeLessThan(30);
   expect(spokenCorpusSchema.safeParse(bank).success).toBe(true);
@@ -173,16 +179,7 @@ it('keeps multiple recordings of one original work under one bounded root', () =
 
 it('keeps the two VOA sprint and marathon editions from serving as independent practice for each other', async () => {
   const roots = ['voa-article-5596551', 'voa-article-7444324'];
-  const banks = await Promise.all(roots.map(async (root, index) => {
-    const topic = index === 0 ? 'sport' : 'language';
-    for (const entry of sourceCatalogue.packs.filter(pack => pack.skill === 'listening' && pack.topic === topic && pack.sourceFamilies.includes('voa'))) {
-      const bytes = readFileSync('public' + entry.path);
-      const raw = JSON.parse(strFromU8(unzipSync(bytes)['spoken.json']));
-      if (!raw.records.some((record: { rootId: string }) => record.rootId === root)) continue;
-      return (await inspectCommunityPack(bytes)).spoken!;
-    }
-    throw Error('Missing verified recording ' + root);
-  }));
+  const banks = await Promise.all(roots.map((root, index) => recordingBank(root, index === 0 ? 'sport' : 'language')));
   const editions = banks.map((bank, index) => ({ ...bank, records: bank.records.filter(record => record.rootId === roots[index]) }));
   for (const [index, primary] of editions.entries()) {
     const related = editions[1 - index];
@@ -335,6 +332,39 @@ it('generates the requested listening task within eligible clips and records the
 });
 
 
+function checkListeningEvidence(material: Lesson['materials'][number], bank: SpokenCorpus, operation: string) {
+  const question = material.questions[0];
+  if (!('kind' in question) || question.kind !== 'evidence') throw new Error('Expected semantic listening evidence');
+  expect(corpusOperation(question)).toBe(operation);
+  expect(question.spans).toHaveLength(3);
+  expect(question.accepted).toHaveLength(1);
+  for (const choice of question.spans.keys()) expect(score(question, choice).correct).toBe(question.accepted.includes(choice));
+  const source = bank.records.find(record => record.rootId === material.rootId)!;
+  const clip = source.clips.find(item => 'corpus-' + item.id === material.id)!;
+  for (const span of [...question.spans, question.evidence]) {
+    if ('text' in span) expect(clip.text.slice(span.start, span.end)).toBe(span.text);
+    const segments = clip.segments.filter(segment => segment.end > span.start && segment.start < span.end);
+    expect(span.audioStart).toBe(segments[0].audioStart);
+    expect(span.audioEnd).toBe(segments.at(-1)!.audioEnd);
+  }
+  return { clip, question };
+}
+
+it('pairs short B1 impressions from different works with exact audio evidence in either order', async () => {
+  const roots = ['gutenberg-book-416', 'gutenberg-book-6709'];
+  const banks = await Promise.all(roots.map((root, index) => recordingBank(root, index === 0 ? 'society' : 'literature')));
+  const operation = 'evidence:' + qualificationPrompt;
+  for (const [index, bank] of banks.entries()) for (const seed of [0, 1, 2, 0xffffffff]) {
+    const lesson = spokenCorpusLesson(bank, new Set(), seed, 20, 'B1', [], 'evidence', operation, [banks[1 - index]])!;
+    expect(lesson.materials.map(material => material.rootId)).toEqual([roots[index], roots[1 - index]]);
+    for (const [position, material] of lesson.materials.entries()) {
+      const { clip, question } = checkListeningEvidence(material, banks[(index + position) % 2], operation);
+      expect(clip.audio.duration).toBeLessThanOrEqual(20);
+      expect(question.spans[question.accepted[0]].text).toMatch(/it seemed (?:to her that|as though)/i);
+    }
+  }
+});
+
 it('generates exact semantic listening evidence with a different-root same-operation application from current recordings', async () => {
   const corpus = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-001'))).spoken!;
   const operation = `evidence:${qualificationPrompt}`;
@@ -342,20 +372,7 @@ it('generates exact semantic listening evidence with a different-root same-opera
     const lesson = spokenCorpusLesson(corpus, new Set(), seed, 35, 'B2', [], 'evidence', operation)!;
     for (const { material, question } of questions(lesson)) expect(exposureSchema.safeParse({ profileId: 'test-profile', rootId: material.rootId, firstSeenAt: '2026-10-03T00:00:00.000Z', lastSeenAt: '2026-10-03T00:00:00.000Z', contacts: [{ sessionId: 'test-session', materialId: material.id, questionId: question.id, variantGroup: question.id, firstSeenAt: '2026-10-03T00:00:00.000Z', lastSeenAt: '2026-10-03T00:00:00.000Z' }] }).success).toBe(true);
     expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);
-    for (const material of lesson.materials) {
-      const question = material.questions[0];
-      if (!('kind' in question) || question.kind !== 'evidence') throw new Error('Expected semantic listening evidence');
-      expect(`evidence:${question.prompt}`).toBe(operation);
-      expect(score(question, question.accepted[0]).correct).toBe(true);
-      expect(score(question, (question.accepted[0] + 1) % question.spans.length).correct).toBe(false);
-      const clip = corpus.records.find(record => record.rootId === material.rootId)!.clips.find(clip => material.id === `corpus-${clip.id}`)!;
-      for (const span of [...question.spans, question.evidence]) {
-        if ('text' in span) expect(clip.text.slice(span.start, span.end)).toBe(span.text);
-        const segments = clip.segments.filter(segment => segment.end > span.start && segment.start < span.end);
-        expect(span.audioStart).toBe(segments[0].audioStart);
-        expect(span.audioEnd).toBe(segments.at(-1)!.audioEnd);
-      }
-    }
+    for (const material of lesson.materials) checkListeningEvidence(material, corpus, operation);
     const seen = new Set(lesson.materials.map(material => material.id.slice('corpus-'.length)));
     expect(spokenCorpusLesson(corpus, seen, seed, 35, 'B2', [], 'evidence', operation)?.materials.some(material => seen.has(material.id.slice('corpus-'.length)))).not.toBe(true);
   }

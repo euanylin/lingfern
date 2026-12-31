@@ -1,14 +1,14 @@
-import { storedSyncConsent } from './syncClient';
+import { storedSyncConsent, writingGrant } from './syncClient';
 import { readSyncAccount } from './syncAccount';
 import { db, settings } from './db';
 import { appendSyncEvent, type Clock, type StoredEvent } from './sync';
 import { writingFields, writingSyncFits, writingSyncVersion, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
-import { saveWriting } from './writing';
-import { matchingWriting, writingBranches, writingBranchCopy, writingHeadsByDocument, type WritingSyncBase } from './writingBranches';
+import { pendingWriting, readWritingDocument, writingUploadKey, saveWriting, writingDeletion, writingParentLimit } from './writing';
+import { deletionMarker, matchingWriting, writingBranches, writingBranchCopy, writingHistory, type WritingSyncBase } from './writingBranches';
 
 const bases = db.table('writingSyncBase');
 const docs = db.table('writingDocuments');
-const versions = db.table('writingVersions');
+const versions = db.table<WritingRevision & { profileId: string }, [string, string, string]>('writingVersions');
 const events = db.table('syncEvents');
 const clocks = db.table('syncClocks');
 type WritingEvent = Extract<StoredEvent, { type: 'writing_version' }>;
@@ -19,7 +19,7 @@ function syncPayload(row: WritingRevision, parents: string[]) {
   if (writingSyncFits(row, parents)) throw parsed.error;
   if (!row.deleted) throw new Error('WRITING_SYNC_SIZE');
   // A deletion can travel without uploading an oversized body.
-  return writingSyncVersion.parse({ ...row, parents, markdown: '', docx: undefined, originalDocx: undefined });
+  return writingDeletion(row, parents);
 }
 
 async function writingEvents(profileId: string) {
@@ -27,8 +27,8 @@ async function writingEvents(profileId: string) {
 }
 
 export async function syncedWriting(profileId: string) {
-  const grouped = await writingHeadsByDocument(profileId);
-  return [...grouped].flatMap(([id, heads]) => heads.map(version => ({ id, version, conflict: heads.length > 1 })));
+  const grouped = await writingHistory(profileId);
+  return [...grouped].flatMap(([id, { heads }]) => heads.map(version => ({ id, version, conflict: heads.length > 1 })));
 }
 
 async function boundClock(profileId: string) {
@@ -45,11 +45,20 @@ async function boundClock(profileId: string) {
   return clock;
 }
 
-export async function queueWriting(profileId: string, document: WritingRevision) {
+export async function queueWriting(profileId: string, document: Pick<WritingRevision, 'id' | 'revision'>, request?: { saved: true; consentId?: string }) {
   await db.transaction('rw', docs, events, clocks, bases, settings, async () => {
+    const key = writingUploadKey(profileId, document.id);
+    const grant = request && await writingGrant(profileId, request.consentId);
+    if (request && (!grant || (await settings.get(key))?.value !== grant + document.revision)) return;
     const clock = await boundClock(profileId);
-    const saved = await docs.get([profileId, document.id]);
-    if (saved?.revision !== document.revision) throw new Error('WRITING_CONFLICT');
+    const saved = await readWritingDocument(profileId, document.id);
+    if (saved?.revision !== document.revision) {
+      if (!request) throw new Error('WRITING_CONFLICT');
+      await settings.delete(key);
+      return;
+    }
+    // The marker and the event commit together. A failed enqueue keeps the marker.
+    await settings.delete(key);
     const base: WritingSyncBase | undefined = await bases.get([profileId, document.id]);
     if (base?.local === document.revision) return;
     const canReplace = (row: WritingEvent | undefined): row is WritingEvent => row?.type === 'writing_version'
@@ -68,51 +77,110 @@ export async function queueWriting(profileId: string, document: WritingRevision)
         && !rows.some(other => other.payload.parents.includes(row.payload.revision)));
     }
     const parents = replace?.payload.parents ?? base?.parents ?? [];
-    const payload = syncPayload(document, parents);
+    let payload: WritingSyncVersion;
+    try { payload = syncPayload(saved, parents); }
+    catch (error) {
+      if (!grant || !(error instanceof Error && error.message === 'WRITING_SYNC_SIZE')) throw error;
+      await settings.put({ key, value: grant + 'large:' + saved.revision });
+      return;
+    }
     const event = await appendSyncEvent(profileId, { type: 'writing_version', payload }, db, { occurredAt: replace?.occurredAt });
     if (replace) await events.delete([profileId, replace.id]);
     await bases.put({ profileId, id: document.id, local: document.revision, eventId: event.id, parents: [document.revision] });
   });
 }
 
+export async function prepareWritingUploads(profileId: string, consentId: string) {
+  let failed = false;
+  for (const [id, issue] of await pendingWriting(profileId, consentId)) {
+    if (issue.reason === 'tooLarge') continue;
+    try { await queueWriting(profileId, { id, revision: issue.revision }, { saved: true, consentId }); }
+    catch (error) {
+      if (error instanceof Error && /^SYNC_/.test(error.message)) throw error;
+      failed = true;
+    }
+  }
+  return failed;
+}
+
 export async function adoptWriting(profileId: string, incoming: WritingSyncVersion, expected?: string, automatic = false) {
-  await db.transaction('rw', docs, versions, bases, clocks, async () => {
+  await db.transaction('rw', docs, versions, bases, clocks, settings, async () => {
     const { id, revision } = incoming;
     const prior = await bases.get([profileId, id]);
     // Never replay a synced head over an unqueued local edit.
     if (automatic && (prior?.purged || prior?.local !== expected)) throw new Error('WRITING_CONFLICT');
-    const local = incoming.deleted && !incoming.markdown && !incoming.docx && !incoming.originalDocx
+    const local = deletionMarker(incoming)
       ? await docs.get([profileId, id]) as WritingRevision | undefined : undefined;
     // A lightweight tombstone changes visibility without erasing the recipient's existing trash body.
-    const content = local ? { ...writingFields(local), deleted: true } : writingFields(incoming);
-    const saved = await saveWriting(profileId, id, expected, content, true);
+    const content = local
+      ? { ...writingFields(local), title: incoming.title, folder: incoming.folder, deleted: true }
+      : writingFields(incoming);
+    const saved = await saveWriting(profileId, id, expected, content, true, 'sync');
     const parents = automatic ? [revision] : [...new Set([...(prior?.parents ?? []), revision])];
-    if (parents.length > 30) throw new Error('SYNC_CAPACITY');
+    if (parents.length > writingParentLimit) throw new Error('SYNC_CAPACITY');
     await bases.put({ profileId, id, local: parents.length === 1 ? saved.revision : undefined, parents });
   });
 }
 
-export async function saveWritingBranch(profileId: string, version: WritingSyncVersion) {
-  const copy = writingBranchCopy(version);
-  return saveWriting(profileId, copy.id, undefined, writingFields(copy));
+function sameHead(head: WritingSyncVersion, expected: string | WritingSyncVersion) {
+  return typeof expected === 'string' ? expected === head.revision
+    : head.revision === expected.revision && matchingWriting(head, expected);
 }
 
-export async function resolveWritingBranches(profileId: string, id: string, expectedLocal: string | undefined, expectedHeads: string[], choice: string) {
+export async function saveWritingBranch(profileId: string, version: WritingSyncVersion) {
+  return db.transaction('rw', [events, docs, versions, bases, clocks, settings], async () => {
+    const conflict = (await writingBranches(profileId)).find(item => item.id === version.id);
+    const current = conflict?.heads.find(head => sameHead(head, version));
+    if (!current) throw new Error('WRITING_CONFLICT');
+    const copy = writingBranchCopy(current);
+    return saveWriting(profileId, copy.id, undefined, writingFields(copy));
+  });
+}
+
+// Intermediate merges can arrive alone. Give each the same body or deletion marker.
+async function appendWritingMerge(profileId: string, merged: WritingRevision, heads: string[], localOnly = false) {
+  let width = Math.min(writingParentLimit, heads.length);
+  if (width > 2 && !merged.deleted && !writingSyncFits(merged, heads.slice(0, width))) {
+    // All parent IDs are UUIDs. Keep as many as fit in the UTF-8 budget.
+    let low = 2;
+    while (low < width) {
+      const count = Math.ceil((low + width) / 2);
+      if (writingSyncFits(merged, heads.slice(0, count))) low = count;
+      else width = count - 1;
+    }
+  }
+  const parents = heads.slice(0, width);
+  const payload = localOnly ? writingDeletion(merged, parents) : syncPayload(merged, parents);
+  for (let offset = width; offset < heads.length; offset += width - 1) {
+    const revision = crypto.randomUUID();
+    await appendSyncEvent(profileId, { type: 'writing_version', payload: { ...payload, revision } });
+    payload.parents = [revision, ...heads.slice(offset, offset + width - 1)];
+  }
+  return appendSyncEvent(profileId, { type: 'writing_version', payload });
+}
+
+export async function resolveWritingBranches(profileId: string, id: string, expectedLocal: string | undefined,
+  expectedHeads: readonly (string | WritingSyncVersion)[], choice: string) {
   return db.transaction('rw', [events, docs, versions, bases, clocks, settings], async () => {
     const conflict = (await writingBranches(profileId)).find(item => item.id === id);
     if (!conflict || conflict.local?.revision !== expectedLocal
       || conflict.heads.length !== expectedHeads.length
-      || !conflict.heads.every(head => expectedHeads.includes(head.revision))) throw new Error('WRITING_CONFLICT');
+      || !conflict.heads.every(head => expectedHeads.some(expected => sameHead(head, expected)))) throw new Error('WRITING_CONFLICT');
     const chosen = choice === 'local' ? conflict.local : conflict.heads.find(head => head.revision === choice);
     if (!chosen) throw new Error('WRITING_CONFLICT');
     const parents = conflict.heads.map(head => head.revision);
-    const merged = await saveWriting(profileId, id, expectedLocal, writingFields(chosen), true);
-    await versions.bulkPut(conflict.heads.filter(head => head.revision !== chosen.revision).map(head => ({
+    const merged = await saveWriting(profileId, id, expectedLocal, writingFields(chosen), true, 'sync');
+    // A lightweight deletion must not replace a full local checkpoint.
+    const keys = await versions.where(':id').anyOf(parents.map(revision => [profileId, id, revision])).primaryKeys();
+    const archived = new Set(keys.map(key => key[2]));
+    await versions.bulkAdd(conflict.heads.filter(head => head.revision !== chosen.revision && !archived.has(head.revision)).map(head => ({
       ...writingFields(head), id, revision: head.revision, updatedAt: head.updatedAt, profileId,
     })));
-    const payload = syncPayload(merged, parents);
+    // Fewer merge parents must not expose a locally recovered body.
+    const head = conflict.heads.find(head => head.revision === chosen.revision);
     await boundClock(profileId);
-    const event = await appendSyncEvent(profileId, { type: 'writing_version', payload });
+    const localOnly = choice === 'local' ? conflict.localOnly : head?.localOnly;
+    const event = await appendWritingMerge(profileId, merged, parents, localOnly);
     await bases.put({ profileId, id, local: merged.revision, eventId: event.id, parents: [merged.revision] });
     return merged;
   });

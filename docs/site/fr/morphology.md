@@ -6,7 +6,7 @@ description: "Comparez deux analyses de unlockable selon l’ordre d’ajout du 
 1. Dans [Arbre de structure](https://lingfern.com/library/trees), sélectionnez le titre et passez à **Arbre morphologique**. Ouvrez **Théorie** et réglez **Langue analysée** sur l’anglais.
 2. Saisissez `unlockable` et appuyez sur `Entrée`. Si plusieurs analyses apparaissent, lisez-les l’une après l’autre.
 3. Partez de la racine `lock` et suivez les branches. Vérifiez si `un-` ou `-able` est ajouté en premier.
-4. Essayez ensuite `happy → happiness`. Observez la modification orthographique et sélectionnez un nœud pour corriger son étiquette au besoin.
+4. Essayez ensuite `happy → happiness` et observez le changement d’orthographe. Double-cliquez sur un nœud pour modifier son étiquette.
 
 ## Deux structures pour deux sens {#check}
 

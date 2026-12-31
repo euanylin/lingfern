@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { drawTree, treeText } from '../src/shared/tree';
+import { drawTree, treeForms, treeText } from '../src/shared/tree';
 
 const dependencies = (source: string) => treeText(drawTree(source, 'dependency')).split('\n');
 
@@ -31,4 +31,14 @@ it('keeps an overt denominator noun, a locative PP, and a while clause with an o
   expect(dependencies('The analysts will leave while the others prepare dinner.')).toEqual(expect.arrayContaining([
     '4 leave 0 root', '5 while 8 mark', '7 others 8 nsubj', '8 prepare 4 advcl', '9 dinner 8 obj',
   ]));
+});
+
+it.each(['2½', '1⅔', '21⁄2'])('retains the numeric value of %s through tree display and text import', amount => {
+  const source = `They ran ${amount} miles.`;
+  expect(dependencies(source)).toContain(`3 ${amount} 4 nummod`);
+  for (const form of treeForms) {
+    const text = treeText(drawTree(source, form));
+    expect(text, form).toContain(amount);
+    expect(treeText(drawTree(text, form)), form).toContain(amount);
+  }
 });

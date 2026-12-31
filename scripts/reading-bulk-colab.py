@@ -1,7 +1,7 @@
 """Prepare 1,000 paragraphs from allowlisted pre-2025 OpenStax CC BY 4.0 commits.
 
 Exclude NC editions; structural checks do not approve CEFR, audio or whole-book meaning."""
-import datetime, hashlib, json, os, pathlib, platform, re, shutil, subprocess, time, urllib.request, zipfile, xml.etree.ElementTree as ET
+import datetime, gzip, hashlib, json, os, pathlib, platform, re, subprocess, tempfile, time, urllib.request, zipfile, xml.etree.ElementTree as ET
 from collections import Counter
 
 OUT = pathlib.Path('/content/lingfern-reading-bulk-20261010')
@@ -71,11 +71,7 @@ def git(args, cwd):
         raise RuntimeError((completed.stderr or completed.stdout)[-500:])
     return completed.stdout
 
-def acquire(repo, commit):
-    dest = pathlib.Path('/tmp/lingfern-src') / repo
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+def acquire(repo, commit, dest):
     subprocess.run(['git', '-c', 'credential.helper=', 'clone', '--filter=blob:none', '--sparse', '--depth', '1', f'https://github.com/openstax/{repo}.git', str(dest)], check=True, capture_output=True, text=True, timeout=900, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
     git(['sparse-checkout', 'set', 'collections', 'modules'], dest)
     git(['fetch', '--filter=blob:none', '--depth', '1', 'origin', commit], dest)
@@ -105,14 +101,14 @@ def pattern_kind(text):
     return [kind for kind, pattern in checks if re.search(pattern, text)]
 
 def run():
-    assert not OUT.exists(), 'fresh output required'
-    OUT.mkdir()
-    (OUT / 'raw').mkdir()
-    baseline_path = pathlib.Path('/content/cloud-public-baseline.json.gz')
-    import gzip
-    baseline = json.loads(gzip.decompress(baseline_path.read_bytes()))
+    archive = OUT.with_suffix('.zip')
+    if archive.exists():
+        raise FileExistsError(archive)
+    baseline = json.loads(gzip.decompress(pathlib.Path('/content/cloud-public-baseline.json.gz').read_bytes()))
     old = set(baseline['textHashes'])
     old_roots = set(baseline['rootIds'])
+    OUT.mkdir()
+    (OUT / 'raw').mkdir()
     rows, holds, chapters, ledger, hits = [], [], [], [], []
     seen = {}
     started = time.perf_counter()
@@ -120,6 +116,7 @@ def run():
         if len(rows) >= TARGET:
             break
         begin = time.perf_counter()
+        checkout = tempfile.TemporaryDirectory(prefix='lingfern-source-')
         try:
             if not re.fullmatch(r'[0-9a-f]{40}', commit):
                 raise RuntimeError('commit shape')
@@ -128,7 +125,7 @@ def run():
                 raise RuntimeError('license is not the pinned CC BY 4.0 text')
             license_path = f'raw/{repo}-LICENSE'
             (OUT / license_path).write_bytes(license_bytes)
-            source = acquire(repo, commit)
+            source = acquire(repo, commit, pathlib.Path(checkout.name))
             for name in wanted:
                 collection_path = source / 'collections' / name
                 raw = collection_path.read_bytes()
@@ -204,10 +201,11 @@ def run():
                     'status': book_hold or 'frozen-cc-by-4-original-prose-pending-source-review',
                     'rightsBoundary': 'Exact listed 2024-or-earlier commit only. Current site licence is separate. Media and third-party containers excluded.',
                 })
-            shutil.rmtree(source)
             print(json.dumps({'repo': repo, 'prepared': len(rows), 'seconds': round(time.perf_counter() - begin, 3)}), flush=True)
         except Exception as error:
             print(json.dumps({'repo': repo, 'hold': type(error).__name__, 'detail': str(error)[:400]}), flush=True)
+        finally:
+            checkout.cleanup()
     total = sum(item['paragraphs'] for item in chapters)
     if len(rows) + len(holds) != total:
         raise RuntimeError('conservation mismatch')
@@ -234,8 +232,7 @@ def run():
     (OUT / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     manifest = {str(path.relative_to(OUT)): {'bytes': path.stat().st_size, 'sha256': sha(path.read_bytes())} for path in OUT.rglob('*') if path.is_file()}
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    archive = pathlib.Path('/content/lingfern-reading-bulk-20261010.zip')
-    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zipper:
+    with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as zipper:
         for path in sorted(OUT.rglob('*')):
             if path.is_file():
                 zipper.write(path, path.relative_to(OUT))

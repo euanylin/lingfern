@@ -1,6 +1,7 @@
+import { isImeKey } from '../ime';
 import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { WritingCopy } from './copy';
-import type { WritingExtension } from './extensionStore';
+import { isWritingGuidance, type WritingExtension } from '../../shared/writing';
 import { WritingIcon } from './WritingIcon';
 import { useExitPresence } from '../DisclosurePanel';
 
@@ -45,7 +46,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
   }, [input, prompt]);
   const selected = useRef<HTMLButtonElement>(null);
   const [composing, setComposing] = useState(false);
-  const custom = items.filter(item => item.enabled && (item.kind === 'skill' || item.kind === 'rule'));
+  const custom = items.filter(isWritingGuidance);
   const singles: Choice[] = [];
   const packs: Choice[] = [];
   for (const group of groups) {
@@ -171,7 +172,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
         if (files.length && addFiles) { event.preventDefault(); addFiles(files); }
       }}
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing || composing || event.keyCode === 229) return;
+        if (composing || isImeKey(event.nativeEvent)) return;
         if (navigate(event)) return;
         if (event.key !== 'Enter' || event.shiftKey || (!allowEmpty && !prompt.trim()) || running) return;
         event.preventDefault(); send();

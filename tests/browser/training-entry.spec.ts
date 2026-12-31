@@ -5,8 +5,7 @@ import { selectPicker } from './picker';
 
 const draft = JSON.parse(readFileSync(new URL('../fixtures/retired-content/voa-listening-checks.json', import.meta.url), 'utf8'))[0];
 const providerSnapshot = structuredClone(draft); providerSnapshot.mode = 'test'; delete providerSnapshot.expectedMinutes;
-// Pair existing provider and Commons fixtures for two-source practice without altering roots or
-// evidence.
+// Keep both source roots and their evidence intact.
 const word = JSON.parse(readFileSync(new URL('../../tests/fixtures/content/a1-listening.json', import.meta.url), 'utf8')).materials[0];
 for (const question of word.questions) delete question.hints;
 providerSnapshot.materials.push(word);
@@ -100,6 +99,7 @@ test('isolated draft provider audio uses test controls without approving the sou
   await page.reload(); await expect(page.locator('.workspace-review,.feedback')).toHaveCount(0);
   await fillWorkspace(page); await submitWorkspace(page);
   await expect(page.locator('.workspace-review')).toHaveCount(5);
+  await expect(page.locator('.workspace-player-bar .audio-play')).toBeEnabled();
   const state = await page.evaluate(async () => {
     const { sessions, attempts } = await import('/src/data/db.ts' as string);
     const session = (await sessions.toArray())[0];
@@ -112,4 +112,41 @@ test('isolated draft provider audio uses test controls without approving the sou
     sameQuestionIds: JSON.stringify(providerSnapshot.materials.flatMap((material: { questions: { id: string }[] }) => material.questions.map(question => question.id))), helpers: false,
     attempts: Array.from({ length: 5 }, () => ({ correct: true, audioCompleted: true, hints: 0, dictionary: false })) });
   await page.reload(); await expect(page.locator('.workspace-review')).toHaveCount(5);
+  await expect(page.locator('.workspace-player-bar .audio-play')).toBeEnabled();
 });
+
+for (const phase of ['playing', 'starting', 'failed'] as const) {
+  test('ending a retained listening check retires the player while ' + phase, async ({ page }) => {
+    await page.goto('/settings');
+    await selectPicker(page, '语言', 'en');
+    const id = await page.evaluate(async lesson => (await (await import('/src/data/db.ts' as string)).createSession(lesson)).id, draft);
+    if (phase === 'failed') await page.route('**/voa-commute-check.mp3', route => route.fulfill({ status: 503 }));
+    await page.goto('/learn/' + id);
+    await page.getByRole('button', { name: 'Begin check', exact: true }).click();
+    const player = page.locator('.workspace-player-bar audio');
+    const element = await player.elementHandle();
+    if (phase === 'failed') {
+      await expect(page.locator('.workspace-player [role=alert]')).toBeVisible();
+    } else {
+      if (phase === 'starting') await player.evaluate(node => {
+        const audio = node as HTMLAudioElement;
+        audio.play = () => new Promise<void>(resolve => {
+          audio.dataset.started = 'true';
+          audio.pause = () => { audio.dataset.cancelled = 'true'; resolve(); };
+        });
+      });
+      await page.locator('.workspace-player-bar .audio-play').click();
+      if (phase === 'starting') await expect(player).toHaveAttribute('data-started', 'true');
+      else await expect(player).toHaveJSProperty('paused', false);
+    }
+    await page.getByRole('button', { name: 'End check', exact: true }).click();
+    const result = page.locator('#workspace-result');
+    await expect(result).toHaveText('Check ended');
+    await expect(page.locator('.workspace-player-bar,.workspace-player [role=alert]')).toHaveCount(0);
+    if (phase === 'starting') expect(await element.getAttribute('data-cancelled')).toBe('true');
+    else if (phase === 'playing') expect(await element.evaluate(node => (node as HTMLAudioElement).paused)).toBe(true);
+    await page.reload();
+    await expect(result).toHaveText('Check ended');
+    await expect(page.locator('.workspace-player-bar,.workspace-player [role=alert]')).toHaveCount(0);
+  });
+}

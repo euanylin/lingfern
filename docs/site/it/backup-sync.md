@@ -4,9 +4,11 @@ description: "Esporta il profilo in ZIP e verifica i dati sincronizzati. Prepara
 ---
 
 1. Sul vecchio dispositivo apri [Impostazioni](https://lingfern.com/settings) → **Backup**, verifica il profilo e scegli **Scarica backup**. Dai allo ZIP un nome chiaro e proteggilo perché non è cifrato.
-2. Esporta gli alberi senza nome in JSON e i documenti Word grandi in DOCX. Per le chiavi usa **Backup cifrato delle chiavi**. Reinstalla i pacchetti e l’audio sul nuovo dispositivo.
-3. Importa lo ZIP dall’area di backup del nuovo dispositivo. Verifica nome e numero di elementi prima di ripristinare in un profilo separato. Controlla cronologia, preferiti, documenti e revisioni.
-4. Per sincronizzare regolarmente collega GitHub, conferma il profilo dell’account e associa un repository privato dedicato. Verificalo, premi **Sincronizza ora** e controlla l’ora dell’ultima sincronizzazione riuscita.
+2. Esporta gli alberi senza nome e quelli importanti in JSON e i documenti Word grandi in DOCX. Per le chiavi usa **Backup cifrato delle chiavi**. Reinstalla i pacchetti e l’audio sul nuovo dispositivo.
+3. Importa lo ZIP dall’area di backup del nuovo dispositivo. Verifica il nome del profilo e il numero di elementi. L’anteprima conta una sola volta ogni risposta disponibile, ogni materiale consultato e ogni preferito, anche se lo ZIP contiene sia la copia locale sia quella sincronizzata. Ripristina i dati in un profilo separato e controlla cronologia, preferiti, documenti e revisioni.
+4. Nelle impostazioni scegli **Collega GitHub**. Se ti viene chiesto di scegliere un profilo, seleziona **Copia profilo attuale per l’account** per sincronizzare una copia dei dati attuali o appena ripristinati. **Passa al profilo dell’account** apre il profilo dell’account senza unire i dati locali.
+5. Se il repository è già collegato, controlla il nome e lo stato della sincronizzazione. Per il primo collegamento crea un repository **privato** dedicato con un file README. Autorizza la GitHub App ad accedere solo a quel repository. Torna nelle impostazioni, scegli **Trova repository autorizzati**, seleziona il repository e scegli **Verifica repository**. Controlla i dettagli prima di selezionare **Conferma collegamento**. La sincronizzazione automatica può iniziare appena scegli il profilo o confermi il collegamento.
+6. Se il repository appartiene a un altro profilo, passa a quel profilo o scegli un altro repository. Quando sei online e la sincronizzazione automatica è attiva, scegli **Sincronizza ora** e controlla l’ora in **Ultima sincronizzazione riuscita**.
 
 ![Comandi per scaricare o ripristinare un backup sotto il profilo attivo](/docs-media/it/backup-sync.webp)
 
@@ -16,5 +18,21 @@ Confronta sui due dispositivi una risposta inviata, un preferito e un documento.
 
 Per ritrovare una modifica specifica, [consulta la cronologia del documento](doc:restore) sul dispositivo precedente.
 
+Completa la sincronizzazione sul primo dispositivo prima di passare all’altro. Le modifiche a spazi vuoti, celle, abbinamenti o parti diverse di una risposta scritta si possono unire separatamente. Per le domande di ordinamento si sincronizza l’intera sequenza.
+
+Se due dispositivi modificano lo stesso campo, un numero sottolineato nella **Scheda risposte** indica che è disponibile un’altra risposta. Prima di inviare l’esercizio, apri **Altre risposte sincronizzate** nella domanda e scegli **Usa questa risposta** per sostituire solo quel campo. Lo ZIP conserva solo la bozza attuale dell’esercizio. Ripeti la sincronizzazione dopo il ripristino. Se mancano dati o l’app non è aggiornata, alcune alternative potrebbero non comparire.
+
+Conserva lo ZIP originale. Ricreando l’archivio potresti perdere i riferimenti che collegano gli esercizi in corso alle copie sincronizzate. Se non è possibile unire in sicurezza una bozza ripristinata alla copia sincronizzata, la bozza resta su questo dispositivo e la copia rimane invariata. Confrontale prima di inviare le risposte.
+
+Se consegni la stessa esercitazione da due dispositivi, Lingfern esclude dalle statistiche le domande con risposte discordanti. Se manca una risposta originale, alcuni conflitti possono passare inosservati.
+
+Se per una domanda saltata risulta anche una risposta, Lingfern la esclude dalle statistiche fino alla risoluzione del conflitto, purché il riepilogo delle domande saltate sia valido. Il riepilogo facoltativo è salvato nel commento della voce `syncEvents.json` dello ZIP. Può andare perso se ricrei lo ZIP o esporti di nuovo i dati con una versione precedente di Lingfern.
+
+Se alcuni dati sono stati eliminati e non puoi più consegnare l’esercizio, seleziona il titolo nella [Cronologia](doc:resume) per scaricare le risposte rimaste.
+
+Se elimini un esercizio o un test su un altro dispositivo o scegli **Ricomincia** su quel dispositivo, la sincronizzazione rimuove anche qui il tentativo precedente. Solo la scheda rimasta aperta conserva temporaneamente le risposte che vi hai modificato senza inviarle. Prima di uscire scegli **Scarica risposta attuale**. Il download non ripristina né sincronizza di nuovo il tentativo. Questa opzione non è disponibile nei test vincolati al dispositivo.
+
+Al termine di un test vincolato a un dispositivo, la sincronizzazione può inviare il riepilogo dei risultati, i testi delle domande e le risposte consegnate. Il test completo e i file audio installati restano sul dispositivo originale.
+
 > [!TIP]
-> Domande, risposte originali, documenti supportati e chat salvate possono essere caricati nel repository privato. Conserva i vecchi dati e il backup fino al termine delle verifiche.
+> Lo ZIP del profilo contiene le creazioni e le immagini del compagno del giorno. La sincronizzazione può caricarle anche nel repository privato. Il repository privato può ricevere i testi integrali degli esercizi, le domande, le soluzioni, le tue bozze e le risposte inviate, i documenti supportati e le chat salvate. Le lezioni importate di grandi dimensioni potrebbero non essere trasferite per intero. Conserva i vecchi dati e il backup fino al termine delle verifiche.

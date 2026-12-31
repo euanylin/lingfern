@@ -72,8 +72,8 @@ export function Fern({profileId,entries,locale}:FernProps) {
   const [preview]=useState(()=>previewFor(profileId));
   const {lookups,failed,garden}=useSyncExternalStore(preview.subscribe,preview.current,preview.current);
   const {reading,listening,activity}=useMemo(()=>({
-    reading:new Set(entries.filter(e=>e.session.lesson.skill==='reading').map(e=>e.session.id)).size,
-    listening:new Set(entries.filter(e=>e.session.lesson.skill==='listening').map(e=>e.session.id)).size,
+    reading:new Set(entries.filter(e=>!e.skipActivity && e.session.lesson.skill==='reading').map(e=>e.session.id)).size,
+    listening:new Set(entries.filter(e=>!e.skipActivity && e.session.lesson.skill==='listening').map(e=>e.session.id)).size,
     activity:fernActivity(entries),
   }),[entries]);
   const state=useMemo(()=>growthFor(activity,lookups),[activity,lookups]);

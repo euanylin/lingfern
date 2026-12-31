@@ -1,8 +1,9 @@
 import { DEFAULT_IMAGE_RESOURCE_LIMITS, executeImageCommand, resolveSvgIntrinsicSize, sniffImageMime, validateRasterHeader } from '@docx-editor.dev/core/editor';
 import type { DocxEditorInstance } from '@docx-editor.dev/core';
+import { decodeBase64, encodeBase64 } from '../../shared/base64';
 import { writingDocxLimit } from '../../shared/writing';
 import { extendedImage } from './files';
-import { encodeWordSource, parseXml } from './wordRoundTrip';
+import { parseXml } from './wordRoundTrip';
 
 export const wordImageAccept = 'image/png,image/jpeg,image/gif,image/svg+xml,image/webp,image/bmp,image/x-ms-bmp,.svg,.webp,.bmp';
 
@@ -43,7 +44,7 @@ export function clipboardPicture(transfer: DataTransfer) {
   const data = /^data:(image\/(?:svg\+xml|webp|bmp))(?:;charset=[\w-]+)?(;base64)?,(.*)$/is.exec(url);
   if (!data) return;
   try {
-    const content = data[2] ? Uint8Array.from(atob(data[3]), c => c.charCodeAt(0)) : decodeURIComponent(data[3]);
+    const content = data[2] ? decodeBase64(data[3]) : decodeURIComponent(data[3]);
     return new File([content], 'clipboard', { type: data[1] });
   } catch { return; }
 }
@@ -68,7 +69,7 @@ export async function insertWordImage(editor: DocxEditorInstance, file: File, cu
     const scale = Math.min(1, maxWidth / width, maxHeight / height);
     if (!(scale > 0)) return 'imageInsert.errors.refused';
     const html = '<img width="' + Math.max(1, Math.floor(width * scale)) + '" height="' + Math.max(1, Math.floor(height * scale))
-      + '" src="data:image/svg+xml;base64,' + encodeWordSource(data) + '">';
+      + '" src="data:image/svg+xml;base64,' + encodeBase64(data) + '">';
     if (!editor.exec({ type:'paste', text:'', html }).ok) return 'imageInsert.errors.refused';
   } else {
     if (mime === 'unknown' || mime === 'image/tiff' || mime === 'image/x-emf' || mime === 'image/x-wmf') return 'imageInsert.errors.unsupportedFormat';

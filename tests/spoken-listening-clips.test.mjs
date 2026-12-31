@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listeningRuns, clipPreparationOptions, shortWindowBounds, recording } from '../scripts/spoken-listening-clips.mjs';
+import { listeningRuns, clipPreparationOptions, clipRecord, shortWindowBounds, recording } from '../scripts/spoken-listening-clips.mjs';
+
+const sentence = 'These original words describe a historical event using exact source wording and retain the evidence without making any unsupported claim about the learner or the accuracy of automatic speech recognition.';
 
 test('listening candidates retain exact UTF-16 source runs and reject word gaps, mismatches and invalid times', () => {
-  const sentence = 'These original words describe a historical event using exact source wording and retain the evidence without making any unsupported claim about the learner or the accuracy of automatic speech recognition.';
   const text = `🌿 ${sentence} ${sentence}`;
   const first = { start: 3, end: 3 + sentence.length, text: sentence, audioStart: 1, audioEnd: 15 };
   const second = { ...first, start: first.end + 1, end: text.length, audioStart: 15.2, audioEnd: 30 };
@@ -19,29 +20,49 @@ test('listening candidates retain exact UTF-16 source runs and reject word gaps,
 });
 
 test('does not cut a listening run mid-sentence or invent a timestamp inside an aligned segment', () => {
-  const complete = 'These original words describe a historical event using exact source wording and retain the evidence without making any unsupported claim about the learner or the accuracy of automatic speech recognition.';
-  const text = `An earlier sentence begins here and continues. ${complete} A final sentence continues beyond the matched audio.`;
-  const start = text.indexOf(complete), end = start + complete.length;
+  const text = `An earlier sentence begins here and continues. ${sentence} A final sentence continues beyond the matched audio.`;
+  const start = text.indexOf(sentence), end = start + sentence.length;
   const segments = [
     { start: 11, end: start - 2, text: text.slice(11, start - 2), audioStart: 0, audioEnd: 3 },
-    { start, end: end - 1, text: complete.slice(0, -1), audioStart: 3, audioEnd: 18 },
+    { start, end: end - 1, text: sentence.slice(0, -1), audioStart: 3, audioEnd: 18 },
     { start: end + 1, end: text.indexOf('beyond') - 1, text: text.slice(end + 1, text.indexOf('beyond') - 1), audioStart: 18, audioEnd: 23 },
   ];
   const found = listeningRuns(text, segments, 30);
-  assert.equal(found.length, 1); assert.equal(found[0].text, complete);
+  assert.equal(found.length, 1); assert.equal(found[0].text, sentence);
   assert.equal(found[0].segments.length, 1); assert.equal(found[0].segments[0].audioStart, 3);
   assert.equal(listeningRuns(text, [{ start: 11, end: text.indexOf('beyond') - 1, text: text.slice(11, text.indexOf('beyond') - 1), audioStart: 0, audioEnd: 23 }], 30).length, 0);
 });
 
-
 const longLimits = { minSeconds: 120, maxSeconds: 479.5, maxWords: 1200, maxCharacters: 12000 };
 function alignedSentences(count, seconds = 40) {
-  const sentence = 'These original words describe a historical event using exact source wording and retain the evidence without making any unsupported claim about the learner or the accuracy of automatic speech recognition.';
   const text = Array(count).fill(sentence).join(' ');
   const segments = Array.from({ length: count }, (_, index) => ({ start: index * (sentence.length + 1), end: index * (sentence.length + 1) + sentence.length,
     text: sentence, audioStart: index * seconds, audioEnd: (index + 1) * seconds }));
   return { text, segments, duration: count * seconds };
 }
+
+test('clip checkpoints preserve recorded metadata and reject changes on resume', () => {
+  const source = { rootId: 'test', fileId: 'a', textSha256: 'text', audioSha256: 'audio', provenance: { title: 'Test' }, model: 'test', qualityFlags: [] };
+  const clips = [{ id: 'one', sha256: 'clip' }];
+  for (const row of [source, { ...source, modelRevision: 'recorded' }]) {
+    const saved = JSON.parse(JSON.stringify(clipRecord(row, clips)));
+    assert.deepEqual(saved, { ...row, clips });
+    assert.deepEqual(clipRecord({ ...row, segments: [] }, clips, saved), saved);
+    assert.throws(() => clipRecord({ ...row, modelRevision: 'other' }, clips, saved), /CLIP_INTEGRITY/);
+    assert.throws(() => clipRecord({ ...row, qualityFlags: ['hold'] }, clips, saved), /CLIP_INTEGRITY/);
+    assert.throws(() => clipRecord(row, [], saved), /CLIP_INTEGRITY/);
+  }
+});
+
+test('default and explicit limits reject an oversized sentence without dropping its neighbours', () => {
+  const { text, segments } = alignedSentences(3, 90);
+  segments[1].audioEnd += 1;
+  segments[2].audioStart += 1;
+  segments[2].audioEnd += 1;
+  const found = listeningRuns(text, segments, 271);
+  assert.deepEqual(found.map(run => run.start), [segments[0].start, segments[2].start]);
+  assert.deepEqual(found, listeningRuns(text, segments, 271, { maxSeconds: 90 }));
+});
 
 test('long runs are bounded complete contiguous source windows; short defaults stay identical', () => {
   const input = alignedSentences(15);
@@ -82,6 +103,9 @@ test('long output is explicitly scoped and isolated from short preparation and l
   const long = clipPreparationOptions(['--long', '--root=wikipedia-spoken-1', '--span=1:2000']);
   assert.equal(long.target, 'private/corpus/spoken/listening-long-clips/wikipedia-spoken-1'); assert.deepEqual(long.limits, longLimits); assert.equal(long.recordingLimit, 480);
   assert.throws(() => clipPreparationOptions(['--root=a']), /LONG_ROOT_REQUIRED/);
+  assert.throws(() => clipPreparationOptions(['--span=1:2000']), /LONG_ROOT_REQUIRED/);
+  assert.throws(() => clipPreparationOptions(['--long', '--root=a', '--span=1:2000', '--span=2:3000']), /LONG_SPAN_REQUIRED/);
+  assert.throws(() => clipPreparationOptions(['--output=first', '--output=second']), /CLIP_OUTPUT_MODE_MISMATCH/);
   assert.throws(() => clipPreparationOptions(['--long']), /LONG_ROOT_REQUIRED/);
   assert.throws(() => clipPreparationOptions(['--long', '--root=']), /LONG_ROOT_REQUIRED/);
   assert.throws(() => clipPreparationOptions(['--long', '--root=a', '--span=1:2000', '--output=private/corpus/spoken/listening-clips']), /CLIP_OUTPUT_MODE_MISMATCH/);
@@ -106,6 +130,7 @@ test('short windows require an exact root/span, isolated output and real duratio
   for (const invalid of [['--short-window'], ['--short-window', '--root=a'], [...args, '--long'], [...args, '--output=private/corpus/spoken/listening-clips']]) assert.throws(() => clipPreparationOptions(invalid));
   assert.throws(() => clipPreparationOptions(args, { mode: 'short', scope: options.scope }), /CLIP_OUTPUT_MODE_MISMATCH/);
   assert.throws(() => clipPreparationOptions(args, { mode: 'short-window', scope: { ...options.scope, end: 501 } }), /CLIP_OUTPUT_SCOPE_MISMATCH/);
+  assert.deepEqual(clipPreparationOptions(args, { mode: 'short-window', scope: { end: 500, start: 100, rootId: options.scope.rootId } }), options);
   const input = alignedSentences(2, 20);
   assert.deepEqual(listeningRuns(input.text, input.segments, input.duration, options.limits).map(run => run.segments.length), [1, 1]);
 });

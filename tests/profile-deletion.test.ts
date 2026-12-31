@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { attempts, bootstrapSyncEvents, claimSession, createSession, db, profiles, releaseSession, sessions, settings, syncClocks } from '../src/data/db';
-import { deleteLocalProfile } from '../src/data/deletion';
-import { pendingViewKey } from '../src/data/writing';
+import { deleteLocalProfile, ProfileDocumentsChanged } from '../src/data/deletion';
+import { pendingViewKey, readWritingDocument, readWritingRevisions, saveWriting } from '../src/data/writing';
 import { appendSyncEvent, pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
 import { saveSense } from '../src/data/memory';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
@@ -22,7 +22,7 @@ it('atomically removes all owned stores and exact settings prefixes while preser
   }
   await settings.bulkPut([{ key: 'check-device-id', value: 'device' }, { key: 'profile:one-extra:theme', value: 'dark' }]);
   const retained = await Promise.all(db.tables.filter(table => table.name !== 'settings').map(async table => [table.name, await table.toArray()] as const));
-  expect(await deleteLocalProfile('one', 'Same name')).toBe('two');
+  expect(await deleteLocalProfile('one', 'Same name', await readWritingRevisions('one'))).toBe('two');
   for (const [tableName, rows] of retained) {
     const table = db.table(tableName);
     const remaining = await table.toArray();
@@ -74,6 +74,47 @@ it('rejects stale selection, changed names and active editing without deleting r
   await settings.delete('profile:one:syncLease');
   expect(await profiles.count()).toBe(2);
   expect(await sessions.get(session.id)).toBeDefined();
+});
+
+it('requires a fresh confirmation after another tab adds a trashed document or edits it during deletion', async () => {
+  const id = crypto.randomUUID();
+  const draft = { title: 'Draft', folder: '', markdown: 'Original', deleted: true };
+  const empty = await readWritingRevisions('one');
+  const first = await saveWriting('one', id, undefined, draft);
+  await expect(deleteLocalProfile('one', 'Same name', empty)).rejects.toBeInstanceOf(ProfileDocumentsChanged);
+  const shown = await readWritingRevisions('one');
+  expect(shown).toEqual(new Map([[id, first.revision]]));
+  const saving = saveWriting('one', id, first.revision, { ...draft, markdown: 'Recovered', deleted: false });
+  await expect(deleteLocalProfile('one', 'Same name', shown)).rejects.toBeInstanceOf(ProfileDocumentsChanged);
+  const saved = await saving;
+  expect(await readWritingDocument('one', id)).toEqual(saved);
+  expect((await settings.get('activeProfile'))?.value).toBe('one');
+  const confirmed = await readWritingRevisions('one');
+  await saveWriting('two', id, undefined, draft);
+  expect(await deleteLocalProfile('one', 'Same name', confirmed)).toBe('two');
+  expect(await readWritingDocument('two', id)).toMatchObject(draft);
+  await expect(saveWriting('one', id, undefined, draft)).rejects.toThrow('PROFILE_DELETED');
+});
+
+it.each(['{', 'null', JSON.stringify({ owner: crypto.randomUUID(), expiresAt: Date.now() + 3600000 })])(
+  'allows local deletion after a damaged lease or clock correction (%s)', async value => {
+    await settings.put({ key: 'profile:one:syncLease', value });
+    expect(await deleteLocalProfile('one', 'Same name')).toBe('two');
+    expect(await settings.get('profile:one:syncLease')).toBeUndefined();
+  },
+);
+
+it('protects an active sync lease through its full lifetime', async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const value = JSON.stringify({ owner: crypto.randomUUID(), expiresAt: now + 90000 });
+    await settings.put({ key: 'profile:one:syncLease', value });
+    await expect(deleteLocalProfile('one', 'Same name')).rejects.toThrow('BUSY');
+    expect((await settings.get('profile:one:syncLease'))?.value).toBe(value);
+    clock.mockReturnValue(now + 90000);
+    expect(await deleteLocalProfile('one', 'Same name')).toBe('two');
+  } finally { clock.mockRestore(); }
 });
 
 it('can delete an abandoned staged installation without late completion recreating its association', async () => {

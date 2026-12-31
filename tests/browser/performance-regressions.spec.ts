@@ -1,19 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { trackResizeErrors } from './resize';
 
 const reading = JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8'));
 const grammarCount = JSON.parse(readFileSync('public/grammar/entries.json', 'utf8')).entries.length;
-
-async function trackListResizes(page: Page) {
-  const errors: string[] = [];
-  await page.exposeFunction('reportListResize', (message: string) => { errors.push(message); });
-  await page.addInitScript(() => {
-    window.addEventListener('error', (event: ErrorEvent) => {
-      if (event.message?.includes('ResizeObserver loop')) void Reflect.get(window,'reportListResize')(event.message);
-    });
-  });
-  return errors;
-}
 
 test('reference pages skip saved lesson scans and resume them on the history route', async ({ page }) => {
   await page.goto('/today');
@@ -289,7 +279,7 @@ test.describe('mobile lists and tree startup', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 
   test('a long bookmark list keeps its height, disclosure state and star targets across groups', async ({ page }) => {
-    const resizeErrors = await trackListResizes(page);
+    const resizeErrors = await trackResizeErrors(page);
     await page.goto('/today');
     await expect(page.locator('.practice-card').first()).toBeVisible();
     await page.evaluate(async () => {
@@ -340,7 +330,7 @@ test.describe('mobile lists and tree startup', () => {
   });
 
   test('a long history preserves every position, keyboard target and expanded record across scrolling and rotation', async ({ page }) => {
-    const resizeErrors = await trackListResizes(page);
+    const resizeErrors = await trackResizeErrors(page);
     await page.goto('/today');
     await expect(page.locator('.practice-card').first()).toBeVisible();
     await page.evaluate(async lesson => {

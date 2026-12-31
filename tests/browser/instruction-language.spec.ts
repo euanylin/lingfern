@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { lessonSchema } from '../../src/shared/content';
 import { openSnapshot, completeWorkspace } from './workspace';
@@ -62,5 +62,47 @@ test('a private beginner example keeps its English language and direction beside
   const teaching = page.locator('.teaching'); await expect(teaching).toHaveAttribute('lang', 'ar'); await teaching.locator('summary').click();
   const example = teaching.locator('p').last(); await expect(example).toHaveText(lesson.workedExample.en);
   await expect(example).toHaveAttribute('lang', 'en'); await expect(example).toHaveCSS('direction', 'ltr');
+  expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).lesson, id)).toEqual(lesson);
+});
+
+test('feedback follows the selected explanation across review, sharing and history', async ({ page }) => {
+  await page.goto('/settings');
+  await selectPicker(page, '语言', 'ar');
+  const lesson = lessonSchema.parse(JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')));
+  const [first, second] = lesson.materials[0].questions;
+  if (!('options' in first && 'options' in second && first.answer && second.answer)) throw Error('Expected two noninitial choices');
+  const original = 'An unlisted explanation stays in English.';
+  first.explanations[0].en = original;
+  first.explanations[first.answer].en = 'Listen again.';
+  second.explanations[0].en = 'Listen again.';
+  second.explanations[second.answer].en = original;
+  first.hints![0].en = 'A private hint stays in English.';
+  first.hints![1].en = 'Listen again.';
+  const translated: string = JSON.parse(readFileSync('src/locales/ar/teaching.json', 'utf8'))['Listen again.'];
+  const id = await page.evaluate(async lesson => (await (await import('/src/data/db.ts' as string)).createSession(lesson)).id, lesson);
+  await page.goto(`/learn/${id}`);
+  await page.locator('.hint').first().click();
+  const hints = page.locator('.hint-text');
+  await expect(hints.first()).toHaveAttribute('lang', 'en');
+  await expect(hints.first()).toHaveAttribute('dir', 'ltr');
+  await page.locator('.hint').first().click();
+  await expect(hints.last()).toHaveText(translated);
+  await expect(hints.last()).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('.teaching summary')).toHaveAttribute('lang', 'ar');
+  await completeWorkspace(page, lesson);
+  const check = async (items: Locator) => {
+    for (const [text, lang, direction] of [[translated, 'ar', 'rtl'], [original, 'en', 'ltr']] as const) {
+      const row = items.getByText(text, { exact: true });
+      await expect(row).toHaveAttribute('lang', lang);
+      await expect(row).toHaveCSS('direction', direction);
+    }
+  };
+  const reviews = page.locator('.workspace-review');
+  await check(reviews);
+  await reviews.first().locator('.ai-handoff > summary').click();
+  await expect(reviews.first().locator('.ai-preview')).toContainText(translated);
+  await page.goto('/progress');
+  await page.locator('.history-records-toggle').first().click();
+  await check(page.locator('.history-entry-records > section'));
   expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).lesson, id)).toEqual(lesson);
 });

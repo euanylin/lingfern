@@ -6,7 +6,7 @@
   "destination": "Adresse de retour",
   "identity": "Compte",
   "warning": "Le client fournit lui-même son nom. Continuez uniquement si vous avez lancé cette connexion.",
-  "contexts": "Lire les contenus que vous partagez explicitement avec ce client",
+  "contexts": "Lire le contenu que vous partagez explicitement avec ce client, recevoir les tâches que vous lui envoyez et y répondre",
   "materials": "Rechercher des ressources pédagogiques publiques",
   "refresh": "Maintenir la connexion (jusqu’à 30 jours)",
   "local": "Après l’autorisation, vous reviendrez dans une application sur cet ordinateur.",

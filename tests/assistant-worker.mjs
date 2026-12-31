@@ -16,6 +16,7 @@ const { outputFiles } = await build({
 
 const origin = 'http://127.0.0.1:8787';
 const key = 'synthetic-bridge-only';
+const displayPrefix = '字'.repeat(199);
 const hosts = {
   openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', anthropic: 'api.anthropic.com',
   deepseek: 'api.deepseek.com', custom: 'local-fixture.example.org',
@@ -111,6 +112,13 @@ const runtime = new Miniflare(convertV4MiniflareOptions({
         const reply=await sdk.fetch(new Request(endpoint,{method:request.method,headers:[...request.headers],body}));
         return new Upstream(await reply.text(),{status:reply.status,headers:[...reply.headers]});
       }
+      if (request.method==='GET' && request.url==='https://api.openai.com/v1/models') {
+        assert.equal(request.headers.get('Authorization'),'Bearer '+key);
+        return Upstream.json({data:[
+          {id:'one',display_name:displayPrefix+'🌱'},
+          {id:'two',displayName:displayPrefix+'a\u0301'},
+        ]});
+      }
       if (request.method==='GET') {
         assert.equal(request.url,'https://api.anthropic.com/v1/models/anthropic%2Fnative');
         assert.equal(request.headers.get('x-api-key'),key);
@@ -161,6 +169,12 @@ async function send(provider, model, path) {
 }
 
 try {
+  const models = await runtime.dispatchFetch(origin + '/api/writing/models', {
+    method:'POST', headers:{ origin, 'content-type':'application/json' },
+    body:JSON.stringify({provider:'openai',key}),
+  });
+  assert.equal(models.status,200);
+  assert.deepEqual((await models.json()).models,[{id:'one',label:displayPrefix},{id:'two',label:displayPrefix}]);
   for (const provider of Object.keys(hosts)) {
     for (const [path, name, args] of routes) {
       for (const stream of [true, false]) {

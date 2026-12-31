@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { replaceWritingText, wordEditor } from './writing-input';
+import { openWritingPanels } from './writing-workspace';
 
 const origin = 'http://127.0.0.1:8787';
 test.use({ serviceWorkers: 'block' });
@@ -55,30 +57,42 @@ const reply = [
   '<details><summary>More</summary><kbd>Enter</kbd></details>',
 ].join('\n');
 
-test('the assistant sidebar renders markdown, math, images, SVG and diagrams', async ({ page, request }) => {
-  test.setTimeout(60_000);
-  const workers = new Set<string>();
-  page.on('worker', worker => workers.add(worker.url()));
-  await page.route('https://example.com/**', route => route.fulfill({ status: 204 }));
+async function openAssistant(page: Page, draft?: string) {
   const response = await page.goto(origin + '/writing');
   expect(response!.headers()['content-security-policy']).not.toContain("'wasm-unsafe-eval'");
-  await page.locator('#root .writing-layout:not([data-view-pending]) .writing-editor-toolbar').waitFor();
-  await page.locator('.writing-editor-toolbar [aria-controls="writing-assistant"]').click();
+  if (draft) {
+    await page.locator('.writing-empty-create').click();
+    await replaceWritingText(page, draft);
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  }
+  await openWritingPanels(page, 'assistant');
   const assistant = page.locator('#writing-assistant');
-  await expect(assistant).toBeVisible();
   await page.route('**/api/writing/models', route => route.fulfill({ json: { models: [{ id: 'synthetic-model' }] } }));
-  await page.route('**/api/writing/generate', route => route.fulfill({
-    contentType: 'text/event-stream',
-    body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: reply }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n',
-  }));
   await assistant.getByRole('button', { name: '添加模型', exact: true }).click();
   await assistant.locator('.writing-model-form').getByLabel('API 密钥').fill('synthetic-key');
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
   await assistant.getByRole('checkbox', { name: /^synthetic-model(?:$|\s)/ }).check();
   await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
   await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
-  await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('Explain this');
-  await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  const input = assistant.getByRole('textbox', { name: '你想如何处理？' });
+  const send = async (prompt: string) => {
+    await input.fill(prompt);
+    await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  };
+  return { assistant, input, send };
+}
+
+test('the assistant sidebar renders markdown, math, images, SVG and diagrams', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  const workers = new Set<string>();
+  page.on('worker', worker => workers.add(worker.url()));
+  await page.route('https://example.com/**', route => route.fulfill({ status: 204 }));
+  await page.route('**/api/writing/generate', route => route.fulfill({
+    contentType: 'text/event-stream',
+    body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: reply }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n',
+  }));
+  const { assistant, send } = await openAssistant(page);
+  await send('Explain this');
   const message = assistant.locator('.writing-chat-markdown');
   await expect(message.getByRole('heading', { name: 'Title' })).toBeVisible();
   await expect(message.locator('strong')).toHaveText('bold');
@@ -135,3 +149,50 @@ test('the assistant sidebar renders markdown, math, images, SVG and diagrams', a
   await expect(message.locator('kbd')).toHaveText('Enter');
   await expect(message.locator('a[href^="javascript:"]')).toHaveCount(0);
 });
+
+for (const chunk of ['AssistantReply', 'mermaid.core', 'WritingDiff']) {
+  test(`${chunk} can load after a failed preview without resending the prompt`, async ({ page, context }) => {
+    const diff = chunk === 'WritingDiff', chart = chunk === 'mermaid.core';
+    const draft = 'The lights goes out.';
+    const asset = `**/assets/${chunk}-*.js`;
+    await page.route(asset, route => route.abort('failed'));
+    let requests = 0;
+    await page.route('**/api/writing/generate', route => {
+      requests++;
+      const result = diff
+        ? { intent: 'suggest', proposals: [{ id: 'current', patches: [{ before: 'goes', after: requests === 1 ? 'go' : 'went' }] }] }
+        : { intent: 'answer', answer: `**Message ${requests}**` + (chart ? '\n\n```mermaid\ngraph LR\n  A-->B\n```' : '') };
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'data: ' + JSON.stringify({ delta: { text: JSON.stringify(result) } }) + '\n\ndata: [DONE]\n\n',
+      });
+    });
+    const { assistant, input, send } = await openAssistant(page, diff ? draft : undefined);
+    const messages = assistant.locator(diff ? '.writing-proposal' : '.writing-chat-message[data-role=assistant]');
+    const rich = diff ? '.writing-diff' : chart ? '[data-kind=mermaid] svg' : 'strong';
+    const failed = page.waitForEvent('requestfailed', request => request.url().includes('/assets/' + chunk + '-'));
+    await send('First example');
+    await failed;
+    if (diff) await expect(messages.locator('pre')).toContainText('The lights go out.');
+    else if (chart) await expect(messages.locator('pre[data-lang=mermaid]')).toContainText('A-->B');
+    else await expect(messages).toContainText('**Message 1**');
+    await input.fill('Unsent text');
+    await page.unroute(asset);
+    if (diff) {
+      await context.setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
+      await context.setOffline(false);
+      await expect(messages.locator(rich)).toBeVisible();
+      await assistant.getByRole('button', { name: '拒绝', exact: true }).click();
+      await expect(messages).toHaveCount(0);
+    }
+    await expect(input).toHaveValue('Unsent text');
+    expect(requests).toBe(1);
+    await send('Another example');
+    await expect(messages.last()).toContainText(diff ? 'The lights went out.' : 'Message 2');
+    await expect(messages.last().locator(rich)).toBeVisible();
+    if (diff) await expect(wordEditor(page)).toContainText(draft);
+    if (chunk === 'AssistantReply') await expect(messages.first().locator(rich)).toHaveText('Message 1');
+    expect(requests).toBe(2);
+  });
+}

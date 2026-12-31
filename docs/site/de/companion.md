@@ -12,7 +12,7 @@ description: "Wähle eine Figur, passe Farben und Hintergrund an und sieh dir di
 
 ## Lernaktivitäten, die zum Wachstum beitragen {#check}
 
-Gespeicherte Übungsantworten und Wörterbuchabfragen zählen für das Wachstum. Antippen, Abspielen der Vorschau und Wechseln des Begleiters ändern den Fortschritt nicht.
+Übungsantworten zählen erst nach der Abgabe für das Wachstum. Auch Wörterbuchabfragen zählen. Entwürfe, Antippen, Vorschauen und der Wechsel des Begleiters ändern den Fortschritt nicht.
 
 Für eigene Figuren beachte [das Dateiformat und die Anforderungen beim Import](doc:growth).
 

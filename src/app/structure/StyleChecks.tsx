@@ -22,7 +22,7 @@ export class StyleChecks extends Component<Props> {
   private motions:Animation[] = [];
   private reduced?:MediaQueryList;
 
-  getSnapshotBeforeUpdate(previous:Props) {
+  override getSnapshotBeforeUpdate(previous:Props) {
     const {children} = this.props;
     if (children.length === previous.children.length && children.every((item,i)=>item.key === previous.children[i].key)) return null;
     return measure(this.list.current!);
@@ -36,9 +36,9 @@ export class StyleChecks extends Component<Props> {
     this.reduced?.removeEventListener('change',this.stop);
   };
 
-  componentWillUnmount() { this.stop(); }
+  override componentWillUnmount() { this.stop(); }
 
-  componentDidUpdate(_previous:Props, _state:unknown, before:ReturnType<typeof measure> | null) {
+  override componentDidUpdate(_previous:Props, _state:unknown, before:ReturnType<typeof measure> | null) {
     if (!before) return;
     this.stop();
     const list = this.list.current!, exits = this.exits.current!;
@@ -93,7 +93,7 @@ export class StyleChecks extends Component<Props> {
     });
   }
 
-  render() {
+  override render() {
     return <div className="tree-style-checks" ref={this.list}>
       {this.props.children}
       <div className="tree-style-exits" ref={this.exits} inert aria-hidden="true"/>

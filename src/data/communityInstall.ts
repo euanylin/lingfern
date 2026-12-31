@@ -1,13 +1,52 @@
+import retainedListening from '../../content/corpus/retained-listening-packs.json';
+import { sha256Hex } from '../shared/digest';
 import { forPackageFiles } from './packageFiles';
-import { cachedFilesPresent, waitForOfflineWorker } from './offline';
+import { consumeResource } from './resourceBytes';
+import type { ResourcePack } from './resourcePack';
+import { withDeadline } from './workerLifecycle';
+import { cachedFilesPresent } from './offline';
+import { prepareDownload, type PreparationProgress } from './workerReady';
 import { communityPacks, db, syncClocks, type CommunityPackageRecord } from './db';
+import { communityImports } from './communityInventory';
 import type { CommunityPack } from './communityPack';
-import { lookupDictionary, normaliseTerm } from '../shared/dictionary';
+import { type DictionaryResult, lookupDictionary, normaliseTerm } from '../shared/dictionary';
 import { materialPackageId, type Lesson } from '../shared/content';
 import { mutateResourceCache } from './resourceMutation';
 
 export const communityCacheName = (hash: string) => `lingfern-community-${hash}`;
 export const communityMarker = (hash: string) => `/audio/community-${hash}/ready`;
+
+// A saved lesson can name either side of a reviewed metadata-only reissue.
+export function pairedRecording(profileId: string, hash: string, material: Lesson['materials'][number]) {
+  const pair = retainedListening.records.find(row => row.replacementSha256 && (row.sha256 === hash || row.replacementSha256 === hash));
+  if (pair?.replacementSha256) return readPairedRecording(profileId, hash, material, pair.sha256, pair.replacementSha256);
+}
+
+async function readPairedRecording(profileId: string, requested: string, material: Lesson['materials'][number], previous: string, current: string) {
+  const { audio } = material;
+  const id = /^corpus-([a-f0-9]{64})$/.exec(material.id)?.[1];
+  if (!id || !audio || material.blocks.length !== 1 || audio.src !== `/audio/community-${requested}/${id}.mp3`) return;
+  for (const hash of [requested, requested === previous ? current : previous]) {
+    const pack = await communityPacks.get([profileId, hash]);
+    if (pack?.state !== 'ready' || pack.profileId !== profileId || pack.hash !== hash || pack.spoken?.communityPackageId !== hash) continue;
+    const source = pack.spoken.records.find(row => row.rootId === material.rootId && row.id === material.sourceId);
+    const clip = source?.clips.find(clip => clip.id === id);
+    if (!source || !clip || clip.audio.src !== `/audio/community-${hash}/${id}.mp3` || clip.text !== material.blocks[0].text
+      || clip.audio.duration !== audio.duration || clip.audio.author !== audio.author || clip.audio.sourceUrl !== audio.sourceUrl
+      || clip.audio.license !== audio.license || clip.audio.synthetic !== audio.synthetic) continue;
+    if (hash === requested && clip.audio.sha256 !== audio.sha256) continue;
+    if (hash !== requested) {
+      const { matchingRecordingEdition } = await import('../core/spokenSchema');
+      if (!matchingRecordingEdition(source, clip, hash === previous, audio.sha256)) continue;
+    }
+    const options = { cacheName: communityCacheName(hash) };
+    if (!await caches.match(communityMarker(hash), options)) continue;
+    const response = await caches.match(clip.audio.src, options);
+    if (response?.status !== 200 || !response.body || !/^audio\//i.test(response.headers.get('Content-Type') ?? '')) continue;
+    const blob = await response.blob();
+    if (blob.size <= 20 * 1024 * 1024 && await sha256Hex(new Uint8Array(await blob.arrayBuffer())) === clip.audio.sha256) return blob;
+  }
+}
 
 /** Validate immutable recordings before multi-package practice starts. */
 export async function communityLessonReady(lesson: Lesson, profileId: string) {
@@ -23,6 +62,8 @@ export async function communityLessonReady(lesson: Lesson, profileId: string) {
   const check = async (material: Lesson['materials'][number]) => {
     const hash = materialPackageId(lesson, material);
     if (!hash || !material.audio) return false;
+    const paired = pairedRecording(profileId, hash, material);
+    if (paired) return !!await paired;
     const pending = owners.get(hash) ?? openOwner(hash);
     owners.set(hash, pending);
     const owner = await pending;
@@ -34,8 +75,7 @@ export async function communityLessonReady(lesson: Lesson, profileId: string) {
     if (!response || !/audio\//i.test(response.headers.get('Content-Type') ?? '')) return false;
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength > 32 * 1024 * 1024) return false;
-    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
-    return digest === material.audio.sha256;
+    return await sha256Hex(new Uint8Array(bytes)) === material.audio.sha256;
   };
   let ready = true;
   await forPackageFiles(lesson.materials, async material => {
@@ -44,10 +84,12 @@ export async function communityLessonReady(lesson: Lesson, profileId: string) {
   return ready;
 }
 
+const dictionaryPacks = (profileId: string) => communityImports(profileId, pack => !!pack.dictionary?.length);
+
 export async function communityDictionary(profileId: string, raw: string) {
   const term = normaliseTerm(raw);
   if (!term) return [];
-  const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.dictionary?.length).toArray();
+  const { imports: packs } = await dictionaryPacks(profileId);
   return packs.flatMap(pack => (pack.dictionary ?? []).filter(entry => normaliseTerm(entry.term) === term).map(entry => ({ ...entry, source: pack.sources.find(source => source.id === entry.sourceId)?.title ?? pack.id })));
 }
 
@@ -56,12 +98,12 @@ export async function lookupLocalDictionary(profileId: string, raw: string) {
   if (communityResult.status === 'rejected') throw communityResult.reason;
   const community = communityResult.value;
   if (dictionaryResult.status === 'rejected' && !community.length) throw dictionaryResult.reason;
-  const found = dictionaryResult.status === 'fulfilled' ? dictionaryResult.value : { term: normaliseTerm(raw), matched: normaliseTerm(raw), senses: [], course: [] };
+  const found: DictionaryResult = dictionaryResult.status === 'fulfilled' ? dictionaryResult.value : { term: normaliseTerm(raw), matched: normaliseTerm(raw), senses: [], course: [] };
   return { ...found, community };
 }
 
 export async function communityDictionaryTerms(profileId: string) {
-  const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.dictionary?.length).toArray();
+  const { imports: packs } = await dictionaryPacks(profileId);
   return [...new Set(packs.flatMap(pack => (pack.dictionary ?? []).map(entry => normaliseTerm(entry.term))))];
 }
 
@@ -74,43 +116,85 @@ export async function communityPackageReady(pack: Pick<CommunityPackageRecord, '
   return cachedFilesPresent(cache, [communityMarker(pack.hash), ...media]);
 }
 
-async function checkIllustration(bytes: Uint8Array, signal?: AbortSignal) {
-  const decoded = createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
-  let bitmap: ImageBitmap | undefined;
-  let finished = false;
-  void decoded.then(image => { if (finished && !bitmap) image.close(); }, () => {});
-  let rejectAbort: ((reason?: unknown) => void) | undefined;
-  const abort = () => rejectAbort?.(new DOMException('Cancelled', 'AbortError'));
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    bitmap = await Promise.race([
-      decoded,
-      new Promise<never>((_, reject) => {
-        rejectAbort = reject;
-        timer = setTimeout(() => reject(new Error('COMMUNITY_MEDIA')), 10_000);
-        signal?.addEventListener('abort', abort, { once: true });
-        if (signal?.aborted) abort();
-      }),
-    ]);
-    if (!bitmap.width || !bitmap.height || bitmap.width > 2048 || bitmap.height > 2048) throw new Error('COMMUNITY_MEDIA');
-  } finally { finished = true; clearTimeout(timer); signal?.removeEventListener('abort', abort); bitmap?.close(); }
+export function packageContentType(path: string) {
+  if (path.endsWith('.mp3')) return 'audio/mpeg';
+  if (path.endsWith('.png')) return 'image/png';
+  if (path.endsWith('.json')) return 'application/json';
+  if (path.endsWith('.wasm')) return 'application/wasm';
+  if (/\.(?:udpipe|bin)$/u.test(path)) return 'application/octet-stream';
+  return 'text/plain';
+}
+
+function packageTypeMatches(path: string, type?: string) {
+  const expected = packageContentType(path);
+  return type === expected || expected === 'text/plain' && type === 'text/markdown'
+    || expected === 'application/json' && !!type?.endsWith('+json')
+    || expected === 'application/octet-stream' && type === 'binary/octet-stream';
+}
+
+// Compare only during explicit installation. The ZIP manifest is never a cached resource.
+export async function damagedPackageFiles(cacheName: string, pack: CommunityPack | ResourcePack, signal = new AbortController().signal) {
+  const files = 'media' in pack ? pack.media : pack.files;
+  const damaged = new Set<string>();
+  await forPackageFiles(Object.entries(files), async ([filename, expected]) => {
+    if (filename === 'manifest.json') return;
+    const path = 'media' in pack ? `/${filename.endsWith('.png') ? 'images' : 'audio'}/community-${pack.hash}/${filename}` : '/' + filename;
+    try {
+      await withDeadline(signal, 10_000, async (operation, extend) => {
+        const response = await caches.match(path, { cacheName });
+        const type = response?.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+        if (operation.aborted || response?.status !== 200 || !response.body || !packageTypeMatches(path, type)) {
+          void response?.body?.cancel().catch(() => {});
+          throw new Error('PACKAGE_INTEGRITY');
+        }
+        let offset = 0;
+        await consumeResource(response.body, operation, chunk => {
+          for (let i = 0; i < chunk.length; i++) if (chunk[i] !== expected[offset++]) throw new Error('PACKAGE_INTEGRITY');
+          extend(10_000);
+        });
+        if (offset !== expected.length) throw new Error('PACKAGE_INTEGRITY');
+      });
+    } catch {
+      signal.throwIfAborted();
+      damaged.add(filename);
+    }
+  }, signal);
+  return damaged;
+}
+
+function checkIllustration(bytes: Uint8Array, signal?: AbortSignal) {
+  return withDeadline(signal ?? new AbortController().signal, 10_000, async () => {
+    // Decoding can finish after cancellation. Close the bitmap in the decoding task.
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+    try {
+      if (!bitmap.width || !bitmap.height || bitmap.width > 2048 || bitmap.height > 2048) throw new Error('COMMUNITY_MEDIA');
+    } finally { bitmap.close(); }
+  }, 'COMMUNITY_MEDIA');
 }
 
 export async function checkRecording(bytes: Uint8Array, expected: { duration: number; lastEvidence: number }[], signal?: AbortSignal) {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' }));
+  signal?.throwIfAborted();
   const audio = new Audio();
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' }));
   try {
-    await new Promise<void>((resolve, reject) => {
-      const finish = (error?: Error) => { clearTimeout(timeout); signal?.removeEventListener('abort', abort); if (error) reject(error); else resolve(); };
-      const abort = () => finish(new DOMException('Cancelled', 'AbortError'));
-      const timeout = setTimeout(() => finish(new Error('COMMUNITY_MEDIA')), 10_000);
-      signal?.addEventListener('abort', abort, { once: true });
-      audio.onloadedmetadata = () => Number.isFinite(audio.duration) && audio.duration > 0 && expected.every(({ duration, lastEvidence }) => Math.abs(duration - audio.duration) <= Math.max(.5, duration * .1) && lastEvidence <= audio.duration + .1) ? finish() : finish(new Error('COMMUNITY_MEDIA'));
-      audio.onerror = () => finish(new Error('COMMUNITY_MEDIA'));
-      audio.preload = 'metadata'; audio.src = url; audio.load();
-      if (signal?.aborted) abort();
-    });
-  } finally { audio.onloadedmetadata = null; audio.onerror = null; audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); }
+    await withDeadline(signal ?? new AbortController().signal, 10_000, () => new Promise<void>((resolve, reject) => {
+      audio.onloadedmetadata = () => {
+        const valid = Number.isFinite(audio.duration) && audio.duration > 0 && expected.every(({ duration, lastEvidence }) =>
+          Math.abs(duration - audio.duration) <= Math.max(.5, duration * .1) && lastEvidence <= audio.duration + .1);
+        if (valid) resolve();
+        else reject(new Error('COMMUNITY_MEDIA'));
+      };
+      audio.onerror = () => reject(new Error('COMMUNITY_MEDIA'));
+      audio.preload = 'metadata';
+      audio.src = url;
+      audio.load();
+    }), 'COMMUNITY_MEDIA');
+  } finally {
+    audio.onloadedmetadata = null;
+    audio.onerror = null;
+    try { audio.removeAttribute('src'); audio.load(); }
+    finally { URL.revokeObjectURL(url); }
+  }
 }
 
 async function checkPackageMedia(pack: CommunityPack, signal?: AbortSignal) {
@@ -135,7 +219,14 @@ async function checkPackageMedia(pack: CommunityPack, signal?: AbortSignal) {
   }, signal);
 }
 
-export async function installCommunityPack(pack: CommunityPack, profileId: string, signal?: AbortSignal, previewToken?: string) {
+type InstallOptions = {
+  previewToken?: string;
+  onPrepare?: PreparationProgress;
+  onFilesReady?: () => void;
+};
+
+export async function installCommunityPack(pack: CommunityPack, profileId: string, signal?: AbortSignal,
+  { previewToken, onPrepare, onFilesReady }: InstallOptions = {}) {
   if (!('caches' in window) || !('serviceWorker' in navigator)) throw new Error('UNSUPPORTED');
   signal?.throwIfAborted();
   // Metadata checks use local blobs. Wait for both checks and activation before writing anything.
@@ -143,7 +234,7 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
   const checking = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   let verified = false;
   try {
-    await Promise.all([waitForOfflineWorker(checking), (async () => {
+    await Promise.all([prepareDownload(checking, onPrepare), (async () => {
       if (await communityPackageReady(pack)) return;
       await checkPackageMedia(pack, checking);
       verified = true;
@@ -170,23 +261,30 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
       if (previewToken && previous?.state === 'ready') return;
       checkPreview(previous);
       const ready = await communityPackageReady(pack);
+      const repair = ready ? await damagedPackageFiles(name, pack, signal) : undefined;
       signal?.throwIfAborted(); assertActive();
-      if (ready) { if (previous?.state !== 'ready') await save(); return; }
+      if (ready && !repair?.size) { if (previous?.state !== 'ready') await save(); return; }
       // The previous installation could have been removed while waiting for the lock.
       if (!verified) await checkPackageMedia(pack, signal);
       created = !await caches.has(name);
       signal?.throwIfAborted(); assertActive();
       const cache = await caches.open(name);
-      await forPackageFiles(Object.entries(pack.media), async ([filename, data]) => {
+      const media = Object.entries(pack.media);
+      let remaining = repair?.size ?? media.length;
+      if (!remaining) onFilesReady?.();
+      await forPackageFiles(media, async ([filename, data]) => {
+        if (repair && !repair.has(filename)) return;
         assertActive();
         const image = filename.endsWith('.png');
         await cache.put(`/${image ? 'images' : 'audio'}/community-${pack.hash}/${filename}`, new Response(new Uint8Array(data), { headers: { 'Content-Type': image ? 'image/png' : 'audio/mpeg', 'Content-Length': String(data.length) } }));
+        if (--remaining === 0) onFilesReady?.();
       }, signal);
       signal?.throwIfAborted(); assertActive();
-      await cache.put(communityMarker(pack.hash), new Response('ready'));
+      if (!ready) await cache.put(communityMarker(pack.hash), new Response('ready'));
       signal?.throwIfAborted(); assertActive();
       if (!await communityPackageReady(pack)) throw new Error('INCOMPLETE_PACKAGE');
-      assertActive(); await save();
+      assertActive();
+      if (!ready || previous?.state !== 'ready') await save();
       signal?.throwIfAborted(); assertActive();
     }, signal);
   } catch (error) {

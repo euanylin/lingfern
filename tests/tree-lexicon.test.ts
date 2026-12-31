@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree } from '../src/shared/tree';
-import { lemmaCandidates, loadWordNetPos, resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lemmaCandidates, loadWordNetPos } from '../src/shared/wordnet-pos';
+import { forms, lookup, shape } from './fixtures/treeWordNet';
 import {
   alternatingCompounds, bareActivityHomographs, directObjectFrames, fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackVerbs,
   finiteActivitySelectors, finiteClauseVerbs, gerundCompounds, gerundSelectors, objectInfinitiveVerbs, perceptionCompounds, pluralModifiers,
@@ -10,23 +11,6 @@ import {
 import { parseTaggedSentence } from '../src/shared/tree-parse';
 import type { RawNode } from '../src/shared/tree-forms';
 import { auxiliaryKey } from '../src/shared/tree-auxiliary';
-
-// These files are generated from the installed Open English WordNet buckets by `npm run dictionary:index`.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, forms);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
-const shape = (diagram: ReturnType<typeof drawTree>) => {
-  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const walk = (id: string): string => { const node = byId.get(id)!; return node.children.length ? `(${node.label} ${node.children.map(walk).join(' ')})` : node.label; };
-  return walk(diagram.root);
-};
 
 it('keeps the matrix predicate outside a long subject relative', () => {
   const sentence = 'The researcher who had spent several years studying the birds that live near the river explained that the changes which the team had recorded during the winter were important because the local people who had watched the water rise after the heavy rain needed clear information before they could decide whether they should move their animals to the fields that were farther from the village and the school where the children met every morning.';
@@ -226,6 +210,16 @@ it.each([
   expect(tree.nodes.at(-1)?.label).toBe('.');
   const withoutStop = drawTree(sentence.slice(0, -1), 'dependency', lookup);
   expect(tree.nodes.slice(0, -1).map(node => node.label)).toEqual(withoutStop.nodes.map(node => node.label));
+});
+
+it.each([
+  ["I couldn't've known.", "I could n't 've known.", ['nsubj', 'aux', 'advmod', 'aux', 'root', 'punct']],
+  ['You’d’ve left.', 'You ’d ’ve left.', ['nsubj', 'aux', 'aux', 'root', 'punct']],
+  ["He'll've finished.", "He 'll 've finished.", ['nsubj', 'aux', 'aux', 'root', 'punct']],
+] as const)('separates successive auxiliary contractions in %s', (source, spaced, expected) => {
+  const tree = drawTree(source, 'dependency', lookup);
+  expect(tree).toEqual(drawTree(spaced, 'dependency', lookup));
+  expect(tree.nodes.map(node => node.id === tree.root ? 'root' : node.role)).toEqual(expected);
 });
 
 it('keeps possessive clitics distinct from unambiguous auxiliary contractions', () => {

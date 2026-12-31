@@ -1,4 +1,5 @@
 import { zlibSync } from 'fflate';
+import { decodeBase64 } from './base64';
 
 export type TreePdfFont = {
   glyphs: Record<string, number[]>;
@@ -56,11 +57,10 @@ export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => Fal
       else runs.push({ name, codes: code });
       width += advance;
     }
-    // Shape each RTL run together and map it to logical text. A Persian half-space must
-    // preserve word order.
+    // Keep RTL words together across joiners so PDF placement preserves visual order.
     const segments = value.split(morphologyLanguage && /^(ar|he|fa|ur)$/.test(morphologyLanguage)
-      ? /([\u0590-\u08ff]+(?:[ ·\u200c]+[\u0590-\u08ff]+)*)/u
-      : /([\u0590-\u08ff]+(?: +[\u0590-\u08ff]+)*)/u);
+      ? /([\u0590-\u08ff]+(?:[ ·\u200c\u200d]+[\u0590-\u08ff]+)*)/u
+      : /([\u0590-\u08ff]+(?:[ \u200c\u200d]+[\u0590-\u08ff]+)*)/u);
     for (const segment of segments.flatMap((part, index) =>
       index % 2 ? [part] : Array.from(segmenter.segment(part), item => item.segment))) {
       const chars = [...segment];
@@ -87,7 +87,7 @@ export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => Fal
     const add = (object: Uint8Array) => objects.push(object) + ' 0 R';
     const names: string[] = [];
     if (used.size) {
-      const file = add(stream(Uint8Array.from(atob(font.compressed), c => c.charCodeAt(0)), `/Filter /FlateDecode /Length1 ${font.length}`));
+      const file = add(stream(decodeBase64(font.compressed), `/Filter /FlateDecode /Length1 ${font.length}`));
       const descriptor = add(encode(`<< /Type /FontDescriptor /FontName /FernTree-Bold /Flags 4 /FontBBox [${font.bbox.join(' ')}] /ItalicAngle 0 /Ascent ${font.ascent} /Descent ${font.descent} /CapHeight ${font.capHeight} /StemV 120 /FontFile2 ${file} >>`));
       const entries = [...used].sort(([a],[b]) => a - b);
       const widths = entries.map(([id, char]) => `${id} [${font.glyphs[char][1]}]`).join(' ');

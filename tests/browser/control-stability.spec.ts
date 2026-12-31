@@ -53,9 +53,9 @@ async function geometry(page: Page, control: Locator, keyboard = false) {
   return Math.max(...frames.flatMap(frame => frame.map((value, index) => Math.abs(value - frames[0][index]))));
 }
 
-for (const engine of ['chromium', 'webkit'] as const) test(`shared rows, menu options and learning controls keep stable geometry in ${engine}`, async ({ browser }) => {
+for (const engine of ['chromium', 'webkit'] as const) test(`shared rows, menu options and learning controls keep stable geometry in ${engine}`, async ({ browser, baseURL }) => {
   const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
-  const context = await (alternate ?? browser).newContext({ baseURL: 'http://127.0.0.1:5173', viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: engine === 'webkit' ? 'dark' : 'light' });
+  const context = await (alternate ?? browser).newContext({ baseURL, viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: engine === 'webkit' ? 'dark' : 'light' });
   const page = await context.newPage(), drift: Record<string, number> = {};
   try {
     await page.goto('/settings/about');

@@ -14,6 +14,14 @@ it('rejects inherited conditional distractors and incomplete or indirect conditi
   expect(() => spokenCondition(target, -1)).toThrow('INVALID_SPOKEN_CONDITION');
 });
 
+it('does not turn a line wrap into a conditional alternative', () => {
+  const target = 'If the temperature rises, the equipment stops working.';
+  const wrapped = 'The engineers monitor the equipment\r\nevery morning at the main station.';
+  expect(spokenCondition(target + ' ' + wrapped, 0)).toBeUndefined();
+  const full = spokenCondition(target + ' ' + wrapped + ' The building opened in March.', 0)!;
+  expect(full.spans.map(span => span.text)).toContain(wrapped);
+});
+
 it('retains a postposed condition with its complete outcome and excludes indirect or quoted cues', () => {
   const target = 'The gate opens for visitors, if the green button is pressed.';
   const alternatives = 'The building opened in March. Engineers monitor the equipment every morning.';
@@ -64,7 +72,7 @@ it('generates exact timed conditions from the actual catalogue, preserving scori
   expect(count).toBe(13);
 });
 
-it('applies the same conditional operation to two actual package005 roots without reusing exposed clips', async () => {
+it('applies the same conditional operation to two originals in package 005 without reusing exposed clips', async () => {
   const { inspectCommunityPack } = await import('../src/data/communityPack');
   const bank = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-005'))).spoken!;
   for (let seed = 0; seed < 8; seed++) {

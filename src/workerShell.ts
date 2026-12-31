@@ -1,3 +1,4 @@
+import { sha256Hex } from './shared/digest';
 import { renderPageHtml } from './shared/seo';
 
 export function startupAssets(html: string, origin: string) {
@@ -25,9 +26,7 @@ export async function verifiedShell(response: Response | undefined, revision: st
   if (response?.status !== 200 || !/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type') ?? '')) return;
   try {
     const html = renderPageHtml(await response.text(), '/');
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
-    const hash = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
-    if (hash !== revision) return;
+    if (await sha256Hex(html) !== revision) return;
     const headers = new Headers(response.headers);
     for (const name of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified', 'Vary']) headers.delete(name);
     headers.set('Content-Language', 'en');

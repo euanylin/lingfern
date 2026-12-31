@@ -8,7 +8,9 @@ import { lessonCatalogues } from './lesson-credits.ts';
 
 type Excerpt = { id: string; quoteProvenance?: { rightsEvidence: { workId: string } } };
 type Source = { rootId: string; title: string; passages?: Excerpt[]; clips?: Excerpt[] };
-type Recording = { rootId: string; title: string; audio: { sha256: string } };
+type Recording = { rootId: string; title: string; audio: { src: string; sha256: string } };
+
+const retainedPath = 'content/corpus/retained-listening-packs.json';
 
 // Only ship labels and package references. Never bundle passages, transcripts or answers.
 function historySources() {
@@ -30,7 +32,7 @@ function historySources() {
     const other = pack.skill === 'reading' ? 'spoken.json' : 'corpus.json';
     let mixed = false;
     const metadata = unzipSync(bytes, { filter: item => {
-      if (item.name === other) mixed = true;
+      if (item.name === other || item.name === 'dictionary.json') mixed = true;
       return [file, 'lessons.json'].includes(item.name) && item.originalSize <= pack.metadataBytes;
     } });
     if (!mixed && JSON.parse(new TextDecoder().decode(metadata['lessons.json'])).length === 0) sourceOnly[pack.sha256] = pack.skill;
@@ -40,24 +42,49 @@ function historySources() {
       add(pack.skill, root, record.title, pack.sha256, excerpt.id);
     }
   }
-  const files = new Map(catalogue.offline.groups.flatMap(group => group.files.map(file => [file.sha256, group.id] as const)));
+  // Identical recordings can have different cache paths in separate packs.
+  const files = new Map(catalogue.offline.groups.flatMap(group =>
+    group.files.map(file => [file.path, { group: group.id, sha256: file.sha256 }] as const)));
+  function recordingPack(path: string, sha256: string) {
+    const file = files.get(path);
+    return file?.sha256 === sha256 ? file.group : undefined;
+  }
   for (const { path } of lessonCatalogues) {
     const data: Recording[] | Record<string, Recording[] | number> = JSON.parse(readFileSync('public' + path, 'utf8'));
     for (const row of Object.values(data).flat()) {
       if (typeof row === 'number') continue;
-      const group = files.get(row.audio.sha256);
+      const group = recordingPack(row.audio.src, row.audio.sha256);
       if (group) add('listening', row.rootId, row.title, group, row.audio.sha256);
     }
   }
-  const words: { word: string; sha256: string }[] = JSON.parse(readFileSync('public/ipa/SOURCES.json', 'utf8'));
-  for (const { word, sha256 } of words) if (files.get(sha256) === 'ipa') add('listening', 'ipa-word-' + word, word, 'ipa', sha256);
+  const words: { word: string; path: string; sha256: string }[] = JSON.parse(readFileSync('public/ipa/SOURCES.json', 'utf8'));
+  for (const { word, path, sha256 } of words) if (recordingPack(path, sha256) === 'ipa') add('listening', 'ipa-word-' + word, word, 'ipa', sha256);
 
-  // A book may be split across several topics. Keep discriminators only for those roots.
+  const short = JSON.parse(readFileSync('content/corpus/short-reading-scopes.json', 'utf8')) as typeof import('../content/corpus/short-reading-scopes.json');
+  for (const { rootId, parentId, sha256 } of short.records) {
+    for (const source of roots.get('reading:' + rootId)?.values() ?? []) {
+      if (source.excerpts.has(parentId)) source.excerpts.add(sha256);
+    }
+  }
+
+  const retained = JSON.parse(readFileSync(retainedPath, 'utf8')) as typeof import('../content/corpus/retained-listening-packs.json');
+  const replacements = new Set(retained.records.map(row => row.replacementSha256));
+  // Books split across topics need excerpt IDs to identify the right package.
   const packages = [...new Set([...roots.values()].flatMap(matches => [...matches.keys()]))];
   const rows: [string, string, number, string[]][] = [];
   for (const [key, matches] of roots) {
+    // Shared prefixes need the full ID to distinguish a copy from a different passage.
+    const seen = new Set<string>(), shared = new Set<string>();
+    if (matches.size > 1 && key.startsWith('reading:')) for (const { excerpts } of matches.values()) for (const id of excerpts) {
+      const prefix = id.slice(0, 16);
+      if (seen.has(prefix)) shared.add(prefix);
+      seen.add(prefix);
+    }
     for (const [pack, { title, excerpts }] of matches) {
-      rows.push([key, title, packages.indexOf(pack), matches.size > 1 ? [...excerpts].map(id => id.slice(0, 16)) : []]);
+      const ids = matches.size > 1 ? [...excerpts].map(id => shared.has(id.slice(0, 16)) ? id : id.slice(0, 16)) : [];
+      // Preserve summary prefixes and require a full clip ID before offering a replacement.
+      if (key.startsWith('listening:') && replacements.has(pack)) ids.push(...excerpts);
+      rows.push([key, title, packages.indexOf(pack), ids]);
     }
   }
   return { history: { packages, rows }, sourceOnly };
@@ -79,7 +106,10 @@ export function historySourceModule(): Plugin {
     load(source) {
       if (parts.has(source)) return parts.get(source);
       if (source !== id && source !== sourceOnly) return;
-      if (build) this.addWatchFile('public/resources/catalogue.json');
+      if (build) {
+        this.addWatchFile('public/resources/catalogue.json');
+        this.addWatchFile(retainedPath);
+      }
       data ??= historySources();
       if (source === sourceOnly) return 'export default ' + JSON.stringify(data.sourceOnly);
       const json = JSON.stringify(data.history);

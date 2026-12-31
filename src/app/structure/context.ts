@@ -1,3 +1,4 @@
+import { graphemePrefix } from '../../shared/graphemes';
 import { diagnose, validateTransition } from '../../shared/tree-validation';
 import { blankTree, editorForm, editorTheory, type Analysis, type TreeDiagram } from '../../shared/tree-diagram';
 import { fitsTreeForm, formDefault, inferTheory, localTheories, syntaxForms, theoryPresets, type TreeTheory } from '../../shared/tree-theory';
@@ -72,7 +73,7 @@ export function treeContext(snapshot:TreeDiagram, selected:string, source:string
   // Previous projection sources and inactive saved works stay on the device.
   const tree = {root,kind,form,analysis,nodes};
   const diagnostics = diagnose(snapshot).slice(0,24);
-  const input = source && source !== analysis?.original ? source.slice(0,8000) : undefined;
+  const input = source && source !== analysis?.original ? graphemePrefix(source, 8000) : undefined;
   if (JSON.stringify(tree).length <= 68_000) return {tree,diagnostics,input};
   const byId = new Map(nodes.map(node => [node.id,node]));
   const parents = new Map(nodes.flatMap(node => node.children.map(child => [child,node.id] as const)));
@@ -102,11 +103,11 @@ export function treeContext(snapshot:TreeDiagram, selected:string, source:string
     item.children.forEach(child => ids.add(child));
   }
   if (!excerpt.some(n => n.id === selected)) throw Error('CONTEXT');
-  return {tree:{...tree,nodes:excerpt,analysis:analysis && {...analysis,original:analysis.original.slice(0,4000)}},
+  return {tree:{...tree,nodes:excerpt,analysis:analysis && {...analysis,original:graphemePrefix(analysis.original, 4000)}},
     diagnostics,input,partial:true,totalNodes:nodes.length,...(slices.length && {slices})};
 }
 
 export function pendingIssues(items: (TreeIssue & {applied?:boolean})[]) {
   return items.flatMap((issue,i) => issue.applied || !issue.edits.length ? []
-    : [{choice:i+1,node:issue.node,reason:issue.reason.slice(0,240),severity:issue.severity}]).slice(0,24);
+    : [{choice:i+1,node:issue.node,reason:graphemePrefix(issue.reason, 240),severity:issue.severity}]).slice(0,24);
 }

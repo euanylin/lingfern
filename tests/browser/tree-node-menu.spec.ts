@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { initialDisplay } from '../../src/shared/tree-theory';
 
 for (const viewport of [{ width: 1120, height: 900 }, { width: 390, height: 320 }]) test(`node menu movement actions at ${viewport.width}x${viewport.height}`, async ({ page }) => {
   await page.setViewportSize(viewport);
@@ -358,6 +359,117 @@ test('short-screen help scrolls by keyboard and a resized node menu restores its
   await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
   await page.keyboard.press('8');
   await expect(node).toBeFocused();
+});
+
+test('tree navigation exposes only visible levels and distinguishes identical leaves', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill(JSON.stringify({
+    root: 'root',
+    analysis: { mode: 'syntax', language: 'en', original: 'sample', convention: 'standard',
+      display: { ...initialDisplay, unary: false, intermediate: false } },
+    nodes: [
+      { id: 'root', label: 'Root', children: ['a', 'bar'] },
+      { id: 'a', label: 'Branch', children: ['hidden', 'x'] },
+      { id: 'bar', label: 'V′', children: ['y', 'b'] },
+      { id: 'hidden', label: 'Unary', children: ['first'] },
+      { id: 'b', label: 'Branch', children: ['second', 'z'] },
+      { id: 'first', label: 'word', children: [] },
+      { id: 'second', label: 'word', children: [] },
+      ...['x', 'y', 'z'].map(id => ({ id, label: id, children: [] })),
+    ],
+  }));
+  await source.press('Enter');
+  const nodes = page.getByRole('treeitem');
+  const item = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  const root = item('Root'), left = item('Branch').first(), right = item('Branch').last();
+  const first = item('word').first(), second = item('word').last();
+  await expect(root).toHaveAttribute('aria-level', '1');
+  await expect(nodes).toHaveCount(8);
+  await expect(item('Unary')).toHaveCount(0);
+  await expect(item('V′')).toHaveCount(0);
+  await expect(left).toHaveAttribute('aria-expanded', 'true');
+  await expect(right).toHaveAttribute('aria-posinset', '3');
+  await expect(right).toHaveAttribute('aria-setsize', '3');
+  await expect(first).toHaveAttribute('aria-level', '3');
+  await expect(first).toHaveAttribute('aria-posinset', '1');
+  await expect(first).toHaveAttribute('aria-setsize', '2');
+  await expect(first).not.toHaveAttribute('aria-expanded');
+  await expect(first).toHaveAccessibleDescription('Branch · 1/2');
+  await expect(second).toHaveAccessibleDescription('Branch · 2/2');
+
+  await root.press('ArrowRight');
+  await expect(left).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('x')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('y')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(root).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(item('z')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(right).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(root).toBeFocused();
+  await root.dispatchEvent('keydown', { key: 'ArrowDown', bubbles: true, isComposing: true });
+  await expect(root).toBeFocused();
+  await expect(root).toHaveAttribute('aria-selected', 'true');
+});
+
+test('tree navigation follows displayed dependency order and exposes arc labels', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill(JSON.stringify({
+    root: 'head', kind: 'dependency', nodes: [
+      { id: 'head', label: 'saw', order: 2, children: ['object', 'subject'] },
+      { id: 'object', label: 'Kim', order: 3, role: 'obj', children: [] },
+      { id: 'subject', label: 'Kim', order: 1, role: 'nsubj', children: [] },
+    ],
+  }));
+  await source.press('Enter');
+  const head = page.getByRole('treeitem', { name: 'saw', exact: true });
+  const names = page.getByRole('treeitem', { name: 'Kim', exact: true });
+  await expect(names.first()).toHaveAccessibleDescription('saw · nsubj · 1/2');
+  await expect(names.last()).toHaveAccessibleDescription('saw · obj · 2/2');
+  await head.press('ArrowRight');
+  await expect(names.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(names.last()).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(head).toBeFocused();
+});
+
+test('tree navigation keeps a movement origin selected and reveals zoomed destinations', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('(Root (A) (B) (C) (D) (E) (F) (G) (H))');
+  await source.press('Enter');
+  const item = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  const canvas = page.locator('.tree-scroll');
+  await item('A').click();
+  await item('A').press('5');
+  await canvas.press('+');
+  await canvas.press('+');
+  await expect(canvas).toHaveAttribute('data-sideways', '');
+  await item('A').press('End');
+  await expect(item('H')).toBeFocused();
+  await expect(item('H')).toBeInViewport({ ratio: 0.99 });
+  await expect(item('A')).toHaveAttribute('aria-selected', 'true');
+  await expect(canvas).toHaveJSProperty('scrollLeft', 0);
+  await page.keyboard.press('Enter');
+  await expect(item('t₁')).toBeVisible();
+  await expect(item('A₁')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('node shortcuts act on the keyboard-focused node after Tab and Undo', async ({ page }) => {

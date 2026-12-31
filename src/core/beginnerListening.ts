@@ -1,9 +1,10 @@
 import { validateSentenceSegments } from './spokenSegments';
 export { validateAudioTextSegments, validateSentenceSegments } from './spokenSegments';
 import { local } from './corpusText';
+import { gapCue, matchesSavedPrompt, questionLabel, timedGap, splitSentences } from './corpusSegments';
 import { z } from 'zod';
 import { lessonSchema, recordingSchema, type Lesson } from '../shared/content';
-import { corpusRestoration, completionExample } from './corpusExercises';
+import { completionExample, restorationWords } from './corpusExercises';
 import { beginnerPolarityPrompt, heardDescriptionPrompt, heardMeaningPrompts, heardNumericPrompts, readingPolarityPrompt } from './corpusPractice';
 
 const sourceObject = z.object({
@@ -36,34 +37,43 @@ function parseSentenceSources(input: unknown, seed: number) {
   return sources;
 }
 
-/** Recognize exact recorded words without inferring meaning or proficiency. */
-export function sentenceListeningLesson(input: unknown, seen: ReadonlySet<string>, seed: number) {
+export type SentenceGap = { rootId: string; prompt: string; partner?: { rootId: string; prompt: string } };
+
+export function sentenceListeningLesson(input: unknown, seen: ReadonlySet<string>, seed: number, saved?: SentenceGap) {
   const sources = parseSentenceSources(input, seed);
   const candidates = sources.filter(source => !seen.has(source.audio.sha256)).flatMap(source => {
-    const offsets = new Set<number>();
-    return Array.from({ length: source.text.split(/\s+/).length }, (_, index) => {
-      const word = corpusRestoration(source.text, index, undefined, true)!;
-      if (!word || offsets.has(word.evidence.start)) return;
-      offsets.add(word.evidence.start);
-      const segment = source.segments.find(part => part.start <= word.evidence.start && part.end >= word.evidence.end);
+    // Keep the seed order and candidate count for punctuation-separated words.
+    const limit = source.text.split(/\s+/).length;
+    const words = [...restorationWords(source.text, undefined, true)].slice(0, limit);
+    const lines = source.segments.map(item => questionLabel(item.text));
+    return words.map(({ word: answer, index }) => {
+      const segment = source.segments.find(part => part.start <= index && part.end >= index + answer.length);
       if (!segment) return;
-      const id = `corpus-${source.audio.sha256}`, offset = word.evidence.start - segment.start;
-      const gap = segment.text.slice(0, offset) + '________' + segment.text.slice(offset + word.answer.length);
+      const id = `corpus-${source.audio.sha256}`, offset = index - segment.start;
+      const gap = segment.text.slice(0, offset) + '________' + segment.text.slice(offset + answer.length);
+      const cue = timedGap(gapCue(lines, source.segments.indexOf(segment), gap), segment.audioStart);
+      const prompt = `${cue}Listen and complete the sentence:\n${gap}`;
+      if (saved?.rootId === source.rootId && !matchesSavedPrompt(prompt, saved.prompt)) return;
       const material: Lesson['materials'][number] = { id, rootId: source.rootId, sourceId: source.rootId, title: source.title, audio: source.audio,
         credit: { attribution: `VOA Learning English, ${source.title}; recording excerpt transcoded to MP3.`, license: source.audio.license, sourceUrl: source.audio.sourceUrl },
-        blocks: [{ id, text: source.text }], questions: [{ kind: 'completion', id: `${id}-restore`, blockId: id, prompt: `Listen and complete the sentence:\n${gap}`, answer: word.answer, accepted: [word.answer],
+        blocks: [{ id, text: source.text }], questions: [{ kind: 'completion', id: `${id}-restore`, blockId: id, prompt, answer, accepted: [answer],
           evidence: { start: segment.start, end: segment.end, audioStart: segment.audioStart, audioEnd: segment.audioEnd },
           hints: [local('Listen for this sentence.', '留意这个句子。', '留意這個句子。'), local('Listen to the words beside the gap.', '听空格旁边的词。', '聽空格旁邊的詞。'), local('Check the spelling of the word you heard.', '检查听到的词的拼写。', '檢查聽到的詞的拼寫。')],
           explanation: local(`You heard “${segment.text}”.`, `你听到的是“${segment.text}”。`, `你聽到的是「${segment.text}」。`),
         }] };
-      return { material, example: completionExample(source.text, word.answer, seed, true, true, (start, end) => start < segment.end && end > segment.start) };
+      return { material, example: completionExample(source.text, answer, seed, true, true, (start, end) => start < segment.end && end > segment.start) };
     }).filter(item => item !== undefined);
   });
   // Teach from an unused source sentence without revealing the scored word.
-  const taught = candidates.filter(candidate => candidate.example);
+  const partner = saved?.partner;
+  const paired = partner && candidates.filter(({ material }) =>
+    material.rootId !== partner.rootId || matchesSavedPrompt(material.questions[0].prompt, partner.prompt));
+  const pool = paired?.some(({ material }) => material.rootId === partner?.rootId)
+    && paired.some(candidate => candidate.example) ? paired : candidates;
+  const taught = pool.filter(candidate => candidate.example);
   const first = taught[seed % taught.length];
   if (!first) return;
-  const other = candidates.filter(candidate => candidate.material.rootId !== first.material.rootId);
+  const other = pool.filter(candidate => candidate.material.rootId !== first.material.rootId);
   const second = other[(seed + 1) % other.length];
   if (!second) return;
   return lessonSchema.parse({ id: `corpus-v1-sentences-${first.material.audio!.sha256.slice(0, 16)}-${second.material.audio!.sha256.slice(0, 16)}`, targetLevel: 'B2', skill: 'listening',
@@ -257,7 +267,7 @@ export function sentencePolarityLesson(input: unknown, seen: ReadonlySet<string>
   const candidates = sources.filter(source => !seen.has(source.audio.sha256)
     && !/\b(?:if|unless|only|sometimes|might|may|perhaps|before|after|but)\b/i.test(source.text)).flatMap(source => {
     if (reading && source.text.includes('It is not a book.') && source.text.includes('It is a big book.')) return [];
-    const statements = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(source.text)].flatMap(statement => {
+    const statements = splitSentences(source.text).flatMap(statement => {
       const match = /^((?:It|She|He|This) is|I am|(?:You|We|They) are|I['’]m)( not)? ([A-Za-z]+(?: [A-Za-z]+){0,6})\.\s*$/.exec(statement.segment);
       if (!match || /\b(?:here|there|not|never|and|or|either|neither)\b/i.test(match[3])) return [];
       // A name supplied by the title cannot prove independent comprehension.

@@ -86,9 +86,7 @@ async function createInvite(request:Request,db:D1DatabaseSession,ticket:string,b
   return privateJson({created:true,id});
 }
 
-// During the initial burst, hold one directory request for up to 1.5s.
-// Probe only the inviting browser's indexed row, never the full catalogues
-// or account session. A missing, redeemed or old ticket ends the wait.
+// Poll only the inviting browser's ticket until it expires, is claimed or the short wait ends.
 async function waitForClaim(db:D1DatabaseSession,browser:string,id:string,signal:AbortSignal) {
   const probe=db.prepare(`SELECT expires_at-unixepoch() AS ttl FROM mcp_agent_pairs
     WHERE connection_id=? AND browser=? AND ticket IS NOT NULL AND expires_at>unixepoch()+285`).bind(id,browser);

@@ -1,6 +1,8 @@
+import { decodeBase64 } from '../shared/base64';
+import { graphemePrefix } from '../shared/graphemes';
 import { archive, assetName, type ArchiveJob, type Files } from './archive';
 import { maxZip } from './limits';
-import { bitmapAsset, prepareWork, unbase, vectorAsset, type Prepared } from './assets';
+import { bitmapAsset, prepareWork, vectorAsset, type Prepared } from './assets';
 import { byteSize, checkWork, format, JsonSyntaxError, limits, newId, WorkError, type Part, type Work } from './work';
 
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8',{fatal:true});
@@ -15,7 +17,9 @@ async function processArchive(job:ArchiveJob) {
   try {
     return await new Promise<Files|Uint8Array>((resolve,reject)=>{
       worker.onmessage=({data})=>data.error?reject(new Error(data.error)):resolve(data.value);
-      worker.onerror=()=>reject(new WorkError('ZIP','damaged'));
+      const fail=()=>reject(new WorkError('ZIP','damaged'));
+      worker.addEventListener('error',fail);
+      worker.addEventListener('messageerror',fail);
       worker.postMessage(job);
     });
   } finally {worker.terminate();}
@@ -40,7 +44,7 @@ async function unpack(bytes: Uint8Array) {
   const used = new Set(['work.json']);
   for (const [id,name] of Object.entries(work.assets ?? {})) {
     if (!name.startsWith('assets/')) continue;
-    if (!assetName.test(name) || !files[name]) throw new WorkError(name.slice(0,80),'missing');
+    if (!assetName.test(name) || !files[name]) throw new WorkError(graphemePrefix(name,80),'missing');
     used.add(name);
     if (name.slice(7,name.lastIndexOf('.'))!==id) throw new WorkError('assets.'+id);
     work.assets![id] = name.endsWith('.svg') ? (await vectorAsset(decoder.decode(files[name]),name)).src :
@@ -52,16 +56,23 @@ async function unpack(bytes: Uint8Array) {
 
 export async function exportPackage(raw: Work) {
   const {work} = await prepareWork(raw);
-  const files: Record<string,Uint8Array> = {};
+  const files: Files = {}, paths:Record<string,string> = {};
   for (const [key,src] of Object.entries(work.assets ?? {})) {
     const svg = src.trim().startsWith('<');
     const name = 'assets/' + key + '.' + (svg ? 'svg' : src.slice(11,src.indexOf(';')));
-    files[name] = svg ? encoder.encode(src) : unbase(src.split(',')[1]);
-    work.assets![key] = name;
+    files[name] = svg ? encoder.encode(src) : decodeBase64(src.split(',')[1]);
+    paths[key] = name;
   }
-  files['work.json'] = encoder.encode(JSON.stringify(work));
-  const packed=await processArchive({pack:files});
+  files['work.json'] = encoder.encode(JSON.stringify(work.assets ? {...work,assets:paths} : work));
+  // Separate asset paths can push a valid work over the extraction limit.
+  const expanded=Object.values(files).reduce((size,file)=>size+file.byteLength,0);
+  const pack=expanded<=limits.bytes ? files : {'work.json':encoder.encode(JSON.stringify(work))};
+  const packed=await processArchive({pack});
   return new Blob([new Uint8Array(packed)],{type:'application/zip'});
+}
+
+export function imageLabel(name:string, fallback:string) {
+  return graphemePrefix(name.replace(/\.[^.]+$/,'').trim(),64) || fallback;
 }
 
 export async function importWork(input: File | string, category: Work['category'], title: string): Promise<Prepared> {
@@ -75,7 +86,7 @@ export async function importWork(input: File | string, category: Work['category'
     if (ext==='json') return await prepareWork(parseJSON(decoder.decode(bytes)));
     if (ext!=='svg' && !Object.hasOwn(bitmapTypes,ext)) throw new WorkError(name);
     const {src} = ext==='svg' ? await vectorAsset(decoder.decode(bytes),name) : await bitmapAsset(bytes,name,bitmapTypes[ext]);
-    return await prepareWork({format,version:1,revision:1,id:newId(),name:name.replace(/\.[^.]+$/,'').trim().slice(0,64)||title,
+    return await prepareWork({format,version:1,revision:1,id:newId(),name:imageLabel(name,title),
       category,viewBox:[0,0,240,180],colors:{},stages:[{at:0,name:title}],thumbnail:0,assets:{image:src},parts:[{id:'image',asset:'image'}]});
   } catch (e) { if (e instanceof WorkError) throw e; throw new WorkError(name,'damaged'); }
 }

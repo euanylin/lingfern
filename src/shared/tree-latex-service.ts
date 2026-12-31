@@ -4,11 +4,8 @@ import { unicodeHex } from './tree-pdf-font';
 import { glyphMask } from './tree-latex-glyph';
 import { selectionFont } from './tree-latex-selection';
 
-// The macOS service inserts the whole selection *inside* an article. Neither
-// the document class nor Forest/TikZ can be loaded there. Only in that case
-// skip to the self-contained drawing after the ordinary document. LaTeX
-// makes both preamble-only commands equal at begin-document. Avoid testing
-// usepackage itself: LaTeXiT inserts the color package at its first occurrence.
+// Inside an article, both preamble commands are identical. Skip to the standalone drawing.
+// Testing usepackage would trigger LaTeXiT's automatic color-package insertion.
 export const serviceGuard = String.raw`\ifx\RequirePackage\ProvidesPackage\long\def\LFskip#1\LFservice{}\expandafter\LFskip\fi`;
 
 const round = (v: number) => Number(v.toFixed(5));

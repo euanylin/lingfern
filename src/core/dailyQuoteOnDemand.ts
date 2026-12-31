@@ -10,9 +10,11 @@ const index = pages.ranges.flatMap(([pageTitle, start, count]) =>
 
 export async function dailyQuoteOnDemand(date: Date, previous?: string, draw?: () => number) {
   const prior = previous && /^wikiquote-[a-f0-9]{64}$/.test(previous) ? previous.slice(-16) : undefined;
-  const ids = prior || !globalThis.crypto?.subtle ? (await import('virtual:daily-quote-ids')).default : undefined;
+  const keys = prior || !globalThis.crypto?.subtle ? await import('virtual:daily-quote-ids') : undefined;
+  const ids = keys?.default;
   const skip = prior && ids ? ids.indexOf(prior) : -1;
-  const selected = selectDailyQuote(skip < 0 ? index : index.filter(quote => quote.position !== skip), date, draw);
+  const excluded = keys?.overlaps.find(group => group.includes(skip)) ?? [skip];
+  const selected = selectDailyQuote(skip < 0 ? index : index.filter(quote => !excluded.includes(quote.position)), date, draw);
   if (!selected) return undefined;
   const { position, pageTitle } = selected.quote, chunk = Math.floor(position / pages.size);
   const records = (await chunks[`../../content/daily-quote-chunks/${String(chunk).padStart(3, '0')}.json`]()).default;

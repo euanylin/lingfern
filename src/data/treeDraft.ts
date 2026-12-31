@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { db, settings } from './db';
-import { chatEvents, chatLine, chatPrefix, markChatChanged, parseLocal, projectChats } from './assistantChats';
+import { chatHistory, chatLine, chatPrefix, chatRemovals, markChatChanged, parseLocal, removeChat, sameConversation, storeChat, syncedChats, type ChatScope, type Conversation } from './assistantChats';
 import { readLookupHistory, type LookupRecord } from './lookupHistory';
 import { canonicalJson } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
@@ -43,28 +43,38 @@ export function savedSnapshot(work: TreeDraft, history: LookupRecord[]) {
     row.term === work.title && canonicalJson(row.diagram) === canonicalJson(work.diagram)))?.id;
 }
 
+const chatState = treeDraftSchema.pick({ workId: true, snapshotId: true, chatId: true, chatUpdated: true, chat: true, updated: true }).strip();
+type ChatState = z.infer<typeof chatState>;
+const chatScope = (profileId: string, work: ChatState) =>
+  ({ profileId, area: 'tree' as const, target: work.workId, snapshotId: work.snapshotId });
+const freshChat = () => ({ chatId: crypto.randomUUID(), chat: undefined, chatUpdated: undefined });
+export function treeChat(work?: ChatState) {
+  const id = work?.chatId ?? work?.workId;
+  if (id && work?.chat?.length) return { id, messages: work.chat, updated: work.chatUpdated ?? work.updated ?? 0 };
+}
+
 // Refresh the active board so a reload cannot revive a chat cleared on another device.
 export async function restoreTreeChats(profileId: string, works: TreeWork[]) {
-  if (!works.some(work => work.title)) return;
-  const [history, events] = await Promise.all([readLookupHistory(profileId), chatEvents(profileId)]);
+  const [history, index] = await Promise.all([
+    works.some(work => work.title) ? readLookupHistory(profileId) : [],
+    works.some(work => work.chat?.length) ? chatRemovals(profileId) : undefined,
+  ]);
   for (const work of works) {
     const target = savedSnapshot(work, history);
-    if (!target) continue;
-    work.snapshotId = target;
-    if (!work.chat?.length) continue;
+    if (target) work.snapshotId = target;
+    if (!work.chat?.length || !index) continue;
     const id = work.chatId ?? work.workId;
-    const { chats, removed } = projectChats(events, { area: 'tree', target });
-    if (removed.has(id)) {
-      work.chatId = crypto.randomUUID();
-      delete work.chat;
-      delete work.chatUpdated;
+    const scope = chatScope(profileId, work);
+    if (await index.check(scope, id)) {
+      Object.assign(work, freshChat());
       continue;
     }
-    const synced = chats.get(id);
-    if (!synced) continue;
-    const row = await settings.get(chatPrefix({ profileId, area: 'tree', target: work.workId }) + id);
+    if (!target) continue;
+    const row = await settings.get(chatPrefix(scope) + id);
     const saved = row && parseLocal('tree', row.value);
-    if (saved?.queued === target && saved.chat.updated === (work.chatUpdated ?? work.updated)) {
+    if (saved?.queued === target && sameConversation(saved.chat, treeChat(work))) {
+      const synced = (await syncedChats(profileId, { area: 'tree', target }, index.changes, id)).get(id);
+      if (!synced) continue;
       work.chat = synced.messages;
       work.chatUpdated = synced.updated;
     }
@@ -120,9 +130,13 @@ const recoverableDraft = treeDraftSchema.strip().extend({
   chat: treeDraftSchema.shape.chat.catch(undefined),
 });
 export type DraftRecovery = { id: string; value: string };
+// Per editor, never persisted. An absent row and a cleared board both open
+// the example but must not authorize the same subsequent write.
+export type TreeDraftCursor = { value?: string };
 
-export async function readTreeDraft(profileId: string, onRecovery?: (original: DraftRecovery) => void): Promise<TreeDraft | undefined> {
+export async function readTreeDraft(profileId: string, onRecovery?: (original: DraftRecovery) => void, cursor?: TreeDraftCursor): Promise<TreeDraft | undefined> {
   const row = await settings.get(key(profileId));
+  if (cursor) cursor.value = row?.value;
   if (!row) return;
   let raw: unknown;
   let draft: TreeDraft;
@@ -175,36 +189,128 @@ export async function readTreeStyle(profileId:string) {
   try { return treeStyleSchema.safeParse(JSON.parse(value)).data; } catch { return; }
 }
 
-export async function saveTreeDraft(profileId: string, draft: TreeDraft, others: TreeWork[] = [], recovery?: DraftRecovery, arrows?: boolean, style?:TreeStyle) {
+function previousDraft(value?: string): ChatState | undefined {
+  if (!value) return;
+  try { return chatState.safeParse(JSON.parse(value)).data; }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+}
+
+// Archive or clear before switching threads. The next autosave is too late to
+// protect a local history entry replaced by another tab.
+export function finishTreeChat(scope: ChatScope, chat: Conversation, cursor: TreeDraftCursor, action: 'archive' | 'clear', opened?: Conversation) {
+  const { profileId } = scope;
+  return db.transaction('rw', ['settings', 'profiles', 'syncClocks', 'syncEvents'], async () => {
+    const stored = await checkedDraft(profileId, cursor);
+    if (action === 'archive') {
+      if (!await storeChat(scope, chat)) throw new Error('CHAT_REMOVED');
+      return;
+    }
+    const draft = previousDraft(stored);
+    const board = draft?.workId === scope.target ? treeChat(draft) : undefined;
+    const { items: [latest], current } = await chatHistory(scope, board?.id === chat.id ? board : chat, chat.id);
+    if (!sameConversation(current, chat)) throw new Error('CHAT_CHANGED');
+    // Unarchived edits may still sit on the selected or last queued revision.
+    if (latest && !sameConversation(latest, chat) && !sameConversation(latest, opened)) {
+      const row = await settings.get(chatPrefix(scope) + chat.id);
+      if (!row || !sameConversation(latest, parseLocal('tree', row.value)?.chat)) throw new Error('CHAT_CHANGED');
+    }
+    await removeChat(scope, chat.id);
+  });
+}
+
+async function checkProfile(profileId: string) {
+  const active = await db.table('settings').get('activeProfile');
+  if (!await db.table('profiles').get(profileId) || active && active.value !== profileId) throw new Error('TREE_DRAFT_SCOPE_CHANGED');
+}
+
+function sameDraft(expected?: string, stored?: string) {
+  if (expected === stored) return true;
+  if (!expected || !stored) return false;
+  // Moving focus on an otherwise unchanged board does not invalidate edits.
+  try {
+    const before = JSON.parse(expected), after = JSON.parse(stored);
+    delete before.selected;
+    delete after.selected;
+    return JSON.stringify(before) === JSON.stringify(after);
+  } catch { return false; }
+}
+
+async function checkedDraft(profileId: string, cursor?: TreeDraftCursor) {
+  await checkProfile(profileId);
+  const stored = (await settings.get(key(profileId)))?.value;
+  if (cursor && !sameDraft(cursor.value, stored)) throw new Error('TREE_DRAFT_CHANGED');
+  return stored;
+}
+
+export async function saveTreeSelection(profileId: string, cursor: TreeDraftCursor, workId: string, selected: string) {
   const draftKey = key(profileId);
+  const committed = await db.transaction('rw', ['settings', 'profiles'], async () => {
+    await checkProfile(profileId);
+    const stored = (await settings.get(draftKey))?.value;
+    if (!stored || !sameDraft(cursor.value, stored)) return;
+    const draft: TreeDraft = JSON.parse(stored);
+    if (draft.workId !== workId || draft.selected === selected || !draft.diagram.nodes.some(node => node.id === selected)) return;
+    draft.selected = selected;
+    const value = JSON.stringify(draft);
+    if (!fitsBoard(value, draft)) return;
+    await settings.put({ key: draftKey, value });
+    return value;
+  });
+  if (committed) cursor.value = committed;
+}
+
+export async function saveTreeDraft(profileId: string, draft: TreeDraft, others: TreeWork[] = [], recovery?: DraftRecovery, arrows?: boolean, style?:TreeStyle, cursor?: TreeDraftCursor) {
+  const draftKey = key(profileId);
+  const checkpoint = (workId: string) => draftKey + ':work:' + workId;
   const value = encode(draft);
-  const checkpoints = others.filter(item => item.workId !== draft.workId)
-    .map(work => ({ key: draftKey + ':work:' + work.workId, value: encode(work) }));
-  await db.transaction('rw', ['settings', 'profiles', 'syncClocks'], async () => {
-    const active = await db.table('settings').get('activeProfile');
-    if (!await db.table('profiles').get(profileId) || active && active.value !== profileId) throw new Error('TREE_DRAFT_SCOPE_CHANGED');
+  const pending = others.filter(item => item.workId !== draft.workId)
+    .map(work => ({ work, key: checkpoint(work.workId), value: encode(work) }));
+  const committed = await db.transaction('rw', ['settings', 'profiles', 'syncClocks', 'syncEvents'], async () => {
+    const stored = await checkedDraft(profileId, cursor);
     // Keep the original byte-for-byte on the first edit, in the same transaction.
     // Multiple keystrokes can queue saves before the first one has committed.
     if (recovery) {
       const recoveryKey = draftKey + ':recovery:' + recovery.id;
       if (!await settings.get(recoveryKey)) {
-        if ((await settings.get(draftKey))?.value !== recovery.value) throw new Error('TREE_DRAFT_CHANGED');
+        if (stored !== recovery.value) throw new Error('TREE_DRAFT_CHANGED');
         await settings.add({ key: recoveryKey, value: recovery.value });
       }
     }
-    if (draft.snapshotId) {
-      const previous = (await settings.get(draftKey))?.value;
-      let before: TreeDraft | undefined;
-      try { if (previous) before = JSON.parse(previous); } catch { /* Preserved above. */ }
-      if (before?.snapshotId !== draft.snapshotId || before?.chatId !== draft.chatId || before?.chatUpdated !== draft.chatUpdated)
+    // A stale tab may still edit or checkpoint the board after another tab
+    // has cleared the thread and started a new one.
+    const index = draft.chat?.length || pending.some(item => item.work.chat?.length) ? await chatRemovals(profileId) : undefined;
+    const before = draft.snapshotId || index?.removed.size ? previousDraft(stored) : undefined;
+    async function protectedDraft(work: TreeDraft) {
+      const id = work.chatId ?? work.workId;
+      if (!work.chat?.length || !id || !index?.removed.size) return work;
+      const scope = chatScope(profileId, work);
+      const prior = work.workId && (before?.workId === work.workId ? before : previousDraft((await settings.get(checkpoint(work.workId)))?.value));
+      if (!index.has(scope, id, prior && prior.workId === work.workId && prior.snapshotId) && !await index.check(scope, id)) return work;
+      // Later autosaves see only the new snapshot, so keep the local work binding.
+      if (work.workId) await index.remember(scope, id);
+      const saved = prior && prior.workId === work.workId && treeChat(prior);
+      if (prior && saved && saved.id !== id && !await index.check(chatScope(profileId, prior), saved.id))
+        return { ...work, chatId: saved.id, chat: saved.messages, chatUpdated: saved.updated };
+      return { ...work, ...freshChat() };
+    }
+    const current = await protectedDraft(draft);
+    if (current.snapshotId) {
+      if (before?.snapshotId !== current.snapshotId || before?.chatId !== current.chatId || before?.chatUpdated !== current.chatUpdated ||
+        (current.chat?.length || before.chat?.length) && !sameConversation(treeChat(current), treeChat(before)))
         await markChatChanged(profileId);
     }
-    if (checkpoints.length) await db.table('settings').bulkPut(checkpoints);
+    if (pending.length) await settings.bulkPut(await Promise.all(pending.map(async ({ work, key, value }) => {
+      const saved = await protectedDraft(work);
+      return { key, value: work === saved ? value : encode(saved) };
+    })));
     // A work has exactly one current copy. Its old checkpoint cannot come
     // back after clearing or reopening the active work.
-    if (draft.workId && others.length) await db.table('settings').delete(draftKey + ':work:' + draft.workId);
-    await db.table('settings').put({ key: draftKey, value });
+    if (draft.workId && others.length) await settings.delete(checkpoint(draft.workId));
+    const saved = current === draft ? value : encode(current);
+    await settings.put({ key: draftKey, value: saved });
     if (arrows !== undefined) await settings.put({ key: arrowKey(profileId), value: String(arrows) });
     if (style) await settings.put({ key: styleKey(profileId), value: JSON.stringify(treeStyleSchema.parse(style)) });
+    return saved;
   });
+  if (cursor) cursor.value = committed;
 }

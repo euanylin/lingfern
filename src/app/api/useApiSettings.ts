@@ -76,10 +76,13 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
   if (discovery.group) secrets.push(discovery.group);
   // Fast requests can consume extra quota. Scope opt-in to this open assistant and recipient.
   const active=available.find(model=>model.id===modelId);
+  const connection=active?.credential.provider==='mcp' ? discovery.clientToken
+    : current && active ? loaded.keyRevisions.get(active.credential.id) : undefined;
   const [fast,setFast]=useState(false);
   useLayoutEffect(()=>setFast(false),[profileId,feature,active?.id,active?.credential.key,active?.credential.baseUrl,active?.credential.apiMode,active?.credential.authHeader,active?.item.fast]);
   const findingAgent=!!agentLabel(modelId) && !discovery.checked && !discovery.paused && !discovery.failed && navigator.onLine;
   return { session, discovery, feature, automatic, secrets, ready: error || current && !findingAgent, switching, persistModel, value, credentials, models, modelId, available, active,
+    recipient:active && connection ? {model:active.id,connection} : undefined,
     fast:!!active?.item.fast && fast, setFast,
     error, unavailable: current && loaded.unavailable };
 }

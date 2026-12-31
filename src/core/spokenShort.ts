@@ -12,6 +12,7 @@ import meaningSources from '../../public/audio/a1-sentences/MEANING.json';
 import numericSources from '../../public/audio/a1-sentences/NUMERIC.json';
 import type { Lesson } from '../shared/content';
 import type { Preferences } from '../shared/preferences';
+import type { SentenceGap } from './beginnerListening';
 
 type Group = {
   level: 'A1' | 'A2' | 'B1';
@@ -24,14 +25,15 @@ type Group = {
 };
 
 // The picker and the automatic rotation must use exactly the same recordings, in this order.
-export async function shortSources(level: Preferences['listening']) {
+export async function shortSources(level: Preferences['listening'], saved?: SentenceGap) {
   const groups: Group[] = [];
   const add = (level: Group['level'], kind: Group['kind'], group: string, sources: Group['sources'], generate: Group['generate'], slot?: number, operation?: string) =>
     groups.push({ level, kind, group, sources, generate, slot, operation });
   if (level === 'A1') {
     const { sentenceListeningLesson, sentencePolarityLesson, sentenceDescriptionLesson, sentenceMeaningLesson, sentenceNumericLesson } = await import('./beginnerListening');
     add('A1', 'completion', 'ipa', wordSources.filter(source => wordListeningWords.has(source.word)).map(source => ({ ...source, rootId: `ipa-word-${source.word}`, title: source.word, audio: { duration: source.duration } })), (input, seen, seed) => wordListeningLesson((input as Group['sources']).map(source => wordSources.find(word => `ipa-word-${word.word}` === source.rootId)!), seen, seed));
-    add('A1', 'completion', 'audio-beginner', sentenceSources, sentenceListeningLesson);
+    add('A1', 'completion', 'audio-beginner', sentenceSources,
+      (input, seen, seed) => sentenceListeningLesson(input, seen, seed, saved));
     add('A1', 'choice', 'audio-beginner', sentenceSources, sentencePolarityLesson);
     add('A1', 'choice', 'audio-beginner', sentenceSources, sentenceDescriptionLesson);
     for (const kind of ['location', 'instruction', 'verification'] as const) add('A1', 'choice', 'audio-beginner', meaningSources[kind], (input, seen, seed) => sentenceMeaningLesson(input, seen, seed, kind));

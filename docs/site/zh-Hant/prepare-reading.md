@@ -3,44 +3,44 @@ title: "使用 Colab CLI 整理閱讀語料與維基語錄"
 description: "分開處理閱讀段落與英文引文，限定公開資料的取樣範圍，取回結果後再核對來源並整合可用內容。"
 ---
 
-遵循[語料庫限制](../../../content/corpus/README.md#review-scope)中的隱私、硬體、取樣和接受性要求。[社群內容](../../../community-content.md)擁有本地打包權。將Wikiquote獲取清單、原始檔雜湊和排除決策儲存在`private/wikiquote/`中。
+請遵守[語料庫限制](../../../content/corpus/README.md#review-scope)中的隱私、硬體、抽樣和驗收要求。本機封裝方式請參閱[社群內容](../../../community-content.md)。將 Wikiquote 的蒐集清單、原始檔雜湊值和排除決定保存在 `private/wikiquote/` 中。
 
 ## 確定公開資料的處理範圍 {#prepare-a-scoped-public-workload}
 
-1. 在檢查許可權和持有情況後，從[源記錄](../../../content/corpus/README.md#recovery-and-provenance)中選擇工作。保留PG4710的持有狀態。僅上傳明確允許列表中的公開輸入。
-2. 檢查駕駛員的輸入和輸出。Wikiquote 使用以下捆綁和執行指令碼、版本和作品允許列表，以及精確文字匹配器。在新非 Wikiquote 閱讀場景中，若其允許列表適用，則使用 `reading-expansion-colab.py`、`reading-expansion-additional-colab.py` 和 `reading-expansion-scope-colab.py`。
-3. 構建 Wikiquote 公共資料包並執行其本地分析器/路徑/清單自檢：
+1. 核對使用權和暫緩使用的項目後，從[來源記錄](../../../content/corpus/README.md#recovery-and-provenance)中選擇處理對象。PG4710 繼續暫停使用，不得上傳。只能上傳許可清單中明確列出的公開輸入資料。
+2. 核對處理指令碼的輸入和輸出。Wikiquote 使用下方的封裝與執行指令碼、獲准使用的版本和作品清單，以及逐字比對工具。新增的其他閱讀材料若符合相應指令碼的許可清單，可使用 `reading-expansion-colab.py`、`reading-expansion-additional-colab.py` 和 `reading-expansion-scope-colab.py`。
+3. 第一個指令會驗證現有的 Wikiquote ZIP。若缺少 ZIP，請在指令末尾加上 `--inputs private/wikiquote/colab/inputs`，並先在該獨立目錄中用已驗證的副本還原包含 35 本書的固定檔案 `content/corpus/gutenberg.json`、`content/corpus/raw/` 和 `private/wikiquote/`（`inventory.py`、`disambiguation-pageids.json`、`expansion/`）下的輸入。請勿改動目前的語料庫。本機 `--self-test` 用合成 ZIP 檢查封存路徑、清單、檔案完整性和防止覆寫的措施。引文剖析器的測試在雲端執行。
 
 ```sh
 python3 scripts/wikiquote-colab-bundle.py
 python3 scripts/wikiquote-colab-run.py --self-test
 ```
 
-將生成的包和清單雜湊與驅動程式的錨點進行對比。本地自檢應與雲端執行證據分開。
+將產生的資料包和清單的雜湊值分別與執行指令碼中的預設值核對。單獨記錄本機自我測試結果，不要將其視為雲端執行的證據。
 
 ## 在本次任務專用的執行環境中執行 {#execute-on-a-task-owned-runtime}
 
-使用配置的 Colab CLI 和私有狀態檔案 `private/colab-cli/sessions.json`。檢查已安裝 CLI 的幫助資訊，並在設定 `LINGFERN_COLAB_SESSION` 為任務會話識別符號之前，驗證所有權和狀態。請勿洩露憑證，並確保 Drive 未掛載。
+使用已設定的 Colab CLI 和私有狀態檔案 `private/colab-cli/sessions.json`。先查閱本機 CLI 的說明，確認執行環境屬於本次任務並核實其狀態，再將 `LINGFERN_COLAB_SESSION` 設為該任務的工作階段 ID。妥善保管認證資訊，不要掛載 Drive。
 
 ```sh
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" upload -s "$LINGFERN_COLAB_SESSION" private/wikiquote/colab/public-corpus-bundle.zip /content/public-corpus-bundle.zip
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" exec -s "$LINGFERN_COLAB_SESSION" -f scripts/wikiquote-colab-run.py --timeout 1800
 ```
 
-在實際雲工作區中執行完整的原始碼完整性/排除/準備流程以及相關的宗教內容篩查。保留原始邊界、引用/工作根路徑、精確的許可證/版本證據，並記錄每位候選人的確認/持有/排除結果。分別審查語義/原始碼結果；結構化候選項不接受引用。
+在實際的雲端工作區中，完整執行來源驗證、排除和材料準備流程，並按需篩查宗教內容。保留原文邊界、引文和作品的來源標識，以及確切的許可和所用文字的出處。逐條記錄候選材料獲准使用、暫緩使用或被排除的結論。分別復核語義和來源。通過結構檢查的候選條目仍需審核，才能作為引文使用。
 
-對於傳輸失敗，保留已驗證的部分和失敗嘗試的記錄。對於大容量的公共輸入和輸出，使用有界傳輸輔助工具。保持完整性和路徑檢查，保留雲服務生成的輸出，並在主動處理完成前不得更改硬體。
+傳輸失敗時，保留已驗證的分塊和失敗記錄。大型公開檔案應透過限制單次傳輸量的工具分批傳輸。保留完整性檢查、路徑檢查和雲端產生的檔案，等正在執行的任務結束後再更換硬體。
 
 ## 取回結果、整合並釋放執行環境 {#retrieve-integrate-and-release}
 
-透過 CLI 獲取歸檔檔案、按檔案清單、程式碼雜湊值、排除和來源日誌，以及執行、裝置和時間證據。驗證每個部分，重建的歸檔檔案、每個成員以及任何官方輸入校驗和。確認輸入輸出守恆，並保留失敗和擱置的原始檔案。
+透過 CLI 取回封存檔、逐檔清單、程式碼雜湊值、排除記錄、來源日誌，以及執行過程、所用裝置和耗時的記錄。驗證每個分塊、重組後的封存檔及其中的每個檔案。若有官方提供的輸入檔校驗碼，也要逐一核對。比對輸入和輸出，確認每項材料都有處理結果，並保留處理失敗或暫緩使用的原始檔。
 
-使用已檢查且具有許可權支援的輸出內容，在現有主題和資源管道中進行處理。驗證雲環境執行，然後執行相應的原始碼、包管理、生成器、評分、已安裝/離線以及恢復檢查。在普通生成過程中保持會話級別的 Wikiquote 限制。
+只將已檢查且有使用權依據的結果納入現有的主題和資源處理流程。核實雲端執行情況，再視需要檢查來源、資源包、產生器、評分、安裝後的使用、離線使用和復原功能。一般練習仍須遵守每次練習的 Wikiquote 用量上限。
 
-在獲取並驗證了所需輸出後，且已擁有執行時處於空閒狀態時，僅釋放該執行時：
+取回並驗證全部所需結果，確認本次任務的執行環境已閒置後，只釋放這個環境。
 
 ```sh
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" stop -s "$LINGFERN_COLAB_SESSION"
 ```
 
-記錄實際執行、檢索及執行時釋放情況於日期私密日誌中。在任何授權釋出前，須單獨獲得權利並完成產品接受協議。
+在註明日期的私有日誌中記錄實際執行、結果取回和執行環境釋放情況。發佈前須分別完成使用權審核和產品驗收，並取得發佈授權。

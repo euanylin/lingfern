@@ -1,3 +1,4 @@
+import { internalPlurals } from './english-spelling';
 import type { Category, Edge } from './morphology-engine';
 export type { Category, Edge } from './morphology-engine';
 import data from '../../content/morphology-en.json';
@@ -7,7 +8,10 @@ const categories = { N: 'N', V: 'V', J: 'Adj', R: 'Adv' } as const;
 const dictionary = { N: 'noun', V: 'verb', Adj: 'adjective', Adv: 'adverb' } as const;
 export const partsOfSpeech = Object.values(categories);
 const set = (list: string) => new Set(list.split(' '));
-const nouns = set(data.nouns), adverbs = set(data.adverbs);
+// The compact POS index omits these hyphenated pairs from the dictionary.
+const nouns = set(data.nouns + ' ex-serviceman ex-servicewoman g-man g-woman t-man t-woman by-and-by do-si-do give-and-go how-do-you-do to-do');
+for (const base of internalPlurals.keys()) nouns.add(base);
+const adverbs = set(data.adverbs);
 const productive = set(data.productive);
 export const doubles = set(data.doubles);
 export const gradable = set(data.gradable + ' big sad hot nice happy young easy simple lucky wise old pretty healthy quiet hard weak smart fast tall long rich poor early clever narrow gentle');
@@ -71,7 +75,7 @@ const opaque = set([
   'return report review repair research remove release record retire reserve engage impress discriminate calculate',
   'butter corner letter bully flower morning money family office community business department country university',
   'important importance opportunity interest present context news politics physics mathematics economics linguistics',
-  'species series clothes headquarters scissors',
+  'species series clothes headquarters scissors walkman stayman',
 ].join(' '));
 export const lexicalStop = (word: string) => opaque.has(word);
 const adjectivalModifiers = set('black white blue red yellow green grey gray brown pink silver gold dark light grand gentle high low long little hard soft hot cold quick slow new old small big wild smart');

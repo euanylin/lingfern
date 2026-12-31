@@ -33,11 +33,16 @@ const dictionaries = new Map([
   [normalizePath(resolve('content/morphology-sw.json')), 'morphology-sw-data'],
   [normalizePath(resolve('content/corpus/text-review-rules.json')), 'text-review'],
 ]);
-const engines = /\/node_modules\/(?:@docx-editor\.dev\/(?:core|react|i18n)\/dist\/[^/]+|pdfjs-dist\/build\/pdf\.worker)\.m?js$/;
+const engines = /\/node_modules\/(?:@docx-editor\.dev\/(?:core|react|i18n)\/dist\/[^/]+|pdfjs-dist\/build\/pdf\.worker|@mermaid-js\/parser\/dist\/chunks\/[^/]+\/chunk-[^/]+)\.m?js$/;
+const graphviz = /\/node_modules\/@hpcc-js\/wasm-graphviz\/dist\/index\.js$/;
 const partPattern = /\?lingfern-part=(\d+)$/;
 const dataId = /^\0lingfern-data:/;
 const dataPrefix = '\0lingfern-data:';
 const languageModel = /\/node_modules\/eld\/src\/ngrams\/extrasmall\.js$/;
+
+export function wordEditorDependency(file: string) {
+  return /^(?:word-libs~NativeWord-|word-tools-1[~-])/.test(basename(file));
+}
 
 // Preserve the default JSON export and record order at the original lazy import boundary.
 export function dictionaryModule(text: string, name: string, files: Map<string, string>) {
@@ -133,6 +138,32 @@ export function buildModules(): Plugin {
       }
     },
     banner: chunk => chunk.isEntry ? pdfNotice : '',
+    renderChunk(code, chunk, _options, { chunks }) {
+      if (!code.includes('__LINGFERN_WORD_MODULES__')) return;
+      // Dynamic entries can be re-export wrappers. Use the chunks with the actual code.
+      const parts = Object.values(chunks);
+      function implementation(name: string) {
+        const source = normalizePath(resolve('src/app/writing', name + '.ts'));
+        const part = parts.find(item => item.moduleIds.includes(source));
+        if (!part || part.fileName === chunk.fileName) throw Error('Missing lazy Word module: ' + name);
+        return part;
+      }
+      const modules = ['officeImport', 'wordRoundTrip', 'formats', 'wordPrivacy']
+        .map(name => [name, '/' + implementation(name).fileName]);
+      // Binary documents need the codec's imports before WebKit links its parent.
+      const seen = new Set<string>(), legacy: string[] = [];
+      function visit(file: string, include: boolean) {
+        if (seen.has(file) || !chunks[file]) return;
+        seen.add(file);
+        for (const dependency of chunks[file].imports) visit(dependency, include);
+        if (include) legacy.push('/' + file);
+      }
+      visit(implementation('formats').fileName, false);
+      for (const file of implementation('importLegacyWord').imports) visit(file, true);
+      const shared = parts.filter(part => wordEditorDependency(part.fileName)).map(part => '/' + part.fileName).sort();
+      const load = { ...Object.fromEntries(modules), shared, legacy };
+      return { code: code + '\nconst __LINGFERN_WORD_MODULES__ = ' + JSON.stringify(load) + ';', map: null };
+    },
     resolveId: {
       filter: { id: [dataId, /\.json$/] },
       handler(source, importer) {
@@ -153,9 +184,13 @@ export function buildModules(): Plugin {
       },
     },
     load: {
-      filter: { id: [engines, partPattern, dataId, languageModel, /\?dictionary$/] },
+      filter: { id: [engines, graphviz, partPattern, dataId, languageModel, /\?dictionary$/] },
       async handler(id) {
         if (files.has(id)) return files.get(id);
+        if (graphviz.test(id)) {
+          const { splitGraphviz } = await import('./bundle-modules.ts');
+          return splitGraphviz(await readFile(id, 'utf8'), files, dataPrefix);
+        }
         // Keep ELD's static model in the tree feature and under the offline chunk limit.
         if (languageModel.test(id)) {
           const { ngramsData } = await import(pathToFileURL(id).href);
@@ -197,6 +232,7 @@ function wordTools(id: string, ctx: Rolldown.ChunkingContext) {
 function engineName(id: string) {
   const index = partPattern.exec(id)![1];
   if (id.includes('/pdfjs-dist/')) return 'pdf-worker-' + index;
+  if (id.includes('/@mermaid-js/parser/')) return 'diagram-parser-' + index;
   const packageName = basename(dirname(dirname(id)));
   const unit = packageName === 'core' ? basename(id).split('.')[0] : packageName;
   return 'word-' + unit + '-' + index;
@@ -236,11 +272,11 @@ export const browserChunks: Rolldown.CodeSplittingGroup[] = [
   { name: 'practice-dialogs', test: /src\/app\/(?:PracticeOptions|useTaskDialog)\.tsx?$/, includeDependenciesRecursively: false },
   { name: 'source-licence', test: /(?:src\/(?:app\/GutenbergLicence|shared\/sourceLicence)\.tsx?|content\/corpus\/gutenberg-license\.txt\?raw)$/, includeDependenciesRecursively: false },
   // Merge small shared imports instead of making every lazy route combination a startup request.
-  { name: 'app-shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 160_000 },
+  { name: 'app-shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 420_000 },
   { name: 'katex', test: /node_modules\/katex\/dist\/katex\.mjs$/ },
   // Mermaid's parser and mind-map layout stay out of the application shell.
-  { name: 'diagram-layout', test: /node_modules\/cytoscape(?:-fcose|-cose-bilkent)?\//, includeDependenciesRecursively: false },
-  { name: 'diagram-parser', test: /node_modules\/@mermaid-js\/parser\//, includeDependenciesRecursively: false },
+  { name: 'diagram-layout', test: /node_modules\/cytoscape\//, includeDependenciesRecursively: false },
+  { name: 'diagram-parser', test: /node_modules\/@mermaid-js\/parser\/.*\.mjs$/, includeDependenciesRecursively: false },
   { name: 'word-libs', test: /node_modules\/(?:bidi-js|clsx|class-variance-authority|@radix-ui|@floating-ui|fast-xml-parser)\//, entriesAware: true },
   { name: wordTools, debugName: 'word-tools', test: /node_modules\/@docx-editor\.dev\/core\/dist\/chunk-.*\.js$/, entriesAware: true, includeDependenciesRecursively: false },
   ...featureChunks,

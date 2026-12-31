@@ -11,6 +11,20 @@ const saved = page => page.locator('.writing-footer [data-saved]');
 const writingError = page => page.locator('.writing-main [role=alert]');
 const retryWriting = page => page.locator('.writing-paged').getByRole('button', { name: '重试', exact: true });
 
+export async function expectUpdateReload(page, proceed = () => updateNow(page).click()) {
+  await updateNow(page).waitFor();
+  await page.evaluate(() => { document.__beforeUpdate = true; });
+  await proceed();
+  // A reload can finish during the click, even with a frozen test clock.
+  await page.waitForFunction(() => {
+    if (!document.__beforeUpdate) return document.readyState === 'complete';
+    const problem = document.querySelector('.update-confirm-dialog[open] [role=alert]');
+    if (problem) throw new Error(problem.textContent);
+    return false;
+  });
+  assert.equal(await page.evaluate(() => window.navigation.activation.navigationType), 'reload');
+}
+
 async function readRows(page, stores) {
   return page.evaluate(stores => new Promise((resolve, reject) => {
     const open = indexedDB.open('lingfern');
@@ -33,7 +47,13 @@ async function newDraft(page, origin, text) {
   await toolbar.waitFor();
   const list = page.locator('#writing-documents');
   if (!await list.isVisible()) await toolbar.locator('[aria-controls=writing-documents]').click();
+  const current = () => page.locator('#root .writing-filename').evaluateAll(fields => fields[0]?.dataset.titleId);
+  const previous = await current();
   await list.getByRole('button', { name: '新建文档', exact: true }).click();
+  await expect.poll(async () => {
+    const id = await current();
+    return !!id && id !== previous;
+  }).toBe(true);
   await replaceWritingText(page, text);
   await expect(saved(page)).toBeVisible();
   return (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.markdown.trim() === text).id;
@@ -140,9 +160,7 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
       await expect(updateNow(page)).toHaveAttribute('aria-busy', 'true');
       assert.deepEqual(await page.evaluate(() => ({ document: performance.timeOrigin, messages: window.recoveryObservation.post })),
         { document: currentDocument, messages: 0 });
-      const loaded = page.waitForEvent('load');
-      await retained.evaluate(() => window.releaseRecoveryWrite());
-      await loaded;
+      await expectUpdateReload(page, () => retained.evaluate(() => window.releaseRecoveryWrite()));
       await expect(page.locator('.writing-layout:not([data-view-pending])')).toBeVisible();
       const latest = (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === firstId);
       assert.equal(latest.markdown.trim(), trailing);
@@ -194,16 +212,12 @@ export async function archivedActiveRecovery({ page, context, origin, startUpdat
     assert.deepEqual(await readRows(page, ['sessions', 'attempts', 'exposures']), before);
     await startUpdate();
     await page.locator('.settings-update-row[data-update-ready=true]').click();
-    const loaded = page.waitForEvent('load');
-    await updateNow(page).click();
-    await loaded;
+    await expectUpdateReload(page);
     await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
     assert.equal(await archive.evaluate(() => performance.timeOrigin), archivedDoc);
     // The archived page has no active task, but it must still opt in to reload.
     await archive.locator('.update-notice .update-action').click();
-    const archiveLoaded = archive.waitForEvent('load');
-    await updateNow(archive).click();
-    await archiveLoaded;
+    await expectUpdateReload(archive);
     await expect(archive.getByText(archiveText, { exact: true })).toBeVisible();
     await expect(archive.locator('.material-workspace')).toHaveCount(0);
     assert.deepEqual(await readRows(page, ['sessions', 'attempts', 'exposures']), before);
@@ -248,9 +262,7 @@ export async function nativeWritingRecovery({ page, context, origin, startUpdate
       await updateNow(page).click();
       await expect(updateNow(page)).toHaveAttribute('aria-busy', 'true');
       assert.deepEqual(await page.evaluate(async () => ({ posts: window.recoveryObservation.post, waiting: (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state })), { posts: 0, waiting: 'installed' });
-      const reloaded = page.waitForEvent('load');
-      await lock.evaluate(() => window.releaseRecoveryWrite());
-      await reloaded;
+      await expectUpdateReload(page, () => lock.evaluate(() => window.releaseRecoveryWrite()));
       await expect(wordEditor(page)).toContainText(prefix + suffix, { timeout: 20000 });
       const row = (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === original.id);
       assert.notEqual(row.revision, original.revision);
@@ -384,9 +396,7 @@ export async function assistantUpgradeRecovery({ page, context, origin, startUpd
   await page.goto(origin + '/settings');
   await startUpdate();
   await page.locator('.settings-update-row[data-update-ready=true]').click();
-  const loaded = page.waitForEvent('load');
-  await updateNow(page).click();
-  await loaded;
+  await expectUpdateReload(page);
   assert.deepEqual(await scripts(), currentScripts);
   await context.setOffline(true);
   await clearHttpAndStopWorkers(page);
@@ -458,11 +468,10 @@ export async function learningUpgradeRecovery({ page, context, origin, startUpda
   assert.equal(await update.count(), 0);
   await page.getByRole('link', { name: '离开任务' }).click();
   await page.waitForURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: '今日' })).toBeVisible();
   await expect(update).toBeVisible();
   await update.click();
-  const loaded = page.waitForEvent('load');
-  await updateNow(page).click();
-  await loaded;
+  await expectUpdateReload(page);
   await expect(page.getByRole('heading', { name: '今日' })).toBeVisible();
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
   await context.setOffline(true);

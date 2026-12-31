@@ -1,11 +1,11 @@
 ---
-title: "Dati di Open English WordNet nel dizionario inglese"
-description: "Scopri come sono organizzate le definizioni e gli esempi dell’edizione 2025 per la consultazione offline e come citare correttamente la fonte."
+title: "I dati di Open English WordNet nel dizionario inglese"
+description: "Consulta le fonti delle definizioni e degli esempi, verifica l’archivio originale e scopri quali dati sono disponibili offline."
 ---
 
-Fonte: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.
-SHA originale dell'archivio: 256: `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51`.
+L’archivio originale `english-wordnet-2025-json.zip` si trova sotto `2025-edition` su <https://en-word.net/downloads>.
+Il valore SHA-256 dell’archivio originale è `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51`.
 
-Questa è una versione adattata per Lingfern: gli elementi JSON sono raggruppati per parola centrale normalizzata e primo carattere; vengono mantenuti gli ID dei sensi, le definizioni e gli esempi in testo semplice; gli esempi in virgolette vengono omessi. Le relazioni lessicali vengono omesse. Vedere `manifest.json` per i conteggi. Il testo del dizionario è licenziato CC BY 4.0; leggi `LICENSE.md` e l'ereditato `WNDB_License.txt` prima dell'uso. Attribuzione: [Open English WordNet](https://en-word.net/), [Princeton WordNet](https://wordnet.princeton.edu/) e [Lingfern](https://lingfern.com/). Le definizioni semplici specifiche del corso in `content/dictionary-course.json` sono bozze di sviluppo di Lingfern, scritte separatamente e non fanno parte di OEWN.
+Le voci JSON sono raggruppate per lemma normalizzato e carattere iniziale. Per ogni accezione si conservano l’ID, la definizione e il primo esempio in testo semplice, se presente. Si omettono gli esempi tratti da citazioni e le relazioni lessicali. Per i conteggi vedi `manifest.json`. Il testo del dizionario è distribuito con licenza CC BY 4.0. Prima di riutilizzarlo, leggi `LICENSE.md` e il file `WNDB_License.txt` dei dati originali. I crediti vanno a [Open English WordNet](https://en-word.net/), [Princeton WordNet](https://wordnet.princeton.edu/) e [Lingfern](https://lingfern.com/). Le definizioni brevi per il corso in `content/dictionary-course.json` sono di Lingfern e non fanno parte di Open English WordNet (OEWN).
 
-Questi file vengono serviti dall'origine Lingfern. `headwords.json` è un indice di suggerimenti di ricerca deduplicato generato da parole base di OEWN, forme queryable e termini dei corsi di Lingfern; non contiene definizioni. Il pacchetto dizionario offline verificato include questo indice, i bucket delle parole e il file delle forme, quindi la ricerca e le suggerimenti funzionano senza un servizio di dizionario in tempo reale.
+Il dizionario offline comprende i file delle parole e delle forme e l’indice `headwords.json`. L’indice raccoglie i lemmi di OEWN, le forme consultabili e i termini dei corsi, senza duplicati né definizioni. L’app include un indice aggiuntivo per le grafie come `24/7` e `km/h`. Dopo l’installazione del dizionario, la ricerca e i suggerimenti funzionano offline.

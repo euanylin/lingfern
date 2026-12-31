@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createServer } from 'vite';
-import { sha, readFrozenSources, paragraphOffsets } from './open-reading-corpus.mjs';
+import { createReadingServer, sha, readFrozenSources, paragraphOffsets } from './reading-source.mjs';
 import { corpusShards } from './corpus-shards.mjs';
 
 export const sourceReviewSha256 = 'a25832fbff83393a1be3a12e3d256203b9740254adea7f33c28359ca9316266f';
@@ -46,7 +45,7 @@ export async function prepareReadingExpansion(voa, additional) {
   }
   const result = { voa: { ...voa, records: [...voa.records.filter(record => !roots.has(record.rootId)), ...records.filter(record => record.id.startsWith('voa-'))] },
     additional: { ...additional, records: [...additional.records.filter(record => !roots.has(record.rootId)), ...records.filter(record => !record.id.startsWith('voa-'))] } };
-  const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const server = await createReadingServer();
   try {
     const { corpusSchema } = await server.ssrLoadModule('/src/core/corpus.ts');
     const { topicSchema } = await server.ssrLoadModule('/src/shared/content.ts');

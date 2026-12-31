@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { AiHandoff } from '../AiHandoff';
 import type { Attempt, Session } from '../../data/db';
 import { GradeDetails } from './GradeDetails';
@@ -37,10 +37,15 @@ function usePracticeGrading({ session, owner, locale, online, attempts, onSaved,
     requests.cancel('scope');
     setError(''); setMessage('');
   }, [requests,session.id,owner]);
-  const eligible = attempts.filter(attempt => attempt.correct === null && (typeof attempt.answer === 'string'
-    ? !!attempt.answer.trim() : Array.isArray(attempt.answer) && attempt.answer.length > 0 && attempt.answer.every(item => !!item.trim())));
-  const ungraded = eligible.filter(attempt => !attempt.aiGrade);
-  const scores = eligible.flatMap(attempt => attempt.aiGrade ? [gradeScore(attempt.aiGrade)] : []);
+  const { eligible, ungraded, scores } = useMemo(() => {
+    const rows = enabled ? attempts.filter(attempt => attempt.correct === null && (typeof attempt.answer === 'string'
+      ? !!attempt.answer.trim() : Array.isArray(attempt.answer) && attempt.answer.length > 0 && attempt.answer.every(item => !!item.trim()))) : [];
+    return {
+      eligible: new Set(rows),
+      ungraded: rows.filter(attempt => !attempt.aiGrade),
+      scores: rows.flatMap(attempt => attempt.aiGrade ? [gradeScore(attempt.aiGrade)] : []),
+    };
+  }, [attempts, enabled]);
 
   async function run(target: Attempt[]) {
     if (selecting || !online || !api.active || !enabled || !target.length) return;
@@ -66,9 +71,9 @@ function usePracticeGrading({ session, owner, locale, online, attempts, onSaved,
     }
   }
 
-  const controls = enabled && eligible.length > 0 && <section className="api-grade-controls" aria-label={t.grade} aria-busy={busy || (online && !api.ready)}>
+  const controls = enabled && eligible.size > 0 && <section className="api-grade-controls" aria-label={t.grade} aria-busy={busy || (online && !api.ready)}>
     <h3>{t.grade}</h3>
-    {scores.length > 0 && <p>{t.gradeScore} {scores.reduce((sum, score) => sum + score.points, 0)}/{scores.reduce((sum, score) => sum + score.total, 0)} · {scores.length}/{eligible.length} {t.graded}</p>}
+    {scores.length > 0 && <p>{t.gradeScore} {scores.reduce((sum, score) => sum + score.points, 0)}/{scores.reduce((sum, score) => sum + score.total, 0)} · {scores.length}/{eligible.size} {t.graded}</p>}
     {!online ? <p>{t.offline}</p> : !api.ready ? <p role="status">{copy[locale].loading}</p> : api.available.length ? <>
       {api.active?<p>{t.sendsPractice}</p>:<p>{t.noModel}</p>}
       <div className="grade-model"><FastMode api={api} t={w} disabled={busy}/>
@@ -90,7 +95,7 @@ function usePracticeGrading({ session, owner, locale, online, attempts, onSaved,
   </section>;
 
   function review(attempt: Attempt) {
-    if (!enabled || !eligible.includes(attempt)) return null;
+    if (!eligible.has(attempt)) return null;
     return <div className="api-grade-review">
       {attempt.aiGrade && <GradeDetails grade={attempt.aiGrade} locale={locale}/>}
       {online && api.active && <button type="button" className="button" disabled={busy || selecting}

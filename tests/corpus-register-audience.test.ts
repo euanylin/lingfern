@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { sha256 as sha, expectSourceAndNoticeRequired } from './fixtures/corpusEvidence';
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { corpusRegisterAudience, registerAudienceOperation } from '../src/core/corpusRegisterAudience';
@@ -12,7 +12,6 @@ import { inspectCommunityPack } from '../src/data/communityPack';
 import { asTestLesson, questionSchema, lessonSchema, practiceLocale, score } from '../src/shared/content';
 import scopes from '../content/corpus/c1-register-audience-scopes.json';
 import admission from '../content/corpus/long-listening-admission.json';
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 async function reading() {
   const bytes = new Uint8Array(readFileSync('tests/fixtures/c1-register-reading-contexts.zip'));
   expect(sha(bytes)).toBe('75b9f068f73a4b8606526cde3e35341faf070ca5e8319ec3255493d366af5469');
@@ -128,11 +127,8 @@ it('clears the goal focus when the chosen starting point changes away from C1 in
   }
 });
 it('rejects altered provenance and missing scoped notices even if an importer recomputes every package member hash', async () => {
-  const { unzipSync, zipSync } = await import('fflate');
   for (const name of ['jfk', 'voa']) {
     const bytes = new Uint8Array(readFileSync(`tests/fixtures/c1-register-${name}.zip`));
-    const rewrite = (edit: (files: Record<string, Uint8Array>) => void) => { const files = unzipSync(bytes); edit(files); const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); manifest.files = Object.fromEntries(Object.entries(files).filter(([n]) => n !== 'manifest.json').map(([n, data]) => [n, { bytes: data.length, sha256: sha(data) }])); files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); return zipSync(files); };
-    await expect(inspectCommunityPack(rewrite(files => { delete files[`c1-register-${name}-NOTICE.md`]; }))).rejects.toThrow('COMMUNITY_SOURCE');
-    await expect(inspectCommunityPack(rewrite(files => { const spoken = JSON.parse(new TextDecoder().decode(files['spoken.json'])); spoken.records[0].originalText += ' Changed.'; files['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken)); }))).rejects.toThrow('COMMUNITY_SOURCE');
+    await expectSourceAndNoticeRequired(bytes, `c1-register-${name}-NOTICE.md`);
   }
 });

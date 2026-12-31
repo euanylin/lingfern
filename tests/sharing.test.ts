@@ -38,7 +38,7 @@ async function fixture() {
   const time = Math.floor(Date.now() / 1000), connectionId = crypto.randomUUID(), cookie = 's'.repeat(43), csrf = 'c'.repeat(43);
   sqlite.prepare('INSERT INTO accounts(id,login,encrypted_tokens,updated_at) VALUES(1,?,?,?)').run('synthetic-learner', 'unused-encrypted-token', time);
   sqlite.prepare('INSERT INTO sessions(hash,account_id,csrf,expires_at,absolute_expires_at) VALUES(?,1,?,?,?)').run(await digest(cookie), csrf, time + 86400, time + 86400);
-  sqlite.prepare('INSERT INTO mcp_connections(id,account_id,client_id,name,created_at,expires_at,contexts_read,materials_read) VALUES(?,1,?,?,?,?,1,0)').run(connectionId, 'synthetic-client', 'Synthetic approved client', time, time + 86400);
+  sqlite.prepare('INSERT INTO mcp_connections(id,account_id,client_id,name,created_at,expires_at,contexts_read,materials_read) VALUES(?,1,?,?,?,?,1,0)').run(connectionId, 'synthetic-client', 'Synthetic approved client', time, time + 2 * 86400);
   const env: SharingEnv = { AUTH_DB: database as unknown as D1Database, LOCAL_AUTH: 'true', GITHUB_CLIENT_ID: 'synthetic-app', GITHUB_CLIENT_SECRET: 'synthetic-secret', TOKEN_ENCRYPTION_KEY: btoa('k'.repeat(32)), SHARE_ENCRYPTION_KEY: btoa('h'.repeat(32)) };
   const value = { profileId: 'local-guest', connectionId, title: 'Synthetic context', text: 'Synthetic private response', confirm: true };
   const request = (path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}) => new Request(`http://127.0.0.1:8787${path}`, { method, headers: { Cookie: `lingfern_local_session=${cookie}`, Origin: 'http://127.0.0.1:8787', 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -46,11 +46,12 @@ async function fixture() {
   return { env, sqlite, value, request, create, primary, intercept: (callback?: typeof beforeQuery) => { beforeQuery = callback; } };
 }
 
-test.each(localeSchema.options)('the standalone consent page uses the negotiated %s language for its login notice', async locale => {
+test.each(localeSchema.options)('the standalone consent page uses %s for login and the requested sharing and agent permission', async locale => {
   const f = await fixture();
   const oauth = {
-    parseAuthRequest: async () => ({ clientId: 'synthetic-client', scope: ['mcp:read', 'contexts:read'] }),
-    describeConsent: async () => ({ clientName: 'External client' }),
+    parseAuthRequest: async () => ({ clientId: 'synthetic-client', scope: ['mcp:read', 'contexts:read'], redirectUri: 'https://client.example/callback' }),
+    describeConsent: async () => ({ clientName: 'External client', redirectHost: 'client.example' }),
+    beginConsent: async () => ({ handle: 'synthetic-consent', headers: new Headers() }),
   };
   const env = { ...f.env, OAUTH_KV: {} as KVNamespace, OAUTH_PROVIDER: oauth as unknown as OAuthEnv['OAUTH_PROVIDER'] };
   const response = (await oauthRoute(new Request('http://127.0.0.1:8787/oauth/authorize', { headers: { 'Accept-Language': locale } }), env, {} as ExecutionContext))!;
@@ -59,6 +60,12 @@ test.each(localeSchema.options)('the standalone consent page uses the negotiated
   expect(html).toContain(`lang="${locale}" dir="${localeDirection(locale)}"`);
   expect(html).toContain(`<h1>${consentCopy[locale].title}</h1>`);
   expect(html).toContain(consentCopy[locale].login);
+
+  const signedIn = f.request('/oauth/authorize', 'GET', undefined, { 'Accept-Language': locale });
+  const form = await (await oauthRoute(signedIn, env, {} as ExecutionContext))!.text();
+  expect(form).toContain(`value="contexts:read" checked> ${consentCopy[locale].contexts}</label>`);
+  expect(form).not.toContain('value="materials:read"');
+  expect(form).not.toContain('value="offline_access"');
 });
 
 test('shares are encrypted, explicitly approved, scoped, expiring and absent from metadata responses', async () => {
@@ -213,6 +220,27 @@ test('atomic insertion enforces the twenty-share capacity and rejects revocation
   expect(f.sqlite.prepare('SELECT count(*) AS n FROM shared_contexts').get()!.n).toBe(0);
 });
 
+test.each(['new', 'existing'])('the %s share expires with a short connection on every surface', async mode => {
+  const f = await fixture();
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  f.sqlite.prepare('UPDATE mcp_connections SET expires_at=?').run(expiresAt);
+  const response = await f.create();
+  expect(response.status).toBe(201);
+  const created = await response.json() as { id: string; expiresAt: number };
+  if (mode === 'new') {
+    expect(created.expiresAt).toBe(expiresAt);
+    expect(f.sqlite.prepare('SELECT expires_at FROM shared_contexts').get()!.expires_at).toBe(expiresAt);
+  } else {
+    f.sqlite.exec('UPDATE shared_contexts SET expires_at=created_at+86400');
+  }
+  const expected = { id: created.id, expiresAt };
+  const managed = await sharingRoute(f.request('/api/ai/shares'), f.env);
+  expect(await managed!.json()).toMatchObject({ shares: [expected] });
+  const client = [f.env, 1, 'synthetic-client', f.value.connectionId] as const;
+  expect(await listSharedContexts(...client)).toMatchObject({ contexts: [expected] });
+  expect(await readSharedContext(...client, created.id)).toMatchObject({ ...expected, text: f.value.text });
+});
+
 test.each(['session', 'absolute-session', 'connection'])('share creation rechecks %s expiry when the final write executes', async mode => {
   const f = await fixture(), startedAt = Math.floor(Date.now() / 1000);
   let databaseTime = startedAt;
@@ -301,7 +329,7 @@ test('revocation and authenticated deletion block subsequent reads and physicall
   expect((await sharingRoute(f.request(`/api/ai/shares/${summary.id}`, 'DELETE', undefined, { Cookie: `lingfern_local_session=${otherCookie}` }), f.env))!.status).toBe(404);
   expect(f.sqlite.prepare('SELECT count(*) AS n FROM shared_contexts').get()!.n).toBe(1);
 
-  f.intercept(sql => { if (sql.startsWith('SELECT s.id FROM shared_contexts')) f.sqlite.exec('UPDATE mcp_connections SET revoked=1'); });
+  f.intercept(sql => { if (sql.includes('s.encrypted_context=?')) f.sqlite.exec('UPDATE mcp_connections SET revoked=1'); });
   await expect(readSharedContext(f.env, 1, 'synthetic-client', f.value.connectionId, summary.id)).rejects.toThrow('SHARE_NOT_FOUND');
   f.intercept();
   expect((await sharingRoute(f.request(`/api/ai/shares/${summary.id}`, 'DELETE'), f.env))!.status).toBe(200);

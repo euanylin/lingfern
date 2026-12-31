@@ -1,3 +1,4 @@
+import { escapeMarkup as escape } from './markup.ts';
 import { localeDirection, type Locale } from './locale.ts';
 import { pageRoute } from './pageRoutes.ts';
 import { seoCopy } from '../locales/seo.ts';
@@ -61,8 +62,6 @@ export function pageSeo(pathname: string, search = '', locale: Locale = 'en') {
     image: index && page?.screenshot ? `${siteOrigin}/docs-media/${locale.toLowerCase()}/${page.screenshot}.webp` : undefined,
   };
 }
-
-const escape = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
 // Offer direct links while the app resolves the visitor's route from local state.
 function siteEntry(locale: Locale) {

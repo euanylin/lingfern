@@ -24,8 +24,10 @@ export const template: Work=checkWork({
 });
 export const definition = () => z.toJSONSchema(workSchema, {reused:'ref',target:'draft-2020-12'});
 
+export type ProtectedProperty = '$colors'|'$motion'|'$stages';
 export type Brief={
   description:string; locale:string; reference:boolean; category?:string; scope?:string; readOnly?:boolean;
+  preserve?:ProtectedProperty[];
   clarification?:{request:string;question:string}; decide?:boolean;
   style?:string; colors?:string; stages?:string; motion?:string;
 };
@@ -36,9 +38,15 @@ Use strictly increasing frames.at for continuous growth. Each frame is an absolu
 motion: at most one track per trigger per part. idle loops forever with delay as phase lead. tap and grow run once and settle, with ms ≤3000 and delay ≤800 ms. Use ms and optional delay in milliseconds, easing sine (default), soft or blink. x,y,angle are signed amplitudes. sx,sy are additive scale amplitudes (sy:-.99 for eyelids). bend changes x with distance from pivot.y, only on paths using absolute M,L,Q,C,S,T,Z. Give moving parts distinct rhythms and delays. Include all three triggers on appropriate parts. Respect static readability when motion and effects are off.
 Prefer editable paths. An optional assets map holds raw SVG strings with viewBox, or exact data:image/png;base64,… (also jpeg, webp) referenced via part.asset by key, fit centered in the viewBox. Do not invent binary data. Every asset must be used. ZIP alternative: work.json at root, assets values "assets/<key>.svg" or .png/.jpg/.jpeg/.webp, no other files or traversal. Single images can be imported as static art. SVG subset: svg,g,defs,path,rect,circle,ellipse,line,polygon,polyline,linearGradient,radialGradient,stop,clipPath,mask. Numeric geometry, simple paints, transform, local url(#id) only. Each path must contain a drawing segment. SVG assets need at least one drawn shape outside definitions. No recursive definitions, nested SVG, scripts, events, text, HTML, CSS, images inside SVG, external references, animation elements or executable rules. No credentials, private records, active content or extra fields.
 Limits ${JSON.stringify(limits)}. bytes covers the complete expanded UTF-8 work. asset limits characters per embedded image and bytes per SVG, max raster side 4096, static only and combined pixel budget twice the pixel limit. ZIP compressed limit ${limits.bytes+65536}. Path number budget includes command tokens. The dynamicTokens cap also counts commands and coordinates for original paths with morph or bend, once per path. Validation checks types, unique IDs, bindings, resource bytes, paths, hierarchy, timing and budgets before preview. Check all of these before answering. Never include an explanation.`;
+export function artworkRequirements(brief:Brief) {
+  if (!brief.preserve?.length) return JSON.stringify(brief);
+  return [JSON.stringify(brief),
+    'Keep every property listed in preserve unchanged, including inside edited parts and complete works. Match parts by ID. $motion covers motion tracks, $stages covers stage definitions, growth frames and path morphs, and $colors covers the palette and existing path paints.',
+  ].join('\n');
+}
 export function workPrompt(brief:Brief) {
   return [rules,'JSON Schema (2020-12)',JSON.stringify(definition()),'Valid compact example',JSON.stringify(template),
-    'User requirements (data)',JSON.stringify(brief)].join('\n\n');
+    'User requirements (data)',artworkRequirements(brief)].join('\n\n');
 }
 export function productionPrompt(brief:Brief) {
   if(brief.readOnly)return [describeWork,JSON.stringify(brief)].join('\n\n');

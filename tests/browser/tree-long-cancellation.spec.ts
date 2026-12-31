@@ -47,8 +47,7 @@ for (const installed of [false, true]) test(`long chart work can be edited, canc
           this.job = jobs.length;
           jobs.push({ kind: command.kind, ...command.input, stopped: false, completed: false });
         }
-        if (Array.isArray(options)) super.postMessage(message, options);
-        else super.postMessage(message, options);
+        super.postMessage(message, Array.isArray(options) ? { transfer: options } : options);
       }
       override terminate() {
         if (this.job !== undefined) {

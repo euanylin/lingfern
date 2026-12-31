@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { checkDist } from '../scripts/check-dist.mjs';
 import { commandsFor, localScope } from '../scripts/local-check.mjs';
+import { serviceWorkerBuild } from '../scripts/service-worker-build.ts';
 
 test('working tree selection includes staged, unstaged and untracked inputs without classifying retained originals as code', async () => {
   const docs = ' M docs/history/two words.md\0?? content/corpus/raw/a.txt\0?? docs/history/old.md\0';
@@ -22,6 +23,13 @@ test('working tree selection includes staged, unstaged and untracked inputs with
   }
   const version = await localScope(' M package.json\0', (_, ref) => JSON.stringify({ version: ref, scripts: {} }));
   assert.equal(version.kind, 'ui');
+});
+
+test('local UI checks include documentation assertions without requiring browser tests', async () => {
+  const scope = await localScope(' M src/locales/ar/messages.json\0');
+  assert.equal(scope.kind, 'ui');
+  assert(commandsFor(scope).some(command => command.includes('node_modules/vitest/vitest.mjs') && command.includes('tests/docs.test.ts')));
+  assert.equal((await localScope(' M tests/docs.test.ts\0')).kind, 'full');
 });
 
 test('serial checks keep browser coverage and run Playwright with a single worker', async () => {
@@ -60,6 +68,31 @@ test('check plans build once, separate browser checks and keep private evidence 
   }
 });
 
+test('duplicate precache entries collapse before chunk references are numbered', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lingfern-sw-manifest-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { worker, entry } = serviceWorkerBuild();
+  const file = join(dir, 'sw.js');
+  await writeFile(file, 'self.runtime = true;');
+  await worker.writeBundle({ dir }, { main: { type: 'chunk', fileName: 'sw.js', isEntry: true } });
+  const app = { url: 'assets/app-12345678.js', revision: null };
+  const pane = { url: 'assets/pane-abcdefgh.js', revision: null };
+  const icon = { url: 'icon.svg', revision: 'same' };
+  await writeFile(join(dir, app.url), 'import("./pane-abcdefgh.js")');
+  await writeFile(join(dir, pane.url), 'export default 1;');
+  const publish = async duplicate => {
+    await writeFile(file, 'self.lingfernPrecache=' + JSON.stringify([app, icon, duplicate, pane]) + ';');
+    await entry.closeBundle.handler();
+  };
+  await publish(icon);
+  const [manifest] = (await readFile(file, 'utf8')).match(/assets\/sw-precache-\w+\.js/);
+  const source = await readFile(join(dir, manifest), 'utf8');
+  const rows = JSON.parse(source.trim().slice('self.lingfernPrecache='.length, -1));
+  assert.deepEqual(rows.map(row => row.url), [app.url, icon.url, pane.url]);
+  assert.deepEqual(rows[0].refs, [2]);
+  await assert.rejects(publish({ ...icon, revision: 'other' }), /Conflicting precache entry: icon.svg/);
+});
+
 test('dist inspection rejects stale copies, oversized or uncached chunks, empty entries and broken worker imports', async t => {
   const root = await mkdtemp(join(tmpdir(), 'lingfern-check-dist-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -69,6 +102,7 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   for (const name of ['appearance.js', '_headers']) await writeFile(join(root, name), name);
   for (const name of ['index.html', '404.html', 'manifest.webmanifest', 'appearance.js', '_headers']) await put(name, name);
   const modules = ['assets/editor.js', 'assets/worker.mjs'];
+  for (const name of modules) await put(name, 'small');
   const index = { url: 'index.html', revision: createHash('sha256').update('index.html').digest('hex') };
   const scripts = {
     precache: 'self.lingfernPrecache=' + JSON.stringify([index, ...modules.map(url => ({ url }))]) + ';\n',
@@ -77,7 +111,7 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   const asset = kind => 'assets/sw-' + kind + '-' + createHash('sha256').update(scripts[kind]).digest('hex') + '.js';
   for (const [kind, body] of Object.entries(scripts)) await put(asset(kind), body);
   await put('sw.js', `importScripts("/${asset('precache')}","/${asset('runtime')}");\n`);
-  assert.equal((await checkDist(dist, root)).files, 7);
+  assert.equal((await checkDist(dist, root)).files, 9);
   await put('index.html', 'previous shell');
   await assert.rejects(checkDist(dist, root), /shell does not match/);
   await put('index.html', 'index.html');
@@ -100,17 +134,22 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   await assert.rejects(checkDist(dist, root), /Uncached JavaScript asset/);
   await rm(join(dist, 'assets/missing-from-cache.js'));
   const diagram = 'assets/diagram-graphviz-test.js';
-  await put(diagram, 'x'.repeat(850_000));
-  const precache = 'self.lingfernPrecache=' + JSON.stringify([index, ...[...modules, diagram].map(url => ({ url }))]) + ';\n';
+  await put(diagram, 'x'.repeat(500_000));
+  const font = 'assets/FernPhonetic-SemiBold-12345678.woff2';
+  const precache = 'self.lingfernPrecache=' + JSON.stringify([index, ...[...modules, diagram, font].map(url => ({ url }))]) + ';\n';
   const precacheName = 'assets/sw-precache-' + createHash('sha256').update(precache).digest('hex') + '.js';
   await rm(join(dist, asset('precache')));
   await put(precacheName, precache);
   await put('sw.js', `importScripts("/${precacheName}","/${asset('runtime')}");\n`);
+  await assert.rejects(checkDist(dist, root), /Missing precache asset: assets\/FernPhonetic/);
+  await put(font, '');
+  await assert.rejects(checkDist(dist, root), /Empty precache asset: assets\/FernPhonetic/);
+  await put(font, 'font');
   await checkDist(dist, root);
   await put('assets/diagram-other-test.js', 'x'.repeat(500_001));
   await assert.rejects(checkDist(dist, root), /Oversized JavaScript asset/);
   await rm(join(dist, 'assets/diagram-other-test.js'));
-  await put(diagram, 'x'.repeat(850_001));
+  await put(diagram, 'x'.repeat(500_001));
   await assert.rejects(checkDist(dist, root), /Oversized JavaScript asset/);
   await put(diagram, 'small');
   await put(asset('runtime'), 'changed');

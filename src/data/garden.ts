@@ -1,10 +1,12 @@
-import { removeTargetChats, storeChat, type Conversation } from './assistantChats';
+import { decodeBase64, encodeBase64 } from '../shared/base64';
+import { sha256Hex as digest } from '../shared/digest';
+import { isChatRemoved, removeTargetChats, sameConversation, storeChat, type Conversation } from './assistantChats';
 import { db, profiles, settings, syncClocks, syncEvents } from './db';
 import { appendSyncEvent, type StoredEvent } from './sync';
 import { canonicalJson, compareSyncEvents, syncEventSchema, type SyncEvent } from '../shared/sync';
 import { defaultId, isBuiltin, restoredId } from '../growth/catalogue';
 import { appearanceSchema, type Appearance } from '../growth/appearance';
-import { binary64, prepareWork, unbase, type Prepared } from '../growth/assets';
+import { prepareWork, type Prepared } from '../growth/assets';
 import { limits, WorkError, type Work } from '../growth/work';
 
 type Change = Extract<SyncEvent,{type:'growth_change'}>;
@@ -19,15 +21,12 @@ export function emptyGarden(): Garden {
 const encoder=new TextEncoder(), decoder=new TextDecoder('utf-8',{fatal:true});
 const pieceSize=126000;
 const byteBudget=16_000_000;
-async function digest(bytes: Uint8Array<ArrayBuffer>) {
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
-}
 async function pack(work: Work, pieces: Map<string,string>): Promise<Art> {
   async function split(text:string) {
     const bytes=encoder.encode(text), keys:string[]=[];
     for (let i=0;i<bytes.length;i+=pieceSize) {
       const chunk=bytes.slice(i,i+pieceSize), key=await digest(chunk);
-      pieces.set(key,binary64(chunk)); keys.push(key);
+      pieces.set(key,encodeBase64(chunk)); keys.push(key);
     }
     return keys;
   }
@@ -46,7 +45,7 @@ async function restore(id:string, art:Art, pieces:Map<string,string[]>) {
       let part;
       for (const candidate of pieces.get(key)??[]) {
         try {
-          const data=unbase(candidate);
+          const data=decodeBase64(candidate);
           if (await digest(data)===key) {part=data;break;}
         } catch { /* A valid redundant copy may follow. */ }
       }
@@ -143,7 +142,7 @@ export async function activeGarden(profileId:string) {
   return result.damaged || result.selected!==id ? readGarden(profileId) : result;
 }
 
-type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean; chat?:Conversation};
+type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean; chat?:Conversation; chatTarget?:string; previousChat?:Conversation};
 function hashes(value:Change['payload']){
   return 'art' in value && value.art ? [...value.art.body,...Object.values(value.art.assets).flat()] : [];
 }
@@ -153,12 +152,17 @@ function hashes(value:Change['payload']){
 async function compact(profileId:string, events:StoredEvent[], next:Change['payload'], preserve:boolean) {
   const removed=new Set<string>(), referenced=new Set(hashes(next));
   let keepPrior=!('remove' in next), keepSelection=!('remove' in next) && !next.apply;
-  for(const row of events.slice().sort(compareSyncEvents).reverse()) {
+  const ordered=events.slice().sort(compareSyncEvents);
+  // A queued chat may predate later offline edits. Keep the first save
+  // after deletion so peers can still place the chat on the new work.
+  const deletion=keepPrior?ordered.findLastIndex(row=>row.type==='growth_change' && row.payload.id===next.id && 'remove' in row.payload):-1;
+  const first=deletion<0?undefined:ordered.find((row,i)=>i>deletion && row.type==='growth_change' && row.payload.id===next.id);
+  for(const row of ordered.reverse()) {
     if(row.type!=='growth_change')continue;
     const p=row.payload;
     // Deletions separate reused IDs from older revisions and may reset the selection.
     if(!preserve && restoredId(p.id)===next.id && !row.batchId && !('remove' in p)) {
-      if (!keepPrior && !(keepSelection && p.apply)) {removed.add(row.id);continue;}
+      if (row!==first && !keepPrior && !(keepSelection && p.apply)) {removed.add(row.id);continue;}
       keepPrior=false;
       if(p.apply)keepSelection=false;
     }
@@ -217,6 +221,17 @@ export async function commitGarden(profileId:string, expected:string, edit:Garde
     await appendSyncEvent(profileId,{type:'growth_change',payload});
     const scope={profileId,area:'growth' as const,target:edit.id};
     if ('remove' in edit) await removeTargetChats(scope);
-    else if (edit.work && edit.chat) await storeChat(scope,edit.chat);
+    else if (edit.work && edit.chat) {
+      // Saving a copy must respect a deletion on the source artwork.
+      const copying = edit.chatTarget && edit.chatTarget !== edit.id;
+      if (copying && await isChatRemoved({...scope,target:edit.chatTarget},edit.chat.id)) return;
+      const previous = copying ? undefined : edit.previousChat;
+      if (sameConversation(previous,edit.chat)) return;
+      try { await storeChat(scope,edit.chat,previous); }
+      catch (error) {
+        if (error instanceof Error && error.message === 'CHAT_CHANGED') throw new WorkError('revision','conflict');
+        throw error;
+      }
+    }
   });
 }

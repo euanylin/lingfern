@@ -1,5 +1,30 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expectImeKey } from './ime';
+import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+
+test('holding Enter keeps the tree export dialog and its format menu open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const dialog = page.locator('dialog[aria-labelledby="tree-export-title"]');
+  const suffix = dialog.locator('.tree-format-suffix');
+  for (const [trigger, first] of [
+    [page.locator('.tree-save-actions > button').last(), dialog.locator('.offline-remove-dialog-actions button').first()],
+    [suffix, dialog.getByRole('option', { name: 'SVG' })],
+  ] as const) {
+    await trigger.focus();
+    await page.keyboard.down('Enter');
+    try {
+      await expect(first).toBeFocused();
+      await page.keyboard.down('Enter');
+      await expect(first).toBeFocused();
+    } finally { await page.keyboard.up('Enter'); }
+  }
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(suffix).toHaveText('.png');
+  await expect(suffix).toBeFocused();
+});
 
 test('tree export format keys navigate from the suffix in both open and closed states', async ({ page }) => {
   await page.goto('/library/trees');
@@ -214,22 +239,12 @@ test('IME confirmation keeps source, inline labels and filenames in editing mode
   await source.fill('(Unconfirmed)');
   const node = page.getByRole('treeitem', { name: 'A', exact: true });
   await expect(node).toBeVisible();
-  const confirmComposition = async (field: Locator) => {
-    await field.focus();
-    for (const properties of [{ isComposing: true }, { keyCode: 229 }]) {
-      const unhandled = await field.evaluate((element, init) => element.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Enter', bubbles: true, cancelable: true, ...init,
-      })), properties);
-      expect(unhandled).toBe(true);
-      await expect(field).toBeFocused();
-    }
-  };
-  await confirmComposition(source);
+  await expectImeKey(source, 'Enter');
   await node.dblclick();
-  await confirmComposition(page.locator('.tree-node-edit'));
+  await expectImeKey(page.locator('.tree-node-edit'), 'Enter');
   await page.keyboard.press('Enter');
   await page.locator('.tree-save-actions button').last().click();
-  await confirmComposition(page.locator('#tree-export-name'));
+  await expectImeKey(page.locator('#tree-export-name'), 'Enter');
   await expect(page.locator('#tree-export-name')).toBeVisible();
 });
 

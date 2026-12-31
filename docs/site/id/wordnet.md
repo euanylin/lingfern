@@ -1,11 +1,11 @@
 ---
 title: "Data Open English WordNet dalam kamus bahasa Inggris"
-description: "Pelajari cara definisi dan contoh dari edisi 2025 disusun untuk pencarian luring serta cara mencantumkan sumber data asli."
+description: "Temukan sumber definisi dan contoh, periksa arsip asli, dan lihat data yang tersedia untuk pencarian luring."
 ---
 
-Sumber: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.
-SHA-256: `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51`
+Arsip asli `english-wordnet-2025-json.zip` tersedia di bagian `2025-edition` pada <https://en-word.net/downloads>.
+Nilai SHA-256 arsip asli adalah `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51`.
 
-Ini adalah adaptasi untuk Lingfern: entri JSON dikelompokkan berdasarkan kata inti yang di-normalisasi dan karakter pertama; ID makna, definisi, dan contoh teks biasa pertama dijaga; contoh yang disematkan diabaikan. Hubungan katakata diabaikan. Lihat `manifest.json` untuk jumlahnya. Teks kamus ini dilisensikan CC BY 4.0; baca `LICENSE.md` dan yang diwariskan `WNDB_License.txt` sebelum digunakan kembali. Penghargaan: [Open English WordNet](https://en-word.net/), [Princeton WordNet](https://wordnet.princeton.edu/), dan [Lingfern](https://lingfern.com/). Definisi sederhana khusus kursus dalam `content/dictionary-course.json` adalah naskah pengembangan Lingfern, ditulis secara terpisah dan tidak termasuk dalam OEWN.
+Entri JSON dikelompokkan berdasarkan lema yang dinormalisasi dan karakter pertamanya. Setiap makna mempertahankan ID, definisi, dan contoh pertama dalam teks biasa jika ada. Contoh berupa kutipan dan relasi leksikal tidak disertakan. Lihat `manifest.json` untuk jumlah entri. Teks kamus berlisensi CC BY 4.0. Sebelum menggunakannya kembali, baca `LICENSE.md` dan `WNDB_License.txt` yang disertakan bersama data asli. Cantumkan [Open English WordNet](https://en-word.net/), [Princeton WordNet](https://wordnet.princeton.edu/), dan [Lingfern](https://lingfern.com/) sebagai sumber. Definisi singkat untuk pelajaran dalam `content/dictionary-course.json` ditulis oleh Lingfern dan terpisah dari Open English WordNet (OEWN).
 
-File-file ini disajikan dari sumber Lingfern. `headwords.json` adalah indeks saran pencarian yang di-deduplikat yang dibangun dari kata awal OEWN, bentuk-bentuk pencarian, dan istilah kursus Lingfern; isinya tidak mencakup definisi. Paket kamus offline yang telah diverifikasi mencakup indeks ini, bucket kata, dan file bentuk, sehingga pencarian dan saran dapat berfungsi tanpa layanan layanan kamus di runtime.
+Paket kamus luring berisi berkas kata, bentuk kata, dan indeks saran `headwords.json`. Indeks ini memuat lema OEWN, bentuk kata yang dapat dicari, dan kosakata pelajaran tanpa duplikasi atau definisi. Aplikasi menyertakan indeks tambahan untuk ejaan seperti `24/7` dan `km/h`. Setelah kamus dipasang, pencarian dan saran dapat digunakan secara luring.

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { localDay, quoteSourceUrl } from '../core/dailyQuoteFormat';
 import { takePreparedDailyQuote, type DailyQuoteSelection } from './prepareDailyQuote';
 import type { Locale } from '../shared/content';
-import { retryPage } from './retryPage';
+import { PageRetry } from './PageRetry';
 
 export { prepareDailyQuote, takePreparedDailyQuote, type DailyQuoteSelection } from './prepareDailyQuote';
 
@@ -21,17 +21,6 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
   const pendingDay = useRef<string | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => { if (selection || failed) onEntryRead?.(); }, [selection, failed, onEntryRead]);
-  const [retrying, setRetrying] = useState(false);
-  const retryController = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => retryController.current?.abort(), []);
-  async function retry() {
-    if (retryController.current) return;
-    const controller = new AbortController(); retryController.current = controller;
-    setRetrying(true);
-    try { await retryPage(controller.signal); }
-    catch { /* Keep the existing error visible for another explicit retry. */ }
-    finally { retryController.current = undefined; if (!controller.signal.aborted) setRetrying(false); }
-  }
   async function choose() {
     const token = ++request.current;
     setFailed(false);
@@ -102,7 +91,7 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
   const canExpand = overflow && overflow.id === quote?.id && overflow.needed;
   return <section className="daily-quote" aria-labelledby="daily-quote-title" data-quote-id={quote?.id} data-pending={!quote && !failed ? '' : undefined}>
     <h2 id="daily-quote-title" className="sr-only">{t.title}</h2>
-    {failed && <div className="daily-quote-error"><p role="status">{t.loadError}</p><button disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>{messages('app')[locale].retry}</button></div>}
+    {failed && <div className="daily-quote-error"><p role="status">{t.loadError}</p><PageRetry>{messages('app')[locale].retry}</PageRetry></div>}
     {!quote && !failed && <p className="sr-only" role="status">{t.loading}</p>}
     {quote && <>
       <blockquote data-expanded={canExpand ? expanded : undefined} key={quote.id} id="daily-quote-text" lang="en-US" dir="ltr" aria-live="polite"><span ref={quoteText}>{quote.text}</span></blockquote>

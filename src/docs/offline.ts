@@ -1,31 +1,44 @@
 import type { Language } from '../shared/languages';
 import { installHeader, installedDocs, manifestPath, packName, savedEdition, validateManifest } from '../shared/docCache';
-import type { DocFile } from '../shared/docs';
-import { readResourceBytes } from '../data/resourceBytes';
+import type { DocFile, DocsManifest } from '../shared/docs';
+import { untilAborted } from '../shared/deadline';
+import { readJsonStream } from '../shared/referenceJson';
+import { abandonedStages, forPackageFiles } from '../data/packageFiles';
+import { readResourceBytes, verifyBytes } from '../data/resourceBytes';
 
-// Time out a stalled request, not a slow transfer that is still receiving bytes.
-async function fetchFile<T>(path: string, read: (response: Response, received: () => void) => Promise<T>) {
+// Only time out transfers that have stopped making progress.
+async function fetchFile<T>(path: string, read: (response: Response, signal: AbortSignal, received: () => void) => Promise<T>) {
   const controller = new AbortController();
+  const { signal } = controller;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const received = () => {
+    if (signal.aborted) return;
     clearTimeout(timer);
     timer = setTimeout(() => controller.abort(), 60_000);
   };
   received();
   try {
-    const response = await fetch(path, {
-      cache: 'no-store', credentials: 'omit', redirect: 'error', headers: { [installHeader]: '1' }, signal: controller.signal,
+    return await untilAborted(signal, async () => {
+      const response = await fetch(path, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', headers: { [installHeader]: '1' }, signal,
+      });
+      if (signal.aborted) {
+        void response.body?.cancel().catch(() => {});
+        signal.throwIfAborted();
+      }
+      received();
+      return read(response, signal, received);
     });
-    received();
-    return await read(response, received);
   } finally { clearTimeout(timer); }
 }
 
-async function verified(response: Response, file: DocFile, received?: () => void) {
-  if (response.status !== 200 || !response.body) throw Error('DOCS_DOWNLOAD');
-  const data = await readResourceBytes(response.body, file.bytes, 'DOCS_LENGTH', received);
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
-  if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== file.sha256) throw Error('DOCS_DIGEST');
+async function verified(response: Response, file: DocFile, signal?: AbortSignal, onProgress?: () => void) {
+  if (response.status !== 200 || !response.body) {
+    void response.body?.cancel().catch(() => {});
+    throw Error('DOCS_DOWNLOAD');
+  }
+  const data = await readResourceBytes(response.body, file.bytes, 'DOCS_LENGTH', { signal, onProgress });
+  await verifyBytes(data, file.sha256, 'DOCS_DIGEST');
   const headers = new Headers(response.headers);
   headers.delete('Content-Encoding');
   headers.delete('Vary');
@@ -33,41 +46,52 @@ async function verified(response: Response, file: DocFile, received?: () => void
   return new Response(data, { headers });
 }
 
-async function save(locale: Language, progress: (value: number) => void) {
+async function save(locale: Language, progress: (value: number) => void, locked: boolean) {
   const previous = await savedEdition(locale);
-  const files = await fetchFile(manifestPath(locale), async (manifest, received) => {
-    if (!manifest.ok || !manifest.body) throw Error('DOCS_CATALOGUE');
-    const body = manifest.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, stream) { if (chunk.byteLength) received(); stream.enqueue(chunk); },
-    }));
-    return validateManifest(await new Response(body).json(), locale);
+  const key = manifestPath(locale);
+  const files = await fetchFile(key, async (manifest, signal, received) => {
+    if (manifest.status !== 200 || !manifest.body) {
+      void manifest.body?.cancel().catch(() => {});
+      throw Error('DOCS_CATALOGUE');
+    }
+    return validateManifest(await readJsonStream<DocsManifest>(manifest.body, signal, received), locale);
   });
-  const name = packName(locale) + crypto.randomUUID();
-  const store = await caches.open(name);
-  const queue = files.values();
-  let done = 0, failure: unknown;
-  const download = async () => {
+  const prefix = packName(locale) + (locked ? 'locked-' : '');
+  if (locked) {
     try {
-      for (const file of queue) {
-        if (failure) break;
-        let response: Response | undefined;
-        if (previous?.files.some(f => f.url === file.url && f.sha256 === file.sha256)) {
-          const prior = await caches.match(file.url, { cacheName: previous.name });
-          if (prior) response = await verified(prior, file).catch(() => undefined);
-        }
-        response ??= await fetchFile(file.url, (response, received) => verified(response, file, received));
-        await store.put(file.url, response);
-        progress(++done / files.length);
+      // Skip recovery if the installed index was unreadable or changed during the fetch.
+      const unchanged = previous ? (await savedEdition(locale))?.name === previous.name
+        : !await caches.match(key, { cacheName: installedDocs });
+      if (unchanged) {
+        const names = (await caches.keys()).filter(name => name !== previous?.name);
+        for await (const abandoned of abandonedStages(names, prefix, files)) await caches.delete(abandoned);
       }
-    } catch (err) { failure = err; }
-  };
+    } catch { /* An optional cleanup must not block saving a new edition. */ }
+  }
+  const name = prefix + crypto.randomUUID();
+  const store = await caches.open(name);
+  const hashes = new Map(previous?.files.map(file => [file.url, file.sha256]));
+  let done = 0;
   try {
-    await Promise.all(Array.from({ length: 4 }, download));
-    if (failure) throw failure;
-    // Only this small pointer is replaced in place. An interrupted install never
-    // exposes a partial collection or drops the previous copy.
+    await forPackageFiles(files, async file => {
+      let response: Response | undefined;
+      if (previous && hashes.get(file.url) === file.sha256) {
+        try {
+          const prior = await caches.match(file.url, { cacheName: previous.name });
+          if (prior) response = await verified(prior, file);
+        } catch { /* Fetch a fresh copy if the old entry cannot be read or verified. */ }
+      }
+      response ??= await fetchFile(file.url, (response, signal, received) => verified(response, file, signal, received));
+      await store.put(file.url, response);
+      progress(++done / files.length);
+    });
+    // Publish only after every file has been verified and stored.
     const index = await caches.open(installedDocs);
-    await index.put(manifestPath(locale), Response.json({ name, locale, files }));
+    if ((await savedEdition(locale))?.name !== previous?.name) throw new Error('DOCS_DOWNLOAD');
+    // The manifest path is reserved, so even a lost index cannot expose a
+    // published edition to the next interrupted-download cleanup.
+    if (locked) await store.put(key, new Response('ready'));
+    await index.put(key, Response.json({ name, locale, files }));
   } catch (err) {
     await caches.delete(name);
     throw err;
@@ -76,5 +100,9 @@ async function save(locale: Language, progress: (value: number) => void) {
 }
 
 export function saveOffline(locale: Language, progress: (value: number) => void) {
-  return navigator.locks ? navigator.locks.request(packName(locale), () => save(locale, progress)) : save(locale, progress);
+  if (!navigator.locks) return save(locale, progress, false);
+  return navigator.locks.request(packName(locale), lock => {
+    if (lock === null) throw new Error('DOCS_DOWNLOAD');
+    return save(locale, progress, true);
+  });
 }

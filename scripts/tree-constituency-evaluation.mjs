@@ -1,5 +1,5 @@
 // Convert an editor prediction to the nested Penn representation used by phrase-span scorers.
-import { isTraceLabel, movementPairs, withoutIndex } from '../src/shared/tree-movement.ts';
+import { isTraceLabel, movementPairs, normalizeTreeInput, withoutIndex } from '../src/shared/tree-movement.ts';
 
 export function constituencyEvaluationTree(diagram) {
   if (!diagram) return null;
@@ -23,7 +23,7 @@ function constituents(tree) {
   const spans = new Map();
   let surface = '';
   function terminal(word, punct) {
-    const token = (aliases.get(word) ?? word).normalize('NFKC')
+    const token = normalizeTreeInput(aliases.get(word) ?? word)
       .replace(/[“”]/gu, '"').replace(/[‘’]/gu, "'").replace(/\\([/*])/gu, '$1').replace(/\s+/gu, '');
     surface += token;
     return !punct || /[\p{L}\p{N}]/u.test(token);

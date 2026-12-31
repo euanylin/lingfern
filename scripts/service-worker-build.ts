@@ -23,7 +23,17 @@ async function packNotices(directory: string, entries: ChunkEntry[]) {
   files[0].notices = { sha256, bytes: Buffer.byteLength(body) };
 }
 
-async function chunkManifest(directory: string, entries: ChunkEntry[]) {
+async function chunkManifest(directory: string, input: ChunkEntry[]) {
+  // Workbox can include the same icon through both the web manifest and a glob.
+  const unique = new Map<string, ChunkEntry>();
+  for (const entry of input) {
+    const prior = unique.get(entry.url);
+    if (prior && (prior.revision !== entry.revision || prior.integrity !== entry.integrity)) {
+      throw new Error('Conflicting precache entry: ' + entry.url);
+    }
+    if (!prior) unique.set(entry.url, entry);
+  }
+  const entries = [...unique.values()];
   await packNotices(directory, entries);
   const indices = new Map(entries.map(({ url }, index) => [url, index]));
   await Promise.all(entries.map(async entry => {

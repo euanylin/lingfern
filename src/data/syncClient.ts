@@ -1,16 +1,17 @@
+import Dexie from 'dexie';
 import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
 import type { AiVaultBlob } from '../shared/aiVault';
-import { contentHash, keyBackupReceiptSchema, keyBackupSchema, syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { contentHash, keyBackupReceiptSchema, keyBackupSchema, syncDownloadFormat, visibleSyncBatch, isMediaBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
 // Older bindings carried optional per-category flags. Only the profile's
 // automatic sync setting controls transfers now. Keep the existing token.
 const consentSchema = z.strictObject({
-  scope: syncDownloadScopeSchema, id: z.string().uuid(),
+  scope: syncDownloadScopeSchema, id: z.uuid(),
   chats: z.literal(true).optional(), answers: z.literal(true).optional(),
 }).transform(({ scope, id }) => ({ scope, id }));
 type Consent = z.infer<typeof consentSchema>;
@@ -22,16 +23,17 @@ export function storedSyncConsent(value?: string): Consent | undefined {
 }
 const syncPollInterval = 120000;
 const syncWriteInterval = 15000;
+export const syncRetryLimit = 86_400_000;
 const syncStateSchema = z.object({
   phase: z.enum(['syncing', 'synced', 'pending', 'error']),
-  checkedAt: z.number().finite().nonnegative().optional(),
-  nextCheckAt: z.number().finite().nonnegative().optional(),
+  checkedAt: z.number().nonnegative().optional(),
+  nextCheckAt: z.number().nonnegative().optional(),
   localRevision: z.number().int().nonnegative().optional(),
-  requestId: z.string().uuid().optional(),
+  requestId: z.uuid().optional(),
   flushWriting: z.literal(true).optional(),
   lastSuccessAt: z.iso.datetime().optional(),
   attempts: z.number().int().nonnegative().optional(),
-  retryAt: z.number().finite().nonnegative().optional(),
+  retryAt: z.number().nonnegative().optional(),
   error: z.string().regex(/^[A-Z_0-9]{1,64}$/).optional(),
   needsApply: z.boolean().optional(),
 }).strict();
@@ -63,6 +65,24 @@ async function localScope(profileId: string, scope: SyncDownloadScope) {
   const active = await settings.get('activeProfile');
   if (clock?.deleted || (active && active.value !== profileId) || !association || association.accountId !== scope.accountId || association.profileId !== scope.profileId || (clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
   if (await syncConfigurationPending(profileId)) throw new Error('SYNC_CONFIGURATION_CHANGED');
+}
+
+// A nested failed consent transaction would abort a valid local save.
+export async function localSyncConsent(profileId: string, expected?: string) {
+  const consent = await savedConsent(profileId);
+  if (expected && consent?.id !== expected) throw new Error('SYNC_CONSENT_CHANGED');
+  if (!consent) return;
+  try { await localScope(profileId, consent.scope); }
+  catch (error) {
+    if (expected || !(error instanceof Error && /^SYNC_(SCOPE|CONFIGURATION)_CHANGED$/.test(error.message))) throw error;
+    return;
+  }
+  return consent;
+}
+
+export async function writingGrant(profileId: string, expected?: string) {
+  const consent = await localSyncConsent(profileId, expected);
+  return consent && canonicalJson(consent) + ':';
 }
 
 export type KeyBackupTarget = { scope: SyncDownloadScope; owner: string; name: string };
@@ -159,7 +179,7 @@ export async function requestSyncNow(profileId: string, scope: SyncDownloadScope
   });
 }
 
-const configurationSchema = z.object({ id: z.string().uuid(), until: z.number().finite() }).strict();
+const configurationSchema = z.object({ id: z.uuid(), until: z.number() }).strict();
 const configurationKey = (profileId: string) => `profile:${profileId}:syncConfiguration`;
 export async function syncConfigurationUntil(profileId: string) {
   const row = await settings.get(configurationKey(profileId));
@@ -218,7 +238,7 @@ function httpFailure(response: Response, body?: unknown) {
   const seconds = delay && /^\d+$/.test(delay) ? Number(delay) : undefined;
   const date = delay && seconds === undefined ? Date.parse(delay) : NaN;
   const now = Date.now();
-  const retryAt = seconds !== undefined ? now + Math.min(seconds, 86400) * 1000 : date > now ? Math.min(date, now + 86400000) : response.status === 429 ? now + 60000 : undefined;
+  const retryAt = seconds !== undefined ? now + Math.min(seconds * 1000, syncRetryLimit) : date > now ? Math.min(date, now + syncRetryLimit) : response.status === 429 ? now + 60000 : undefined;
   return new Error(error.success ? error.data.error : `SYNC_HTTP_${response.status}`, { cause: retryAt ? { retryAt } : undefined });
 }
 
@@ -270,7 +290,7 @@ export async function jsonRequest(path: string, signal: AbortSignal, init: Reque
   } catch (error) {
     signal.throwIfAborted();
     if (!response.ok) throw httpFailure(response);
-    if (error instanceof SyntaxError) throw new Error('SYNC_RESPONSE_INVALID');
+    if (error instanceof SyntaxError) throw new SyntaxError('SYNC_RESPONSE_INVALID');
     throw error;
   } finally {
     signal.removeEventListener('abort', cancel);
@@ -286,28 +306,49 @@ async function prepareUploads(profileId: string, consent: Consent) {
   await preparePracticeUploads(profileId, consent.id);
   await prepareAnswerUploads(profileId, consent.id);
   await prepareChatUploads(profileId, consent.id);
+  return (await import('./writingSync')).prepareWritingUploads(profileId, consent.id);
 }
 
 // Send one bounded batch; retry its immutable ID after lost acknowledgements.
 async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSignal, verifiedSession?: SessionSummary, selected?: StoredBatch): Promise<'idle' | 'uploaded'> {
   const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
   await requireConsent(profileId, consent);
-  if (!selected) await prepareUploads(profileId, consent);
+  const queueFailed = !selected && await prepareUploads(profileId, consent);
   const stored = selected ?? await nextSyncUpload(profileId, consent.scope);
+  if (!stored && queueFailed) throw new Error('WRITING_QUEUE_FAILED');
   if (!stored) return 'idle';
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
-  await requireConsent(profileId, consent);
-  abort.throwIfAborted();
-  const ack = await jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: {
-    'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1', 'X-Lingfern-Sync-Append': '1',
-  }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) });
-  await db.transaction('rw', [settings, syncClocks, db.table('syncBatches'), db.table('syncUploads'), db.table('syncReceipts'), db.table('syncDownloads')], async () => {
+  const batches = db.table<StoredBatch>('syncBatches');
+  const stillQueued = async () => {
+    if (![8, 9].includes(stored.batch.formatVersion)) return true;
+    const current = await batches.get([profileId, stored.deviceId, stored.batchId]);
+    if (!current) return false;
+    if (current.hash !== stored.hash || current.state === 'conflict') throw new Error('SYNC_LOCAL_CHANGED');
+    return true;
+  };
+  // Deleting an exercise can discard a sealed answer or draft. Start the request
+  // under the final read lock, then release it before waiting for the response.
+  const sending = await db.transaction('r', [settings, syncClocks, batches], async () => {
+    await requireConsent(profileId, consent);
+    if (!await stillQueued()) return;
+    abort.throwIfAborted();
+    const request = Dexie.ignoreTransaction(() => jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: {
+      'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1', 'X-Lingfern-Sync-Append': '1',
+    }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) }));
+    void request.catch(() => {}); // A rejection can precede the end of the read transaction.
+    return { request };
+  });
+  if (!sending) return 'idle';
+  const ack = await sending.request;
+  const confirmed = await db.transaction('rw', [settings, syncClocks, batches, db.table('syncUploads'), db.table('syncReceipts'), db.table('syncDownloads')], async () => {
     await requireConsent(profileId, consent);
     abort.throwIfAborted();
+    if (!await stillQueued()) return false;
     await confirmSyncUpload(profileId, { scope: consent.scope, deviceId: stored.deviceId, batchId: stored.batchId, hash: stored.hash }, ack);
     await settings.put({ key: syncControlKey(profileId, consent.scope, 'uploadedAt'), value: String(Date.now()) });
+    return true;
   });
-  return 'uploaded';
+  return confirmed ? 'uploaded' : 'idle';
 }
 
 
@@ -400,12 +441,38 @@ export async function restartSyncDownload(profileId: string, scope: SyncDownload
 }
 
 
-const leaseSchema = z.object({ owner: z.string().uuid(), expiresAt: z.number().finite() }).strict();
+const leaseSchema = z.strictObject({ owner: z.uuid().optional(), expiresAt: z.number() });
 const leaseDuration = 90_000;
+
+// Older leases lack an owner. A clock correction can put a stale expiry beyond one full lease.
+export function activeSyncLease(value: string, now = Date.now()) {
+  let raw: unknown;
+  try { raw = JSON.parse(value); }
+  catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+  const lease = leaseSchema.safeParse(raw).data;
+  return !!lease && lease.expiresAt > now && lease.expiresAt <= now + leaseDuration;
+}
+
 const retryKey = (profileId: string, scope: SyncDownloadScope) => `profile:${profileId}:syncRetry:${scope.accountId}:${scope.bindingVersion}`;
-export async function syncRetryUntil(profileId: string, scope: SyncDownloadScope) {
-  const until = Number((await settings.get(retryKey(profileId, scope)))?.value);
-  return Number.isFinite(until) ? until : 0;
+async function retryWindow(key: string, clearExpired = false) {
+  const keys = [key, key + ':recorded'];
+  const [deadline, recorded] = await settings.bulkGet(keys);
+  if (!deadline) return 0;
+  const until = Number(deadline.value), now = Date.now();
+  // Older tabs only store a numeric deadline. Match the timestamp to this
+  // exact deadline so a legacy write cannot inherit another retry's clock.
+  const [target, start] = recorded?.value.split(':').map(Number) ?? [];
+  if (until > now && until <= now + syncRetryLimit && !(target === until && start > now)) return until;
+  // A discarded deadline must not become active again as the clock catches up.
+  if (clearExpired) await settings.bulkDelete(keys);
+  return 0;
+}
+
+export function syncRetryUntil(profileId: string, scope: SyncDownloadScope) {
+  return retryWindow(retryKey(profileId, scope));
 }
 
 // A suspended tab can outlive its fallback lease. Batch IDs and conditional writes protect retries.
@@ -413,13 +480,16 @@ async function syncLock<T>(profileId: string, scope: SyncDownloadScope, signal: 
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
   const run = async () => {
     signal?.throwIfAborted();
-    const retry = await syncRetryUntil(profileId, scope);
+    const key = retryKey(profileId, scope);
+    const retry = await db.transaction('rw', settings, () => retryWindow(key, true));
     if (retry > Date.now()) throw new Error('SYNC_RETRY_LATER', { cause: { retryAt: retry } });
     try { return await work(); }
     catch (error) {
-      const retryAt = retryDeadline(error);
-      if (retryAt > Date.now()) await db.transaction('rw', settings, syncClocks, async () => {
-        if (!(await syncClocks.get(profileId))?.deleted) await settings.put({ key: retryKey(profileId, scope), value: String(retryAt) });
+      const retryAt = retryDeadline(error), now = Date.now();
+      if (retryAt > now) await db.transaction('rw', settings, syncClocks, async () => {
+        if (!(await syncClocks.get(profileId))?.deleted) await settings.bulkPut([
+          { key, value: String(retryAt) }, { key: key + ':recorded', value: retryAt + ':' + now },
+        ]);
       });
       throw error;
     }
@@ -429,12 +499,7 @@ async function syncLock<T>(profileId: string, scope: SyncDownloadScope, signal: 
   const value = await db.transaction('rw', settings, async () => {
     const prior = await settings.get(key);
     const now = Date.now();
-    if (prior) {
-      let lease;
-      try { lease = leaseSchema.parse(JSON.parse(prior.value)); }
-      catch { /* Replace a damaged lease without touching the outbox. */ }
-      if (lease && lease.expiresAt > now && lease.expiresAt <= now + leaseDuration) throw new Error('SYNC_BUSY');
-    }
+    if (prior && activeSyncLease(prior.value, now)) throw new Error('SYNC_BUSY');
     const value = JSON.stringify({ owner: crypto.randomUUID(), expiresAt: now + leaseDuration });
     await settings.put({ key, value });
     return value;
@@ -461,7 +526,7 @@ export async function downloadSyncPage(profileId: string, scope: SyncDownloadSco
   return syncLock(profileId, scope, abort, () => downloadPage(profileId, scope, abort, undefined, consent));
 }
 
-const transientCodes = new Set(['SYNC_NETWORK', 'SYNC_TIMEOUT', 'SYNC_RESPONSE_INVALID', 'SYNC_HTTP_408', 'SYNC_HTTP_429', 'SYNC_PENDING', 'RATE_LIMITED', 'SYNC_RATE_LIMITED', 'REPOSITORY_FAILED', 'GITHUB_RESPONSE', 'AUTH_UNAVAILABLE', 'SYNC_LOCAL_CHANGED', 'SYNC_DOWNLOAD_CHANGED', 'SYNC_APPLY_FAILED']);
+const transientCodes = new Set(['WRITING_QUEUE_FAILED', 'SYNC_NETWORK', 'SYNC_TIMEOUT', 'SYNC_RESPONSE_INVALID', 'SYNC_HTTP_408', 'SYNC_HTTP_429', 'SYNC_PENDING', 'RATE_LIMITED', 'SYNC_RATE_LIMITED', 'REPOSITORY_FAILED', 'GITHUB_RESPONSE', 'AUTH_UNAVAILABLE', 'SYNC_LOCAL_CHANGED', 'SYNC_DOWNLOAD_CHANGED', 'SYNC_APPLY_FAILED']);
 const retryable = (code = '') => transientCodes.has(code) || /^SYNC_HTTP_5\d\d$/.test(code);
 export const syncConnectionError = (code?: string) => ['SYNC_SCOPE_CHANGED', 'SYNC_CONSENT_CHANGED', 'AUTHORISATION_CHANGED', 'UNAUTHENTICATED', 'SYNC_HTTP_401', 'SYNC_HTTP_403', 'CSRF', 'GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'REPOSITORY_UNAVAILABLE', 'REPOSITORY_UNSAFE', 'SYNC_NOT_BOUND', 'SYNC_UNAVAILABLE', 'ACCOUNT_CHANGED'].includes(code ?? '');
 
@@ -488,7 +553,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     // Provider deadlines are enforced separately by syncLock. Local backoff
     // cannot exceed five minutes plus jitter, even after clock correction.
     const retryIn = (state.retryAt ?? 0) - now;
-    if (!requested && retryIn > 0 && retryIn <= 301_000) return { wakeAt: state.retryAt!, wake: false };
+    if (!requested && (state.checkedAt ?? 0) <= now && retryIn > 0 && retryIn <= 301_000) return { wakeAt: state.retryAt!, wake: false };
     const continuing = state.phase === 'pending' && state.nextCheckAt !== undefined;
     // Local polling and checkpoint deadlines can outlive a clock correction.
     // Server retry deadlines above still apply.
@@ -572,7 +637,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
         // A draft save advances the clock before it has a transferable event.
         // An empty outbox only covers edits visible when preparation began.
         const preparingRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
-        if (!capacity) await prepareUploads(profileId, consent);
+        const queueFailed = !capacity && await prepareUploads(profileId, consent);
         let uploaded = false;
         while (true) {
           await requireConsent(profileId, consent); abort.throwIfAborted();
@@ -582,6 +647,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           });
           if (!pending) {
             if (uploaded) break;
+            if (queueFailed) throw new Error('WRITING_QUEUE_FAILED');
             const writingDue = capacity ? Infinity : await nextWritingCheckpoint(profileId);
             let wakeAt: number | undefined;
             await db.transaction('rw', settings, syncClocks, async () => {
@@ -605,10 +671,11 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (steps >= 6 || (uploaded && Date.now() >= deadline)) return await partial();
           try { await uploadBatch(profileId, consent, abort, summary, pending); }
           catch (error) {
-            if (![4, 5, 7, 8, 9, 10].includes(pending.batch.formatVersion) || !(error instanceof Error)
+            const format = pending.batch.formatVersion;
+            if ((format !== 4 && !isMediaBatch(format)) || !(error instanceof Error)
               || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY', 'MEDIA_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
             // Leave full-text and image batches intact but allow learning records to proceed.
-            capacity = pending.batch.formatVersion === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';
+            capacity = format === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';
             steps++; continue;
           }
           steps++; uploaded = true;

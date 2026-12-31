@@ -2,7 +2,7 @@
 export const aboutCopy = {
   "title": "About",
   "today": "Today",
-  "practice": "Choose separate A1–C2 levels for English reading and listening. Lingfern generates exercises on your device. Saved answers and lookups help your companion grow.",
+  "practice": "Choose separate A1–C2 levels for English reading and listening. Lingfern generates exercises on your device. Submitted answers and saved lookups help your companion grow.",
   "library": "Library",
   "references": "Look up English words and usage or compare IPA sounds across 13 languages. Explore English syntax in seven tree formats and word formation in 26 languages.",
   "writing": "Writing",

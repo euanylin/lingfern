@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { analyzeWord, morphologyView } from '../src/shared/morphology';
 import { candidateChoices } from '../src/shared/tree-candidates';
+import { maxStructureLength, maxTreeSourceLength, treeJson } from '../src/shared/tree-diagram';
+import { copyLabel } from '../src/shared/tree-validation';
+import { languageSample } from '../src/shared/tree-language-sample';
 import { drawTree, addChild, removeNode, moveNode, renameNode, treeDiagramSchema, treeForms, treeSource, layoutTree, treeSvg, type TreeDiagram } from '../src/shared/tree';
 import { editStructure, treeDiff } from '../src/shared/structure-edits';
 import { applySuggestions, readTreeReply, treePlan, type TreeIssue } from '../src/shared/tree-agent';
@@ -12,6 +15,50 @@ import { languagePacks } from '../src/locales';
 
 const english = { convention: 'standard' } as const;
 const analyze = (text: string) => analyzeWord(text,english)[0];
+it('keeps complete graphemes in candidate names and movement copies', () => {
+  const diagram = drawTree('[S word VP]');
+  const leaf = diagram.nodes.find(node => !node.children.length)!;
+  const title = 'a'.repeat(79) + '🌿';
+  expect(candidateChoices([{ diagram, title }])[0].label).toBe('a'.repeat(79));
+  for (const suffix of ['🌿', 'e\u0301', '👩‍💻']) {
+    const label = 'b'.repeat(179) + suffix;
+    expect(copyLabel(diagram, { ...leaf, label }, label)).toBe('⟨' + 'b'.repeat(179) + '⟩');
+  }
+  const label = 'ب'.repeat(179) + '\u200cت';
+  expect(copyLabel(diagram, { ...leaf, label }, label)).toBe('⟨' + 'ب'.repeat(179) + '⟩');
+});
+
+it('counts supplementary letters once when inferring the dominant script', () => {
+  expect(languageSample('ax𠀀')).toMatchObject({ nonLatin: false });
+});
+
+it('keeps tree JSON readable when possible and compact enough to paste without losing annotations', () => {
+  const small = analyze('happiness');
+  expect(treeJson(small)).toEqual({ text: JSON.stringify(small, null, 2), tooLarge: false });
+
+  const note = 'n'.repeat(1500);
+  const leaves = Array.from({ length: 2449 }, (_, i) => ({ id: 'n' + i, label: 'Morph', children: [], morph: { note } }));
+  const tree: TreeDiagram = {
+    nodes: [{ id: 'root', label: 'Root', children: leaves.map(node => node.id) }, ...leaves],
+    root: 'root', analysis: { mode: 'morphology', language: 'en', convention: 'standard', original: 'morph' },
+  };
+  const compact = JSON.stringify(tree);
+  expect(compact.length).toBeLessThan(maxStructureLength);
+  expect(JSON.stringify(tree, null, 2).length).toBeGreaterThan(maxStructureLength);
+  const exported = treeJson(parseStructure(compact));
+  expect(exported.text.length).toBeLessThanOrEqual(maxStructureLength);
+  expect(exported.tooLarge).toBe(false);
+  expect(parseStructure(exported.text)).toEqual(tree);
+
+  // An edit can push even the compact form past the paste limit. Preserve a complete recovery file.
+  tree.analysis!.original = 'x'.repeat(maxTreeSourceLength);
+  const recovery = treeJson(tree);
+  expect(recovery.tooLarge).toBe(true);
+  expect(recovery.text.length).toBe(JSON.stringify(tree).length);
+  expect(JSON.parse(recovery.text)).toEqual(tree);
+  expect(() => parseStructure(recovery.text)).toThrow('TREE_TOO_BIG');
+});
+
 const shape = (tree: TreeDiagram, id = tree.root): string => {
   const n = tree.nodes.find(n => n.id === id)!;
   return [n.label,n.morph?.pos].filter(Boolean).join('/') + (n.children.length ? '(' + n.children.map(child => shape(tree,child)).join(' ') + ')' : '');

@@ -1,5 +1,40 @@
 import { expect, it } from 'vitest';
-import { teachingExample } from '../src/app/teachingCopy';
+import { answerExplanation, audioAttribution, teachingCopy, teachingExample } from '../src/app/teachingCopy';
+import sources from '../public/audio/a1-sentences/NUMERIC.json';
+import { sentenceNumericLesson } from '../src/core/beginnerListening';
+import { loadInstructionLocale } from '../src/locales/teaching';
+import { languages } from '../src/shared/languages';
+
+it('keeps numeric lessons readable without changing saved text, keys or credits', async () => {
+  const time = sentenceNumericLesson(sources.time, new Set(), 0, 'time')!;
+  const count = sentenceNumericLesson(sources.count, new Set(), 0, 'count')!;
+  const before = structuredClone([time, count]);
+  expect(teachingCopy(time.teaching, 'en')?.text).toContain('Noon is 12 p.m. Midnight is 12 a.m.');
+  expect(teachingCopy(time.workedExample, 'en')?.text).toContain('→ 4:00 p.m.');
+  expect(teachingCopy(count.workedExample, 'en')?.text).toContain('→ 4. Do not choose 5');
+  expect(audioAttribution(time.materials[0].credit?.attribution)).toContain('by 6 dB');
+  for (const locale of languages) {
+    await loadInstructionLocale(locale);
+    for (const value of [time.teaching, time.workedExample, count.workedExample]) {
+      const copy = teachingCopy(value, locale)!;
+      expect(copy.lang, locale).toBe(locale);
+      expect(copy.text, locale).not.toMatch(/[\p{Script=Latin}\p{Script=Cyrillic}]{2}\d/u);
+    }
+  }
+  expect([time, count]).toEqual(before);
+});
+
+it('keeps unknown instructions, quoted digits and other credits unchanged', () => {
+  const lesson = sentenceNumericLesson(sources.count, new Set(), 0, 'count')!;
+  const question = lesson.materials[0].questions[0];
+  if (!('options' in question)) throw Error('Expected a choice');
+  const text = '“Noon is12” and “choose5” are examples of missing spaces.';
+  question.explanations[0].en = text;
+  expect(answerExplanation(question, 0, 'en')).toEqual({ lang: 'en', text });
+  expect(teachingCopy({ ...lesson.goal, en: text }, 'en')?.text).toBe(text);
+  expect(audioAttribution('User note. Gain reduced6dB before encoding; no speed/pitch change.')).toContain('reduced6dB');
+  expect(audioAttribution()).toBeUndefined();
+});
 
 it('cleans saved example labels without modifying source statements or missing support', () => {
   expect(teachingExample(undefined)).toBeUndefined();

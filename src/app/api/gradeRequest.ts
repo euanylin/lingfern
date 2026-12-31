@@ -1,7 +1,9 @@
 import { contentText } from '../../locales';
 import { savePracticeGrades, type Attempt, type Session } from '../../data/db';
 import { gradeContextSchema, gradingBatchLimit, parseGradeReply, type GradeContext } from '../../shared/aiGrading';
-import { questions, type Locale } from '../../shared/content';
+import type { Locale } from '../../shared/content';
+import { indexedQuestions } from '../../shared/practiceWorkspace';
+import { graphemePrefix, graphemeSlice } from '../../shared/graphemes';
 import { writingMessageLimit, type WritingModel } from '../../shared/writingAi';
 import { closeTools } from './toolLoop';
 import { resolveMcp, validatedReply, type McpInput } from './provider';
@@ -10,26 +12,30 @@ import { modelConnection, type AgentModel, type AgentCredential } from './agent'
 import type { Credential } from './useApiSettings';
 
 export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale, externalToolResult?: string): GradeContext[] {
-  const all = questions(session.lesson);
+  const { byId } = indexedQuestions(session.lesson);
+  const materials = new Map<Session['lesson']['materials'][number], { id: string; text?: string }>();
+  session.lesson.materials.forEach((material, index) => materials.set(material, { id: 'material-' + index }));
   const items: GradeContext['items'] = [];
   const sources = new Map<string, string>();
   for (const attempt of attempts) {
-    const match = all.find(candidate => candidate.question.id === attempt.questionId);
+    const match = byId.get(attempt.questionId);
     if (!match || !('criteria' in match.question)) continue;
     const { question, material } = match;
     const answers = Array.isArray(attempt.answer) ? attempt.answer : typeof attempt.answer === 'string' ? [attempt.answer] : [];
     if (!answers.length || answers.some(answer => !answer.trim())) continue;
-    const full = material.blocks.map(block => block.text).join('\n\n');
     // Imported material IDs can repeat or coincide with a question ID.
-    let source = 'material-' + session.lesson.materials.indexOf(material);
-    let text = full;
-    if (full.length > 9000) {
+    const passage = materials.get(material)!;
+    passage.text ??= material.blocks.map(block => block.text).join('\n\n');
+    let source = passage.id;
+    let text = passage.text;
+    if (text.length > 9000) {
       source = 'excerpt-' + items.length;
       const spans = [{ ...question.evidence, blockId: question.blockId }, ...(question.additionalEvidence ?? [])];
-      text = '[Source excerpts]\n' + spans.map(span => {
+      const excerpts = spans.map(span => {
         const block = material.blocks.find(block => block.id === span.blockId);
-        return block?.text.slice(Math.max(0, span.start - 500), Math.min(span.end + 500, span.start + 3600)) ?? '';
-      }).join('\n…\n').slice(0, 8900);
+        return block ? graphemeSlice(block.text, span.start - 500, Math.min(span.end + 500, span.start + 3600)) : '';
+      }).join('\n…\n');
+      text = '[Source excerpts]\n' + graphemePrefix(excerpts, 8900);
     }
     sources.set(source, text);
     items.push({
@@ -40,9 +46,10 @@ export function gradeBatches(session: Session, attempts: Attempt[], locale: Loca
   const context = (items: GradeContext['items']): GradeContext => ({
     skill: session.lesson.skill, locale, items, ...(externalToolResult && {externalToolResult}), sources: [...new Set(items.map(item => item.source))].map(id => ({ id, text: sources.get(id)! })),
   });
+  const encoder = new TextEncoder();
   const tooLarge = (value: GradeContext) => {
     const text = JSON.stringify(value);
-    return text.length > writingMessageLimit || new TextEncoder().encode(text).length > (externalToolResult ? 150_000 : 80_000);
+    return text.length > writingMessageLimit || encoder.encode(text).length > (externalToolResult ? 150_000 : 80_000);
   };
   const batches: GradeContext[] = [];
   let next: GradeContext['items'] = [];

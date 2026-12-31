@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawTree, treeText } from '../src/shared/tree';
 import { posLookup } from '../src/shared/wordnet-pos';
+import { buckets, forms } from './fixtures/treeWordNet';
 
-const dictionary = 'public/dictionary/oewn-2025';
-const lookup = posLookup(new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(partition => [partition,
-  JSON.parse(readFileSync(`${dictionary}/pos-${partition}.json`, 'utf8')) as Record<string, number>])),
-JSON.parse(readFileSync(`${dictionary}/forms.json`, 'utf8')) as Record<string, string[]>);
+const lookup = posLookup(buckets, forms);
 
 describe.each([['offline', undefined], ['WordNet', lookup]] as const)('comparative boundaries (%s)', (_, pos) => {
   function expectDependencies(source: string, expected: readonly string[]) {

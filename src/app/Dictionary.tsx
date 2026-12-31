@@ -1,8 +1,8 @@
 import { SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { normaliseTerm, rankDictionarySuggestions, suggestDictionary } from '../shared/dictionary';
+import { dictionaryPrefix, normaliseTerm, rankDictionarySuggestions, suggestDictionary } from '../shared/dictionary';
 import type { Locale } from '../shared/content';
 import { OnlineLookup } from './OnlineLookup';
 import { useBriefReferenceWait } from './useReferenceData';
@@ -31,6 +31,7 @@ export function Dictionary({ locale, online, profileId, initialQuery = '', disab
   const animateResult = useRef(false);
   const [all, setAll] = useState(false);
   const [savedIds, setSavedIds] = useState<string[] | null>();
+  const suggestion = result?.suggestion;
   const resultReady = result && (!result.senses.length || savedIds !== undefined);
   const restoringTerm = useBriefReferenceWait(!!initialQuery && !animateResult.current && !error && !resultReady);
   const addedSense = useRef<string | undefined>(undefined);
@@ -68,10 +69,10 @@ export function Dictionary({ locale, online, profileId, initialQuery = '', disab
     return () => subscription.unsubscribe();
   }, [termsRequested, profileId]);
   useEffect(() => {
-    if (!suggestionsOpen || !normaliseTerm(query)) return;
+    if (!suggestionsOpen || !dictionaryPrefix(query)) return;
     let live = true;
     const timer = window.setTimeout(() => {
-      void suggestDictionary(query).catch(() => []).then(builtIn => {
+      void suggestDictionary(query, () => live).catch(() => []).then(builtIn => {
         if (!live) return;
         const ranked = rankDictionarySuggestions(query, [...new Set([...communityTerms, ...builtIn])]);
         setSuggestions(ranked);
@@ -145,23 +146,26 @@ export function Dictionary({ locale, online, profileId, initialQuery = '', disab
     // Read a fresh snapshot before enabling the stars again, including after a failed write.
     finally { if (request === lookupId.current) setBookmarkStatus('reading'); }
   }
+  const prefix = showSuggestions ? dictionaryPrefix(query) : '';
   return <section className="dictionary" aria-label={t.title} hidden={restoringTerm}>
     <div className="dictionary-heading"><h1>{t.title}</h1><a className="dictionary-bookmarks" href="/library/saved">{t.bookmarks}</a></div>
-    <form autoComplete="off" onSubmit={(event: FormEvent) => { event.preventDefault(); void searchTerm(suggestions[activeSuggestion] ?? query); }} className="dictionary-search"><label htmlFor="dictionary-query">{t.search}</label><div className="dictionary-search-field"><SingleLineField pastedLineBreak=" " disabled={disabled} ref={queryInput} id="dictionary-query" submitOnEnter enterKeyHint="search" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="dictionary-suggestions" aria-activedescendant={!suggestionsOpen || activeSuggestion < 0 ? undefined : `dictionary-suggestion-${activeSuggestion}`} aria-busy={busy} lang="en" value={query} onChange={event => {
+    <form autoComplete="off" onSubmit={event => { event.preventDefault(); void searchTerm(suggestions[activeSuggestion] ?? query); }} className="dictionary-search"><label htmlFor="dictionary-query">{t.search}</label><div className="dictionary-search-field"><SingleLineField pastedLineBreak=" " disabled={disabled} ref={queryInput} id="dictionary-query" submitOnEnter enterKeyHint="search" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="dictionary-suggestions" aria-activedescendant={!suggestionsOpen || activeSuggestion < 0 ? undefined : `dictionary-suggestion-${activeSuggestion}`} aria-busy={busy} lang="en" value={query} onChange={event => {
       const next = event.target.value;
       animateResult.current = true;
       lookupId.current++; setBusy(false); setQuery(next); setResult(undefined); setError('');
       if (suggestionList.current) suggestionList.current.scrollTop = 0;
       setSuggestions(previous => rankDictionarySuggestions(next, previous)); setActiveWord(undefined); setSuggestionsOpen(true);
     }} onFocus={() => { setTermsRequested(true); setSuggestionsOpen(true); }} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setSuggestionsOpen(false); setActiveWord(undefined); }} onKeyDown={event => { if (event.key === 'Escape') { setSuggestionsOpen(false); setActiveWord(undefined); } else if (suggestionsOpen && suggestions.length && event.key === 'ArrowDown') { event.preventDefault(); setActiveWord(suggestions[(activeSuggestion + 1) % suggestions.length]); } else if (suggestionsOpen && suggestions.length && event.key === 'ArrowUp') { event.preventDefault(); setActiveWord(suggestions[activeSuggestion < 0 ? suggestions.length - 1 : (activeSuggestion + suggestions.length - 1) % suggestions.length]); } }} maxLength={80}/><ul ref={suggestionList} id="dictionary-suggestions" className="dictionary-suggestions" role="listbox" aria-label={t.suggestions} data-open={showSuggestions} hidden={!suggestions.length} aria-hidden={!showSuggestions} inert={!showSuggestions}>{suggestions.map((word, index) => {
-      const prefix = normaliseTerm(query);
-      const match = prefix && word.toLocaleLowerCase('en').startsWith(prefix.toLocaleLowerCase('en'));
-      return <li key={word} id={`dictionary-suggestion-${index}`} role="option" aria-label={word} aria-selected={index === activeSuggestion} onPointerDown={event => event.preventDefault()} onClick={() => void searchTerm(word)}><span lang="en" dir="ltr">{match ? <><strong>{word.slice(0, prefix.length)}</strong>{word.slice(prefix.length)}</> : word}</span></li>;
+      const match = prefix && word.startsWith(prefix);
+      return <li key={word} id={`dictionary-suggestion-${index}`} role="option" aria-label={word} aria-selected={index === activeSuggestion} onMouseDown={event => event.preventDefault()} onClick={() => void searchTerm(word)}><span lang="en" dir="ltr">{match ? <><strong>{word.slice(0, prefix.length)}</strong>{word.slice(prefix.length)}</> : word}</span></li>;
     })}</ul></div></form>
     <OnlineLookup query={query} locale={locale} online={online} onOpen={() => { if (!disabled && normaliseTerm(query)) void remember(query); }}/>
     {error && <p role="alert" className="error">{error}</p>}
     {resultReady && <div className="dictionary-results" data-nosnippet="" data-requested={animateResult.current || undefined} aria-live="polite"><h3 lang="en">{result.term}</h3>{result.matched !== result.term && <p>{t.lemma}: <span lang="en">{result.matched}</span></p>}
-      {!result.course.length && !result.community.length && !result.senses.length && <p>{t.missing}</p>}
+      {!result.course.length && !result.community.length && !result.senses.length && <div><p>{t.missing}</p>
+        {suggestion && <button type="button" className="button" disabled={disabled} onClick={() => void searchTerm(suggestion)}>
+          {messages('selectionDictionary')[locale].suggestion} <bdi lang="en">{suggestion}</bdi>?
+        </button>}</div>}
       {result.course.map(entry => <article key={entry.term + entry.definition}><p className="eyebrow">{t.course}</p><p lang="en">{entry.definition}</p><p className="muted" lang="en">{entry.example}</p></article>)}
       {result.community.map((entry, index) => <article key={`${entry.sourceId}:${entry.term}:${index}`}><p className="eyebrow">{t.community} · {entry.source}</p><p lang="en">{entry.definition}</p><p className="muted" lang="en">{entry.example}</p></article>)}
       {!!result.senses.length && <><p className="eyebrow">{result.course.length ? t.senses : t.source}</p>{result.senses.slice(0, all ? undefined : 6).map(sense => <article key={sense.id}><span className="muted" lang="en" dir="ltr">{sense.pos}</span><div className="sense-definition"><button className="sense-star" data-added={addedSense.current === sense.id || undefined} type="button" disabled={disabled || !savedIds} aria-disabled={disabled || !savedIds || bookmarkStatus !== 'ready'} aria-pressed={savedIds?.includes(sense.id) ?? false} aria-label={`${savedIds?.includes(sense.id) ? t.remove : t.save} ${sense.definition}`} title={savedIds?.includes(sense.id) ? t.remove : t.save} onClick={() => void toggle(sense.id, result.matched, sense.definition)}><span aria-hidden="true">{savedIds?.includes(sense.id) ? '★' : '☆'}</span></button><p lang="en">{sense.definition}</p></div>{sense.example && <p className="muted sense-example" lang="en">{sense.example}</p>}</article>)}{result.senses.length > 6 && !all && <button className="button" type="button" onClick={() => setAll(true)}>{t.more} ({result.senses.length})</button>}</>}

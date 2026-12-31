@@ -1,3 +1,4 @@
+import { escapeMarkup as escapeXml } from './markup';
 import { displaySyntax, labelScript } from './theory-view';
 import { morphologyLanguage } from './morphology-view';
 import { defaultTreeStyle, type TreeStyle } from './tree-theory';
@@ -218,10 +219,6 @@ function layoutDependency(diagram: TreeDiagram, measure: (label: string) => numb
   const height = Math.max(nodeHeight, ...ordered.map(node => rowHeight(labelLines(node.label).length)));
   const nodes = ordered.map((node, position) => ({ id: node.id, label: node.label, x: round(centers[position] - widths[position] / 2), y: top, width: widths[position], height }));
   return { width, height: top + height + pad, nodes, edges };
-}
-
-function escapeXml(text: string) {
-  return text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
 // Helvetica-Bold advances for U+0020 through U+007E, in thousandths of an em.

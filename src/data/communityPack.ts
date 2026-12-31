@@ -1,21 +1,22 @@
+import { sha256Hex as digest } from '../shared/digest';
 import { forPackageFiles } from './packageFiles';
 import { openReadingLicenceUrl, openReadingLicenceSha256 } from '../shared/openReading';
 import { z } from 'zod';
-import { lessonSchema, levelSchema, type Lesson } from '../shared/content';
+import { lessonSchema, levelSchema, score, type Lesson } from '../shared/content';
 import { normaliseTerm } from '../shared/dictionary';
-import { unpackZip } from './zip';
+import { unpackZipAsync } from './zip';
 import { spokenCorpusSchema, type SpokenCorpus } from '../core/spokenSchema';
 import longAdmission from '../../content/corpus/long-listening-admission.json';
 import { exposureQuestionIdSchema, exposureRootIdSchema } from '../shared/exposure';
+import { communityMaterialLimit, workspaceMaterialIdSchema } from '../shared/practiceWorkspace';
 import { corpusSchema, type Corpus } from '../core/corpusSchema';
+import { questionLabel, withoutBreaks } from '../core/corpusSegments';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-const digest = async (bytes: Uint8Array) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))));
 const fileSchema = z.object({ bytes: z.number().int().nonnegative(), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const manifestSchema = z.object({
   format: z.literal('lingfern-community-content'), version: z.literal(1), id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-  language: z.literal('en'), levels: z.array(levelSchema).min(1).max(6), materialCount: z.number().int().nonnegative().max(100),
+  language: z.literal('en'), levels: z.array(levelSchema).min(1).max(6), materialCount: z.number().int().nonnegative().max(communityMaterialLimit),
   files: z.record(z.string(), fileSchema),
 }).strict();
 const sourceSchema = z.object({ id: z.string().min(1).max(120), title: z.string().min(1).max(300), author: z.string().min(1).max(1000), license: z.string().min(1).max(300), attribution: z.string().min(1).max(1000), sourceUrl: z.url().startsWith('https://').optional() });
@@ -26,6 +27,41 @@ const dictionaryEntrySchema = z.object({ term: z.string().min(1).max(80), defini
 export type CommunityDictionaryEntry = z.infer<typeof dictionaryEntrySchema>;
 
 export type CommunityPack = { id: string; hash: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; media: Record<string, Uint8Array> };
+
+const invisible = (text: string) => /^[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
+
+function invalidQuestionLayout(question: Lesson['materials'][number]['questions'][number]) {
+  const fields = 'gaps' in question ? question.gaps : 'rows' in question ? question.rows
+    : 'kind' in question && question.kind === 'completion' ? [question] : [];
+  if (fields.some(field => invisible(field.answer) || field.accepted.some(invisible))) return true;
+  // Keep exact source offsets and require the visible spelling to score on its own.
+  if (fields.some(field => withoutBreaks(field.answer) !== field.answer)) {
+    const answers = fields.map(field => withoutBreaks(field.answer));
+    try {
+      if (!score(question, 'gaps' in question || 'rows' in question ? answers : answers[0]).correct) return true;
+    } catch { return true; }
+  }
+  if ('gaps' in question) {
+    // Restoring identical words alone cannot tell which occurrence was hidden.
+    let offset = question.evidence.start;
+    for (const gap of question.gaps) {
+      const marker = `{{${gap.id}}}`;
+      const index = question.passage.indexOf(marker);
+      if (index < 0 || index + offset !== gap.evidence.start) return true;
+      offset += gap.answer.length - marker.length;
+    }
+    return false;
+  }
+  const ambiguous = (labels: string[]) => {
+    const visible = new Set(labels.map(questionLabel));
+    return labels.some(invisible) || visible.size !== labels.length;
+  };
+  if ('pairs' in question) return ambiguous(question.choices) || ambiguous(question.pairs.map(pair => pair.label));
+  const labels = 'options' in question ? question.options : 'steps' in question ? question.steps
+    : 'spans' in question ? question.spans.map(span => span.text)
+    : 'rows' in question ? question.rows.map(row => row.label) : undefined;
+  return !!labels && ambiguous(labels);
+}
 
 function validPng(bytes: Uint8Array) {
   if (bytes.length < 33 || bytes.length > 2 * 1024 * 1024 || ![137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value)) return false;
@@ -43,8 +79,8 @@ function validPng(bytes: Uint8Array) {
   return false;
 }
 
-export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Parameters<typeof unpackZip>[1]['onEntry']): Promise<CommunityPack> {
-  const files = unpackZip(bytes, {
+export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Parameters<typeof unpackZipAsync>[1]['onEntry']): Promise<CommunityPack> {
+  const files = await unpackZipAsync(bytes, {
     onEntry,
     maxCompressed: 100 * 1024 * 1024, maxExpanded: 300 * 1024 * 1024, maxFiles: 2000,
     allowName: name => ['manifest.json', 'lessons.json', 'sources.json', 'dictionary.json', 'corpus.json', 'spoken.json', 'gutenberg-license.txt', 'gutenberg-terms.txt', 'wikiquote-CC-BY-SA-4.0.txt', 'wikiquote-README.md', wikimediaReadingNotice, 'open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md', 'librispeech-CC-BY-4.0.txt', 'librispeech-NOTICE.md', 'fleurs-CC-BY-4.0.txt', 'fleurs-CC-BY-SA-4.0.txt', 'fleurs-NOTICE.md', ...longAdmission.notices.map(notice => notice.name), ...longAdmission.records.flatMap(entry => 'notices' in entry ? (entry.notices ?? []).map(notice => notice.name) : [])].includes(name) || /^media\/[a-z0-9-]+\.(mp3|png)$/.test(name), error: 'COMMUNITY',
@@ -67,13 +103,13 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
     if (name.endsWith('.png') && !validPng(files[name])) throw new Error('COMMUNITY_MEDIA');
   });
   const sources = z.array(sourceSchema).min(1).max(100).parse(parseJson('sources.json', 1024 * 1024));
-  const sourceIds = new Set(sources.map(source => source.id));
-  if (sourceIds.size !== sources.length) throw new Error('COMMUNITY_SOURCE');
+  const sourcesById = new Map(sources.map(source => [source.id, source]));
+  if (sourcesById.size !== sources.length) throw new Error('COMMUNITY_SOURCE');
   const dictionary = files['dictionary.json'] ? z.array(dictionaryEntrySchema).max(1000).parse(parseJson('dictionary.json', 1024 * 1024)) : [];
-  if (dictionary.some(entry => !normaliseTerm(entry.term) || !sourceIds.has(entry.sourceId))) throw new Error('COMMUNITY_DICTIONARY');
+  if (dictionary.some(entry => !normaliseTerm(entry.term) || !sourcesById.has(entry.sourceId))) throw new Error('COMMUNITY_DICTIONARY');
   const corpus = files['corpus.json'] ? corpusSchema.parse(parseJson('corpus.json', 5 * 1024 * 1024)) : undefined;
   if (corpus && (!corpus.records.length || corpus.records.some(record => {
-    const source = sources.find(source => source.id === record.id);
+    const source = sourcesById.get(record.id);
     return !source || source.attribution !== record.attribution || source.license !== record.licence || source.sourceUrl !== record.originalUrl;
   }) || new Set(corpus.records.map(record => record.rootId)).size !== corpus.records.length)) throw new Error('COMMUNITY_SOURCE');
   if (corpus?.records.some(record => record.id.startsWith('wikiquote-'))) {
@@ -81,13 +117,13 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
       if (!files[name]?.length || files[name].length > 64 * 1024 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(decoder.decode(files[name]))) throw new Error('COMMUNITY_SOURCE');
     }
     for (const record of corpus.records) for (const passage of record.passages) {
-      if (passage.quoteProvenance && await digest(new TextEncoder().encode(passage.text)) !== passage.quoteProvenance.textSha256) throw new Error('COMMUNITY_INTEGRITY');
+      if (passage.quoteProvenance && await digest(passage.text) !== passage.quoteProvenance.textSha256) throw new Error('COMMUNITY_INTEGRITY');
     }
   }
   const expandedTravel = corpus?.records.filter(record => record.id.startsWith('wikivoyage-')) ?? [];
   if (expandedTravel.length && (!files[wikimediaReadingNotice] || await digest(files[wikimediaReadingNotice]) !== ccBySa40Sha256)) throw new Error('COMMUNITY_SOURCE');
   for (const record of expandedTravel) {
-    for (const passage of record.passages) if (await digest(new TextEncoder().encode(passage.text)) !== passage.id) throw new Error('COMMUNITY_INTEGRITY');
+    for (const passage of record.passages) if (await digest(passage.text) !== passage.id) throw new Error('COMMUNITY_INTEGRITY');
   }
   if (corpus?.records.some(record => record.licenceUrl === openReadingLicenceUrl)) {
     for (const name of ['open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md']) {
@@ -95,14 +131,14 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
     }
     if (await digest(files['open-reading-CC-BY-4.0.txt']) !== openReadingLicenceSha256) throw new Error('COMMUNITY_SOURCE');
     for (const record of corpus.records) for (const passage of record.passages) {
-      if (passage.sourceProvenance && await digest(new TextEncoder().encode(passage.text)) !== passage.sourceProvenance.textSha256) throw new Error('COMMUNITY_INTEGRITY');
+      if (passage.sourceProvenance && await digest(passage.text) !== passage.sourceProvenance.textSha256) throw new Error('COMMUNITY_INTEGRITY');
     }
   }
   const rawSpoken = files['spoken.json'] ? spokenCorpusSchema.parse(parseJson('spoken.json', 5 * 1024 * 1024)) : undefined;
   if (rawSpoken?.records.some(record => record.clips.some(clip => clip.wordCount > 180 || clip.audio.duration > 91))) {
     for (const record of rawSpoken.records.filter(record => record.clips.some(clip => clip.wordCount > 180 || clip.audio.duration > 91))) {
       const admitted = longAdmission.records.find(entry => entry.rootId === record.rootId);
-      if (!admitted || !record.originalText || await digest(new TextEncoder().encode(record.originalText)) !== admitted.originalTextSha256) throw new Error('COMMUNITY_SOURCE');
+      if (!admitted || !record.originalText || await digest(record.originalText) !== admitted.originalTextSha256) throw new Error('COMMUNITY_SOURCE');
       for (const notice of ('notices' in admitted && admitted.notices ? admitted.notices : longAdmission.notices)) if (!files[notice.name] || await digest(files[notice.name]) !== notice.sha256) throw new Error('COMMUNITY_SOURCE');
     }
   }
@@ -116,10 +152,10 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
   const hash = await digest(bytes);
   const usedMedia = new Set<string>();
   const spoken = rawSpoken ? spokenCorpusSchema.parse({ ...rawSpoken, communityPackageId: hash, records: rawSpoken.records.map(record => {
-    const source = sources.find(source => source.id === record.id);
+    const source = sourcesById.get(record.id);
     if (!source || source.attribution !== record.attribution || source.license !== record.licence || source.sourceUrl !== record.originalUrl) throw new Error('COMMUNITY_SOURCE');
     return { ...record, clips: record.clips.map(clip => {
-      const audioSource = sources.find(source => source.id === clip.audioSourceId);
+      const audioSource = sourcesById.get(clip.audioSourceId);
       const name = clip.audio.src;
       if (!audioSource || audioSource.sourceUrl !== clip.audio.sourceUrl || audioSource.license !== clip.audio.license || !files[name] || clip.audio.sha256 !== manifest.files[name]?.sha256) throw new Error('COMMUNITY_MEDIA');
       usedMedia.add(name);
@@ -128,12 +164,13 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
     }) };
   }) }) : undefined;
   const lessons = raw.map(item => {
-    if (item.mode || typeof item.id !== 'string' || !item.id || typeof item.sourceId !== 'string' || !sourceIds.has(item.sourceId)) throw new Error('COMMUNITY_LESSON');
+    if (item.mode || typeof item.id !== 'string' || !item.id || typeof item.sourceId !== 'string' || !sourcesById.has(item.sourceId)) throw new Error('COMMUNITY_LESSON');
     const materials = z.array(z.record(z.string(), z.unknown())).parse(item.materials);
     const converted = materials.map(material => {
       if ('communityPackageId' in material) throw new Error('COMMUNITY_SOURCE');
       if (typeof material.rootId !== 'string' || !material.rootId) throw new Error('COMMUNITY_LESSON');
-      const source = sources.find(source => source.id === (material.sourceId ?? item.sourceId));
+      const sourceId = material.sourceId ?? item.sourceId;
+      const source = typeof sourceId === 'string' ? sourcesById.get(sourceId) : undefined;
       if (!source) throw new Error('COMMUNITY_SOURCE');
       const rootId = `community:${hash}:${material.rootId}`;
       if (!exposureRootIdSchema.safeParse(rootId).success) throw new Error('COMMUNITY_LESSON');
@@ -141,7 +178,7 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
       if (material.illustration) {
         const illustration = z.record(z.string(), z.unknown()).parse(material.illustration);
         const name = String(illustration.src);
-        if (!/^media\/[a-z0-9-]+\.png$/.test(name) || !files[name] || illustration.sha256 !== manifest.files[name]?.sha256 || typeof illustration.sourceId !== 'string' || !sourceIds.has(illustration.sourceId)) throw new Error('COMMUNITY_MEDIA');
+        if (!/^media\/[a-z0-9-]+\.png$/.test(name) || !files[name] || illustration.sha256 !== manifest.files[name]?.sha256 || typeof illustration.sourceId !== 'string' || !sourcesById.has(illustration.sourceId)) throw new Error('COMMUNITY_MEDIA');
         usedMedia.add(name);
         scoped.illustration = { ...illustration, src: `/images/community-${hash}/${name.slice(6)}` };
       }
@@ -154,12 +191,14 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
     });
     const safe = { ...item };
     delete safe.official;
-    return lessonSchema.parse({ ...safe, materials: converted, id: `community:${hash}:${item.id}`, sourceId: `community:${hash}:${item.sourceId}`, communityPackageId: hash, reviewStatus: 'draft' });
+    const lesson = lessonSchema.parse({ ...safe, materials: converted, id: `community:${hash}:${item.id}`, sourceId: `community:${hash}:${item.sourceId}`, communityPackageId: hash, reviewStatus: 'draft' });
+    if (lesson.materials.some(material => material.questions.some(invalidQuestionLayout))) throw new Error('COMMUNITY_LESSON');
+    return lesson;
   });
   if (new Set(lessons.map(item => item.id)).size !== lessons.length || lessons.reduce((count, lesson) => count + lesson.materials.length, 0) !== manifest.materialCount || (lessons.length > 0 && new Set(lessons.map(item => item.targetLevel)).size !== manifest.levels.length) || lessons.some(lesson => !manifest.levels.includes(lesson.targetLevel))) throw new Error('COMMUNITY_MANIFEST');
   // Preserve legacy reads; enforce workspace, exposure and sync limits on new imports.
   if (lessons.some(lesson => new Set(lesson.materials.map(material => material.id)).size !== lesson.materials.length
-    || lesson.materials.some(material => material.id.length > 160 || Object.hasOwn(Object.prototype, material.id)
+    || lesson.materials.some(material => !workspaceMaterialIdSchema.safeParse(material.id).success || Object.hasOwn(Object.prototype, material.id)
       || material.questions.some(question => Object.hasOwn(Object.prototype, question.id)
         || !exposureQuestionIdSchema.safeParse(question.id).success || 'variantGroup' in question && question.variantGroup && !exposureQuestionIdSchema.safeParse(question.variantGroup).success)))) throw new Error('COMMUNITY_LESSON');
   const media: Record<string, Uint8Array> = Object.create(null);

@@ -3,6 +3,7 @@ import fs, { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { zipPackage } from './package-zip.mjs';
+import { graphemePrefix } from '../src/shared/graphemes.ts';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 const metadataLimit = 5 * 1024 * 1024, assetLimit = 20 * 1024 * 1024;
 const json = value => Buffer.from(JSON.stringify(value));
@@ -25,6 +26,13 @@ export async function writeAtomic(path, bytes, createOnly = false) {
   }
 }
 
+async function verifiedObsoleteTopic(path, entry) {
+  const bytes = await optionalFile(path);
+  if (bytes === undefined) return false;
+  if (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
+  return true;
+}
+
 // Only archives recorded by the previous base-pack run can be retired here.
 export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks) {
   const owned = new Map(previousBasePacks.map(pack => [pack.id, pack]));
@@ -36,12 +44,23 @@ export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks
       throw Error('OBSOLETE_TOPIC_OWNERSHIP: ' + entry.id);
     }
     const path = join(publicRoot, entry.path.slice(1));
-    const bytes = await optionalFile(path);
-    if (bytes === undefined) continue;
-    if (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
-    files.push(path);
+    if (await verifiedObsoleteTopic(path, entry)) files.push(path);
   }
   return files;
+}
+
+// Keep the same base, teaching and expansion order as source-packs.mjs.
+export function replaceTeachingPacks(current, previous, teaching, expansion) {
+  const old = new Set(previous.map(pack => pack.id));
+  const tail = new Set(expansion.map(pack => pack.id));
+  const retained = current.filter(pack => tail.has(pack.id));
+  if (retained.some(pack => old.has(pack.id)) || JSON.stringify(retained) !== JSON.stringify(expansion)) {
+    throw Error('TEACHING_EXPANSION_MISMATCH');
+  }
+  const base = current.filter(pack => !old.has(pack.id) && !tail.has(pack.id));
+  const merged = [...base, ...teaching, ...retained];
+  if (new Set(merged.map(pack => pack.id)).size !== merged.length) throw Error('DUPLICATE_TEACHING_PACK');
+  return merged;
 }
 
 export async function publishTopicPacks(root, packs, generated, check = false) {
@@ -64,8 +83,8 @@ export async function publishTopicPacks(root, packs, generated, check = false) {
     ? await obsoleteTopicFiles(publicRoot, retired, JSON.parse(await readFile(join(root, 'private/corpus/theme-pack-coverage.json'), 'utf8')).packs)
     : [];
   const expected = new Set([...packs.map(entry => join(publicRoot, entry.path)), ...obsoleteFiles]);
-  for (const name of await fs.readdir(join(publicRoot, 'source-packs'))) {
-    if (name.endsWith('.zip') && !expected.has(join(publicRoot, 'source-packs', name))) throw Error('UNLISTED_SOURCE_ASSET: ' + name);
+  for (const name of await fs.readdir(join(publicRoot, 'source-packs'), { recursive: true })) {
+    if (/\.zip$/i.test(name) && !expected.has(join(publicRoot, 'source-packs', name))) throw Error('UNLISTED_SOURCE_ASSET: ' + name);
   }
 
   const retainedText = await readFile(retainedPath, 'utf8');
@@ -91,10 +110,26 @@ export async function publishTopicPacks(root, packs, generated, check = false) {
   }
   if (retainedText !== retainedBytes) await writeAtomic(retainedPath, retainedBytes);
   // Keep retirement evidence through the catalogue switch and every unlink.
-  if (retired.length) await writeAtomic(pendingPath, JSON.stringify(retired));
-  if (previous !== manifest) await writeAtomic(cataloguePath, manifest);
-  for (const file of obsoleteFiles) await fs.unlink(file);
-  if (retired.length || pending) await fs.unlink(pendingPath);
+  const receipt = retired.length ? Buffer.from(JSON.stringify(retired)) : pending;
+  if (pending && !(await readFile(pendingPath)).equals(pending)) throw Error('TOPIC_RETIREMENT_CHANGED');
+  if (retired.length && !pending?.equals(receipt)) await writeAtomic(pendingPath, receipt, !pending);
+  if (previous !== manifest) {
+    if (await readFile(cataloguePath, 'utf8') !== previous) throw Error('SOURCE_CATALOGUE_CHANGED');
+    await writeAtomic(cataloguePath, manifest);
+  }
+  if (receipt) {
+    const verifySwitch = async () => {
+      if (await readFile(cataloguePath, 'utf8') !== manifest) throw Error('SOURCE_CATALOGUE_CHANGED');
+      if (!(await readFile(pendingPath)).equals(receipt)) throw Error('TOPIC_RETIREMENT_CHANGED');
+    };
+    const retiring = new Map(retired.map(entry => [join(publicRoot, entry.path), entry]));
+    for (const file of obsoleteFiles) {
+      await verifySwitch();
+      if (await verifiedObsoleteTopic(file, retiring.get(file))) await fs.unlink(file);
+    }
+    await verifySwitch();
+    await fs.unlink(pendingPath);
+  }
 }
 
 function filesFor(entries, terms) {
@@ -160,7 +195,7 @@ export function createTopicPacks(entries, titles, terms) {
     groups.get(key).push(entry);
   }
   const output = [];
-  for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
     const [skill, topic] = key.split(':');
     let batch = [];
     const flush = () => {
@@ -181,7 +216,7 @@ export function createTopicPacks(entries, titles, terms) {
         [skill === 'reading' ? 'passages' : 'clips']: batch.reduce((total, entry) => total + excerpts(entry).length, 0), sourceFamilies: [...new Set(batch.map(entry => entry.record.id.split('-')[0]))].sort(), path: '/source-packs/' + id + '.zip' }, bytes, inputs: batch });
       batch = [];
     };
-    for (const entry of group.sort((a, b) => a.record.rootId.localeCompare(b.record.rootId))) {
+    for (const entry of group.sort((a, b) => a.record.rootId.localeCompare(b.record.rootId, 'en'))) {
       let offset = 0;
       const values = excerpts(entry);
       do {
@@ -208,8 +243,10 @@ export function createTopicPacks(entries, titles, terms) {
   for(const pack of output)counts.set(pack.entry.skill+':'+pack.entry.topic,(counts.get(pack.entry.skill+':'+pack.entry.topic)??0)+1);
   for(const pack of output)if(counts.get(pack.entry.skill+':'+pack.entry.topic)>1){
     const names=[...new Set(pack.inputs.map(entry=>entry.record.title??entry.record.rootId))];
-    const anchor=names.length===1?excerpts(pack.inputs[0])[0]?.text.trim().split(/\s+/).slice(0,10).join(' ').slice(0,72):undefined;
-    const summary=(names.slice(0,2).join(' / ').slice(0,100)+(anchor?' — '+anchor:'')).slice(0,170);
+    const lead=names.length===1?excerpts(pack.inputs[0])[0]?.text.trim().split(/\s+/).slice(0,10).join(' '):undefined;
+    const anchor=lead && graphemePrefix(lead,72);
+    const title=graphemePrefix(names.slice(0,2).join(' / '),100);
+    const summary=anchor?graphemePrefix(title+' — '+anchor,170):title;
     pack.entry.title=Object.fromEntries(Object.entries(pack.entry.title).map(([locale,title])=>[locale,title+' · '+summary]));
   }
   const before = coverageKeys(entries), after = coverageKeys(output.flatMap(pack => pack.inputs));
@@ -278,8 +315,8 @@ export function inferSourceTopic(record, categories = '') {
   const declared = [...categories.matchAll(/(?:spoken wikipedia articles|audio files) about ([^|]+)/gi)].map(match => match[1]);
   if (declared.length) for (const [topic, pattern] of Object.entries(subjectPatterns)) if (declared.some(value => new RegExp(pattern.source, 'i').test(value))) return { topic, method: 'automatic explicit source category', evidence: declared.join('; ') };
   const text = record.originalText ?? record.passages?.[0]?.text ?? record.clips?.[0]?.text ?? '';
-  const lead = text.trim().split(/\n\s*\n/).slice(0, 2).join('\n\n').slice(0, 1200);
+  const lead = graphemePrefix(text.trim().split(/\n\s*\n/).slice(0, 2).join('\n\n'), 1200);
   const hits = (value, pattern) => new Set([...value.matchAll(pattern)].map(match => match[0].toLowerCase())).size;
   const ranked = Object.entries(subjectPatterns).map(([topic, pattern]) => ({ topic, score: Math.min(3, hits(title, pattern)) * 100 + Math.min(3, hits(lead, pattern)) })).sort((a, b) => b.score - a.score);
-  return { topic: ranked[0].score ? ranked[0].topic : record.id.startsWith('gutenberg-') ? 'literature' : 'society', method: 'automatic title and bounded introductory subject signals', evidence: lead.slice(0, 240) };
+  return { topic: ranked[0].score ? ranked[0].topic : record.id.startsWith('gutenberg-') ? 'literature' : 'society', method: 'automatic title and bounded introductory subject signals', evidence: graphemePrefix(lead, 240) };
 }

@@ -1,4 +1,4 @@
-import { blankTree, maxDepth, maxLabel, maxNodes, maxRole, orderedDependencyNodes, treeDiagramSchema, validTreeText, type TreeDiagram, type TreeForm } from './tree-diagram';
+import { blankTree, maxDependencyOrder, maxDepth, maxLabel, maxNodes, maxRole, orderedDependencyNodes, treeDiagramSchema, validTreeText, type TreeDiagram, type TreeForm } from './tree-diagram';
 import { fixedDependencyMarkers, hasMatrixObjectAfterBareRelativeVerb, indexMovement, isAttestedParticiple, matrixVerbAfterBareRelativeObject, parseTaggedSentence, recoverClauseGrammar, recoverModelRelativeBoundary, sharedQuestion } from './tree-parse';
 import {
   glossParts, joinFalseNegations, modelClauseMarkers, modelGerundLists, modelInterruptions, modelRestarts, proseListItem,
@@ -727,7 +727,8 @@ function parseDependency(input: string) {
   if (tabular) lines.shift();
   if (!tabular && (!lines.length || lines.some(line => !dependencyLine.test(line)))) return;
   const rows = lines.map(line => {
-    const fields = tabular ? line.split('\t') : dependencyLine.exec(line)!.slice(1);
+    const fields = tabular ? line.split('\t').map((field, i) => i === 0 || i === 2 ? normalizeTreeInput(field) : field)
+      : dependencyLine.exec(line)!.slice(1);
     const [index, token, head, role] = fields;
     if (fields.length !== 4 || !/^\d+$/u.test(index) || !/^\d+$/u.test(head) || !role.trim()) throw new Error('TREE_PARSE');
     const word = tabular ? token : token.replaceAll('_', ' ').trim().replace(/\s+/gu, ' ');
@@ -1496,12 +1497,12 @@ function modernizeEnglishDependencies(rows: ModelDependencyRow[], temporalMarker
 function dependencyTreeFromRows(rows: DependencyRow[]) {
   if (rows.length > maxNodes) throw new Error('TREE_TOO_BIG');
   if (rows.some(({ word, role }) => !word.trim() || word.length > maxLabel || role.length > maxRole || !validTreeText(word) || /\p{C}/u.test(role))) throw new Error('TREE_PARSE');
-  if (rows.some(row => !Number.isInteger(row.index) || row.index < 1 || row.index > 999_999 || !Number.isInteger(row.head) || row.head < 0 || row.head > 999_999)) throw new Error('TREE_PARSE');
+  if (rows.some(row => !Number.isInteger(row.index) || row.index < 1 || row.index > maxDependencyOrder || !Number.isInteger(row.head) || row.head < 0 || row.head > maxDependencyOrder)) throw new Error('TREE_PARSE');
   const id = new Map(rows.map((row, position) => [row.index, `n${position + 1}`]));
   if (id.size !== rows.length || rows.some(row => row.head === row.index)) throw new Error('TREE_PARSE');
   const roots = rows.filter(row => row.head === 0);
   if (roots.length !== 1 || rows.some(row => row.head !== 0 && !id.has(row.head))) throw new Error('TREE_PARSE');
-  const nodes = rows.map(row => ({ id: id.get(row.index)!, label: row.word, children: [] as string[], order: row.index, ...(row.head ? { role: row.role } : {}) }));
+  const nodes = rows.map(row => ({ id: id.get(row.index)!, label: row.word, children: [] as string[], order: row.index, ...(row.head || row.role !== 'root' ? { role: row.role } : {}) }));
   const byId = new Map(nodes.map(node => [node.id, node]));
   for (const row of rows) if (row.head) byId.get(id.get(row.head)!)!.children.push(id.get(row.index)!);
   try { return treeDiagramSchema.parse({ kind: 'dependency', form: 'dependency', root: id.get(roots[0].index)!, nodes }); }

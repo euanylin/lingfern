@@ -8,11 +8,17 @@ description: "Confronta suggerimenti, opzioni di ascolto e commenti nelle due mo
 3. Con **Test** puoi metterti alla prova in autonomia. Mentre rispondi non sono disponibili indizi, assistenza del dizionario o IA. Puoi riascoltare l’audio e spostarti nella registrazione.
 4. Rileggi i commenti dopo l’invio. Se confronti due tentativi, annota per quali domande hai usato gli indizi.
 
+Negli esercizi di completamento, `Use match 2 of 3` indica che tre frasi corrispondono al testo proposto. Inserisci la parola della seconda frase. Negli esercizi di ascolto, il tempo tra parentesi indica il punto approssimativo da cui riascoltare la frase.
+
+Quando riprendi la stessa bozza sullo stesso dispositivo, ritrovi gli indizi aperti per ogni domanda. All’invio viene registrato il livello di aiuto per domanda. Le bozze più vecchie o recuperate prima dell’invio tramite sincronizzazione o da un backup possono conservare un unico livello per tutte le domande su un testo o una registrazione.
+
+Nelle lezioni con più di 100 campi di risposta, la **Scheda risposte** e i commenti dopo l’invio sono divisi per intervalli di numeri di domanda. Se scegli un altro intervallo, le bozze restano disponibili. Tutte le parti di una domanda rimangono nello stesso intervallo.
+
 ## Interpretare il punteggio {#check}
 
 Se hai risposto bene grazie a un indizio, prova la stessa strategia senza aiuti in una domanda simile su un nuovo testo.
 
-Dopo aver inviato una risposta aperta puoi [chiedere all’IA una spiegazione o una valutazione](doc:ai-feedback).
+Dopo aver inviato un esercizio puoi [chiedere all’IA una spiegazione o una valutazione](doc:ai-feedback) per una risposta aperta. Queste opzioni restano disattivate dopo un test.
 
 > [!TIP]
 > Nel test possono ricomparire materiali di esercitazione già visti. Il punteggio serve a rivedere la sessione e non vale come risultato di un esame ufficiale.

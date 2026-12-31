@@ -32,6 +32,20 @@ it('backfills already synced profiles once and keeps local instructions and defa
   expect((await readPreferences('q','syntax')).presets).toEqual([]);
 });
 
+it('ignores object key order when checking edits and queuing preset changes',async()=>{
+  const initial=await readPreferences('p','syntax');
+  const preset=fresh();
+  const current=await writePreferences('p','syntax',initial,{...initial,presets:[preset]});
+  const equivalent={disabled:[],presets:[preset]};
+  expect(current).toEqual(equivalent);
+  await writePreferences('p','syntax',current,equivalent);
+  expect(await readSyncEvents('p')).toHaveLength(1);
+  const next=await writePreferences('p','syntax',equivalent,{...equivalent,disabled:['review']});
+  expect(next.disabled).toEqual(['review']);
+  expect(await readSyncEvents('p')).toHaveLength(1);
+  await expect(writePreferences('p','syntax',equivalent,current)).rejects.toThrow('TREE_DRAFT_CHANGED');
+});
+
 it('isolates modes, detects stale edits and never sends a name containing a credential',async()=>{
   const old=await readPreferences('p','morphology');
   const preset={...fresh(),theory:theoryPresets.distributed,language:'auto'};

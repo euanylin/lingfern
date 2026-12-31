@@ -1,5 +1,5 @@
 import { hasRestoration, corpusRestoration, hasSentenceBoundaries, corpusSequence, corpusDateFacts, corpusDates,
-  malformedSourceMarker, corpusEvidence, corpusQualificationStatements, corpusMarkedStatements, corpusQualification, conditionPrompt,
+  balancedParentheses, completeStatements, malformedSourceMarker, corpusEvidence, corpusQualificationStatements, corpusMarkedStatements, corpusQualification, conditionPrompt,
   corpusConditionStatements, corpusCondition, concessionPrompt, corpusConcession, corpusQuoteMarkers, corpusBalancedQuotes,
   evaluationPrompt, corpusEvaluationStatements, corpusEvaluation, completionExample } from './corpusExercises';
 export { restorationWords, hasRestoration, corpusRestoration, corpusSequence, corpusDates, corpusEvidence, corpusQualification,
@@ -22,7 +22,7 @@ import informationDensityScopes from '../../content/corpus/c1-information-densit
 import { corpusIndirectStance, indirectStanceOperation, indirectStanceSupport } from './corpusIndirectStance';
 import indirectStanceScopes from '../../content/corpus/c1-indirect-stance-scopes.json';
 
-import { sentenceSegments, nameEnding } from './corpusSegments';
+import { restorationSentence, sentenceSegments, sequenceSegments, nameEnding, questionLabel, splitSentences } from './corpusSegments';
 export { sentenceSegments } from './corpusSegments';
 import { corpusArgumentBoundaries, argumentBoundariesOperation, argumentBoundariesSupport } from './corpusArgumentBoundaries';
 import argumentBoundariesScopes from '../../content/corpus/c1-argument-boundaries-scopes.json';
@@ -68,22 +68,40 @@ import { z } from 'zod';
 import { corpusMaterialRoot, maxCorpusWords, type Corpus } from './corpusSchema';
 export { corpusLanguageSchema, corpusMaterialRoot, corpusSchema, maxCorpusWords, validCorpusLanguage, validCorpusSource, type Corpus } from './corpusSchema';
 import { spokenAttributionMatchingPrompt } from './spokenAttribution';
-import { topicPool, type TopicDraw, corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
+import { allowsCorpusFocus, topicPool, type TopicDraw, corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, yearTablePrompts, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
 import { lessonSchema, levelSchema, type Lesson, type CorpusQuestionKind } from '../shared/content';
 
-/** Apply preview and unfamiliar-work exclusions at the saved-material exposure boundary. */
-export function filterCorpusRoots(corpus: Corpus, roots: ReadonlySet<string>, include = false): Corpus {
-  return { ...corpus, records: corpus.records.map(source => ({ ...source,
-    passages: source.passages.filter(passage => roots.has(corpusMaterialRoot(source, passage)) === include),
-  })).filter(source => source.passages.length) };
-}
-
+type ReadingSource = Corpus['records'][number];
 type SourceRange = { start: number; end: number; long: boolean };
 const shortReadingIds = new Set(shortReadingScopes.records.map(scope => scope.sha256));
 const shortReadingParents = new Set(shortReadingScopes.records.map(scope => scope.parentId));
 // Keep saved windows source-local even when requested sizes differ.
-const priorCorpusRanges = new WeakMap<Corpus['records'][number], Map<string, SourceRange>>();
+const priorCorpusRanges = new WeakMap<ReadingSource, Map<string, SourceRange>>();
+
+// A topic can match a long window but omit a shorter passage already read inside it.
+const unfilteredPassages = new WeakMap<ReadingSource, ReadingSource['passages']>();
+
+// Keep seen passages local to the profile, including after filtering.
+export function filterCorpusPassages(corpus: Corpus, keep: (source: ReadingSource, passage: ReadingSource['passages'][number]) => boolean): Corpus {
+  const records: ReadingSource[] = [];
+  for (const source of corpus.records) {
+    const passages = source.passages.filter(passage => keep(source, passage));
+    if (!passages.length) continue;
+    const filtered = { ...source, passages };
+    const all = unfilteredPassages.get(source) ?? source.passages;
+    if (all.length !== passages.length) unfilteredPassages.set(filtered, all);
+    const ranges = priorCorpusRanges.get(source);
+    if (ranges) priorCorpusRanges.set(filtered, new Map(ranges));
+    records.push(filtered);
+  }
+  return { ...corpus, records };
+}
+
+export function filterCorpusRoots(corpus: Corpus, roots: ReadonlySet<string>, include = false): Corpus {
+  return filterCorpusPassages(corpus, (source, passage) => roots.has(corpusMaterialRoot(source, passage)) === include);
+}
+
 export function registerCorpusSeenText(source: Corpus['records'][number], id: string, text: string) {
   const original = source.originalText, start = original?.indexOf(text) ?? -1;
   if (!/^[a-f0-9]{64}$/.test(id) || !text || text.length > 12000 || !original || start < 0 || start !== original.lastIndexOf(text)) return;
@@ -98,8 +116,9 @@ const quoteKey = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').t
 
 export function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlySet<string>) {
   const original = source.originalText, ranges: SourceRange[] = [];
+  const all = unfilteredPassages.get(source) ?? source.passages;
   for (const [id, range] of priorCorpusRanges.get(source) ?? []) if (seen.has(id)) ranges.push(range);
-  for (const passage of source.passages) if (seen.has(passage.id) && original) {
+  for (const passage of all) if (seen.has(passage.id) && original) {
     const start = original.indexOf(passage.text);
     if (start >= 0 && start === original.lastIndexOf(passage.text)) ranges.push({ start, end: start + passage.text.length, long: passage.wordCount > 700 || shortReadingIds.has(passage.id) });
   }
@@ -107,7 +126,7 @@ export function unseenCorpusPassages(source: Corpus['records'][number], seen: Re
   const unseen = (id: string) => !seen.has(id) && !(shortReadingParents.has(id) && shortReadingScopes.records.some(scope =>
     scope.parentId === id && scope.rootId === source.rootId && scope.sourceHash === source.sourceHash && seen.has(scope.sha256)));
   if (!original) {
-    const known = source.passages.filter(passage => seen.has(passage.id));
+    const known = all.filter(passage => seen.has(passage.id));
     // Without source offsets, only exact containment proves overlap.
     return source.passages.filter(passage => unseen(passage.id)
       && (!passage.quoteProvenance || readableQuotation(passage.text) && !quoteExclusions.some(exclusion =>
@@ -177,10 +196,13 @@ function corpusSpeakerStatements(text: string, unique = true) {
     }));
   if (!unique) return statements;
   const normalise = (value: string) => value.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').toLowerCase();
-  return statements.filter(statement => statement.label.length >= 20 && statement.label.length <= 80
+  const counts = new Map<string, number>();
+  const keys = statements.map(statement => normalise(statement.label));
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return statements.filter((statement, index) => counts.get(keys[index]) === 1
+    && statement.label.length >= 20 && statement.label.length <= 80
     && !nameEnding.test(statement.label)
-    && statement.label.split(/\s+/).length >= 4 && /[.!]$/.test(statement.label) && !/(?:…|\.{2,})$/.test(statement.label)
-    && statements.filter(other => normalise(other.label) === normalise(statement.label)).length === 1);
+    && statement.label.split(/\s+/).length >= 4 && /[.!]$/.test(statement.label) && !/(?:…|\.{2,})$/.test(statement.label));
 }
 export function corpusSpeakers(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_SPEAKERS');
@@ -595,7 +617,7 @@ export function corpusRooms(text: string, seed: number) {
 function corpusRequestStatements(text: string) {
   if (text === "I could not hope to get a lodging under a roof, and sought it in the wood I have before alluded to. But my night was wretched, my rest broken: the ground was damp, the air cold: besides, intruders passed near me more than once, and I had again and again to change my quarters: no sense of safety or tranquillity befriended me. Towards morning it rained; the whole of the following day was wet. Do not ask me, reader, to give a minute account of that day; as before, I sought work; as before, I was repulsed; as before, I starved; but once did food pass my lips. At the door of a cottage I saw a little girl about to throw a mess of cold porridge into a pig trough. “Will you give me that?” I asked.") return [{ sentence: text, actions: ["give the narrator the porridge (request to the little girl)", "ask the narrator for a minute account of that day (request to the reader)"], evidence: { start: 0, end: text.length } }];
   if (text === "John: Why are you talking to yourself?\n\nAnna: I am a little nervous. When I’m nervous, I talk to myself.\n\nJohn: You don't need to be nervous.\n\nAnna: Listen to that engine!\n\nJohn: Please, stop pushing the gas pedal!\n\nAnna: Sorry.\n\nJohn: Okay, when you are ready, turn.\n\nAnna: Great!\n\nJohn: Not now! You almost hit that car!\n\nAnna: You said “turn!”\n\nJohn: Look first! There were cars in the street.\n\nAnna: Please don’t yell at me!\n\nJohn: I’m sorry! I was afraid.\n\nAnna: You were yelling.\n\nJohn: Look out for that car! Brake! Brake!!\n\nAnna and John: Ahhh!\n\nAnna: Why is everyone honking at us?\n\nJohn: You were driving too slow! Anna, stay on the street!\n\nJohn: Hands on the wheel, Anna.") return [{ sentence: text, actions: ["stop pushing the gas pedal (John’s request to Anna)", "yell at Anna (Anna’s request to John)"], evidence: { start: 0, end: text.length } }];
-  return [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].flatMap(part => {
+  return splitSentences(text).flatMap(part => {
     const sentence = part.segment.trim();
     const imperative = /^(Let (?:the|your) [a-z ]{3,65}), and do not ((?:let|allow) [a-z ]{3,65})\.”?$/.exec(sentence);
     if (imperative) {
@@ -641,7 +663,7 @@ export function corpusRequests(text: string, seed: number) {
 }
 /** Preserve explicit reciprocal roles and parallel dependencies. */
 function corpusRoleStatements(text: string) {
-  return [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].flatMap((part, index, parts) => {
+  return splitSentences(text).flatMap((part, index, parts) => {
     const sentence = part.segment.trim();
     // Bind each adjacent definition to its own object, not an external "its" referent.
     const definition = /^([A-Z][a-z]+(?: [a-z]+){0,2}) is a measure of the motion of (an object|a spinning or revolving object) and depends on (.+)\.$/;
@@ -729,7 +751,7 @@ export function corpusActionSelection(text: string, seed: number) {
   const playerRule = /\bthe player must\b/.test(text);
   if (!(playerRule && /\bIf\b|\bTo [a-z -]{3,40} for a (?:second|third|fourth) time\b/.test(text))
     && !/\bBefore each [a-z -]{3,40}, (?:the player|[A-Z][A-Za-z]+ [A-Z][A-Za-z]+) must\b/.test(text)) return;
-  const sourceSentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)];
+  const sourceSentences = splitSentences(text);
   const sentences = sourceSentences.flatMap(part => {
     const sentence = part.segment.trim();
     if (sentence.length > 240 || !/\.$/.test(sentence) || /[\[\]]/.test(sentence) || text.indexOf(sentence) !== text.lastIndexOf(sentence)
@@ -787,10 +809,11 @@ export function corpusActionSelection(text: string, seed: number) {
 }
 /** Extract explicit first-person apartment codes from labelled dialogue. */
 function corpusApartmentFacts(text: string) {
+  if (!/[Aa]partment [A-Z]\d/.test(text)) return [];
   const facts = [...text.matchAll(/^([A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?):[ \t]+([^\n]+)/gm)].flatMap(turn =>
-    [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(turn[2])].flatMap(sentence => {
+    splitSentences(turn[2]).flatMap(sentence => {
       const statement = sentence.segment.trim();
-      const match = /^(?:And )?I (?:am|'m|’m) in [Aa]partment ([A-Z][0-9]{1,3})[.!]$/.exec(statement);
+      const match = /^(?:And )?I(?: am| ?['’]m) in [Aa]partment ([A-Z][0-9]{1,3})[.!]$/.exec(statement);
       if (!match) return [];
       const end = turn.index + turn[0].length - turn[2].length + sentence.index + sentence.segment.indexOf(statement) + statement.length;
       return [{ label: turn[1], answer: match[1], evidence: { start: turn.index, end } }];
@@ -1250,7 +1273,7 @@ export function corpusAssignment(text: string, seed: number) {
 }
 
 export const attributionPrompt = 'Which sentence explicitly attributes a claim to a named source?';
-function corpusAttributionStatements(text: string) {
+function corpusAttributionStatements(text: string, seed?: number) {
   const yearCitation = / \((?:19|20)\d{2}\)/;
   const according = corpusMarkedStatements(text, /^According to [A-Z][a-z]+(?: [A-Z][a-z]+){0,3}(?: \((?:19|20)\d{2}\))?,/)
     .filter(statement => !statement.evidenceText.replace(yearCitation, '').includes('[') && statement.evidenceText.slice(statement.cue.length).trim().split(/\s+/).length >= 5)
@@ -1263,7 +1286,9 @@ function corpusAttributionStatements(text: string) {
       && !/\b(?:according to|says?|said|states?|stated|argues?|argued|claims?|claimed|notes?|noted|suggests?|suggested|believes?|believed|reports?|reported|told)\b/i.test(statement.evidenceText.slice(statement.cue.length)))
     .map(statement => {
       const named = statement.cue.replace(/ [a-z]+ that$/, '');
-      return { ...statement, name: named.replace(yearCitation, ''), claim: statement.evidenceText.slice(named.length + 1) };
+      const cue = statement.cue.replace(/^(?:Thus|Soon) (?=[A-Z][a-z]+ [a-z]+ that$)/, '');
+      const name = cue.replace(/ [a-z]+ that$/, '').replace(yearCitation, '');
+      return { ...statement, cue, name, claim: statement.evidenceText.slice(named.length + 1) };
     }).filter(statement => statement.claim.length <= 240 && statement.evidenceText.slice(statement.cue.length).trim().split(/\s+/).length >= 5) : [];
   // Retain both antecedent sentences and the full inspected claim/speaker.
   const postposed = text === "As he got nearer to the ground, he saw the figure of a lad riding a bicycle along the country highway. Something about the figure struck Tom as being familiar, and he recognized the cyclist a moment later. “It's Andy Foger!” said Tom, in a whisper."
@@ -1271,14 +1296,26 @@ function corpusAttributionStatements(text: string) {
       evidence: { start: text.indexOf('“'), end: text.length } }] : [];
   if (text === "The wind, to which they were sailing very close, was westerly, and it bore to their ears a booming sound which in less experienced ears might have passed for the breaking of surf upon a lee shore. “Guns!” said Pitt, who stood with Blood upon the quarter-deck. Blood nodded, listening.") postposed.push({ evidenceText: "“Guns!” said Pitt, who stood with Blood upon the quarter-deck.", cue: "said Pitt", name: "Pitt", claim: "“Guns!” said Pitt, who stood with Blood upon the quarter-deck.", evidence: { start: text.indexOf("“Guns!” said Pitt, who stood with Blood upon the quarter-deck."), end: text.indexOf("“Guns!” said Pitt, who stood with Blood upon the quarter-deck.") + 62 } });
   if (text === "Robert was beginning to unroll the carpet, but the others stopped him, imploring him not to waste a wish. ‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’ Her faith was justified.") postposed.push({ evidenceText: "‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’", cue: "said Anthea", name: "Anthea", claim: "‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’", evidence: { start: text.indexOf("‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’"), end: text.indexOf("‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’") + 106 } });
-  return [...according, ...reports, ...postposed];
+  return completeStatements([...according, ...reports, ...postposed], seed);
 }
+const attributionMarkers = [
+  /\b(?:according to|said|says|added|adds|commented|comments|remarked|remarks|concluded|concludes|responded|responds|maintained|maintains|maintain that|view that)\b/i,
+  /\b(?:acknowledged|acknowledges|stressed|stresses|wrote|writes|writing|considered|thought|felt|called|described|defined|praised|criticized|criticised|applauded)\b/i,
+  /\b(?:stated|states|argued|argues|reported|reports|claimed|claims|told|tells?|explain\w*|suggest\w*|assert\w*|insist\w*|noted|notes|observ\w*|warn\w*|legend|believ\w*)\b/i,
+  /\b(?:indicate[sd]?|found|finds?|show(?:s|ed|n)?|propose[sd]?|predict(?:s|ed)?) that\b/i,
+  /\b(?:findings? (?:that|which) attribute[sd]?|report (?:from|by)|published research findings)\b/i,
+];
+
+function competingAttribution(text: string) {
+  return !balancedParentheses(text) || attributionMarkers.some(pattern => pattern.test(text));
+}
+
 export function corpusAttribution(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_ATTRIBUTION');
-  const candidates = corpusAttributionStatements(text).flatMap(({ evidenceText, cue }) => {
+  const candidates = corpusAttributionStatements(text, seed).flatMap(({ evidenceText, cue }) => {
     const task = { prompt: attributionPrompt, evidenceText,
       explanation: `“${cue}” identifies the source of this statement. Keep that attribution when quoting it; naming a source does not establish that the claim is true.` };
-    try { return [{ ...corpusEvidence(text, task, seed, alternative => /\b(?:according to|said|says|added|adds|commented|comments|remarked|remarks|concluded|concludes|responded|responds|maintained|maintains|acknowledged|acknowledges|stressed|stresses|wrote|writes|writing|considered|thought|felt|called|described|defined|praised|criticized|criticised|applauded|stated|states|argued|argues|reported|reports|claimed|claims|told|tells?|explain\w*|suggest\w*|assert\w*|insist\w*|noted|notes|observ\w*|warn\w*|legend|believ\w*)\b/i.test(alternative)), prompt: task.prompt, explanation: task.explanation }]; }
+    try { return [{ ...corpusEvidence(text, task, seed, competingAttribution), prompt: task.prompt, explanation: task.explanation }]; }
     catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
   });
   return candidates[seed % candidates.length];
@@ -1398,11 +1435,14 @@ const beginnerFocus: readonly (readonly [CorpusQuestionKind, string?])[] = [
   ['choice', 'choice:requested-address'], ['choice', 'choice:work-phone'], ['choice', 'choice:stated-intention'],
 ];
 
-export function corpusDefaultFocus(seed: number, candidateCount: number, startingPoint?: z.infer<typeof levelSchema>) {
-  const cycle = startingPoint === 'A1' ? [...beginnerFocus, ['matching', `matching:${peopleMatchingPrompt}`] as const, ['choice', 'choice:stated-location'] as const, ['choice', 'choice:basic-instruction'] as const, ['choice', 'choice:small-quantity'] as const, ['choice', 'choice:detail-verification'] as const, ['choice', 'choice:stated-time'] as const] : startingPoint === 'A2'
+export function readingFocusCycle(startingPoint?: z.infer<typeof levelSchema>): typeof defaultFocus {
+  return startingPoint === 'A1' ? [...beginnerFocus, ['matching', `matching:${peopleMatchingPrompt}`] as const, ['choice', 'choice:stated-location'] as const, ['choice', 'choice:basic-instruction'] as const, ['choice', 'choice:small-quantity'] as const, ['choice', 'choice:detail-verification'] as const, ['choice', 'choice:stated-time'] as const] : startingPoint === 'A2'
     ? [...beginnerFocus, ['choice', 'choice:stated-origin'] as const, ['choice', 'choice:planned-order'] as const, ['choice', 'choice:personal-need'] as const, ['choice', 'choice:personal-preference'] as const, ['choice', 'choice:personal-update'] as const, ['choice', 'choice:personal-reason'] as const, ['choice', 'choice:personal-rule'] as const, ['choice', 'choice:personal-integration'] as const]
     : startingPoint === 'B1' ? b1Focus : startingPoint === 'C1' ? c1Focus : startingPoint === 'C2' ? c2Focus : startingPoint === 'B2' ? b2Focus : defaultFocus;
-  return rotateFocus(cycle, seed, candidateCount);
+}
+
+export function corpusDefaultFocus(seed: number, candidateCount: number, startingPoint?: z.infer<typeof levelSchema>) {
+  return rotateFocus(readingFocusCycle(startingPoint), seed, candidateCount);
 }
 
 function rotateFocus(cycle: typeof defaultFocus, seed: number, candidateCount: number) {
@@ -1413,18 +1453,39 @@ function rotateFocus(cycle: typeof defaultFocus, seed: number, candidateCount: n
   return operations[Math.floor(phase / kinds.length) % operations.length];
 }
 
-export function corpusCanFocus(passage: Corpus['records'][number]['passages'][number], value: number, startingPoint?: z.infer<typeof levelSchema>, preferred?: CorpusQuestionKind, preferredOperation?: string) {
+// Seeds change which valid example is shown, not whether these tasks exist.
+const textChecks = {
+  sequence: corpusSequence, qualification: corpusQualification, attribution: corpusAttribution, evaluation: corpusEvaluation,
+  concession: corpusConcession, assignment: corpusAssignment, condition: corpusCondition,
+};
+type TextCheck = keyof typeof textChecks;
+type ReadingPassage = ReadingSource['passages'][number];
+const availableTasks = new WeakMap<ReadingPassage, { text: string } & Partial<Record<TextCheck, boolean>>>();
+
+function supportsTask(passage: ReadingPassage, seed: number, check: TextCheck) {
+  const { text } = passage;
+  const generate = textChecks[check];
+  if (seed < 0 || !Number.isSafeInteger(seed)) return !!generate(text, seed);
+  let tasks = availableTasks.get(passage);
+  if (tasks?.text !== text) {
+    tasks = { text };
+    availableTasks.set(passage, tasks);
+  }
+  return tasks[check] ??= !!generate(text, seed);
+}
+
+export function corpusCanFocus(passage: ReadingPassage, value: number, startingPoint?: z.infer<typeof levelSchema>, preferred?: CorpusQuestionKind, preferredOperation?: string) {
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
   return !passage.task && (
     preferred === 'completion' ? hasRestoration(passage.text, passage.language, beginner)
-    : preferred === 'sequence' ? !!corpusSequence(passage.text, value)
+    : preferred === 'sequence' ? supportsTask(passage, value, 'sequence')
     : preferred === 'evidence' ? !beginner && (
-      (!preferredOperation || preferredOperation === `evidence:${qualificationPrompt}`) && !!corpusQualification(passage.text, value)
-      || (!preferredOperation || preferredOperation === `evidence:${attributionPrompt}`) && !!corpusAttribution(passage.text, value)
-      || (!preferredOperation || preferredOperation === `evidence:${evaluationPrompt}`) && !!corpusEvaluation(passage.text, value)
-      || preferredOperation === `evidence:${concessionPrompt}` && !!corpusConcession(passage.text, value)
-      || preferredOperation === `evidence:${assignmentPrompt}` && !!corpusAssignment(passage.text, value)
-      || (!preferredOperation || preferredOperation === `evidence:${conditionPrompt}`) && !!corpusCondition(passage.text, value))
+      (!preferredOperation || preferredOperation === `evidence:${qualificationPrompt}`) && supportsTask(passage, value, 'qualification')
+      || (!preferredOperation || preferredOperation === `evidence:${attributionPrompt}`) && supportsTask(passage, value, 'attribution')
+      || (!preferredOperation || preferredOperation === `evidence:${evaluationPrompt}`) && supportsTask(passage, value, 'evaluation')
+      || preferredOperation === `evidence:${concessionPrompt}` && supportsTask(passage, value, 'concession')
+      || preferredOperation === `evidence:${assignmentPrompt}` && supportsTask(passage, value, 'assignment')
+      || (!preferredOperation || preferredOperation === `evidence:${conditionPrompt}`) && supportsTask(passage, value, 'condition'))
     : preferred === 'matching' ? beginner ? (
       preferredOperation === `matching:${peopleMatchingPrompt}` && meaningScopes.people.some(scope => scope.passageId === passage.id) && !!corpusPeople(passage.text, value)
       || preferredOperation === `matching:${roomMatchingPrompt}` && !!corpusRooms(passage.text, value)
@@ -1477,7 +1538,7 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
     const text = passage.text.slice(0, quantityScope.end);
     passage = { ...passage, id: quantityScope.materialSha256!, text, wordCount: text.trim().split(/\s+/).length };
   }
-  const restoration = corpusRestoration(passage.text, seed, passage.language, beginner);
+  const restoration = corpusRestoration(passage.text, seed, passage.language, beginner, source.rootId);
   const reference = !beginner && !passage.task && requested === 'choice' && preferredOperation === 'choice:reference' ? startingPoint === 'B1' ? corpusB1Reference(passage.text, seed) ?? corpusReference(passage.text, seed) : corpusReference(passage.text, seed) : undefined;
   // Cycle beginner operations independently of source count.
   const operation = Math.floor(seed / attributionCycle) % (startingPoint === 'A2' ? 9 : 8);
@@ -1541,10 +1602,8 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
   const qualification = !beginner && !passage.task && (requested === 'evidence' || !requested && (defaultOperation === 5 || defaultOperation === 10)) ? (preferredOperation === `evidence:${attributionPrompt}` || !requested && defaultOperation === 10) ? corpusAttribution(passage.text, seed) : corpusQualification(passage.text, seed) ?? corpusAttribution(passage.text, seed) : undefined;
   const sequence = !passage.task && (requested === 'sequence' || !requested && (!restoration || (beginner ? operation === 2 : defaultOperation === 8))) ? corpusSequence(passage.text, seed) : undefined;
   if (!disagreement && !paraphrase && !pragmatics && !layers && !rhetoric && !nuance && !density && !indirect && !argument && !register && !discourse && !implicit && !views && !synthesis && !attitude && !limited && !comparison && !claimExamples && !proceduralPlan && !specificIntention && !narrativeMotive && !conditionalMeaning && !mainPoint && !personalGoal && !plannedOrder && !reference && !restoration && !passage.task && !request && !role && !attributionPairs && !sequence && !qualification && !evaluation && !assignment && !concession && !condition && !action && !explicitContrast && !qualifiedCause && !negatedNecessity && !concessiveRelation && !qualifiedTiming && !politeRequest && !speakers && !rooms && !address && !phone && !origin && !intention && !apartments && !dates) return;
-  const sentence = sentenceSegments(passage.text)
-    .find(part => restoration && part.index <= restoration.evidence.start && part.index + part.segment.length >= restoration.evidence.end);
-  const localStart = restoration && sentence ? restoration.evidence.start - sentence.index : 0;
-  const gap = sentence && restoration ? sentence.segment.slice(0, localStart) + '________' + sentence.segment.slice(localStart + restoration.answer.length) : '';
+  const sentence = restoration && restorationSentence(passage.text, restoration.evidence);
+  const gap = sentence?.gap ?? '';
   const viewpoints = !beginner ? attributionPairs && !request && !role
     ? { names: attributionPairs.pairs.map(pair => pair.answer), evidence: attributionPairs.evidence, otherEvidence: attributionPairs.otherEvidence }
     : corpusViewpoints(passage.text, seed) : undefined;
@@ -1630,7 +1689,7 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
     } : evaluation ? { kind: 'evidence', id: `${id}-eval`, blockId: id, prompt: evaluation.prompt,
       spans: evaluation.spans.map(span => ({ ...span, blockId: id })), accepted: evaluation.accepted, evidence: evaluation.evidence,
       hints: [english('Find a named source and the judgement attributed to them.'), english('Look for direct wording of praise or criticism.'), english('Read the complete sentence, including any limits or contrasting assessment.')], explanation: english(evaluation.explanation),
-    } : dates ? { kind: 'table', id: `${id}-table`, blockId: id, prompt: 'Complete each sentence with the year given in the passage.',
+    } : dates ? { kind: 'table', id: `${id}-table`, blockId: id, prompt: yearTablePrompts.reading,
       rows: dates.rows, evidence: dates.evidence, additionalEvidence: dates.otherEvidence.map(span => ({ blockId: id, ...span })),
       hints: [english('Find each sentence in the passage.'), english('Locate the four-digit year in that sentence.'), english('Copy the year without changing it.')],
       explanation: english(dates.rows.map(row => row.label.replace('________', row.answer)).join(' ')),
@@ -1652,14 +1711,14 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
       explanation: english(speakers.pairs.map(pair => `${pair.answer} says “${pair.label}”`).join(' ')),
     } : assignment ? { kind: 'evidence', id: `${id}-assign`, blockId: id, prompt: assignment.prompt,
       spans: assignment.spans.map(span => ({ ...span, blockId: id })), accepted: assignment.accepted, evidence: assignment.evidence,
-      hints: [english('Find who receives a task.'), english('Locate “tasked with” and read the complete action.'), english('Keep any timing, purpose or restriction with that action.')], explanation: english(assignment.explanation),
+      hints: [english('Find who receives a task.'), english(/\b(?:is|are|was|were) assigned to\b/i.test(assignment.spans[assignment.accepted[0]].text) ? 'Locate “assigned to” and read the complete action.' : 'Locate “tasked with” and read the complete action.'), english('Keep any timing, purpose or restriction with that action.')], explanation: english(assignment.explanation),
     } : qualification ? { kind: 'evidence', id: `${id}-qualify`, blockId: id, prompt: qualification.prompt,
       spans: qualification.spans.map(span => ({ ...span, blockId: id })), accepted: qualification.accepted, evidence: qualification.evidence,
       hints: qualification.prompt === attributionPrompt ? [english('Find wording that names the source of a claim.'), english('Compare an attributed statement with a statement made directly.'), english('Keep the named source and its claim together.')] : [english('Look for wording that limits how certain the claim is.'), english('Distinguish a reported belief, inference or possibility from an established fact.'), english('Read the qualifying phrase together with the claim it introduces.')], explanation: english(qualification.explanation),
     } : sequence ? { kind: 'sequence', id: `${id}-sequence`, blockId: id, prompt: 'Put these three sentences in the order they appear in the passage.', ...sequence,
       hints: [english('Find the three sentences in the passage.'), english('Notice how names, pronouns and connecting words link adjacent sentences.'), english('Check the sentence before and after each one.')],
-      explanation: english('The passage presents these sentences in this order.') } : { kind: 'completion', id: `${id}-restore`, blockId: id, prompt: `${restoration!.lemma ? 'Complete with the form of “' + restoration!.lemma + '” used in the sentence:' : 'Fill in the missing word:'}\n${gap.trim()}`, answer: restoration!.answer, accepted: [restoration!.answer], evidence: evidence!,
-      hints: [english('Find the matching sentence in the passage.'), english(`Look for the sentence beginning “${sentence!.segment.trim().split(/\s+/).slice(0, 5).join(' ')}”.`), english('Copy the word and check its spelling.')],
+      explanation: english('The passage presents these sentences in this order.') } : { kind: 'completion', id: `${id}-restore`, blockId: id, prompt: `${sentence!.cue}${restoration!.lemma ? 'Complete with the form of “' + restoration!.lemma + '” used in the sentence:' : 'Fill in the missing word:'}\n${gap}`, answer: restoration!.answer, accepted: [restoration!.answer], evidence: evidence!,
+      hints: [english('Find the matching sentence in the passage.'), english(`Look for the sentence beginning “${sentence!.gap.split(/\s+/).slice(0, 5).join(' ')}”.`), english('Copy the word and check its spelling.')],
       explanation: english(restoration!.lemma ? `“${restoration!.answer}” is the form of “${restoration!.lemma}” used here.` : `The sentence uses “${restoration!.answer}”.`) },
     ...(includeResponse ? [{ kind: 'response' as const, id: `${id}-response`, blockId: id, ...(origin ? {
       prompt: 'Write one short sentence about where the person says they are from. Use words from their answer.',
@@ -1785,8 +1844,43 @@ export type ReadingPlan = {
   balanceTopics: boolean;
   first: string;
   second: string;
+  application?: { kind: CorpusQuestionKind; operation?: string };
+  applicationGapSeed?: number;
   requestApplication: (kind: CorpusQuestionKind, operation: string) => boolean;
 };
+
+function hasReadingPair(eligible: Corpus, seed: number, point: Preferences['reading'] | undefined,
+  kind: CorpusQuestionKind, operation: string) {
+  let first: string | undefined;
+  for (const source of eligible.records) {
+    if (source.rootId === first || !source.passages.some(passage => corpusCanFocus(passage, seed, point, kind, operation))) continue;
+    if (first !== undefined) return true;
+    first = source.rootId;
+  }
+  return false;
+}
+
+// Some questions need an explicit operation even with both books selected.
+export function selectedReadingOperation(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords: number,
+  point: Preferences['reading'], kind: CorpusQuestionKind) {
+  const operations = readingFocusCycle(point).flatMap(([target, operation]) => target === kind && operation ? [operation] : []);
+  if (kind === 'choice' && point !== 'A1' && point !== 'A2' && point !== 'B1') operations.push('choice:reference');
+  if (!operations.length) return;
+  const eligible = eligibleReading(corpus, seen, seed, maxWords, point);
+  for (let offset = 0; offset < operations.length; offset++) {
+    const operation = operations[(seed + offset) % operations.length];
+    if (hasReadingPair(eligible, seed, point, kind, operation)) return operation;
+  }
+}
+
+function eligibleReading(bank: Corpus, seen: ReadonlySet<string>, seed: number, maxWords: number, startingPoint: Preferences['reading']) {
+  const beginner = startingPoint === 'A1' || startingPoint === 'A2';
+  return { ...bank, records: bank.records.map(source => ({ ...source, passages: unseenCorpusPassages(source, seen).filter(passage => {
+    if (beginner ? !passage.startingPoints?.includes(startingPoint) : passage.startingPoints) return false;
+    if (seen.has(passage.id) || passage.wordCount > maxWords || (startingPoint === 'C1' || startingPoint === 'C2') && passage.wordCount < 120) return false;
+    return corpusPassageEligible(passage, seed, startingPoint);
+  }) })) };
+}
 
 /** Apply the session source quota after ordinary material selection and generation. */
 function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw, plan?: ReadingPlan) {
@@ -1799,20 +1893,9 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   if (focusOperation === 'choice:stated-origin' && startingPoint !== 'A2') return;
   if (focusOperation === 'choice:stated-intention' && !beginner) return;
   if (focusOperation === 'choice:explicit-contrast' && startingPoint !== 'B2') return;
-  if (focusOperation === rhetoricalFunctionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === disagreementSynthesisOperation && startingPoint !== 'C2') return;
-  if (focusOperation === faithfulParaphraseOperation && startingPoint !== 'C2') return;
-  if (focusOperation === complexPragmaticsOperation && startingPoint !== 'C2') return;
-  if (focusOperation === layeredPositionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === nuancedMeaningOperation && startingPoint !== 'C2') return;
-  if ((focusOperation === informationDensityOperation || focusOperation === indirectStanceOperation || focusOperation === argumentBoundariesOperation || focusOperation === registerAudienceOperation || focusOperation === implicitIntentionOperation || focusOperation === discourseOrganizationOperation) && startingPoint !== 'C1') return;
+  if (!allowsCorpusFocus(focusOperation, startingPoint)) return;
   if ((focusOperation === 'choice:negated-necessity' || focusOperation === 'choice:concessive-relation' || focusOperation === 'choice:qualified-timing' || focusOperation === 'choice:polite-request') && !isAdvanced(startingPoint)) return;
-  if ((focusOperation === viewAttributionOperation || focusOperation === informationSynthesisOperation || focusOperation === speakerAttitudeOperation || focusOperation === qualifiedConcessionOperation || focusOperation === claimExampleOperation || focusOperation === comparisonOperation) && startingPoint !== 'B2') return;
-  const eligibleFor = (bank: Corpus) => ({ ...bank, records: bank.records.map(source => ({ ...source, passages: unseenCorpusPassages(source, seen).filter(passage => {
-    if (beginner ? !passage.startingPoints?.includes(startingPoint) : passage.startingPoints) return false;
-    if (seen.has(passage.id) || passage.wordCount > maxWords || (startingPoint === 'C1' || startingPoint === 'C2') && passage.wordCount < 120) return false;
-    return corpusPassageEligible(passage, seed, startingPoint);
-  }) })) });
+  const eligibleFor = (bank: Corpus) => eligibleReading(bank, seen, seed, maxWords, startingPoint);
   const eligible = eligibleFor(corpus);
   const canFocus = (passage: Corpus['records'][number]['passages'][number], value: number, preferred = focus, preferredOperation = focusOperation) => corpusCanFocus(passage, value, startingPoint, preferred, preferredOperation);
   // Cycle operations separately from passages so all candidates remain reachable.
@@ -1823,14 +1906,9 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   function hasPair(kind: CorpusQuestionKind, operation: string) {
     const known = supported.get(operation);
     if (known !== undefined) return known;
-    const roots = new Set<string>();
-    for (const source of eligible.records) {
-      if (roots.has(source.rootId)) continue;
-      if (source.passages.some(passage => canFocus(passage, seed, kind, operation))) roots.add(source.rootId);
-      if (roots.size === 2) break;
-    }
-    supported.set(operation, roots.size === 2);
-    return roots.size === 2;
+    const pair = hasReadingPair(eligible, seed, startingPoint, kind, operation);
+    supported.set(operation, pair);
+    return pair;
   }
   const automatic = focus ? undefined : plan?.automatic ?? automaticReadingFocus(seed, attributionCycle, startingPoint, hasPair, referenceRoots.size >= 2);
   const focused = { ...eligible, records: eligible.records.map(source => ({ ...source, passages: source.passages.filter(passage => canFocus(passage, seed, focus ?? automatic?.[0], focusOperation ?? automatic?.[1])) })) };
@@ -1843,7 +1921,9 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   };
   let first = plan ? nominated(plan.first) : selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
   if (!first) return;
-  const materialFor = (item: NonNullable<ReturnType<typeof selectCorpusPassage>>, index: number, preferred = focus, preferredOperation = focusOperation) => corpusMaterial(item, (seed + index) >>> 0, startingPoint, preferred, preferredOperation, attributionCycle, includeResponse);
+  const materialFor = (item: NonNullable<ReturnType<typeof selectCorpusPassage>>, index: number, preferred = focus, preferredOperation = focusOperation) =>
+    corpusMaterial(item, index && plan?.applicationGapSeed !== undefined ? plan.applicationGapSeed : (seed + index) >>> 0,
+      startingPoint, preferred, preferredOperation, attributionCycle, includeResponse);
   let taught = materialFor(first, 0, focus ?? automatic?.[0], focusOperation ?? automatic?.[1]);
   if (focusOperation && corpusOperation(taught?.questions[0]) !== focusOperation) {
     if (plan) return;
@@ -1857,16 +1937,20 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   let target: CorpusQuestionKind | undefined = 'kind' in taught.questions[0] ? taught.questions[0].kind !== 'response' && taught.questions[0].kind !== 'gap-fill' ? taught.questions[0].kind : undefined : 'choice';
   // Preserve the teaching source; use validated installed text for applications.
   const applicationEligible = applicationCorpus ? eligibleFor({ ...applicationCorpus, records: [...new Map([...applicationCorpus.records, ...corpus.records].map(source => [source.rootId, source])).values()] }) : eligible;
-  const firstRoot = corpusMaterialRoot(first.source, first.passage);
+  // Different books can share an excerpt. Its ID also names the generated questions.
+  const firstRoot = corpusMaterialRoot(first.source, first.passage), firstId = first.passage.id;
   const textKey = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
   const firstText = textKey(first.passage.text);
   const applicationSources = (bank: Corpus) => bank.records.map(source => ({ ...source, passages: source.passages.filter(passage =>
-    corpusMaterialRoot(source, passage) !== firstRoot && (!(first!.passage.quoteProvenance || passage.quoteProvenance) || textKey(passage.text) !== firstText),
+    passage.id !== firstId && corpusMaterialRoot(source, passage) !== firstRoot
+      && (!(first!.passage.quoteProvenance || passage.quoteProvenance) || textKey(passage.text) !== firstText),
   ) })).filter(source => source.passages.length);
   let second = plan ? nominated(plan.second) : selectCorpusPassage({ ...focused, records: applicationSources(focused) }, seen, nextSeed, maxWords, interests, startingPoint)
     ?? selectCorpusPassage({ ...applicationEligible, records: applicationSources(applicationEligible) }, seen, nextSeed, maxWords, interests, startingPoint);
   if (!second || plan && corpusMaterialRoot(second.source, second.passage) === firstRoot) return;
-  let applied = materialFor(second, 1, target, taughtOperation);
+  // A saved pair can use a different question type for the second excerpt.
+  const saved = plan?.application;
+  let applied = saved ? materialFor(second, 1, saved.kind, saved.operation) : materialFor(second, 1, target, taughtOperation);
   const mismatch = corpusOperation(applied?.questions[0]) !== taughtOperation;
   if (mismatch && plan) {
     // The exact operation is known only after generating the first question.
@@ -1910,9 +1994,7 @@ export function corpusLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: nu
   const hasQuotes = plan?.hasQuotes ?? (startingPoint !== 'A1' && startingPoint !== 'A2' && [corpus, applicationCorpus].some(bank => bank?.records.some(source => source.passages.some(passage => passage.quoteProvenance))));
   if (!hasQuotes) return corpusCandidateLesson(corpus, seen, seed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus, includeResponse, draw, plan);
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('INVALID_CORPUS_SELECTION');
-  const ordinary = (bank: Corpus): Corpus => ({ ...bank, records: bank.records.map(source => ({ ...source,
-    passages: source.passages.filter(passage => !passage.quoteProvenance),
-  })).filter(source => source.passages.length) });
+  const ordinary = (bank: Corpus) => filterCorpusPassages(bank, (_, passage) => !passage.quoteProvenance);
   const baseSeed = Math.floor(seed / 16);
   const baseline = corpusCandidateLesson(ordinary(corpus), seen, baseSeed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus && ordinary(applicationCorpus), includeResponse, draw, plan);
   if (!baseline) return;
@@ -2026,7 +2108,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
         `示例：“${quote}” → ${fact.label}：${fact.answer}。将“:”前的名字与“apartment”后的编号对应。`,
         `示例：「${quote}」 → ${fact.label}：${fact.answer}。將「:」前的名字與「apartment」後的編號對應。`);
     }
-    if (!question.prompt.includes('year given') && !(listening && question.prompt === 'Listen and complete the years in the table. Write each year in digits.')) return;
+    if (!question.prompt.includes('year given') && !(listening && question.prompt === yearTablePrompts.listening)) return;
     const unused = corpusDateFacts(text).filter(fact => !overlaps(fact.evidence.start, fact.evidence.end)
       && !question.rows.some(row => fact.answer === row.answer));
     const row = unused[seed % unused.length];
@@ -2035,12 +2117,12 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     return english(`Example: “${row.label}” → “${row.answer}”. ${listening ? 'The speaker' : 'The passage'} says “${sentence}”. Copy the year into the matching row.`);
   }
   if (question.kind === 'sequence') {
-    const sentences = sentenceSegments(text);
+    const sentences = sequenceSegments(sentenceSegments(text)), scored = new Set(question.steps.map(questionLabel));
     const candidates = sentences.flatMap((_, index) => {
       const parts = sentences.slice(index, index + 3);
       const ordered = parts.map(part => part.segment.trim());
       return parts.length === 3 && !overlaps(parts[0].index, parts[2].index + parts[2].segment.length)
-        && new Set(ordered).size === 3 && ordered.every((sentence, i) => sentence.length >= 20 && sentence.length <= 100 && hasSentenceBoundaries(text, parts[i].index, sentence) && !malformedSourceMarker.test(sentence) && !question.steps.includes(sentence)) ? [ordered] : [];
+        && new Set(ordered.map(questionLabel)).size === 3 && ordered.every((sentence, i) => sentence.length >= 20 && sentence.length <= 100 && hasSentenceBoundaries(text, parts[i].index, sentence) && !malformedSourceMarker.test(sentence) && !scored.has(questionLabel(sentence))) ? [ordered] : [];
     });
     const example = candidates[seed % candidates.length];
     if (!example) return;
@@ -2049,7 +2131,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
       `示例：${quote}。按句子顺序排列。`,
       `示例：${quote}。按句子順序排列。`);
   }
-  return completionExample(text, question.answer, seed, beginner, listening, overlaps);
+  return completionExample(text, question.answer, seed, beginner, listening, overlaps, material.rootId);
 }
 
 /** Keep chosen support separate from source difficulty and proficiency. */

@@ -26,6 +26,51 @@ async function checkPair(page: Page, primary: IpaLanguage, comparison?: IpaLangu
   expect(await rings(page, 'comparison')).toEqual(comparison ? ipaInventory(comparison, english).map(item => item.ipa).sort() : []);
 }
 
+test('retrying IPA preferences reads the original selection and saves only a later user change', async ({ page }) => {
+  await page.goto('/library/ipa');
+  await expect(trigger(page)).toBeEnabled();
+  const key = await page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    const key = 'profile:' + (await settings.get('activeProfile'))!.value + ':ipaChart';
+    await settings.put({ key, value: JSON.stringify({ primary: 'zh', comparison: 'fr', marks: false }) });
+    return key;
+  });
+  await page.addInitScript(key => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (...args) {
+      if (this.name === 'settings' && args[0] === key) {
+        IDBObjectStore.prototype.get = get;
+        throw new DOMException('Synthetic read failure', 'InvalidStateError');
+      }
+      return get.apply(this, args);
+    };
+  }, key);
+  await page.reload();
+  const alert = page.getByRole('alert');
+  const read = () => page.evaluate(async key =>
+    JSON.parse((await (await import('/src/data/db.ts' as string)).settings.get(key)).value), key);
+  await alert.getByRole('button').click();
+  await expect(alert).toHaveCount(0);
+  await expect(trigger(page)).toHaveAttribute('data-value', 'zh');
+  expect(await read()).toEqual({ primary: 'zh', comparison: 'fr', marks: false });
+  await page.evaluate(key => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'settings' && args[0]?.key === key) {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Synthetic write failure', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  }, key);
+  await selectPicker(page, copy.primary, 'de');
+  await expect(alert).toBeVisible();
+  expect((await read()).primary).toBe('zh');
+  await alert.getByRole('button').click();
+  await expect(alert).toHaveCount(0);
+  await expect.poll(read).toEqual({ primary: 'de', comparison: 'fr', marks: false });
+});
+
 test('all simple charts use their own examples and all single selections mark the same intact inventory', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/library/ipa');
@@ -73,6 +118,15 @@ test('one marking picker controls Arabic and Mandarin together', async ({ page }
   await option(page, 'zh').click();
   await page.keyboard.press('Escape');
   await checkPair(page, 'ar', 'zh');
+  await expect(trigger(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await trigger(page).focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(page.locator('.ipa-chart-controls [role=option]:focus')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.down('Enter');
+    await expect(trigger(page)).toHaveAttribute('data-value', 'ar,zh');
+  } finally { await page.keyboard.up('Enter'); }
+  await page.keyboard.press('Escape');
   await selectPicker(page, copy.marking.label, 'phonemes');
   await expect(markPicker(page)).toHaveAccessibleName('圈选范围: 仅音位');
   await expect(page.locator('.ipa-legend > [data-language]')).toHaveCount(2);
@@ -421,6 +475,50 @@ test('Tab visits the details and then continues at the next chart entry', async 
     await expect(page.locator('.ipa-entry .ipa-symbol').nth(1)).toBeFocused();
     await expect(panel).toHaveCount(0);
   }
+});
+
+test('IPA links restore canonical spellings for a comparison or a temporary chart', async ({ page }) => {
+  await page.goto('/library/ipa');
+  await expect(trigger(page)).toBeEnabled();
+  await page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    const key = 'profile:' + (await settings.get('activeProfile'))!.value + ':ipaChart';
+    await settings.put({ key, value: JSON.stringify({ primary: 'en', comparison: 'hi', marks: true }) });
+  });
+  for (const [query, symbol, language, shown] of [['ĩː', 'ĩː', 'hi', 'en,hi'], ['õj̃', 'õj̃', 'pt', 'pt']]) {
+    await page.goto('/library/ipa?q=' + encodeURIComponent(query));
+    await expect(page.locator(`.ipa-entry[data-ipa="${symbol}"]`)).toBeFocused();
+    await expect(trigger(page)).toHaveAttribute('data-value', shown);
+    await sound(page, symbol).click();
+    await expect(page.locator('.ipa-page audio')).toHaveAttribute('src', recording(language, symbol));
+  }
+  await page.goto('/library/ipa');
+  await modes(page).last().click();
+  await expect(trigger(page)).toHaveAttribute('data-value', 'en,hi');
+});
+
+test('IPA history restores an out-of-chart sound without replacing the saved languages', async ({ page }) => {
+  const tone = '˧˩˧';
+  await page.goto('/library/ipa');
+  await selectPicker(page, copy.primary, 'zh');
+  await sound(page, tone).click();
+  await selectPicker(page, copy.primary, 'en');
+  await modes(page).last().click();
+  await trigger(page).click();
+  await option(page, 'es').click();
+  await page.keyboard.press('Escape');
+  await expect(trigger(page)).toHaveAttribute('data-value', 'en,es');
+  await expect(sound(page, tone)).toHaveCount(0);
+  await page.goto('/library/history');
+  await page.locator('.history a').filter({ hasText: tone }).click();
+  await expect(page.locator(`.ipa-entry[data-ipa="${tone}"]`)).toBeFocused();
+  await sound(page, tone).click();
+  await expect(page.locator('.ipa-page audio')).toHaveAttribute('src', recording('zh', tone));
+  await page.goto('/library/ipa');
+  await expect(trigger(page)).toHaveAttribute('data-value', 'en');
+  await modes(page).last().click();
+  await expect(trigger(page)).toHaveAttribute('data-value', 'en,es');
+  await expect(sound(page, tone)).toHaveCount(0);
 });
 
 test('each Mandarin tone and its ma example play the same clip in both views', async ({ page }) => {

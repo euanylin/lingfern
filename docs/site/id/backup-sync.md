@@ -4,9 +4,11 @@ description: "Ekspor profil ke ZIP dan periksa data yang disinkronkan. Siapkan p
 ---
 
 1. Di perangkat lama buka [Pengaturan](https://lingfern.com/settings) → **Cadangan**. Periksa profil aktif dan pilih **Unduh cadangan**. Beri nama yang jelas dan simpan ZIP dengan aman karena tidak terenkripsi.
-2. Ekspor pohon tanpa nama ke JSON dan dokumen Word besar ke DOCX. Gunakan **Cadangan kunci terenkripsi** untuk kunci. Pasang lagi paket dan audio di perangkat baru.
-3. Impor ZIP di bagian cadangan perangkat baru. Periksa nama dan jumlah catatan sebelum memulihkan ke profil terpisah. Periksa riwayat, markah, dokumen dan revisi.
-4. Untuk sinkronisasi berkelanjutan, hubungkan GitHub dan periksa profil akun. Tautkan dan verifikasi repositori privat khusus. Tekan **Sinkronkan sekarang** dan lihat waktu keberhasilan terakhir.
+2. Ekspor pohon tanpa nama dan pohon penting ke JSON serta dokumen Word besar ke DOCX. Gunakan **Cadangan kunci terenkripsi** untuk kunci. Pasang lagi paket dan audio di perangkat baru.
+3. Impor ZIP di bagian cadangan perangkat baru. Periksa nama profil dan jumlah catatan. Pratinjau hanya menghitung setiap jawaban yang tersedia, materi yang pernah Anda gunakan, dan markah satu kali, meskipun ZIP memuat salinan lokal dan salinan yang sudah disinkronkan. Pulihkan data ke profil terpisah, lalu periksa riwayat, markah, dokumen, dan revisi.
+4. Di Pengaturan, pilih **Hubungkan GitHub**. Jika diminta memilih profil, pilih **Salin profil saat ini untuk akun** untuk menyinkronkan salinan data saat ini atau data yang baru dipulihkan. **Beralih ke profil akun** membuka profil akun tanpa menggabungkan data lokal.
+5. Jika repositori sudah ditautkan, periksa nama repositori dan status sinkronisasi. Untuk penautan pertama, buat repositori **privat** khusus dengan berkas README. Izinkan GitHub App mengakses repositori itu saja. Kembali ke Pengaturan, pilih **Cari repositori yang diotorisasi**, pilih repositori, lalu tekan **Periksa repositori**. Periksa detailnya sebelum menekan **Konfirmasi tautan**. Sinkronisasi otomatis dapat dimulai segera setelah Anda memilih profil atau mengonfirmasi tautan.
+6. Jika repositori milik profil lain, beralihlah ke profil tersebut atau pilih repositori lain. Saat terhubung ke internet dan sinkronisasi otomatis aktif, pilih **Sinkronkan sekarang** dan periksa waktu pada **Sinkronisasi terakhir berhasil**.
 
 ![Tombol mengunduh dan memulihkan cadangan di bawah profil aktif](/docs-media/id/backup-sync.webp)
 
@@ -16,5 +18,21 @@ Bandingkan satu jawaban yang sudah dikirim, satu markah dan satu dokumen pada ke
 
 Untuk memulihkan perubahan tertentu, [buka riwayat versi dokumen](doc:restore) di perangkat lama.
 
+Selesaikan sinkronisasi di perangkat pertama sebelum beralih. Perubahan pada isian, sel tabel, pasangan, atau bagian jawaban tertulis yang berbeda dapat digabungkan secara terpisah. Untuk soal mengurutkan, seluruh urutan disinkronkan sebagai satu jawaban.
+
+Jika dua perangkat mengubah kolom yang sama, garis bawah pada nomor di **Lembar jawaban** menandakan adanya jawaban lain. Sebelum mengirim latihan, buka **Jawaban lain yang disinkronkan** pada soal tersebut dan pilih **Gunakan jawaban ini** untuk mengganti isi kolom itu saja. ZIP hanya menyimpan draf terkini untuk latihan tersebut. Sinkronkan kembali setelah pemulihan. Jika riwayat sinkronisasi tidak lengkap atau aplikasi belum diperbarui, beberapa pilihan mungkin tidak muncul.
+
+Simpan ZIP asli. Mengemas ulang berkas dapat menghapus informasi yang menghubungkan latihan yang belum selesai dengan salinan yang disinkronkan. Jika draf yang dipulihkan tidak dapat digabungkan dengan aman, draf tetap di perangkat ini dan salinan yang disinkronkan tidak berubah. Bandingkan keduanya sebelum mengirim jawaban.
+
+Jika latihan yang sama dikumpulkan dari dua perangkat, Lingfern mengecualikan soal yang jawabannya terbukti berbeda dari statistik. Beberapa perbedaan mungkin tidak terdeteksi jika salah satu jawaban asli tidak tersedia.
+
+Jika soal yang sama tercatat sudah dijawab sekaligus dilewati dan ringkasan soal yang dilewati valid, soal itu tidak dihitung dalam statistik sampai konflik selesai. Ringkasan opsional ini disimpan dalam komentar entri `syncEvents.json` di ZIP. Mengemas ulang ZIP atau mengekspor ulang data dengan Lingfern versi lama dapat menghapus ringkasan ini.
+
+Jika sebagian catatan dihapus dan latihan tidak bisa lagi dikirim, pilih judul latihan di [Riwayat](doc:resume) untuk mengunduh jawaban yang tersisa.
+
+Jika Anda menghapus latihan atau tes di perangkat lain atau memilih **Mulai ulang** di sana, sinkronisasi juga menghapus catatan lama di perangkat ini. Hanya tab yang masih terbuka yang menyimpan sementara jawaban yang Anda edit di tab itu dan belum Anda kirim. Sebelum meninggalkan halaman, pilih **Unduh jawaban saat ini**. Unduhan tidak memulihkan atau menyinkronkan kembali catatan itu. Tes yang terikat pada perangkat tidak menyediakan opsi ini.
+
+Setelah tes khusus perangkat selesai, ringkasan hasil, teks soal, dan jawaban yang dikirim dapat disinkronkan. Tes lengkap dan audio yang terpasang tetap di perangkat asal.
+
 > [!TIP]
-> Pertanyaan, jawaban asli, dokumen yang didukung dan percakapan yang disimpan dapat diunggah ke repositori privat. Simpan data lama dan cadangan hingga selesai memeriksa.
+> ZIP profil berisi desain dan gambar Teman hari ini. Sinkronisasi juga dapat mengunggahnya ke repositori privat. Teks lengkap latihan, soal, kunci jawaban, draf dan jawaban yang Anda kirim, dokumen yang didukung, serta obrolan tersimpan dapat diunggah ke repositori privat. Pelajaran impor berukuran besar mungkin tidak dapat ditransfer sepenuhnya. Simpan data lama dan cadangan hingga selesai memeriksa.

@@ -4,8 +4,8 @@ import { messages } from '../../locales';
 import { SettingsPicker } from '../SettingsPicker';
 import { WritingIcon } from '../writing/WritingIcon';
 import { isBuiltin } from '../../growth/catalogue';
-import { limits, newId, type Work } from '../../growth/work';
-import { canAddStage, importWork, addStage, exportPackage, workText } from '../../growth/exchange';
+import { checkWork, limits, newId, type Work } from '../../growth/work';
+import { canAddStage, imageLabel, importWork, addStage, exportPackage, workText } from '../../growth/exchange';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { growthCopy, localWork, workColors, workName } from './copy';
 import type { Prepared } from '../../growth/assets';
@@ -24,9 +24,16 @@ export function Exchange({draft,locale,input,change,run,fail,duplicate,error,rep
   const file=useRef<HTMLInputElement>(null), extra=useRef<HTMLInputElement>(null);
   const editor=useRef<HTMLTextAreaElement>(null);
   const pending=!!input.trim();
+  const canExport=!pending && !!work.name.trim();
   const canExtend=canAddStage(work);
   const editable=()=>({...localWork(work,t),...(built?{id:newId(),revision:1}:{}),
     colors:workColors(work,draft.look,draft.brand)});
+  function exportJson(){
+    try{
+      const data=checkWork(editable());
+      downloadTextFile(data.id+'.json',workText(data),'application/json');
+    }catch(error){fail(error);}
+  }
   function edit(){
     const data=editable();
     change(workText(data),data.id);
@@ -49,7 +56,7 @@ export function Exchange({draft,locale,input,change,run,fail,duplicate,error,rep
       {canExtend && <><button className="button" type="button" disabled={pending} onClick={()=>extra.current?.click()}>{t.addStage}</button>
         <input hidden type="file" ref={extra} aria-label={t.addStage} accept=".svg,.png,.webp,.jpeg,.jpg" onChange={e=>{
           const value=e.target.files?.[0];e.target.value='';
-          if(value)run(async()=>addStage(work,(await importWork(value,category,t.static)).work,value.name.replace(/\.[^.]+$/,'').trim().slice(0,64)||t.stages),true);
+          if(value)run(async()=>addStage(work,(await importWork(value,category,t.static)).work,imageLabel(value.name,t.stages)),true);
         }}/></>}
     </div>
     <div className="growth-paste">
@@ -64,8 +71,8 @@ export function Exchange({draft,locale,input,change,run,fail,duplicate,error,rep
     {error && <div className="growth-actions growth-response"><div className="growth-alert" role="alert" dir="auto">{error}</div>{repair}</div>}
     <div className="growth-actions growth-export" role="group" aria-label={workName(work,t)}>
       {duplicate && <button type="button" className="button" disabled={pending} onClick={duplicate}>{t.newCopy}</button>}
-      <button type="button" className="button" disabled={pending} onClick={()=>{const data=editable();void exportPackage(data).then(blob=>downloadBlob(data.id+'.zip',blob)).catch(fail);}}>{tools.export} ZIP</button>
-      <button type="button" className="button" disabled={pending} onClick={()=>{const data=editable();downloadTextFile(data.id+'.json',workText(data),'application/json');}}>{tools.export} JSON</button>
+      <button type="button" className="button" disabled={!canExport} onClick={()=>{const data=editable();void exportPackage(data).then(blob=>downloadBlob(data.id+'.zip',blob)).catch(fail);}}>{tools.export} ZIP</button>
+      <button type="button" className="button" disabled={!canExport} onClick={exportJson}>{tools.export} JSON</button>
     </div>
     {(work.license || work.author || work.source) && <p className="muted"><bdi>{[work.author,work.source,work.license].filter(Boolean).join(' · ')}</bdi></p>}
   </div>;

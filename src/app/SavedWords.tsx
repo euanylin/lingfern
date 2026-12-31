@@ -1,3 +1,4 @@
+import { compareTimestamps } from '../shared/timestamps';
 import { openListDetails } from './AnimatedDetails';
 import { MeasuredList } from './MeasuredList';
 import { messages } from '../locales';
@@ -7,7 +8,7 @@ import type { Locale } from '../shared/content';
 import { syncEvents, type Memory } from '../data/db';
 import { removeSense, saveSense, projectMemories, type MemoryProblem } from '../data/memory';
 import { copy } from './i18n';
-import { onlineDictionaries, onlineDictionaryUrl, type OnlineDictionaryId } from './onlineDictionaries';
+import { lookupLabel, onlineDictionaries, onlineDictionaryUrl, type OnlineDictionaryId } from './onlineDictionaries';
 
 const problemCopy = messages('savedWords_problemCopy');
 const labels = messages('savedWords');
@@ -50,7 +51,7 @@ export const SavedWords = memo(function SavedWords({ locale, profileId, online, 
         // Keep row order and unchecked entries until the page is reopened or refreshed.
         const rows = new Map(previous.map(item => [item.memoryId, item]));
         let changed = false;
-        for (const item of result.items.sort((a, b) => b.savedAt.localeCompare(a.savedAt))) {
+        for (const item of result.items.sort((a, b) => compareTimestamps(b.savedAt, a.savedAt))) {
           const current = rows.get(item.memoryId);
           if (current && current.term === item.term && current.definition === item.definition) continue;
           rows.set(item.memoryId, item);
@@ -89,7 +90,7 @@ export const SavedWords = memo(function SavedWords({ locale, profileId, online, 
   const rows = useMemo(() => {
     const dictionary = onlineDictionaries.find(entry => entry.id === defaultId)!;
     return items.map(item => {
-      const onlineLabel = copy[locale].onlineLookupLink.replace('{dictionary}', dictionary.name).replace('{query}', item.term);
+      const onlineLabel = lookupLabel(copy[locale].onlineLookupLink, dictionary.name, item.term);
       return <article key={item.memoryId} className="saved-word"><details {...openListDetails}>
         <summary className="saved-word-heading"><h2 lang="en" dir="ltr">{item.term}</h2><span className="saved-word-actions">
           {online ? <a className="saved-word-lookup" href={onlineDictionaryUrl(item.term, defaultId)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={onlineLabel} aria-label={onlineLabel}>{copy[locale].onlineLookup} ↗</a>

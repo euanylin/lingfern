@@ -6,7 +6,7 @@ description: "Compare the two structures of unlockable. Attaching un- or -able f
 1. In [Structure tree](https://lingfern.com/library/trees), select the title to switch to **Morphology tree**. Open **Theory** and set **Analysis language** to English.
 2. Enter `unlockable` and press `Enter`. If there are several candidates, read one and then switch to another.
 3. Start at `lock` and trace the branches outwards. Which comes first, `un-` or `-able`? That choice changes the interpretation.
-4. Try `happy → happiness`. Check the spelling change. Select a node to edit its label if needed.
+4. Try `happy → happiness` and check the spelling change. To edit a label, double-click its node.
 
 ## Two structures and two meanings {#check}
 

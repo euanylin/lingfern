@@ -1,6 +1,57 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
+
+test('navigation changes in another tab survive a later language change', async ({ page, context }) => {
+  await page.goto('/settings');
+  const other = await context.newPage();
+  await other.goto('/settings');
+  const root = other.locator('html');
+  await expect(other.locator('.settings-language .setting-trigger')).toBeEnabled();
+  await selectPicker(page, '桌面端导航', 'icon');
+  await expect(root).toHaveAttribute('data-desktop-nav', 'icon');
+  await selectPicker(page, '移动端导航', 'text');
+  await expect(root).toHaveAttribute('data-mobile-nav', 'text');
+  await selectPicker(page, '语言', 'fr');
+  await expect(root).toHaveAttribute('lang', 'fr');
+  expect(await other.evaluate(() => JSON.parse(localStorage.getItem('lingfern-interface-v1')!)))
+    .toMatchObject({ locale: 'fr', desktop: 'icon', mobile: 'text', followBrowser: false });
+});
+
+test('a setup language stays private until saved, including after a failed write', async ({ page, context }) => {
+  await page.goto('/settings');
+  const other = await context.newPage();
+  await other.goto('/settings');
+  await expect(other.locator('.settings-language .setting-trigger')).toBeEnabled();
+  const cached = () => other.evaluate(() => JSON.parse(localStorage.getItem('lingfern-interface-v1')!));
+  const saved = await cached();
+  await page.locator('.settings-start-link').click();
+  await selectPicker(page, '界面语言', 'fr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  expect(await cached()).toEqual(saved);
+  await page.goBack();
+  await expect(page.locator('.settings-language .setting-trigger')).toHaveAttribute('data-value', 'browser');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await page.locator('.settings-start-link').click();
+  await selectPicker(page, '界面语言', 'en');
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const original = profiles.update.bind(profiles);
+    profiles.update = async () => {
+      profiles.update = original;
+      throw new Error('Synthetic preference failure');
+    };
+  });
+  const next = page.locator('.first-run > .primary');
+  await next.click();
+  await expect(page.locator('.first-run [role=alert]')).toBeVisible();
+  expect(await cached()).toEqual(saved);
+  await expect(other.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await next.click();
+  await expect(page.locator('.first-run h1')).toHaveText(languagePacks.en.firstRun_firstRunCopy.headings[1]);
+  await expect(other.locator('html')).toHaveAttribute('lang', 'en');
+  expect(await cached()).toMatchObject({ locale: 'en', followBrowser: false });
+});
 
 test('a blocked storage upgrade explains the wait and resumes when the older tab closes', async ({ page, context }) => {
   const older = await context.newPage();
@@ -116,6 +167,34 @@ test('first site visit opens starting choices once, then Settings owns the edit 
   await expect(page).toHaveURL(/\/start$/);
 });
 
+test('an older setup tab preserves saved choices until the user changes or skips them', async ({ page, context }) => {
+  const t = languagePacks['zh-Hans'].firstRun_firstRunCopy;
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.goto('/start');
+    await expect(tab.locator('.first-run .setting-trigger')).toBeVisible();
+  }
+  const next = (tab: Page) => tab.locator('.first-run > .primary').click();
+  await next(page);
+  await page.getByRole('radio', { name: t.purposes[3], exact: true }).check();
+  await next(page);
+  await page.getByRole('checkbox', { name: '科学', exact: true }).check();
+  await next(page);
+  await page.getByRole('group', { name: t.reading, exact: true }).getByRole('radio', { name: /^B1/ }).check();
+  await next(page);
+  await expect(page).toHaveURL(/\/today$/);
+
+  await next(other);
+  await expect(other.getByRole('radio', { name: t.purposes[3], exact: true })).toBeChecked();
+  await other.getByRole('radio', { name: t.purposes[1], exact: true }).check();
+  await next(other);
+  await expect(other.getByRole('checkbox', { name: '科学', exact: true })).toBeChecked();
+  await other.getByRole('button', { name: t.skip, exact: true }).click();
+  await expect(other.getByRole('group', { name: t.reading, exact: true }).getByRole('radio', { name: /^B1/ })).toBeChecked();
+  const saved = await other.evaluate(async () => (await (await import('/src/data/db.ts' as string)).projectPreferences('local-guest')).preferences);
+  expect(saved).toEqual({ purpose: 'study', interests: [], reading: 'B1', step: 3, completed: true });
+});
+
 test('editing completed starting choices resumes on reload and keeps Today as the home page', async ({ page }) => {
   const t = languagePacks['zh-Hans'].firstRun_firstRunCopy;
   await page.goto('/start');
@@ -149,17 +228,40 @@ test('editing completed starting choices resumes on reload and keeps Today as th
   await expect(page.getByRole('heading', { name: t.headings[0], exact: true })).toBeVisible();
 });
 
-for (const destination of ['another profile', 'Settings'] as const) test(`a delayed First Run language cannot overwrite ${destination}`, async ({ page, context }) => {
+async function delayLanguage(page: Page, setup: boolean) {
   const teaching = /\/src\/locales\/ja\/teaching\.json/;
   const held = Promise.withResolvers<void>();
   await page.route(teaching, async route => { await held.promise; await route.continue(); });
   await page.goto('/settings');
-  await page.locator('.settings-start-link').click();
-  const picker = page.locator('.first-run .setting-trigger');
+  if (setup) await page.locator('.settings-start-link').click();
+  const picker = page.locator(setup ? '.first-run .setting-trigger' : '.settings-language .setting-trigger');
   const request = page.waitForRequest(teaching);
   await picker.click();
   await page.getByRole('listbox').locator('[data-value=ja]').click();
   await request;
+  return { teaching, held, picker };
+}
+
+for (const view of ['setup', 'settings']) test(`a navigation change in another tab keeps the pending ${view} language`, async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/settings');
+  await expect(other.locator('.settings-language .setting-trigger')).toBeEnabled();
+  const { held, picker } = await delayLanguage(page, view === 'setup');
+  try {
+    await selectPicker(other, '桌面端导航', 'icon');
+    await expect(page.locator('html')).toHaveAttribute('data-desktop-nav', 'icon');
+  } finally { held.resolve(); }
+  await expect(picker).toHaveAttribute('data-value', 'ja');
+  if (view === 'setup') {
+    await expect(other.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+    await page.locator('.first-run .primary').click();
+  }
+  await expect(other.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(other.locator('html')).toHaveAttribute('data-desktop-nav', 'icon');
+});
+
+for (const destination of ['another profile', 'Settings'] as const) test(`a delayed First Run language cannot overwrite ${destination}`, async ({ page, context }) => {
+  const { teaching, held, picker } = await delayLanguage(page, true);
   await expect(picker).toBeDisabled();
 
   const profile = destination === 'another profile' ? 'second' : 'local-guest';

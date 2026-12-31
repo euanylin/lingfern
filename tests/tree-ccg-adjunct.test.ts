@@ -1,19 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
 import { isTraceLabel } from '../src/shared/tree-movement';
-import { resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lookup } from './fixtures/treeWordNet';
 import { quotedQuestionNode, reportedQuestionCases } from './fixtures/tree-reported-questions';
 import { interruptedQuestionParts, interruptedQuestions } from './fixtures/tree-interrupted-questions';
 
-const buckets = new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup: PosLookup = word => {
-  const counts = resolvePos(word, buckets, forms);
-  const readings = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return readings.length ? readings : undefined;
-};
 it.each([['offline', undefined], ['dictionary', lookup]] as const)('keeps interrupted WH quotations and reporting arguments together (%s)', (_, pos) => {
   for (const [source, question, report] of interruptedQuestions) {
     const diagram = drawTree(source, 'ccg', pos);

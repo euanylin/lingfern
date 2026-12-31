@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { db } from '../src/data/db';
+import { db, type Attempt, type Session } from '../src/data/db';
 import { corpusSchema } from '../src/core/corpus';
-import { spokenCorpusSchema } from '../src/core/spokenCorpus';
-import { asTestLesson, topicSchema } from '../src/shared/content';
+import { listeningSpacingValid, organizePractice } from '../src/core/practiceOrganization';
+import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
+import { asTestLesson, score, topicSchema } from '../src/shared/content';
 import { practiceSelectionSchema, practiceSelectionMatches, readPracticeSelection } from '../src/shared/practiceSelection';
 import { practiceMaterials, prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
 import { offlineGroupReady } from '../src/data/offline';
@@ -67,6 +69,28 @@ it.each([
   vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([bank]);
   const updated = await practiceMaterials(base.profileId, 'listening', preferences);
   for (const rootId of Object.keys(topics)) expect(updated.find(choice => choice.value === rootId)?.group).toBe('general');
+});
+
+it.each([
+  ['A1', ['voa-article-3253185', 'voa-article-3413753'], 'explicit-stated-time'],
+  ['A2', ['voa-article-3312239', 'voa-article-3355785'], 'explicit-stated-reason'],
+] as const)('finds the inspected choice pair in selected %s books', async (reading, roots, expected) => {
+  const { reviewedReading } = await vi.importActual<typeof import('../src/data/corpus')>('../src/data/corpus');
+  const source = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
+  vi.mocked(loadReadingCorpus).mockResolvedValue({ ...source, records: await reviewedReading(source.records, 160) });
+  const selection = { topics: [], materials: [...roots], kinds: ['choice' as const] };
+  const input = { ...base, skill: 'reading' as const, preferences: { reading, interests: [], step: 4, completed: true }, selection };
+  for (const seed of [0, 1, 0xffffffff]) {
+    vi.mocked(crypto.getRandomValues).mockReturnValue(new Uint32Array([0, seed]));
+    const { lesson } = await prepareCorpusPractice(input);
+    expect(lesson?.goalId).toBe(expected);
+    expect(lesson?.materials.map(material => material.rootId).sort()).toEqual([...roots].sort());
+    expect(practiceSelectionMatches(asTestLesson(lesson!), selection)).toBe(true);
+  }
+  expect((await prepareCorpusPractice({ ...input, previewRoots: new Set([roots[0]]) })).lesson).toBeUndefined();
+  expect((await prepareCorpusPractice({ ...input, selection: { ...selection, topics: ['sport'] } })).lesson).toBeUndefined();
+  expect((await prepareCorpusPractice({ ...input, selection: { ...selection, kinds: ['evidence'] } })).lesson).toBeUndefined();
+  expect(installSourcePack).not.toHaveBeenCalled();
 });
 
 it('retains exact A1 word recordings and A2 same-operation source guards under explicit choices', async () => {
@@ -249,4 +273,109 @@ it.each(['reading', 'listening'] as const)('loads %s once when several requested
   const result = await prepareCorpusPractice({ ...base, skill, preferences: { reading: 'B2', listening: 'B2', interests: [], step: 4, completed: true }, selection: { topics: [], materials: [], kinds: ['table', 'matching'] } });
   expect(result.lesson).toBeUndefined();
   expect(skill === 'reading' ? loadReadingCorpus : loadSpokenCorpora).toHaveBeenCalledTimes(1);
+});
+
+it('preserves paced year tables or regenerates matching completion guidance without a spurious retry', async () => {
+  const bank = (path: string, ...ids: string[]) => {
+    const bytes = readFileSync(path), hash = createHash('sha256').update(bytes).digest('hex');
+    const files = unzipSync(bytes, { filter: file => file.name === 'spoken.json' });
+    const data = spokenCorpusSchema.parse(JSON.parse(strFromU8(files['spoken.json'])));
+    const records = data.records.map(record => ({ ...record, clips: record.clips.filter(clip => ids.some(id => clip.id.startsWith(id)))
+      .map(clip => ({ ...clip, audio: { ...clip.audio, src: '/audio/community-' + hash + '/' + clip.audio.src.split('/').at(-1) } })) })).filter(record => record.clips.length);
+    expect(records).toHaveLength(ids.length);
+    return { ...data, communityPackageId: hash, records };
+  };
+  const tight = bank('tests/fixtures/source-packs/listening-campus-25fa26bc4217.zip', '83c9f62e09ee0123', '7fe7d54f2d224e5b');
+  const first = bank('public/source-packs/listening-history-6e5497a65228.zip', '4ee7a6995d5e3a2d');
+  const second = bank('public/source-packs/listening-literature-474d791b25ee.zip', 'f21bd4cbb03b11a7');
+  const prior = bank('public/source-packs/listening-environment-8f04d34c9dd6.zip', '94acbe7fbcc1c31a');
+  const other = bank('public/source-packs/listening-science-b2a41bf22f23.zip', '2bc459b7c55259b7');
+  const raw = spokenCorpusLesson(prior, new Set(), 0, 91, 'C2', [], 'table', undefined, [other], false)!;
+  const lesson = organizePractice(raw, [prior, other], ['table']);
+  const at = '2026-01-11T17:05:00.000Z';
+  const session: Session = { id: 'failed-years', profileId: base.profileId, lesson, contentHash: 'a'.repeat(64), status: 'completed',
+    position: 1, startedAt: at, assistance: { hintLevel: 0 }, leaseUntil: 0 };
+  const records: Attempt[] = lesson.materials.map(item => {
+    const question = item.questions[0];
+    if (!('rows' in question)) throw new Error('Expected a year table');
+    const answer = question.rows.map(() => '0000');
+    return { id: item.id, profileId: base.profileId, sessionId: session.id, questionId: question.id, rootId: item.rootId,
+      answer, ...score(question, answer), submittedAt: at, assistance: { hintLevel: 0, audioCompleted: true, playbackRequests: 1 } };
+  });
+  const start = { ...base, skill: 'listening' as const, preferences: { listening: 'C2' as const, interests: [], step: 4, completed: true } };
+  const retry = { ...start, history: [session], records };
+  const manual = { ...start, selection: { kinds: ['table' as const], topics: [], materials: [] } };
+  const before = structuredClone([tight, first, second, session, records]);
+  for (const request of [start, retry, manual]) {
+    vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([tight, first, second]);
+    const result = await prepareCorpusPractice(request);
+    expect(result.reason).toBe(request === retry ? 'reteach' : undefined);
+    expect(result.lesson?.goal.en).toContain('Match heard years');
+    expect(result.lesson?.materials.map(item => item.rootId).sort()).toEqual([first, second].map(bank => bank.records[0].rootId).sort());
+    for (const material of result.lesson!.materials) {
+      expect(listeningSpacingValid(material.questions, 'C2')).toBe(true);
+      const question = material.questions.find(question => 'rows' in question);
+      if (!question || !('rows' in question)) throw new Error('Expected a year table');
+      const spans = [question.evidence, ...question.additionalEvidence ?? []];
+      for (const [index, row] of question.rows.entries()) {
+        const span = spans[index];
+        expect(material.blocks[0].text.slice(span.start, span.end)).toContain(row.answer);
+      }
+    }
+  }
+  vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([tight]);
+  expect((await prepareCorpusPractice(manual)).lesson).toBeUndefined();
+  const multiple = { ...manual, selection: { ...manual.selection, kinds: ['table' as const, 'completion' as const] } };
+  for (const request of [start, retry, multiple]) {
+    vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([tight]);
+    const result = await prepareCorpusPractice(request);
+    expect(result.reason).toBeUndefined();
+    expect(result.lesson?.teaching?.en).toContain('words around the gap');
+    expect(result.lesson?.goal.en).not.toContain('Match heard years');
+    expect(result.lesson?.materials.every(material => listeningSpacingValid(material.questions, 'C2')
+      && material.questions.some(question => 'kind' in question && question.kind === 'completion'))).toBe(true);
+  }
+  expect([tight, first, second, session, records]).toEqual(before);
+});
+
+it('uses the reviewed two-part comparisons after the recording without changing timed matching', async () => {
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const { afterListeningQuestion } = await import('../src/shared/practiceQuantity');
+  const { corpusOperation } = await import('../src/core/corpusPractice');
+  const packs = new Map<string, ReturnType<typeof spokenCorpusSchema.parse>>();
+  for (const [operation, sources] of [
+    ['matching:indirect-stance', [['campus-b1a39ab53ad5', '38083a05', 'de691c6c']]],
+    ['matching:argument-boundaries', [['history-6b0fa3788ac4', 'e5da2b7'], ['science-3c02e66d8517', '45ecfd3']]],
+    ['matching:discourse-organization', [['nature-60c39287faa6', '8e9a7c8'], ['society-16bf1cdc4d38', '62e0cc8']]],
+    ['matching:register-audience', [['society-16bf1cdc4d38', '932df08'], ['technology-10b5209b03fe', '4554d73']]],
+  ] as const) {
+    const banks = await Promise.all(sources.map(async ([id, ...prefixes]) => {
+      if (!packs.has(id)) {
+        const bytes = readFileSync('public/source-packs/listening-' + id + '.zip');
+        packs.set(id, (await inspectCommunityPack(new Uint8Array(bytes))).spoken!);
+      }
+      const bank = packs.get(id)!;
+      return { ...bank, records: bank.records.map(record => ({ ...record,
+        clips: record.clips.filter(clip => prefixes.some(prefix => clip.id.startsWith(prefix))),
+      })).filter(record => record.clips.length) };
+    }));
+    const before = structuredClone(banks);
+    for (const selection of [undefined, { kinds: ['matching' as const], topics: [], materials: [] }]) {
+      vi.mocked(loadSpokenCorpora).mockResolvedValueOnce(banks);
+      const { lesson } = await prepareCorpusPractice({ ...base, skill: 'listening', selection,
+        preferences: { listening: 'C1', interests: [], step: 4, completed: true } });
+      expect(lesson?.materials).toHaveLength(2);
+      for (const item of lesson!.materials) {
+        const question = item.questions[0];
+        if (!('pairs' in question)) throw new Error('Expected a contextual comparison');
+        expect(corpusOperation(question)).toBe(operation);
+        expect(question.pairs).toHaveLength(2);
+        expect(afterListeningQuestion(question)).toBe(true);
+        expect(afterListeningQuestion({ ...question, id: question.blockId + '-sources' })).toBe(false);
+        expect(listeningSpacingValid(item.questions, 'C1')).toBe(true);
+        expect(score(question, question.pairs.map(pair => pair.answer)).correct).toBe(true);
+      }
+    }
+    expect(banks).toEqual(before);
+  }
 });

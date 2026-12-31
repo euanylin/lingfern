@@ -141,6 +141,16 @@ it.each([
   ['de','spielen','sie spielen','Mood=Ind Person=3 Number=Plur'],
   ['de','Häuser','für Häuser','Case=Acc Number=Plur'],
   ['de','Haus','mit dem Haus','Case=Dat Number=Sing'],
+  ['de','Schultaschen','für die Schultaschen','Case=Acc Number=Plur'],
+  ['de','Schultaschen','mit den neuen Schultaschen','Case=Dat Number=Plur'],
+  ['de','Schultaschen','wegen der neuen Schultaschen','Case=Gen Number=Plur'],
+  ['de','Sonnenblumen','die Farbe der Sonnenblumen','Case=Gen Number=Plur'],
+  ['de','Sonnenblumen','für die gelben ...','Case=Acc Number=Plur'],
+  ['de','studiert','ihr studiert','Mood=Ind Person=2 Number=Plur'],
+  ['de','studiert','er hat studiert','VerbForm=Part Tense=Past'],
+  ['de','studiert','sie hat in Berlin studiert','VerbForm=Part Tense=Past'],
+  ['de','studiert','weil er studiert hat','VerbForm=Part Tense=Past'],
+  ['de','studiert','er hat gesagt, sie studiert heute','Mood=Ind Person=3 Number=Sing'],
   ['ru','книги','без книги','Case=Gen Number=Sing'],
   ['ru','книги','эти книги','Case=Nom Number=Plur'],
   ['ru','стали','они стали','Tense=Past Number=Plur'],
@@ -154,6 +164,7 @@ it.each([
   ['pl','przeczytanych','','VerbForm=Part Voice=Pass Number=Plur'],
   ['hu','olvastam','én olvastam a könyvet','Person=1 Tense=Past Definite=Def'],
   ['hu','olvastam','én olvastam','Definite=Ind Number=Sing'],
+  ['hu','olvastam','A múlt héten én','Definite=Ind Number=Sing'],
   ['hu','házainkban','','Case=Ine Number=Plur Person[psor]=1 Number[psor]=Plur'],
   ['fi','puhumme','me puhumme','Tense=Pres Person=1 Number=Plur'],
   ['fi','taloissani','','Case=Ine Number=Plur Person[psor]=1 Number[psor]=Sing'],
@@ -353,6 +364,51 @@ it.each([['de','Eisbär'],['hu','számítógép'],['fi','kirjakauppa']])(
   expect(options[0].nodes[0].morph?.operation).toBe('compound');
   expect(options[0].analysis?.uncertain).toBe(true);
   expect(options.some(t=>t.nodes.length===1 && t.nodes[0].label===word)).toBe(true);
+});
+
+it.each([
+  ['de','Sonnenblumen','Sonnenblume','Sonne','Blume'],
+  ['fi','sanakirjoissa','sanakirja','sana','kirja'],
+  ['hu','zsebkendők','zsebkendő','zseb','kendő'],
+])('ranks the attested %s stem in %s before an inferred compound',(language,word,stem,left,right)=>{
+  const choices=analyzeWord(word,{language,...standard});
+  expect(choices[0].nodes.find(node=>node.label===stem)?.children).toEqual([]);
+  const compound=choices.find(tree=>tree.nodes.some(node=>node.label===stem && node.morph?.operation==='compound'));
+  expect(compound?.nodes.map(n=>n.label)).toEqual(expect.arrayContaining([left,right]));
+  choices.forEach(tree=>structure(tree));
+});
+
+it.each([
+  ['de','Bauch + Fleck + -e + -n','Bauchflecken'],
+  ['de','Sonne + -n- + Blume + -n','Sonnenblumen'],
+  ['fi','maa + -n + viljely + -s + neuvo + -s + -t','maanviljelysneuvokset'],
+  ['hu','zseb + kendő + -k','zsebkendők'],
+])('respects explicit compound boundaries in %s %s',(language,text,word)=>{
+  const tree=first(language,text);
+  expect(tree.analysis?.original).toBe(word);
+  expect(tree.nodes[0].morph?.features).toContain('Number=Plur');
+  expect(tree.nodes.some(n=>n.morph?.operation==='compound')).toBe(true);
+  expect(tree.nodes.filter(n=>!n.children.length).map(n=>n.label)).toEqual(text.split(' + '));
+  structure(tree);
+});
+
+it('keeps both the dictionary noun and its recorded Hungarian compound analysis',()=>{
+  for(const word of ['tűzfal','jéghegy']){
+    const choices=analyzeWord(word,{language:'hu',...standard});
+    expect(choices[0].nodes[0].morph?.operation).toBe('compound');
+    const whole=choices.find(tree=>tree.nodes.length===1);
+    expect(whole?.nodes[0].morph).toMatchObject({form:word,pos:'N'});
+    expect(whole?.analysis?.uncertain).toBe(true);
+  }
+});
+
+it('retains homographic German inflections alongside internal stem analyses',()=>{
+  const forms=(word:string)=>analyzeWord(word,{language:'de',...standard}).map(t=>t.nodes[0].morph?.features);
+  expect(forms('Schultaschen')).toEqual(expect.arrayContaining(['Nom','Acc','Dat','Gen'].map(c=>'Case='+c+' Number=Plur')));
+  expect(forms('durstiger')).toEqual(expect.arrayContaining(['Degree=Cmp','Case=Gen Number=Plur','Case=Nom Gender=Masc Number=Sing']));
+  const adjective=analyzeWord('strahlend',{language:'de',...standard});
+  expect(adjective[0].nodes[0].morph?.pos).toBe('Adj');
+  expect(adjective.some(t=>t.nodes[0].morph?.features==='VerbForm=Part Tense=Pres')).toBe(true);
 });
 
 it('allows a determiner to select the noun on a participial homograph',()=>{

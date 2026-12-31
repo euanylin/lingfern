@@ -29,6 +29,14 @@ for (const width of [390, 1120]) test(`keeps checked analyses across all tree vi
         const board = page.getByRole('tree');
         await expect(board.getByRole('treeitem')).toHaveText(nodes.map(node => labelLines(node.label).join('')));
         await expect(board.locator(form === 'dependency' ? '.tree-arrow' : 'svg line')).toHaveCount(nodes.length - 1);
+        if (form === 'ccg' || form === 'dependency') {
+          await page.locator('.tree-scroll').press('8');
+          const help = page.locator('.tree-shortcuts-dialog');
+          const keys = form === 'ccg' ? '12347890' : '123457890';
+          await expect(help.locator('kbd')).toHaveText([...keys]);
+          await page.keyboard.press('Escape');
+          await expect(help).toHaveCount(0);
+        }
         const ids = nodes.filter(node => form === 'dependency' || !node.children.length).map(node => node.id);
         const leaves = await board.getByRole('treeitem').evaluateAll((items, ids) => items
           .filter(item => ids.includes(item.getAttribute('data-tree-node') ?? ''))

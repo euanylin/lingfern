@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { lessonSchema, type Lesson } from '../../src/shared/content';
+import { languagePacks } from '../../src/locales';
 import { paletteIds } from '../../src/shared/palettes';
 import type { GradeContext } from '../../src/shared/aiGrading';
 import { fillQuestion, focusQuestion, playMaterial, submitWorkspace } from './workspace';
@@ -49,6 +50,39 @@ async function setupProvider(page: Page, primaryModel = model) {
   await pick(page, '全局默认模型', new RegExp(primaryModel));
   return requests;
 }
+
+test('custom endpoint validation follows the language and clears on correction or cancellation', async ({ page, context }) => {
+  await setupProvider(page);
+  const zh = languagePacks['zh-Hans'], { en } = languagePacks;
+  const card = page.locator('.api-keys'), warning = card.locator('.error[role=alert]');
+  await card.locator('.writing-add-credential').click();
+  await pick(page, zh.writing.provider, zh.writing.customProvider);
+  const added = card.locator('.writing-model-form input[inputmode=url]');
+  await added.fill('invalid address');
+  await added.blur();
+  await expect(warning).toHaveText(zh.writing.baseUrlInvalid);
+  const settings = await context.newPage();
+  try {
+    await settings.goto('/settings');
+    await selectPicker(settings, zh.app.language, 'en');
+    await expect(warning).toHaveText(en.writing.baseUrlInvalid);
+  } finally { await settings.close(); }
+  await added.fill(endpoint);
+  await expect(warning).toHaveCount(0);
+  await added.press('Escape');
+  await card.locator('[title="' + en.writing.editKey + '"]').click();
+  const edit = card.locator('.writing-credential-rename');
+  const url = edit.locator('input[name=baseUrl]');
+  for (const action of ['correct', 'cancel']) {
+    await url.fill('invalid address');
+    await edit.locator('button[type=submit]').click();
+    await expect(warning).toHaveText(en.writing.baseUrlInvalid);
+    if (action === 'correct') await url.fill(endpoint);
+    else await edit.getByRole('button', { name: en.writing.cancel, exact: true }).click();
+    await expect(warning).toHaveCount(0);
+  }
+  await expect(card.locator('.writing-credential-open')).toContainText(endpoint);
+});
 
 test('changing a restored key’s provider discards the previous catalog and selection', async ({ page }) => {
   const requests: string[] = [];
@@ -124,7 +158,19 @@ async function prepareMcp(page: Page, plan: boolean) {
   })).toBe(!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches));
   await expect(dialog).toHaveCount(0);
   await page.locator('.api-grade-controls').getByRole('button',{name:'MCP 服务'}).click();
-  await dialog.locator('.api-tools > summary').click();
+  const tab = page.context().browser()?.browserType().name() === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const close = dialog.locator('.mcp-title button');
+  const tools = dialog.locator('.api-tools > summary');
+  await close.focus();
+  await page.keyboard.press('Shift+' + tab);
+  await expect(tools).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(close).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(dialog.locator('.agent-settings > summary')).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(tools).toBeFocused();
+  await page.keyboard.press('Enter');
   await dialog.getByLabel('HTTPS URL').fill('https://approved.example/mcp');
   await dialog.getByLabel('MCP 令牌').fill('synthetic-mcp-token');
   await dialog.getByRole('button',{name:'连接',exact:true}).click();
@@ -222,7 +268,12 @@ test('manages a shared provider and completes grading, retries, recovery and loc
   await expect(modelPicker).toBeFocused();
   const {toolCalls} = await prepareMcp(page,false);
   expect(toolCalls).toHaveLength(1);
-  await grading.getByRole('button', { name: '批改尚未批改的答案' }).click();
+  const repeatedEnter = (node: Element) => node.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, repeat: true,
+  }));
+  const grade = grading.getByRole('button', { name: '批改尚未批改的答案' });
+  expect(await grade.evaluate(repeatedEnter)).toBe(false);
+  await grade.click();
   await expect(grading).toContainText('4.5/9');
   expect(calls).toBe(1);
   for (const [index, score] of ['3/3', '1.5/3', '0/3'].entries()) await expect(reviews.nth(index).locator('.api-grade-result')).toContainText(score);
@@ -248,6 +299,7 @@ test('manages a shared provider and completes grading, retries, recovery and loc
     feedback++;
     return sse(route, JSON.stringify({ intent: 'answer', answer: note }));
   });
+  expect(await ask.evaluate(repeatedEnter)).toBe(false);
   await ask.click();
   const preview = handoff.locator('.ai-import .ai-preview');
   await expect(preview).toContainText(note);

@@ -93,6 +93,11 @@ else:
         assert not codex and args[args.index("--effort") + 1] == "medium"
         assert json.loads(args[args.index("--settings") + 1])["fastMode"] is False
         answer = "Claude received medium effort."
+    elif instruction == "Test malformed event":
+        say(None)
+        sys.exit(0)
+    elif instruction == "Test invalid text":
+        answer = "\ud800"
     elif instruction == "Test cancellation":
         (Path.home() / "running").write_text("started")
         time.sleep(45)

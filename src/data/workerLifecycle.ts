@@ -1,23 +1,20 @@
-// Ignore late results from uncancellable browser operations.
-export async function withDeadline<T>(signal: AbortSignal, duration: number,
-  run: (signal: AbortSignal, extend: (ms: number) => void) => Promise<T>,
-  timeoutMessage = 'UPDATE_TIMEOUT',
-): Promise<T> {
-  signal.throwIfAborted();
-  const operation = new AbortController();
-  const cancel = () => operation.abort(signal.reason);
-  signal.addEventListener('abort', cancel, { once: true });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const extend = (ms: number) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => operation.abort(new DOMException(timeoutMessage, 'TimeoutError')), ms);
-  };
-  const stopped = new Promise<never>((_, reject) => {
-    operation.signal.addEventListener('abort', () => reject(operation.signal.reason), { once: true });
-  });
-  extend(duration);
-  try { return await Promise.race([stopped, run(operation.signal, extend)]); }
-  finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); operation.abort(); }
+export { withDeadline } from '../shared/deadline';
+
+export function serviceWorkers(): ServiceWorkerContainer | undefined {
+  try { return navigator.serviceWorker; } catch { return undefined; }
+}
+
+// WebKit can keep reporting "activating" after a worker served a reload.
+// Only trust the controller present when this document started.
+const navigationWorker = (() => {
+  try {
+    const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (entry?.workerStart) return navigator.serviceWorker?.controller;
+  } catch { /* Navigation timing and worker access can be unavailable. */ }
+})();
+
+export function activating(worker: ServiceWorker | null) {
+  return worker?.state === 'activating' && worker !== navigationWorker;
 }
 
 export function observeRegistration(registration: ServiceWorkerRegistration, changed: () => void) {

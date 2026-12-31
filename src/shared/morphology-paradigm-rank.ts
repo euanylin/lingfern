@@ -15,10 +15,22 @@ const subjects:Record<ParadigmLanguage,Record<string,string>>={
   fi:{minä:'1s',sinä:'2s',hän:'3s',me:'1p',te:'2p',he:'3p'},
 };
 const governed:Partial<Record<ParadigmLanguage,Record<string,string>>>={
-  de:{mit:'Dat',bei:'Dat',dem:'Dat',aus:'Dat',nach:'Dat',von:'Dat',zum:'Dat',zu:'Dat',ohne:'Acc',für:'Acc',durch:'Acc',des:'Gen'},
+  de:{mit:'Dat',bei:'Dat',dem:'Dat',aus:'Dat',nach:'Dat',von:'Dat',zum:'Dat',zu:'Dat',seit:'Dat',außer:'Dat',
+    ohne:'Acc',für:'Acc',durch:'Acc',gegen:'Acc',um:'Acc',des:'Gen',wegen:'Gen',trotz:'Gen',während:'Gen',statt:'Gen'},
   ru:{без:'Gen',от:'Gen',для:'Gen',нет:'Gen',из:'Gen',до:'Gen',у:'Gen',к:'Dat',по:'Dat',над:'Ins',с:'Ins',перед:'Ins',о:'Loc',об:'Loc',в:'Loc',на:'Loc'},
   pl:{bez:'Gen',do:'Gen',dla:'Gen',od:'Gen',ku:'Dat',dzięki:'Dat',przed:'Ins',z:'Ins',w:'Loc',o:'Loc',na:'Loc'},
 };
+const germanArticle=/^(?:der|die|das|den|dem|des|ein(?:e|er|en|em|es)?)$/;
+const germanAuxiliary=/^(?:haben|habe|hast|hat|habt|hatte(?:n|t|st)?|sein|bin|bist|ist|sind|seid|war(?:en|st|t)?)$/;
+
+function germanPerfect(tokens:string[],index:number){
+  if(germanAuxiliary.test(tokens[index+1]))return true;
+  for(let i=index-1;i>=0;i--){
+    if(/^(?:[.,:;!?]|aber|denn|doch|oder|und|weil|dass|wenn)$/.test(tokens[i]))break;
+    if(germanAuxiliary.test(tokens[i]))return true;
+  }
+  return false;
+}
 
 function reading(tree:Part,capital:boolean) {
   const {pos,features,operation}=tree.info;
@@ -35,20 +47,27 @@ function reading(tree:Part,capital:boolean) {
 export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[],options:WordOptions,capital=false) {
   const pos=posNames[options.pos?.trim().toLowerCase()??''];
   const context=options.context?.normalize('NFC').toLowerCase()??'';
-  const tokens:string[]=context.match(/\p{L}+/gu)??[];
+  const tokens:string[]=context.match(id==='de'?/\p{L}+|[.,:;!?]/gu:/\p{L}+/gu)??[];
   const index=tokens.indexOf(word);
-  const prior=index===0?'':tokens.at(index===-1?-1:index-1)??'';
-  const subject=subjects[id][prior];
-  const article=id==='de' && /^(?:der|die|das|den|dem|des|ein(?:e|er|en|em|es)?)$/.test(prior) ||
+  let end=index<0?tokens.length:index;
+  if(id==='de' && index<0)while(end && !/\p{L}/u.test(tokens[end-1]))end--;
+  const prior=tokens[end-1]??'';
+  // A preposition can govern a noun across its article and an adjective.
+  const articleAt=id==='de' && !germanArticle.test(prior) && /e[nrms]?$/.test(prior)?end-2:end-1;
+  const determiner=id==='de' && germanArticle.test(tokens[articleAt])?tokens[articleAt]:'';
+  const definiteObject=id==='hu' && index>=0 && /^(?:a|az)$/.test(tokens[index+1]??'');
+  const perfect=id==='de' && !!context && germanPerfect(tokens,end) &&
+    choices.some(c=>c.tree.info.features?.includes('VerbForm=Part Tense=Past'));
+  const subject=perfect?undefined:subjects[id][prior];
+  const article=!!determiner ||
     id==='hu' && /^(?:a|az|egy)$/.test(prior) ||
     id==='pl' && /^(?:ten|ta|to|te|ci|tych|tego|tym)$/.test(prior) ||
     id==='ru' && /^(?:этот|эта|эти|этой|тот|та|те)$/.test(prior) ||
     id==='fi' && /^(?:tämä|tuo|nämä|nuo|ne)$/.test(prior);
-  const targetCase=governed[id]?.[prior];
-  const perfect=id==='de' && /^(?:haben|hast|hat|habe|habt|ist|sind|bin|bist|seid)$/.test(prior);
+  const targetCase=governed[id]?.[determiner||prior] ?? (determiner && governed.de?.[tokens[articleAt-1]]);
   const plural=/plural|复数|複數|множественное|monikko|többes|liczba mnoga/.test(context) ||
     article && /^(?:te|ci|tych|эти|те|nämä|nuo|ne)$/.test(prior);
-  const ranked=choices.map(({tree,score,uncertain})=>{
+  let ranked=choices.map(({tree,score,uncertain})=>{
     const {pos:tag,features='',operation}=tree.info;
     const match=(key:string,value:string)=>features.includes(key+'='+value);
     let priority=pos?pos===tag?80:-80:0;
@@ -66,13 +85,19 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
       }
       if(match('Mood','Ind'))priority+=2;
       if(match('Mood','Imp'))priority+=context.endsWith('!')?12:-2;
-      if(match('VerbForm','Part'))priority+=perfect?16:operation==='circumfixation'?5:id==='de'?3:1;
+      if(match('VerbForm','Part')){
+        // Inseparable German verbs also form their past participle without ge-.
+        const inseparable=id==='de' && /^(?:be|emp|ent|er|ge|miss|ver|zer)/.test(stem?.label??'');
+        if(perfect && match('Tense','Past'))priority+=16;
+        else if(operation==='circumfixation')priority+=5;
+        else priority+=inseparable || id==='de' && match('Tense','Pres')?3:1;
+      }
       // Active Polish participles can also be lexical adjectives or
       // nouns. Prefer the attested verbal analysis of a bare -ący form.
       if(id==='pl' && match('VerbForm','Part') && match('Voice','Act') && /ąc[yae]$/.test(word))priority+=4;
       if(id==='hu' && match('VerbForm','Part') && match('Tense','Pres') && /[óő]$/.test(word))priority+=4;
       if(match('VerbForm','Vnoun'))priority-=2;
-      if(match('Definite','Def') && /^(?:a|az)$/.test(tokens[index+1]??''))priority+=5;
+      if(definiteObject && match('Definite','Def'))priority+=5;
       if(id==='de' && !capital && !features && /en$/.test(word))priority+=5;
       if(id==='de' && !capital && stem && /^(?:sein|haben|werden|können|dürfen|müssen|wollen|sollen|mögen)$/.test(stem.label))priority+=4;
       if(id==='hu' && stem?.label==='van')priority+=4;
@@ -83,7 +108,10 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
       if(article)priority+=13;
       if(capital)priority+=4;
       if(operation==='compound')priority+=2;
-      if(id==='de' && match('Number','Plur') && prior==='die')priority+=3;
+      if(determiner && match('Number','Plur')){
+        if(determiner==='die')priority+=3;
+        if(!targetCase && (determiner==='den' && match('Case','Dat') || determiner==='der' && match('Case','Gen')))priority+=4;
+      }
       if(id==='de' && operation==='inflection' && match('Number','Plur'))priority+=2;
       if(id==='ru' && operation==='suppletion')priority+=3;
       if(id==='pl' && match('Animacy','Anim'))priority+=1;
@@ -92,6 +120,7 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
         features.includes('Person[psor]') && operation==='inflection')priority+=3;
     }
     if(tag==='Adj' && features.includes('Degree='))priority+=5;
+    if(id==='de' && tag==='Adj' && !uncertain && operation==='derivation' && tree.children[1]?.label==='-end')priority+=4;
     if(tag==='Adj' && features.includes('Case=') && (id==='pl' && /(?:[yi]mi|[yi]ch|ego|emu|ej)$/.test(word)
       || id==='ru' && /(?:[ыи]ми|[ыи]х|[ое]го|[ое]му)$/.test(word)))priority+=3;
     if(tag==='Adv' && operation==='derivation')priority+=2;
@@ -110,6 +139,23 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
   // Limit syncretic case readings to leave room for other supported categories unless context
   // rules them out.
   ranked.sort((a,b)=>b.priority-a.priority || b.score-a.score);
+  const variants:typeof ranked=[];
+  if(id==='de' && ranked[0].tree.info.features){
+    // Keep alternate stem structures for the top reading and reserve room for other cases.
+    const seen=new Set<string>();
+    const unique=ranked.filter(r=>{
+      if(!r.tree.info.features)return true;
+      const stem=r.reading===ranked[0].reading?r.tree.children.find(p=>p.info.pos):undefined;
+      const key=r.reading+' '+(stem?.info.operation??'');
+      if(seen.has(key)){
+        variants.push(r);
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+    ranked=unique.concat(variants);
+  }
   const represented=new Set(ranked.slice(0,4).map(r=>r.tree.info.pos));
   const alternatives:typeof ranked=[];
   const cutoff=pos || context || capital?ranked[0].priority-3:0;
@@ -119,7 +165,7 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
     represented.add(choice.tree.info.pos);
     alternatives.push(choice);
   }
-  if(!alternatives.length)return ranked;
+  if(!alternatives.length && !variants.length)return ranked;
   const remaining=ranked.slice(4).filter(r=>!alternatives.includes(r));
   return [...ranked.slice(0,4),...alternatives,...remaining].map((r,i)=>({...r,priority:-i}));
 }

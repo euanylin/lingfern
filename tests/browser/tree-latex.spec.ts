@@ -198,7 +198,7 @@ test('built app copies and downloads dependency code while offline', async ({ br
     expect(doc).toContain('\\usepackage{xeCJK}');
     expect(doc).toContain('\\ifdefined\\latexitbox\\else');
     expect(doc).toContain('/CIDToGIDMap /Identity');
-    // The hidden text starts inside the ink, so a tight crop retains 她.
+    // Keep the hidden glyph inside a tight crop.
     expect(doc).toContain('3 Tr 0.8 0 0 .74 0.1 .25 Tm <5979>');
     expect(doc).toContain('\\LFservice\n\\ifdefined\\pdfobj');
     expect(doc).toContain('\\usepackage{tikz-dependency}');

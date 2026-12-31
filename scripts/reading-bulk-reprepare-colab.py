@@ -1,5 +1,5 @@
 """Reprepare acquired OpenStax CNXML using senior-author evidence from its preface."""
-import ast, datetime, gzip, hashlib, json, pathlib, re, shutil, traceback, zipfile, xml.etree.ElementTree as ET
+import ast, datetime, gzip, hashlib, json, pathlib, re, traceback, zipfile, xml.etree.ElementTree as ET
 from collections import Counter
 LOG = pathlib.Path('/content/reprepare-log.txt')
 def log(message):
@@ -57,22 +57,25 @@ def authors_for(collection, work, modules):
     return [], ''
 
 def run():
-    if LOG.exists():
-        LOG.unlink()
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir()
-    (OUT / 'raw').mkdir()
+    archive = OUT.with_suffix('.zip')
+    if archive.exists():
+        raise FileExistsError(archive)
     baseline = json.loads(gzip.decompress(pathlib.Path('/content/cloud-public-baseline.json.gz').read_bytes()))
     old, old_roots, seen = set(baseline['textHashes']), set(baseline['rootIds']), {}
+    sources = {item['workId']: item for item in json.loads((SOURCE / 'source-ledger.json').read_text())}
+    collections = sorted((SOURCE / 'raw').glob('*-collection.xml'))
+    if not collections:
+        raise FileNotFoundError('No source collections')
+    OUT.mkdir()
+    (OUT / 'raw').mkdir()
     rows, holds, chapters, ledger = [], [], [], []
-    for collection_path in sorted((SOURCE / 'raw').glob('*-collection.xml')):
+    for collection_path in collections:
         log('start ' + collection_path.name)
         raw = collection_path.read_bytes()
         collection = ET.fromstring(raw)
         work = collection_path.name.replace('-collection.xml', '')
-        repo = next(item['repository'] for item in json.loads((SOURCE / 'source-ledger.json').read_text()) if item['workId'] == work)
-        commit = next(item['commit'] for item in json.loads((SOURCE / 'source-ledger.json').read_text()) if item['workId'] == work)
+        source = sources[work]
+        repo, commit = source['repository'], source['commit']
         grant = next((node.attrib.get('url', '') for node in collection.iter() if node.tag.split('}')[-1] == 'license'), '').replace('http://', 'https://')
         language = collection.attrib.get('{http://www.w3.org/XML/1998/namespace}lang', '') or next((node.text.strip() for node in collection.iter() if node.tag.split('}')[-1] == 'language' and node.text), '')
         title = norm(''.join(next(node for node in collection.iter() if node.tag.split('}')[-1] == 'title').itertext()))
@@ -149,8 +152,7 @@ def run():
         (OUT / name).write_text(json.dumps(data, ensure_ascii=False) + '\n')
     manifest = {str(path.relative_to(OUT)): {'bytes': path.stat().st_size, 'sha256': sha(path.read_bytes())} for path in OUT.rglob('*') if path.is_file()}
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    archive = pathlib.Path('/content/lingfern-reading-bulk-authors-20261010.zip')
-    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=3) as zipper:
+    with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipper:
         for path in sorted(OUT.rglob('*')):
             if path.is_file():
                 zipper.write(path, path.relative_to(OUT))

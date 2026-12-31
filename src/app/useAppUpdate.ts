@@ -1,10 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { serviceWorkers } from '../data/workerLifecycle';
 import { checkServiceWorkerUpdate, observeAppUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
 
 type CheckState = 'idle' | 'checking' | 'delayed' | 'preparing' | 'current' | 'offline' | 'unavailable' | 'failed';
-function serviceWorkers(): ServiceWorkerContainer | undefined {
-  try { return navigator.serviceWorker; } catch { return undefined; }
-}
 const register = (container: ServiceWorkerContainer) => container.register('/sw.js', { scope: '/' });
 
 export function useAppUpdate(ready: boolean, error: boolean) {

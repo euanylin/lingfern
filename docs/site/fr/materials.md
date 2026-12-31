@@ -6,7 +6,11 @@ description: "Réglez la lecture et l’écoute séparément. Si votre sélectio
 1. Ouvrez **Réglages de lecture** ou **Réglages d’écoute** dans [Aujourd’hui](https://lingfern.com/today).
 2. Sous **Thème**, choisissez un ou plusieurs sujets. Pour ne limiter que le thème, laissez les autres réglages sur **Automatique**.
 3. Pour un texte précis, recherchez-le dans **Supports utilisés** et sélectionnez-le. Sous **Type de question**, choisissez un ou plusieurs formats.
-4. Revenez à la fiche et choisissez **Commencer**. L’aperçu indique les questions disponibles en fonction du support.
+4. Revenez à la fiche et choisissez **Commencer**. Dans l’aperçu, consultez la rubrique **Types de questions**. Les questions s’affichent au début de l’entraînement ou du test.
+
+Pour une leçon importée, sélectionnez tous ses supports, jusqu’à 32. Laissez **Type de question** sur **Automatique** ou incluez tous les types de la leçon initiale. Si vous dépassez la limite ou ne pouvez pas enregistrer la sélection, recherchez le titre avec **Rechercher des activités** dans Aujourd’hui. La liste des activités permet de commencer ou de reprendre l’entraînement sans proposer l’option **Test**.
+
+L’aperçu peut expliquer le choix automatique. **Revoir** signale des erreurs consécutives sur la même compétence. **S’entraîner à nouveau** peut apparaître après une erreur, le recours à un indice ou au dictionnaire, ou plusieurs demandes de lecture du même enregistrement. Reprendre la lecture après une pause ou réessayer après un échec compte comme une nouvelle demande. **Révision** indique que le moment de réviser est venu.
 
 ## Exercices fondés sur plusieurs œuvres {#check}
 

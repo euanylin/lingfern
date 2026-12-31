@@ -1,5 +1,69 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { selectPicker } from './picker';
+
+async function switchProfileInAnotherTab(page: Page) {
+  await page.evaluate(async () => {
+    const { profiles, saveSetting } = await import('/src/data/db.ts' as string);
+    await profiles.add({ id: 'second', name: 'Second', createdAt: new Date().toISOString() });
+    await saveSetting('second', 'locale', 'en');
+  });
+  const other = await page.context().newPage();
+  await other.goto('/settings');
+  await selectPicker(other, '当前档案', 'second');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+}
+
+for (const [kind, term] of [['dictionary', 'children'], ['grammar', 'since / for']]) {
+  test(`a ${kind} link cannot carry its query into a different profile`, async ({ page }) => {
+    const link = '/library/' + kind + '?view=full&q=' + encodeURIComponent(term) + '#main';
+    const history = (profile: string) => page.evaluate(async id => {
+      const { readLookupHistory } = await import('/src/data/lookupHistory.ts' as string) as typeof import('../../src/data/lookupHistory');
+      return (await readLookupHistory(id)).map(row => row.term);
+    }, profile);
+    await page.goto(link);
+    await expect.poll(() => history('local-guest')).toEqual([term]);
+    await switchProfileInAnotherTab(page);
+    await expect(page.getByRole('textbox')).toHaveValue('');
+    await expect(page).toHaveURL('/library/' + kind + '?view=full#main');
+    expect(await history('second')).toEqual([]);
+    expect(await history('local-guest')).toEqual([term]);
+    await page.goto(link);
+    await expect.poll(() => history('second')).toEqual([term]);
+  });
+}
+
+test('a bracket tree link belongs to the profile that opened it', async ({ page }) => {
+  const value = '[S [N SyntheticPhrase]]';
+  const link = '/library/trees?' + encodeURIComponent(value);
+  await page.goto(link);
+  const board = page.locator('.tree-board');
+  await expect(board).toContainText('SyntheticPhrase');
+  await switchProfileInAnotherTab(page);
+  await expect(page).toHaveURL('/library/trees');
+  await expect(board).toBeVisible();
+  await expect(board).not.toContainText('SyntheticPhrase');
+  await page.goto(link);
+  await expect(board).toContainText('SyntheticPhrase');
+});
+
+test('Back and reload keep a previous profile query out of the current history', async ({ page }) => {
+  await page.goto('/library/dictionary?q=children');
+  await expect(page.locator('.dictionary-results h3')).toHaveText('children');
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    await profiles.add({ id: 'second', name: 'Second', createdAt: new Date().toISOString() });
+  });
+  await page.locator('.desktop-nav a[href="/settings"]').click();
+  await selectPicker(page, '当前档案', 'second');
+  await page.goBack();
+  await expect(page).toHaveURL('/library/dictionary');
+  await expect(page.getByRole('textbox')).toHaveValue('');
+  await page.reload();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await expect(page.getByRole('textbox')).toHaveValue('');
+  expect(await page.evaluate(async () => (await import('/src/data/lookupHistory.ts' as string)).readLookupHistory('second'))).toEqual([]);
+});
 
 test('a grammar search link truncates a long query at a Unicode character boundary', async ({ page }) => {
   const prefix = 'a'.repeat(79);
@@ -35,6 +99,48 @@ test('lookup history recovers from a transient read error without leaving the pa
   await expect(history.locator('.history strong')).toHaveText('example');
   await expect(history.getByRole('alert')).toHaveCount(0);
   await expect(history.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test('downloads a same-name tree from another device without replacing the main entry', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto('/library/history');
+  await expect(page.getByText('暂无查询记录。')).toBeVisible();
+  const original = await page.evaluate(async () => {
+    const { receiveSyncBatch } = await import('/src/data/sync.ts' as string);
+    const { validateSyncBatch } = await import('/src/shared/sync.ts' as string);
+    const { drawTree } = await import('/src/shared/tree.ts' as string);
+    const occurredAt = new Date().toISOString();
+    const events = ['cat', 'dog'].map((word, i) => ({
+      id: crypto.randomUUID(), deviceId: crypto.randomUUID(), counter: i + 1, occurredAt, type: 'lookup',
+      payload: { kind: 'tree', term: 'Saved', diagram: drawTree('(N ' + word + ')'), lookedUpAt: occurredAt },
+    }));
+    for (const event of events) {
+      const { batch, hash } = await validateSyncBatch({
+        product: 'Lingfern', formatVersion: 3, profileId: 'local-guest', deviceId: event.deviceId,
+        batchId: crypto.randomUUID(), events: [event],
+      });
+      await receiveSyncBatch('local-guest', batch, hash);
+    }
+    return events[0].payload.diagram;
+  });
+  const row = page.locator('.lookup-history-list .history');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('link')).toHaveAttribute('href', '/library/trees?q=Saved');
+  await row.locator('summary').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: /下载 JSON/ }).click()]);
+  expect(JSON.parse(await readFile((await download.path())!, 'utf8'))).toEqual(original);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await row.locator('.history-delete').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('所有同名树图');
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(row.locator('summary')).toBeVisible();
+  await row.locator('.history-delete').click();
+  await dialog.getByRole('button', { name: '确认删除' }).click();
+  await expect(page.getByText('暂无查询记录。')).toBeVisible();
+  await page.reload();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('暂无查询记录。')).toBeVisible();
 });
 
 test('enlarged German grammar headings and lookup links wrap inside the narrow page', async ({ browser, baseURL }) => {
@@ -210,8 +316,8 @@ test('IPA selections enter history even when playback fails', async ({ page }) =
 });
 
 for (const [locale, width, theme] of [['zh-Hans', 1440, 'light'], ['zh-Hans', 1440, 'dark'], ['zh-Hans', 375, 'light'], ['zh-Hans', 375, 'dark'], ['zh-Hant', 375, 'dark'], ['en', 320, 'light']] as const) {
-  test(`history rows share one card with concise dates: ${locale}/${width}/${theme}`, async ({ browser }) => {
-    const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5173', viewport: { width, height: 812 }, colorScheme: theme, locale: 'zh-CN', timezoneId: 'Asia/Shanghai', hasTouch: width === 375, isMobile: width === 375, reducedMotion: 'reduce' });
+  test(`history rows share one card with concise dates: ${locale}/${width}/${theme}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 812 }, colorScheme: theme, locale: 'zh-CN', timezoneId: 'Asia/Shanghai', hasTouch: width === 375, isMobile: width === 375, reducedMotion: 'reduce' });
     try {
       const page = await context.newPage();
       await page.clock.setFixedTime(new Date('2026-10-24T13:23:23.000Z'));

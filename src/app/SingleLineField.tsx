@@ -1,10 +1,7 @@
+import { isImeKey } from './ime';
 import type { ComponentPropsWithRef } from 'react';
 
 type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean; pastedLineBreak?: ' ' | '' };
-
-export function isImeKey(event: KeyboardEvent) {
-  return event.isComposing || event.keyCode === 229;
-}
 
 export function SingleLineField({ onChange, onKeyDown, submitOnEnter, pastedLineBreak = '', ...props }: Props) {
   const flattenLineBreaks = (value: string) => value.replace(/[\r\n]+/g, pastedLineBreak);

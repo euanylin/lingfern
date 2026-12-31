@@ -6,7 +6,7 @@
   "destination": "Alamat tujuan kembali",
   "identity": "Akun",
   "warning": "Nama ini diberikan oleh klien. Lanjutkan hanya jika Anda yang memulai koneksi ini.",
-  "contexts": "Membaca konten yang secara tegas Anda bagikan kepada klien ini",
+  "contexts": "Membaca konten yang secara tegas Anda bagikan kepada klien ini serta menerima dan menjawab tugas yang Anda kirim kepadanya",
   "materials": "Mencari materi pembelajaran publik",
   "refresh": "Tetap terhubung (hingga 30 hari)",
   "local": "Setelah memberikan izin, Anda akan kembali ke aplikasi di komputer ini.",

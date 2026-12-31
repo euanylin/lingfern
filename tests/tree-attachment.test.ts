@@ -1,15 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawTree, treeText } from '../src/shared/tree';
 import { maxLabel, treeForms } from '../src/shared/tree-diagram';
 import { isTraceLabel, movementPairs } from '../src/shared/tree-movement';
 import { syntaxTerminals } from '../src/shared/tree-validation';
 import { posLookup } from '../src/shared/wordnet-pos';
+import { buckets, forms } from './fixtures/treeWordNet';
 
-const dictionary = 'public/dictionary/oewn-2025';
-const lookup = posLookup(new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(partition => [partition,
-  JSON.parse(readFileSync(`${dictionary}/pos-${partition}.json`, 'utf8')) as Record<string, number>])),
-JSON.parse(readFileSync(`${dictionary}/forms.json`, 'utf8')) as Record<string, string[]>);
+const lookup = posLookup(buckets, forms);
 
 describe.each([['offline', undefined], ['WordNet', lookup]] as const)('attachment (%s)', (_, pos) => {
   it.each([
@@ -619,6 +616,14 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('attachmen
     ['He asked "What does "left" mean?"', ['3 " 9 punct', '4 What 9 obj', '7 left 9 nsubj', '9 mean 2 ccomp', '10 ? 9 punct', '11 " 9 punct']],
     ['What does “began” mean?', ['1 What 6 obj', '3 “ 4 punct', '4 began 6 nsubj', '5 ” 4 punct', '6 mean 0 root']],
     ['What does this mean?', ['1 What 4 obj', '2 does 4 aux', '3 this 4 nsubj', '4 mean 0 root']],
+    ['What does this word mean?', ['1 What 5 obj', '2 does 5 aux', '3 this 4 det', '4 word 5 nsubj', '5 mean 0 root']],
+    ['What do these words mean in English?', ['1 What 5 obj', '3 these 4 det', '4 words 5 nsubj', '5 mean 0 root', '7 English 5 obl']],
+    ['What does that sign say?', ['1 What 5 obj', '3 that 4 det', '4 sign 5 nsubj', '5 say 0 root']],
+    ['What does this help explain?', ['3 this 4 nsubj', '4 help 0 root', '5 explain 4 xcomp']],
+    ['I had my hair cut yesterday.', ['1 I 2 nsubj', '2 had 0 root', '4 hair 2 obj', '5 cut 2 xcomp', '6 yesterday 5 advmod']],
+    ['He got his hair cut.', ['2 got 0 root', '4 hair 2 obj', '5 cut 2 xcomp']],
+    ['I had a pay cut.', ['2 had 0 root', '4 pay 5 compound', '5 cut 2 obj']],
+    ['I had him cut the tree.', ['2 had 0 root', '3 him 2 obj', '4 cut 2 xcomp', '6 tree 4 obj']],
     ['Did the students like your essay?', ['1 Did 4 aux', '3 students 4 nsubj', '4 like 0 root', '6 essay 4 obj']],
     ['Does this look right to you?', ['2 this 3 nsubj', '3 look 0 root', '4 right 3 xcomp']],
     ['Who did the work?', ['1 Who 2 nsubj', '2 did 0 root', '4 work 2 obj']],
@@ -637,6 +642,14 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('attachmen
     ['He used a 5" screen and bought a 6" phone.', ['4 5 5 nummod', '5 " 6 compound', '6 screen 2 obj', '8 bought 2 conj', '10 6 11 nummod', '11 " 12 compound', '12 phone 8 obj']],
     ['The box is 10" long.', ['4 10 5 nummod', '5 " 6 obl:unmarked', '6 long 0 root']],
     ['She bought a 13″ laptop.', ['4 13 5 nummod', '5 ′′ 6 compound', '6 laptop 2 obj']],
+    ['He said, "The box is 10" long."', ['4 " 10 punct', '8 10 9 nummod', '9 " 10 obl:unmarked', '10 long 2 ccomp', '12 " 10 punct']],
+    ['He said, "It is 8" wide and 5" high."', ['4 " 9 punct', '8 " 9 obl:unmarked', '12 " 13 obl:unmarked', '15 " 9 punct']],
+    ['He wrote "12" on a 13" screen.', ['3 " 4 punct', '5 " 4 punct', '9 " 10 compound']],
+    ['He wrote "12" and "13".', ['3 " 4 punct', '5 " 4 punct', '7 " 8 punct', '9 " 8 punct']],
+    ['He said, "Write "12" here."', ['4 " 5 punct', '6 " 7 punct', '7 12 5 obj', '8 " 7 punct', '9 here 5 advmod', '11 " 5 punct']],
+    ['She is 6 feet 3 inches tall.', ['3 6 4 nummod', '4 feet 6 compound', '5 3 6 nummod', '6 inches 7 obl:unmarked', '7 tall 0 root']],
+    ['She is 6\' 3" tall.', ['2 is 7 cop', '3 6 4 nummod', '4 \' 6 compound', '5 3 6 nummod', '6 " 7 obl:unmarked', '7 tall 0 root']],
+    ['She is 6′3″ tall.', ['3 6 4 nummod', '4 ′ 6 compound', '5 3 6 nummod', '6 ′′ 7 obl:unmarked', '7 tall 0 root']],
     ['He said, “The box is 10" long.”', ['4 “ 10 punct', '8 10 9 nummod', '9 " 10 obl:unmarked', '10 long 2 ccomp', '12 ” 10 punct']],
     ['It is 8" wide and 5" high.', ['3 8 4 nummod', '4 " 5 obl:unmarked', '8 " 9 obl:unmarked', '9 high 5 conj']],
     ['She bought a 30 cm ruler.', ['4 30 5 nummod', '5 cm 6 compound', '6 ruler 2 obj']],
@@ -784,6 +797,10 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('attachmen
   ] as const)('preserves hosts and scope in %s', (source, edges) => {
     expect(treeText(drawTree(source, 'dependency', pos)).split('\n')).toEqual(expect.arrayContaining([...edges]));
     expect(drawTree(source, 'ccg', pos).nodes.map(node => node.label)).not.toContain('?');
+  });
+
+  it('keeps the same cardinal tag for a number with an adjective entry', () => {
+    expect(treeText(drawTree('The answer is 12.', 'constituency', pos))).toContain('[NP [CD 12]]');
   });
 
   it('keeps the year and next day on different sides of a date range', () => {

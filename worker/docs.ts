@@ -10,7 +10,8 @@ export async function serveDocs(request: Request, assets: Pick<Env['ASSETS'], 'f
   if (url.pathname !== route.canonical) {
     return Response.redirect(new URL(route.canonical + url.search, url), 301);
   }
-  const asset = await assets.fetch(new Request(new URL(route.file, url), { headers: { 'Accept-Encoding': 'identity' } }));
+  const asset = await assets.fetch(new Request(new URL(route.file, url), { method: request.method, headers: { 'Accept-Encoding': 'identity' } }));
+  if (asset.status !== 200 || request.method === 'HEAD') await asset.body?.cancel().catch(() => {});
   if (asset.status !== 200) return;
   const headers = new Headers(asset.headers);
   for (const key of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(key);

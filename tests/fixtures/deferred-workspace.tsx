@@ -12,8 +12,10 @@ export async function mountDeferredWorkspace(raw: unknown) {
   function Parent() {
     const [session, setSession] = useState<Session>(initial);
     const pending = useRef(Promise.resolve()), audioCompletion = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
+    const annotationDirty = useRef<string | undefined>(undefined);
     return <MaterialWorkspace session={session} owner={owner} locale="zh-Hans" profileId={session.profileId} online={true} onlineDictionary="cambridge" combinedSessions={[]}
-      onSession={next => { window.setTimeout(() => setSession(next), 150); }} pending={pending} audioCompletion={audioCompletion} confirmLeave={confirmLeave}/>;
+      onEdit={() => {}} onSession={next => { window.setTimeout(() => setSession(next), 150); }}
+      pending={pending} audioCompletion={audioCompletion} confirmLeave={confirmLeave} annotationDirty={annotationDirty}/>;
   }
   createRoot(document.getElementById('root')!).render(<main><header className="session-header">Focus regression</header><Parent/></main>);
 }

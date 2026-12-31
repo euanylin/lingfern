@@ -1,19 +1,24 @@
 ---
 title: "AJ-BERT для разбора английских предложений по составляющим"
-description: "Узнайте, когда браузер отдаёт предпочтение AJ-BERT, как модель преобразована и проверена и какие ресурсы нужны для запуска на устройстве."
+description: "Какие ресурсы нужны AJ-BERT и что происходит, если на устройстве не хватает памяти."
 ---
 
-Этот клиентский модуль работает на локальном процессоре в рабочем процессе. При автоматическом выборе редактор сначала пытается использовать английские деревья конституэнтного анализа на совместимых устройствах, если одновременно доступны AJ-BERT и UDPipe. Выбор другого парсера сохраняет установленные ресурсы и существующие диаграммы. [Выбор парсера](../../../public/tree-parser/README.md#aj-bert)
+Если на совместимом смартфоне, планшете или компьютере установлены AJ-BERT и [UDPipe](../../../public/resources/tree-parser-v1/README.md), для английских деревьев составляющих редактор в автоматическом режиме сначала пробует AJ-BERT. UDPipe предоставляет метки частей речи. Дополнительно можно установить [Charniak](../../../public/resources/tree-constituency-v1/README.md) как запасной вариант. При смене анализатора текущее дерево сохраняется. [Выбор анализатора](../../../public/tree-parser/README.md#aj-bert)
 
-## Источники и изменения {#sources-and-changes}
+## Модель и источники {#sources-and-changes}
 
-- Kaiyu Yang & Jia Deng, [Strongly Incremental Constituency Parsing with Graph Neural Networks](https://github.com/princeton-vl/attach-juxtapose-parser). [PTB BERT · контрольная точка](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) · BSD-2-Clause. [Исходный код](https://github.com/princeton-vl/attach-juxtapose-parser/blob/main/LICENSE) · та же лицензия. Сохраняйте [права на использование, условия и отказ](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) и [уведомления](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) вместе с пакетом.
-- Словарь [BERT-large-uncased](https://huggingface.co/google-bert/bert-large-uncased) не изменён. Контекстная модель встроена в точку сохранения, прошедшую тонкую настройку. См. [Apache License 2.0](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt).
-- Lingfern преобразовал все 24 слои контекстуальных слоев и таблицу встраивания слов в индексы на 3 бит с масштабированием строк. Матрицы задач и встраивания позиций используют индексы на 4 бит. Смещения и нормализация слоёв сохраняют значения с плавающей запятой. Перевод игнорирует неиспользуемый pooler и состояние обучения. Оффлайн-калибровка использует только сгенерированные предложения. Подход к квантизации основан на [GPTQ](https://arxiv.org/abs/2210.17323).
-- Реализация в браузере использует [Treebank tokenization](../../../public/tree-parser/hol-ccg-tokenizer-v1.js), соответствующую NLTK, локальный энкодер WordPiece, WebAssembly SIMD, жадные решения по присоединению и juxtapose, а также кэшированные графы проекций. Для отображения тегов части речи используется [отдельно установленная модель и runtime UDPipe](../../../public/resources/tree-parser-v1/README.md). Пакет [Charniak](../../../public/resources/tree-constituency-v1/README.md) является опциональным для использования в качестве фалибака. Эти пакеты сохраняют свои собственные термины.
+Обработка идёт на процессоре устройства с применением токенизации Treebank и WordPiece, WebAssembly SIMD и алгоритма присоединения и соположения. Для 24 контекстных слоёв и векторов слов используются трёхбитные индексы, для матриц задачи и векторов позиций — четырёхбитные. Смещения и параметры нормализации слоёв хранятся с плавающей точкой.
 
-## Целостность и ограничения {#integrity-and-limitations}
+- Kaiyu Yang & Jia Deng · [Strongly Incremental Constituency Parsing with Graph Neural Networks](https://github.com/princeton-vl/attach-juxtapose-parser)
+- [PTB BERT](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert/tree/2a1f6bcfcb2d30e420cf3bb274a5cb6fb87c1fa4) · [Исходный код](https://github.com/princeton-vl/attach-juxtapose-parser/blob/main/LICENSE) · [BSD-2-Clause](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [Уведомления](../../../public/resources/tree-aj-bert-v1/NOTICE.txt)
+- [BERT-large-uncased](https://huggingface.co/google-bert/bert-large-uncased) · [Apache-2.0](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt) · [GPTQ](https://arxiv.org/abs/2210.17323) · [Treebank](../../../public/tree-parser/hol-ccg-tokenizer-v1.js)
 
-Источник данных с хэшем SHA-256 представляет собой данные в формате `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016`. Словарь с хэшем SHA-256 представляет собой данные в формате `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3`. Закодированные параметры занимают 148,788,404 байт с SHA-256 `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`. Рабочий каталог проверяет отдельные файлы. Версионный загрузчик использует девять шардов из установленного кэша. Ошибка проверки, несоответствие платформе или ошибка ресурса разрешает локальный откат. Успешная установка сама по себе не гарантирует достаточного объема памяти для инференса.
+## Проверка файлов и ограничения {#integrity-and-limitations}
 
-Данные Penn Treebank или примеры для оценки не включены в этот модель. Условия использования [LDC корпусов](https://www.ldc.upenn.edu/data-management/using/licensing) применяются независимо от лицензии на checkpoint. Модельный карточек не может установить историю всех соглашений о данных для обучения.
+Браузер проверяет каждый из девяти файлов параметров. На диске они занимают 148 788 404 байта. Для работы модели может потребоваться больше оперативной памяти. Если проверка не удалась или устройство не может запустить модель, редактор может выбрать другой локальный анализатор.
+
+- Исходная модель · SHA-256 `c5aa6b8959aeca912c67ef9ab9f7f689528ba9b54e7cdc3ba622af2abbf6b016`
+- Словарь · SHA-256 `07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3`
+- Параметры пакета · SHA-256 `82db1da90c167be22f40ee49bc0140639fa91a4eb702cf799f3012891c076f84`
+
+Сохраняйте вместе с пакетом уведомление об авторских правах, условия и отказ от гарантий. Пакет не содержит данных Penn Treebank и предложений для оценки. Для корпусов [LDC](https://www.ldc.upenn.edu/data-management/using/licensing) действуют отдельные условия.

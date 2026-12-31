@@ -3,7 +3,7 @@ title: "Autenticação, sincronização com o GitHub e MCP"
 description: "Verifique o acesso pelo GitHub, a sincronização com um repositório privado e as conexões MCP em ambiente isolado. Confira os ajustes de produção."
 ---
 
-Reutilize os bindings existentes do GitHub App e do Worker para `https://lingfern.com`. [`wrangler.jsonc`](../../../wrangler.jsonc) lista os bindings e os identificadores públicos do App. [Lançamento e recuperação](../../../docs/release-runbook.md) define a autorização e [verificações do provedor real](../../../docs/release-runbook.md#acceptance-boundaries). Registre o resultado separadamente para cada implantação.
+Para `https://lingfern.com`, reutiliza a GitHub App e as associações do Worker em produção. [`wrangler.jsonc`](../../../wrangler.jsonc) lista as associações e os identificadores públicos da aplicação. O guia de [publicação e recuperação](../../../docs/release-runbook.md) indica as autorizações e as [verificações com serviços reais](../../../docs/release-runbook.md#acceptance-boundaries). Regista os resultados de cada implementação em separado.
 
 ## Desenvolvimento local {#local-development}
 
@@ -15,59 +15,59 @@ Para uma visualização que utiliza o estado de identidade local, aplique as mig
 npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 ```
 
-Inicie os [servidores de visualização local ou de desenvolvimento](../../../docs/development.md#local-preview). Utilize um perfil de navegador descartável para testes de API e mantenha a mesma origem do frontend ao verificar os dados salvos.
+Inicia a [pré-visualização local ou os servidores de desenvolvimento](../../../docs/development.md#local-preview). Usa um perfil temporário do navegador para testar a API. Ao verificar os dados guardados, mantém o protocolo, o anfitrião e a porta da interface.
 
-O login local real exige um aplicativo GitHub separadamente autorizado. O callback é `http://127.0.0.1:8787/api/auth/callback`, com retorno de instalação `/api/auth/setup`. Para uma verificação de fornecedor real autorizado, selecione um repositório privado dedicado com permissões de leitura de metadados, leitura/escrita de conteúdo e expiração de token. Mantenha o acesso a e-mail, administração, fluxo de trabalho, criação e exclusão de repositórios fora do App.
+Para iniciar sessão localmente com o GitHub, usa uma GitHub App de desenvolvimento autorizada em separado. Define `http://127.0.0.1:8787/api/auth/callback` como URL de callback e `/api/auth/setup` como caminho de regresso após a instalação. Num teste autorizado com o serviço real, usa um repositório privado dedicado. Permite apenas a leitura de Metadata e a leitura e escrita de Contents. Ativa a expiração dos tokens. Não concedas permissões de correio eletrónico, administração, fluxos de trabalho, criação ou eliminação de repositórios.
 
-Coloque os valores das variáveis de desenvolvimento autorizadas em ignorados `.dev.vars.local`. Mantenha os valores do servidor fora do Git, chats, `VITE_*`, capturas de tela e backups.
+Guarda os valores de desenvolvimento autorizados em `.dev.vars.local`, que o Git ignora. Não incluas credenciais do servidor no Git, em conversas, variáveis `VITE_*`, capturas de ecrã ou cópias de segurança.
 
 | Variável/ligação | Objetivo |
 |---|---|
-| `GITHUB_CLIENT_ID` | Identificador do cliente do aplicativo público |
-| `GITHUB_CLIENT_SECRET` | Operações de código/lado servidor/token |
-| `GITHUB_WEBHOOK_SECRET` | Verificação de webhook com corpo bruto assinado |
-| `TOKEN_ENCRYPTION_KEY` | Bytes aleatórios estáveis 32 em Base64 padrão para tokens do GitHub |
-| `SHARE_ENCRYPTION_KEY` | Uma chave Base64 estável 32-byte para compartilhamentos temporários, solicitações e respostas do agente |
-| `GITHUB_APP_SLUG` | Slug público verificado opcional; caso contrário, use as configurações de instalação |
-| `SYNC_ENABLED` | Deve ser `true` juntamente com os bindings/segredos de identidade necessários para a disponibilidade do sincronização |
+| `GITHUB_CLIENT_ID` | ID público de cliente da GitHub App |
+| `GITHUB_CLIENT_SECRET` | Troca de códigos de autorização e gestão de tokens no servidor |
+| `GITHUB_WEBHOOK_SECRET` | Verificação da assinatura do webhook com o corpo original do pedido |
+| `TOKEN_ENCRYPTION_KEY` | Chave estável para os tokens do GitHub. Codifica 32 bytes aleatórios em Base64 padrão |
+| `SHARE_ENCRYPTION_KEY` | Outra chave estável para partilhas temporárias, pedidos e respostas de agentes. Codifica outros 32 bytes aleatórios em Base64 padrão |
+| `GITHUB_APP_SLUG` | Nome curto público e verificado da aplicação, opcional. Na ausência deste, usam-se as definições de instalação |
+| `SYNC_ENABLED` | A sincronização requer `true` e todas as associações e segredos necessários para a autenticação |
 
 ## Manutenção em produção {#production-maintenance}
 
-Mudanças em recurso, domínio, credenciais e migração exigem aprovação concreta. Verifique a configuração afetada e mantenha os IDs de produção. Armazene segredos no Worker fora das exportações de fonte e dos ativos do frontend. Comandos de entrada secreta podem enviar ou implantar uma versão do Worker, portanto, siga o procedimento de produção aprovado.
+Obtém autorização explícita antes de alterar recursos, domínios, credenciais ou migrações. Verifica a configuração afetada e mantém os identificadores de produção. Guarda os segredos no Worker e exclui-os das exportações de código e dos recursos da interface. Os comandos de configuração de segredos podem carregar ou implementar o Worker. Segue o procedimento de produção aprovado.
 
-As chaves de token e de compartilhamento devem permanecer distintas e estáveis. Perder a chave de token torna os tokens de upstream inlêveis; a rotação da chave de compartilhamento torna os snapshots existentes e os payloads pendentes para agentes inlêveis. Revogue/expire os concedimentos afetados sob um plano de rotação/recuperação revisado. A criptografia gerenciada pelo servidor não é criptografia de ponta a ponta; o rollback do código não restaura as chaves ou os dados D1.
+Mantém as duas chaves distintas e estáveis. Se perderes a chave dos tokens, os tokens do GitHub guardados deixam de ser legíveis. Mudar a chave de partilha torna ilegíveis os instantâneos existentes e os dados das tarefas pendentes dos agentes. Revoga as autorizações afetadas ou deixa-as expirar de acordo com o plano de recuperação revisto. O servidor gere a cifragem e pode decifrar os dados. Não há cifragem de ponta a ponta. Reverter o código não recupera as chaves nem os dados do D1.
 
 | Ponto de extremidade | Objetivo |
 |---|---|
 | `/api/auth/callback` | Callback de autorização do GitHub |
-| `/api/auth/setup` | Conta verificada/instalação/configuração do repositório |
-| `/api/auth/webhook` | Webhook assinado do GitHub |
-| `/mcp` | Streamable HTTP MCP para snapshots compartilhados, ferramentas de catálogo e tarefas de agente |
-| `GET /api/ai/agents?discover=1` | Disponibilidade de parceria e clientes ativos para este navegador e aba. Uma sessão autenticada também pode descobrir clientes OAuth autorizados. |
-| `POST /api/ai/agents/pair` | Emite um bilhete de uso único, reembolse-o ao cliente pretendido ou desconecte o cliente associado |
-| `POST /api/ai/agents/pair/{connectionId}` | Envie, verifique, confirme ou cancle um trabalho emparelhado com o cookie do navegador e o grupo de abas |
-| `POST /api/ai/agents/{connectionId}` | Gerencie um trabalho de cliente OAuth com a sessão do site e o token CSRF |
-| `/oauth/authorize`, `/oauth/resume`, `/oauth/token`, `/oauth/register` | Autorização do provedor, resumo, token e registro do cliente |
+| `/api/auth/setup` | Verificar a conta, a instalação e a configuração do repositório |
+| `/api/auth/webhook` | Webhook assinado pelo GitHub |
+| `/mcp` | MCP por Streamable HTTP para instantâneos partilhados, ferramentas do catálogo e tarefas de agentes |
+| `GET /api/ai/agents?discover=1` | Verificar a disponibilidade do emparelhamento e os clientes ativos neste navegador e grupo de separadores. Com a sessão iniciada também se veem os clientes OAuth autorizados |
+| `POST /api/ai/agents/pair` | Emitir um código de utilização única, resgatá-lo no cliente previsto ou desligar o cliente emparelhado |
+| `POST /api/ai/agents/pair/{connectionId}` | Enviar, consultar, confirmar ou cancelar uma tarefa emparelhada com o cookie do navegador e o grupo de separadores |
+| `POST /api/ai/agents/{connectionId}` | Gerir uma tarefa do cliente OAuth com a sessão do site e o token CSRF |
+| `/oauth/authorize`, `/oauth/resume`, `/oauth/token`, `/oauth/register` | Autorização do fornecedor, retoma da autorização após o início de sessão, emissão de tokens e registo do cliente |
 | `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp` | Descoberta de OAuth |
 
-Webhooks exigem HTTPS e verificação SSL acessíveis. Selecione o evento `repository`; o GitHub fornece também `github_app_authorization`, `installation` e `installation_repositories`. Endereços localhost simples não recebem entregas; não adicione uma tunnel de acesso.
+Usa um endereço HTTPS autorizado e acessível ao GitHub. Mantém a verificação SSL ativa. Seleciona o evento `repository`. O GitHub também envia `github_app_authorization`, `installation` e `installation_repositories`. O GitHub não consegue enviar webhooks diretamente para localhost. Não adiciones um túnel de acesso.
 
 ## Conexões MCP no editor {#writing-mcp-connections}
 
-A mesma conexão pode ser usada para escrita, construção de árvores de estrutura, criação de acompanhantes e avaliação de leitura ou escuta. O pairing no site, o acesso OAuth a exercícios compartilhados e o acesso a ferramentas externas possuem permissões separadas. Consulte o [guia do cliente](../../../docs/mcp-clients.md) para os caminhos de configuração correspondentes.
+A mesma ligação pode servir para escrever, criar árvores e companheiros e avaliar exercícios de leitura ou compreensão oral. O emparelhamento com o site, o acesso por OAuth a exercícios partilhados e as chamadas a ferramentas externas têm permissões distintas. Consulta o [guia de clientes](../../../docs/mcp-clients.md).
 
-Para [modelos de agente externos](../../../docs/mcp-clients.md#answer-website-tasks), aplique as migrações do [agente OAuth](../../../worker/migrations/0009_mcp_agents.sql) e [paramento de site](../../../worker/migrations/0010_agent_pairs.sql) na configuração do `AUTH_DB` antes de ativar o site. Defina o estável `SHARE_ENCRYPTION_KEY` acima. Mantenha `/api/*` e `/mcp` direcionados pelo Worker, preserve cookies e cabeçalhos do mesmo domínio, e ignore caches. O site e o agente conectam-se à origem deployada. Os aprendizes não precisam de um relé local. Um host estático não pode executar os endpoints.
+Antes de ativar os [modelos de agentes externos](../../../docs/mcp-clients.md#answer-website-tasks), aplica as migrações autorizadas do [agente OAuth](../../../worker/migrations/0009_mcp_agents.sql) e do [emparelhamento com o site](../../../worker/migrations/0010_agent_pairs.sql) à base de dados `AUTH_DB` configurada. Define a chave estável `SHARE_ENCRYPTION_KEY` indicada acima. Encaminha `/api/*` e `/mcp` pelo Worker sem usar a cache. Preserva os cookies e cabeçalhos da mesma origem. O site e o agente ligam-se à origem publicada. O estudante dispensa um intermediário local. O alojamento exclusivamente estático não executa estes endpoints.
 
-O site emite convites de uso único por meio de `/api/ai/agents/pair`. Existe um único URL do MCP, `/mcp`. Um bearer de paramento pode utilizar apenas `agent_next` e `agent_reply`. O Worker verifica seu prefixo reservado e o digest e o aluguel armazenados, sem recorrer às permissões da conta. Os clientes OAuth utilizam os recursos protegidos e as escopas existentes, incluindo `mcp:read` e `contexts:read`. Nenhum dos rotas necessita de uma entrada na lista de permissões de saída. A visualização local exclusiva pode criar suas próprias tabelas de paramento isoladas e uma chave de criptografia volátil. Reinicie a sessão após reiniciar aquela prévia. Nunca ative `LOCAL_AUTH` em uma implantação pública.
+O site emite convites de utilização única através de `/api/ai/agents/pair`. Os clientes ligam-se a `/mcp`. O token de emparelhamento só permite `agent_next` e `agent_reply`. O Worker verifica o prefixo reservado, o hash guardado e o prazo de validade sem recorrer às permissões da conta. O OAuth usa o recurso protegido e os âmbitos `mcp:read` e `contexts:read`. Nenhum dos métodos exige uma entrada na lista de ferramentas externas autorizadas. A pré-visualização local pode criar tabelas de emparelhamento isoladas e uma chave temporária. Inicia uma nova sessão depois de a reiniciares. Nunca atives `LOCAL_AUTH` numa implementação pública.
 
-Defina `WRITING_MCP_ENDPOINTS` como uma lista separada por vírgula de URLs de pontos de extremidade HTTPS confiáveis para conexões de saída do Writing, árvores de estrutura, artefatos de crescimento e avaliação de prática. Utilize a URL completa, incluindo o caminho, exatamente como inserido em **Servidor MCP → Ferramentas externas** ou a extensão Writing. Omita parâmetros de consulta, fragmentos, credenciais e ports explícitos. Uma lista permitida vazia desativa o adaptador de saída. Os usuários inserem qualquer token de acesso nos próprios controles de conexão. [Configuração do usuário](../../../docs/writing.md#imported-extensions)
+Define `WRITING_MCP_ENDPOINTS` com os URL HTTPS de confiança para escrita, árvores, criações de crescimento e avaliação de exercícios, separados por vírgulas. Cada URL completo, incluindo o caminho, tem de coincidir com o indicado em **Servidor MCP → Ferramentas externas** ou na extensão de escrita. Omite parâmetros de consulta, fragmentos, credenciais e portas explícitas. Uma lista vazia desativa a ligação a ferramentas externas. Se necessário, cada utilizador introduz o token Bearer nas definições da sua ligação. [Configuração do utilizador](../../../docs/writing.md#imported-extensions)
 
-Para testes locais, use `npm run preview -- --var WRITING_MCP_ENDPOINTS:https://tools.example/mcp` com a URL do serviço público confiável substituída. Nunca passe credenciais no comando de linha. O proxy verifica a URL exata e recusa redirecionamentos. Mantenha a rota de fetch exclusivamente pública e a política de origem segura (CSP). Não consegue alcançar o loopback do aprendiz ou iniciar um executável local. Um serviço stdio exige um bridge HTTP separado, autenticado e administrado. Nunca exponha uma shell genérica, sistema de arquivos ou proxy de encaminhamento aberto.
+Para testar localmente, substitui o URL de exemplo em `npm run preview -- --var WRITING_MCP_ENDPOINTS:https://tools.example/mcp` pelo URL público do serviço de confiança. Nunca passes credenciais na linha de comandos. O proxy exige uma correspondência exata do URL e rejeita redirecionamentos. Limita os pedidos a destinos públicos e mantém a CSP de mesma origem. O proxy não consegue aceder ao endereço de loopback do estudante nem iniciar programas locais. Um serviço stdio precisa de uma ponte Streamable HTTP com autenticação e gestão independente. Nunca exponhas uma shell genérica, o sistema de ficheiros ou um proxy aberto.
 
-Solicitações de modelo e ferramenta usam rotas separadas com mesmo domínio. Apenas solicitações de ferramenta aprovadas podem transportar o token de autorização de curta duração do servidor. O Worker deve ver a chave do provedor selecionada para construir a autenticação upstream. Evite registrar corpos de requisição, cabeçalhos de autorização em logs, caches e análises. O caminho do agente utiliza a sessão do site autenticado, proteção CSRF e um grant OAuth separado. Armazena payloads de tarefas criptografados até a cancelação, confirmação ou limpeza por expiração. Os dois caminhos não trocam credenciais.
+Os pedidos a modelos e a ferramentas usam rotas distintas da mesma origem. O Worker autentica os pedidos ao modelo com a chave do fornecedor escolhido. Envia o token de curta duração de cada ferramenta apenas ao respetivo servidor autorizado. Exclui o corpo dos pedidos e os cabeçalhos de autorização dos registos, da cache e da análise de utilização. As tarefas emparelhadas usam o cookie do navegador e o grupo de separadores. As tarefas OAuth exigem sessão iniciada no site, proteção CSRF e autorização própria do cliente. As credenciais permanecem separadas. Os dados ficam cifrados até ao cancelamento, à confirmação de receção ou à limpeza após a expiração.
 
 ## Verificação após mudanças nesses caminhos {#verification-when-these-paths-change}
 
-Use `npm run test:sync` e `npm run test:mcp` com identidades sintéticas isoladas. Registre qualquer evidência autorizada de fornecedor real separadamente. [Limites de aceitação](../../../docs/release-runbook.md#acceptance-boundaries)
+Executa `npm run test:sync` e `npm run test:mcp` com identidades de teste isoladas. Regista em separado os resultados dos testes autorizados com serviços reais. Consulta os [limites da verificação](../../../docs/release-runbook.md#acceptance-boundaries).
 
-Permita cinco minutos para o teste opcional de expiração acelerada com `npm run test:mcp -- --check-share-expiry`. [Verificações de ciclo de vida do MCP e compartilhamento](../../../tests/mcp-worker.mjs)
+O teste opcional `npm run test:mcp -- --check-share-expiry` reduz para cinco minutos a validade de uma partilha de teste. Reserva tempo adicional para a preparação e as restantes [verificações do MCP e do ciclo de vida das partilhas](../../../tests/mcp-worker.mjs).

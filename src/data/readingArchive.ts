@@ -1,7 +1,8 @@
 import type { Corpus } from '../core/corpusSchema';
 import { readingIdPageSize, readingIdPrefix, type ReadingFile, type ReadingQuote, type ReadingSupplement, type ReadingRanking, type ReadingTable } from '../shared/readingDraw';
 import shortReading from '../../content/corpus/short-reading-scopes.json';
-import { readResourceBytes, verifiedResourceBytes } from './resourceBytes';
+import { readResourceBytes, verifiedResourceBytes, verifyBytes } from './resourceBytes';
+import { downloadCorpusBytes } from './corpusDownload';
 import { forPackageFiles } from './packageFiles';
 import { completedOfflineMarker, previousOfflineCaches } from '../shared/resourceCatalogue';
 import { offlineCacheName, offlineMarker } from './offline';
@@ -49,9 +50,9 @@ export async function verifiedReadingBytes(file: ReadingAsset, signal?: AbortSig
     if (!bytes) throw new Error('MISSING_CORPUS');
     return bytes;
   }
-  const response = await fetch(file.path, { credentials: 'omit', signal });
-  if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('MISSING_CORPUS'); }
-  return verifiedResourceBytes(response.body, file, 'CORPUS_INTEGRITY');
+  const bytes = await downloadCorpusBytes(file, signal);
+  await verifyBytes(bytes, file.sha256, 'CORPUS_INTEGRITY');
+  return bytes;
 }
 
 export async function verifiedReadingJson(file: ReadingAsset, signal?: AbortSignal): Promise<unknown> {

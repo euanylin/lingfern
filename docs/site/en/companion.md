@@ -12,7 +12,7 @@ description: "Choose a companion, change its colours and background and preview 
 
 ## Study records that count towards growth {#check}
 
-Saved exercise answers and dictionary lookups count towards growth. Tapping the companion, playing the preview and switching companions have no effect on progress.
+Exercise answers count towards growth once you submit them. Dictionary lookups also count. Drafts, taps, previews and changes of companion have no effect on progress.
 
 To design a new companion, check [the artwork format and import requirements](doc:growth).
 

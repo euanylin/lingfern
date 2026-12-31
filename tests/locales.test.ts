@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { aboutCopy } from '../src/app/aboutCopy';
-import { languagePacks, languageOptions, messages, labelText, contentText, contentLanguage } from '../src/locales';
+import { languagePacks, languageOptions, messages, labelText, contentText, instructionCopy } from '../src/locales';
+import { consentCopy } from '../src/locales/consent';
 import { browserLocale, localeSchema, localeDirection } from '../src/shared/locale';
 import { practiceLocale } from '../src/shared/content';
 import { syncSettingSchema } from '../src/shared/sync';
@@ -84,6 +85,25 @@ describe('independent language packages', () => {
       expect(revoke, locale).not.toBe(cancel);
     }
   });
+  it('names the data at stake before binding, granting access, disconnecting or deleting a profile', () => {
+    const terms = {
+      'zh-Hans': ['参考答案', '任务'], 'zh-Hant': ['參考答案', '任務'], en: ['built-in answers', 'tasks'],
+      ja: ['模範解答', 'タスク'], ko: ['모범 답안', '작업'], fr: ['corrigés', 'tâches'],
+      es: ['respuestas de referencia', 'tareas'], de: ['Musterlösungen', 'Aufgaben'],
+      pt: ['respostas de referência', 'tarefas'], it: ['soluzioni', 'attività'], ru: ['готовыми решениями', 'задания'],
+      ar: ['إجاباتها النموذجية', 'المهام'], hi: ['नमूना उत्तर', 'कार्य'], id: ['kunci jawaban', 'tugas'],
+    };
+    for (const locale of localeSchema.options) {
+      const [answers, tasks] = terms[locale];
+      const ui = languagePacks[locale];
+      expect(ui.syncControls.detail, locale).toContain(answers);
+      expect(consentCopy[locale].contexts, locale).toContain(tasks);
+      expect(ui.sharingManagement.context, locale).toContain(tasks);
+      expect(ui.githubIdentity_disconnectLabels.confirm, locale).toContain('OAuth');
+      expect(ui.profileBackup.deleteDetail, locale).toContain('ZIP');
+      expect(ui.profileBackup.deleteDetail, locale).toContain('JSON');
+    }
+  });
 });
 
 import { instructionPacks, loadInstructionLocale, translateInstruction } from '../src/locales/teaching';
@@ -133,7 +153,9 @@ it('uses RTL only for Arabic and native reviewed beginner instruction for the ad
   for (const locale of ['de', 'pt', 'it', 'ru', 'ar', 'hi', 'id'] as const) {
     expect(localeDirection(locale)).toBe(locale === 'ar' ? 'rtl' : 'ltr');
     expect(contentText(original, locale)).toBe(instructionPacks[locale]!['Listen again.']);
-    expect(contentLanguage(original, locale)).toBe(locale);
+    expect(instructionCopy(original, locale)).toEqual({ lang: locale, text: instructionPacks[locale]!['Listen again.'] });
+    const unknown = { ...original, en: 'Read the campus timetable.' };
+    expect(instructionCopy(unknown, locale)).toEqual({ lang: 'en', text: unknown.en });
   }
   for (const locale of localeSchema.options.filter(value => value !== 'ar')) expect(localeDirection(locale)).toBe('ltr');
 });

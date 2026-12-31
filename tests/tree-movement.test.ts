@@ -1,21 +1,10 @@
 import treeFont from '../src/app/fern-tree-font.json';
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { drawTree, layoutTree, moveConstituent, sentenceFileName, treeFileName, treePdf, treeSvg, treeText, treeDiagramSchema, cancelMovement, type TreeDiagram } from '../src/shared/tree';
-import { isTraceLabel, labelIndex, movementPairs, nextIndex, normalizeMovementLabel, subscript, withIndex, withoutIndex } from '../src/shared/tree-movement';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
-
-// The installed dictionary, read the way the page reads it, so the movement checks run on the same
-// analysis the product shows.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, forms);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
+import { drawTree, layoutTree, moveConstituent, movementTargets, renameNode, sentenceFileName, treeFileName, treePdf, treeSvg, treeText, treeDiagramSchema, cancelMovement, type TreeDiagram } from '../src/shared/tree';
+import { readTreeJson, syntaxAnalysis, treeJson } from '../src/shared/tree-diagram';
+import { reverseMovement } from '../src/shared/tree-edit';
+import { anchorMovements, isTraceLabel, labelIndex, movementPairs, nextIndex, normalizeMovementLabel, subscript, withIndex, withoutIndex } from '../src/shared/tree-movement';
+import { lookup } from './fixtures/treeWordNet';
 
 const traceLabel = (diagram: TreeDiagram) => diagram.nodes.find(node => isTraceLabel(node.label))?.label;
 const indexed = (diagram: TreeDiagram, prefix: string) => diagram.nodes.find(node => node.label.startsWith(prefix) && labelIndex(node.label) !== undefined)?.label;
@@ -151,6 +140,81 @@ it('moves a whole subtree through two sites and restores either trace after a ro
   expect(moveConstituent(first, trace, first.root)).toBe(first);
   expect(moveConstituent(first, dp, trace)).toBe(first);
   expect(moveConstituent(start, start.root, dp)).toBe(start);
+});
+
+it.each(['ast', 'feature'] as const)('returns the exact dropped word to its old position in %s', form => {
+  for (const [sentence, label] of [['The girl from France reads.', 'France'], ['John likes Jill.', 'Jill']]) {
+    const original = drawTree(sentence, form);
+    const from = original.nodes.find(node => node.label.split('|')[0] === label)!;
+    const to = original.nodes.find(node => node.label.split('|')[0] === 'NP')!;
+    const moved = moveConstituent(original, from.id, to.id);
+    const saved = readTreeJson(treeJson(moved).text);
+    const [pair] = pairs(saved);
+    expect(pair.antecedent).toBe(from.id);
+    expect(anchorMovements(saved)).toEqual(saved);
+    for (const id of [from.id, pair.trace]) {
+      expect(cancelMovement(saved, id)).toEqual({ diagram: original, selected: from.id });
+    }
+  }
+});
+
+it('keeps an existing empty landing head when cancelling a manual move', () => {
+  const original = drawTree('[CP C [TP [NP John] [VP [T did] leave]]]');
+  const from = original.nodes.find(node => node.label === 'did')!;
+  const to = original.nodes.find(node => node.label === 'C')!;
+  const moved = moveConstituent(original, from.id, to.id);
+  expect(pairs(moved)).toHaveLength(1);
+  expect(cancelMovement(moved, from.id).diagram).toEqual(original);
+});
+
+it('recovers an unmarked manual trace only when the previous board reproduces the edit', () => {
+  const original = drawTree('[CP C [TP [NP John] [VP [T did] leave]]]');
+  const head = original.nodes.find(n => n.label === 'did')!.id;
+  const target = original.nodes.find(n => n.label === 'C')!.id;
+  const moved = moveConstituent(original, head, target);
+  const trace = pairs(moved)[0].trace;
+  const old = readTreeJson(treeJson(moved).text.replaceAll('"' + trace + '"', '"n999"'));
+  const step = { previous: original };
+  const before = structuredClone([old, original]);
+  expect(treeText(old)).toBe(treeText(moved));
+  expect(cancelMovement(old, head).diagram).not.toEqual(original);
+  for (const id of [head, 'n999']) {
+    expect(reverseMovement(old, id, () => true, step)).toEqual({ diagram: original, selected: head });
+    expect(reverseMovement(moved, id === head ? id : trace, () => true, { previous: old }).diagram).toEqual(original);
+  }
+  expect([old, original]).toEqual(before);
+
+  const changed = structuredClone(old);
+  changed.nodes.find(n => n.label === 'leave')!.label = 'return';
+  const reordered = structuredClone(old);
+  reordered.nodes.find(n => n.label === 'TP')!.children.reverse();
+  const annotated = structuredClone(old);
+  annotated.nodes.find(n => n.label === 'John')!.role = 'subject';
+  const analysis = syntaxAnalysis(treeText(old), { language: 'en', autoLanguage: true });
+  const restored = { ...old, analysis };
+  expect(reverseMovement(restored, head, () => true, { ...step, analysisAdded: true }).diagram).toEqual({ ...original, analysis });
+  for (const other of [changed, reordered, annotated, restored, { ...old, form: 'ast' as const }]) {
+    expect(reverseMovement(other, head, () => true, step)).toEqual(reverseMovement(other, head, () => true));
+  }
+  expect(reverseMovement(old, head, () => true, { previous: changed })).toEqual(reverseMovement(old, head, () => true));
+});
+
+it('does not move a label that becomes another trace when indexed', () => {
+  const tree = drawTree('[S [NP X] [VP sits]]');
+  const from = tree.nodes.find(node => node.label === 'X')!;
+  const to = tree.nodes.find(node => node.label === 'VP')!;
+  for (const label of ['e', 't', '∅', '⟨leaf⟩', 'e@4', 't@2', '∅@4', '⟨leaf⟩@A']) {
+    const original = renameNode(tree, from.id, label);
+    expect(movementTargets(original, from.id).size).toBe(0);
+    expect(moveConstituent(original, from.id, to.id)).toBe(original);
+  }
+  for (const label of ['E', 'T', 'E₁', 'É', 'e-mail', 'tea', 'e|N', 'E@4']) {
+    const original = renameNode(tree, from.id, label);
+    const moved = moveConstituent(original, from.id, to.id);
+    const saved = readTreeJson(treeJson(moved).text);
+    expect(pairs(saved)).toHaveLength(1);
+    expect(cancelMovement(saved, pairs(saved)[0].trace).diagram).toEqual(original);
+  }
 });
 
 it('reattaches dependency subtrees without changing tokens, roles or word order', () => {

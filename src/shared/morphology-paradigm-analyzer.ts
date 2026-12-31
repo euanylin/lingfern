@@ -33,7 +33,7 @@ function recognizes(dict:WordIndex,word:string) {
 
 function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
   const {id}=dict;
-  return searchMorphology(input,explicit,({word,pos,initial,finish,resolve})=>{
+  return searchMorphology(input,explicit,({word,pos,initial,steps,finish,resolve})=>{
     const edges:Edge[]=[];
     if(initial) {
       const inflection=({base,pos:tag,features}:Cell,inferred=false)=>{
@@ -47,8 +47,12 @@ function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
         if(!edges.length && !dict.has(word))for(const cell of compoundCells(dict,word))inflection(cell,true);
       }
     }
-    const pair=(!pos || pos==='N') && (!edges.some(e=>e.base!==word) || dict.compounds.has(word)) && splitCompound(dict,word);
-    if(pair)finish(compoundTree(dict,word,pair,resolve),pair.confirmed?15:10,!pair.confirmed);
+    const pair=(!pos || pos==='N') && (!edges.some(e=>e.base!==word) || dict.compounds.has(word)) ? splitCompound(dict,word) : undefined;
+    // Prefer an attested stem under the requested word, without hiding nested
+    // compounds or Hungarian modifiers supported by a verb paradigm.
+    const lexicalBase=pair && !pair.confirmed && steps[0]?.word===input && dict.has(word,'N') &&
+      (id!=='hu' || dict.has(pair.left,'N'));
+    if(pair)finish(compoundTree(dict,word,pair,resolve),pair.confirmed?15:lexicalBase?9:10,!pair.confirmed);
     const parents=dict.derivations.get(word)??[];
     for(const edge of parents)if(!pos || edge.to===pos)edges.push(edge);
     if(!parents.length && (edges.every(e=>e.base===word) ||
@@ -61,7 +65,8 @@ function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
       // Keep a lexicalized reading as an alternative to longer paths.
       // Stop even when two upstream relations lead back to each other.
       if(ancestry || pair && tag==='N') {
-        if(!pair || !pair.confirmed || !initial || tag!=='N')finish(root(word,tag),0,true);
+        if(id==='hu' || !pair?.confirmed || !initial || tag!=='N')
+          finish(root(word,tag),lexicalBase && tag==='N'?10:0,true);
       } else finish(root(word,tag),dict.forms(word,tag).next().done?1:2);
     }
     return edges;

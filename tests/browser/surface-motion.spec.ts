@@ -7,7 +7,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`confirmation motion 
   const page = await context.newPage(), errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.goto('http://127.0.0.1:5173/settings');
+    await page.goto('/settings');
     const trigger = page.locator('.backup-download'), dialog = page.locator('.backup-export-dialog');
     let downloads = 0; page.on('download', () => downloads++);
     await trigger.click();

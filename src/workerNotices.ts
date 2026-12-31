@@ -1,13 +1,19 @@
 import { verifiedResourceBytes } from './data/resourceBytes';
+import { withDeadline } from './shared/deadline';
 import type { ChunkEntry } from './workerChunkReuse';
 
 async function readNotices(file: NonNullable<ChunkEntry['notices']>, signal: AbortSignal) {
-  const response = await fetch('/assets/notices-' + file.sha256 + '.json', {
-    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+  return withDeadline(signal, 10_000, async operation => {
+    const response = await fetch('/assets/notices-' + file.sha256 + '.json', {
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: operation,
+    });
+    if (operation.aborted || !response.ok || !response.body) {
+      void response.body?.cancel().catch(() => {});
+      return;
+    }
+    const body = await verifiedResourceBytes(response.body, file, 'NOTICE_INTEGRITY', operation);
+    return JSON.parse(new TextDecoder().decode(body)) as Record<string, string>;
   });
-  if (!response.ok || !response.body) { await response.body?.cancel(); return; }
-  const body = await verifiedResourceBytes(response.body, file, 'NOTICE_INTEGRITY');
-  return JSON.parse(new TextDecoder().decode(body)) as Record<string, string>;
 }
 
 // Only use a verified batch for plain-text notices. On any miss Workbox fetches the original.

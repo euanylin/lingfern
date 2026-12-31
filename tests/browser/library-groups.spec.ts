@@ -1,6 +1,52 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
+import { trackResizeErrors } from './resize';
+
+test('a source download updates the Library in another tab', async ({ page, context }) => {
+  const t = languagePacks['zh-Hans'].offlineInstall;
+  await page.goto('/library');
+  const other = await context.newPage();
+  await other.goto('/library');
+  for (const tab of [page, other]) await tab.locator('.offline-search textarea').fill(t.categories.reading);
+  const input = page.locator('.package-row input[aria-label^="阅读 · "]').first();
+  const id = await input.getAttribute('aria-describedby');
+  const row = (tab: Page) => tab.locator('.package-row').filter({ has: tab.locator('[id="' + id + '"]') });
+  const peer = row(other);
+  await expect(peer).toBeVisible();
+  await expect(peer.locator('.package-status')).toHaveCount(0);
+  await expect(other.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
+  await input.check();
+  await readyWorker(page);
+  await page.getByRole('button', { name: t.start, exact: true }).click();
+  await expect(row(page).locator('.package-status')).toHaveText(t.ready);
+  await expect(peer.locator('.package-status')).toHaveText(t.ready);
+  await expect(peer.locator('input')).toHaveAccessibleDescription(new RegExp(t.ready));
+  await expect(other.locator('.installed-resource-title')).toHaveCount(0);
+});
+
+test('a late catalogue keeps official source packs out of the imported list', async ({ page }) => {
+  const catalogue = await (await page.request.get('/resources/catalogue.json')).json();
+  const pack = catalogue.sources.packs[0];
+  await page.goto('/settings');
+  await expect(page.locator('.settings-language .setting-trigger')).toBeEnabled();
+  await page.evaluate(async pack => {
+    const { communityPacks } = await import('/src/data/db.ts' as string);
+    const row = { profileId: 'local-guest', lessons: [], sources: [], state: 'ready', installedAt: new Date().toISOString() };
+    await communityPacks.bulkAdd([{ ...row, id: pack.id, hash: pack.sha256 }, { ...row, id: 'my-pack', hash: 'b'.repeat(64) }]);
+  }, pack);
+  const held = Promise.withResolvers<void>();
+  await page.route('**/resources/catalogue.json', async route => { await held.promise; await route.fulfill({ json: catalogue }); });
+  const names = page.locator('.installed-resource-title');
+  try {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await expect(names.filter({ hasText: 'my-pack' })).toHaveCount(1);
+  } finally { held.resolve(); }
+  await expect(page.locator('.offline-select-all')).toBeVisible();
+  await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
+  await expect(names).toHaveText(['my-pack']);
+});
 
 test('a profile switch hides the previous package names while the new inventory loads', async ({ page }) => {
   const duplicateKeys: string[] = [];
@@ -76,6 +122,41 @@ test('the update notice leaves the selected resource actions reachable', async (
   await expect(bar).toHaveCSS('position', 'static');
 });
 
+for (const kind of ['reference', 'reading', 'listening'] as const) test(`first installation reports worker progress separately and can be cancelled and retried: ${kind}`, async ({ page }) => {
+  const resizeErrors = await trackResizeErrors(page);
+  const t = languagePacks['zh-Hans'].offlineInstall;
+  await page.goto('/library');
+  if (kind !== 'reference') await page.locator('.offline-search textarea').fill(t.categories[kind]);
+  const selected = kind === 'reference' ? page.locator('.package-row').filter({ hasText: '英语用法词典' }).locator('input')
+    : page.locator(`.package-row input[aria-label^="${t.categories[kind]} · "]`).first();
+  await selected.check();
+  await page.evaluate(() => {
+    const installing = Object.assign(new EventTarget(), { state: 'installing' });
+    const registration = Object.assign(new EventTarget(), { installing, waiting: null, active: null });
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => registration });
+  });
+  const progress = page.getByRole('progressbar', { name: t.preparing });
+  const start = page.getByRole('button', { name: t.start, exact: true });
+  for (const done of [6, 2]) {
+    await start.click();
+    if (kind === 'reference') await expect(page.getByRole('progressbar', { name: t.installing })).toHaveJSProperty('value', 0);
+    await expect(progress).toHaveCount(0);
+    await expect.poll(() => page.evaluate(async done => {
+      const worker = await navigator.serviceWorker.getRegistration();
+      navigator.serviceWorker.dispatchEvent(Object.assign(new Event('message'), {
+        source: worker?.installing, data: { type: 'PRECACHE_PROGRESS', done, total: 10 },
+      }));
+      return document.querySelector('.offline-download-progress [role="status"]')?.textContent;
+    }, done)).toContain(`${done * 10}%`);
+    await expect(progress).toHaveJSProperty('value', done / 10);
+    await page.locator('.offline-download-progress button').click();
+    await expect(progress).toHaveCount(0);
+    await expect(start).toBeEnabled();
+    await expect(selected).toBeChecked();
+  }
+  expect(resizeErrors).toEqual([]);
+});
+
 test('a failed resource catalogue can be retried without losing the keyboard search path', async ({ page }) => {
   const t = languagePacks['zh-Hans'];
   let unavailable = true;
@@ -99,6 +180,161 @@ test('a failed resource catalogue can be retried without losing the keyboard sea
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(section.locator('.offline-category')).toHaveCount(3);
+});
+
+async function readyWorker(page: Page) {
+  await page.evaluate(() => {
+    const registration = { active: { state: 'activated' } };
+    Object.defineProperties(navigator.serviceWorker, {
+      getRegistration: { value: async () => registration }, ready: { value: Promise.resolve(registration) },
+    });
+  });
+}
+
+test('removal excludes a checked package installed after the confirmation opened', async ({ page }) => {
+  const group = (id: string) => ({ id, version: 'initial', bytes: 1,
+    files: [{ path: '/resources/' + id + '.txt', bytes: 1, sha256: createHash('sha256').update('x').digest('hex') }] });
+  const catalogue = { version: 1, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] },
+    offline: { version: 'initial', groups: [group('book'), group('guide')] } };
+  await page.route('**/resources/catalogue.json', route => route.fulfill({ json: catalogue }));
+  await page.goto('/library');
+  await readyWorker(page);
+  const section = page.locator('.offline-install');
+  const install = (id: string) => page.evaluate(async id => {
+    const { offlineCacheName, offlineMarker } = await import('/src/data/offline.ts' as string);
+    const cache = await caches.open(offlineCacheName(id));
+    await cache.put('/resources/' + id + '.txt', new Response('x'));
+    await cache.put(offlineMarker(id), new Response('initial'));
+    window.dispatchEvent(new Event('lingfern-resources-installed'));
+  }, id);
+  await section.locator('.offline-select-all').click();
+  await install('book');
+  await section.locator('.offline-remove').click();
+  const dialog = page.locator('.offline-remove-dialog');
+  const detail = await dialog.locator('p').innerText();
+  await expect(dialog).toHaveAccessibleDescription(detail);
+  await install('guide');
+  await expect(section.locator('.package-status')).toHaveCount(2);
+  await expect(dialog.locator('p')).toHaveText(detail);
+  await dialog.locator('.offline-remove-confirm').click();
+  await expect(section.locator('.package-status')).toHaveCount(1);
+  await expect(section.locator('.package-row').filter({ hasText: 'guide' }).locator('input')).toBeChecked();
+  expect(await page.evaluate(() => caches.has('lingfern-public-guide-initial'))).toBe(true);
+
+  // Removing the remaining package also removes the invoking button.
+  await expect(dialog).toBeHidden();
+  await expect(section.locator('.package-row').filter({ hasText: 'book' }).locator('input')).not.toBeChecked();
+  await section.locator('.offline-remove').press('Enter');
+  await dialog.locator('.offline-remove-confirm').press('Enter');
+  await expect(section.locator('.offline-selection-actions')).toHaveCount(0);
+  await expect(section.locator('.package-row').filter({ hasText: 'guide' }).locator('input')).toBeFocused();
+});
+
+test('a catalogue conflict during download offers a retry and keeps the selection', async ({ page }) => {
+  const t = languagePacks['zh-Hans'];
+  await page.goto('/library');
+  const section = page.locator('.offline-install');
+  const selected = section.locator('.package-row').filter({ hasText: '英语用法词典' }).locator('input');
+  await selected.check();
+  await readyWorker(page);
+  const expected = await page.evaluate(async () => {
+    const { catalogueCacheName, cataloguePath, runtimeResources } = await import('/src/data/runtimeResources.ts' as string) as typeof import('../../src/data/runtimeResources');
+    const { resourceCatalogueSchema } = await import('/src/shared/resourceCatalogue.ts' as string);
+    const peer = structuredClone(runtimeResources);
+    for (const group of [...peer.offline.groups, ...peer.downloads.packs]) group.version = 'peer';
+    const cache = await caches.open(catalogueCacheName);
+    await cache.put(cataloguePath, Response.json(resourceCatalogueSchema.parse(peer)));
+    return runtimeResources.offline.groups.map(group => group.version);
+  });
+  const start = section.getByRole('button', { name: t.offlineInstall.start, exact: true });
+  await start.press('Enter');
+  const retry = section.getByRole('button', { name: t.app.retry, exact: true });
+  await expect(retry).toBeFocused();
+  await expect(section.getByRole('alert')).toContainText(t.offlineInstall.catalogueFailed);
+  await retry.press('Enter');
+  await expect(selected).toBeChecked();
+  await expect(start).toBeEnabled();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  const actual = await page.evaluate(async () => {
+    const { readCachedCatalogue } = await import('/src/data/catalogueReader.ts' as string) as typeof import('../../src/data/catalogueReader');
+    return (await readCachedCatalogue())?.offline.groups.map(group => group.version);
+  });
+  expect(actual).toEqual(expected);
+});
+
+for (const removed of [false, true]) test(removed
+  ? 'a queued package disappears from the selection if another tab removes it during download'
+  : 'a queued package needs confirmation if another tab changes it', async ({ page }) => {
+  const group = (id: string, version: string, bytes: number) => ({
+    id, version, bytes,
+    files: [{ path: '/resources/' + id + '.txt', bytes, sha256: createHash('sha256').update('x'.repeat(bytes)).digest('hex') }],
+  });
+  const catalogue = {
+    version: 1, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] },
+    offline: { version: 'initial', groups: [group('guide', 'initial', 20), group('book', 'initial', 20)] },
+  };
+  const requests: string[] = [];
+  await page.route('**/resources/catalogue.json', route => route.fulfill({ json: catalogue }));
+  await page.route('**/resources/*.txt?offline-install=*', async route => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!.split('.')[0];
+    requests.push(id);
+    if (id === 'guide') {
+      if (removed) catalogue.offline.groups.pop();
+      else catalogue.offline.groups[1] = group('book', 'replacement', 4096);
+      await page.evaluate(async value => {
+        const { catalogueCacheName, cataloguePath, followStoredCatalogue } = await import('/src/data/runtimeResources.ts' as string);
+        await (await caches.open(catalogueCacheName)).put(cataloguePath, Response.json(value));
+        if (!await followStoredCatalogue()) throw new Error('Peer catalogue not loaded');
+        window.dispatchEvent(new Event('lingfern-resources-installed'));
+      }, catalogue);
+    }
+    await route.fulfill({ contentType: 'text/plain', body: 'x'.repeat(id === 'guide' ? 20 : 4096) });
+  });
+  await page.goto('/library');
+  await readyWorker(page);
+  const section = page.locator('.offline-install');
+  await section.locator('.offline-select-all').click();
+  await expect(section.locator('.package-row input:checked')).toHaveCount(2);
+  const t = languagePacks['zh-Hans'];
+  const start = section.getByRole('button', { name: t.offlineInstall.start, exact: true });
+  await start.press('Enter');
+  const retry = section.getByRole('button', { name: t.app.retry, exact: true });
+  await expect(retry).toBeVisible();
+  expect(requests).toEqual(['guide']);
+  await retry.click();
+  if (removed) {
+    await expect(retry).toBeHidden();
+    await expect(section.locator('.package-row')).toHaveCount(1);
+    await expect(section.locator('.package-row input:checked')).toHaveCount(0);
+    await expect(section.locator('.offline-selection-actions')).toBeHidden();
+    expect(requests).toEqual(['guide']);
+    return;
+  }
+  await expect(section.locator('.package-row input:checked')).toHaveCount(1);
+  await expect(start).toBeEnabled();
+  expect(requests).toEqual(['guide']);
+  await start.click();
+  await expect(section.locator('.offline-selection-actions')).toBeHidden();
+  expect(requests).toEqual(['guide', 'book']);
+});
+
+test('a package removed from the catalogue leaves no hidden selection', async ({ page }) => {
+  await page.goto('/library');
+  const section = page.locator('.offline-install');
+  const row = section.locator('.package-row').filter({ hasText: '英语用法词典' });
+  await row.locator('input').check();
+  const actions = section.locator('.offline-selection-actions');
+  await expect(actions).toBeVisible();
+  await page.evaluate(async () => {
+    const { applyRuntimeCatalogue, runtimeResources } = await import('/src/data/runtimeResources.ts' as string);
+    const next = structuredClone(runtimeResources);
+    next.offline.groups = [];
+    next.downloads.packs = [];
+    applyRuntimeCatalogue(next);
+    window.dispatchEvent(new Event('lingfern-resources-installed'));
+  });
+  await expect(row).toHaveCount(0);
+  await expect(actions).toBeHidden();
 });
 
 test('a cached resource selection is suspended when catalogue revalidation fails', async ({ page }) => {
@@ -151,6 +387,18 @@ test('a cached resource selection is suspended when catalogue revalidation fails
   await expect(actions.getByRole('button', { name: t.offlineInstall.remove })).toBeEnabled();
   await expect(actions.getByRole('button', { name: t.offlineInstall.start })).toBeEnabled();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
+});
+
+test.describe('Library search on a Turkish device', () => {
+  test.use({ locale: 'tr-TR' });
+  test('lowercase queries find and select the IPA package', async ({ page }) => {
+    await page.goto('/library');
+    await page.locator('.offline-search textarea').fill('ipa');
+    const ipa = page.getByRole('checkbox', { name: /^IPA / });
+    await expect(ipa).toBeVisible();
+    await page.locator('.offline-select-all').click();
+    await expect(ipa).toBeChecked();
+  });
 });
 
 test('filtered resource groups can collapse without changing the browsing view', async ({ page }) => {

@@ -107,6 +107,14 @@ async function runSkill(page: Page, name: 'AI 审查' | 'AI 修正') {
   }
   await button(page,'发送给服务商').click();
 }
+async function selectAnalysisLanguage(page: Page, language: string) {
+  await page.getByRole('button', { name: /^理论 / }).click();
+  await page.getByRole('button', { name: /^分析语言/ }).click();
+  await page.getByRole('option', { name: language, exact: true }).click();
+  await button(page, '应用到当前树').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 async function chooseMode(page: Page, label: string, touch = false) {
   const trigger = page.locator('.structure-mode h1 button');
   // The disabled placeholder is still in syntax mode during draft recovery.
@@ -324,6 +332,24 @@ test('shows the worked morphology example on first use and after reopening a cle
   await expect(candidates.getByRole('option')).toHaveText([/cannot be locked/, /can be unlocked/]);
 });
 
+test('redoing a clear after an ambiguous word restores the example on reload', async ({page}) => {
+  await open(page);
+  await chooseMode(page,'形态树');
+  await generate(page,'unlockable');
+  const candidates = page.locator('.structure-candidate');
+  await expect(candidates).toBeVisible();
+  await button(page,'清空').click();
+  await expect.poll(async () => (await tree(page)).nodes.map(node => node.label)).toEqual(['X']);
+  await button(page,'撤销').click();
+  await expect.poll(async () => (await tree(page)).analysis?.original).toBe('unlockable');
+  await expect(candidates).toBeVisible();
+  await button(page,'重做').click();
+  await expect.poll(async () => (await tree(page)).nodes.map(node => node.label)).toEqual(['X']);
+  await page.reload();
+  await expect(field(page)).toHaveValue('ungrammatically');
+  await expect(button(page,'撤销')).toBeDisabled();
+});
+
 test('keeps a clear undoable across modes and restores the example when reopening that mode',async ({page}) => {
   await open(page);
   await chooseMode(page,'形态树');
@@ -522,16 +548,9 @@ test('French morphology reconstructs written segments and preserves the diagram 
 test('French morphology respects a language override on a shared spelling, then returns to automatic English',async({page})=>{
   await open(page);
   await chooseMode(page,'形态树');
-  const select=async(language:string)=>{
-    await page.getByRole('button',{name:/^理论 /}).click();
-    await page.getByRole('button',{name:/^分析语言/}).click();
-    await page.getByRole('option',{name:language,exact:true}).click();
-    await button(page,'应用到当前树').click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  };
   const word='internationalisation';
   for (const [language,stem] of [['法语','internationaliser'],['英语','internationalise'],['自动','internationalise']]) {
-    await select(language);
+    await selectAnalysisLanguage(page, language);
     await field(page).fill(word);
     await field(page).press('Enter');
     await expect.poll(async()=>{
@@ -604,17 +623,10 @@ test('Romance morphology loads on first offline use at touch width and restores 
 test('Romance morphology honors language overrides, undo and independent drafts on a shared spelling',async({page})=>{
   await open(page);
   await chooseMode(page,'形态树');
-  const select=async(language:string)=>{
-    await page.getByRole('button',{name:/^理论 /}).click();
-    await page.getByRole('button',{name:/^分析语言/}).click();
-    await page.getByRole('option',{name:language,exact:true}).click();
-    await button(page,'应用到当前树').click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  };
   for(const [choice,language,word,stem] of [
     ['意大利语','it','sono','essere'],['西班牙语','es','fui','ser'],['葡萄牙语','pt','fui','ser'],
   ]){
-    await select(choice);
+    await selectAnalysisLanguage(page, choice);
     await field(page).fill(word);
     await field(page).press('Enter');
     await expect.poll(async()=>{
@@ -637,7 +649,7 @@ test('Romance morphology honors language overrides, undo and independent drafts 
   await expect(root(page)).toContainText('pretérito');
   await chooseWork(page,'Ind.Pres');
   await expect(root(page)).toContainText('falamos');
-  await select('自动');
+  await selectAnalysisLanguage(page, '自动');
   await generate(page,'happiness');
   expect((await tree(page)).analysis).toMatchObject({language:'en',autoLanguage:true});
 });
@@ -869,7 +881,14 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   const model = agent(page).locator('.writing-compose-options .setting-trigger');
   await expect(model).toContainText('other');
   const original = await tree(page);
-  await button(page,'AI 审查').click();
+  await button(page,'AI 审查').focus();
+  await page.keyboard.down('Enter');
+  try {
+    if (!await page.evaluate(()=>matchMedia('(pointer: coarse)').matches)) {
+      await expect(agent(page).locator('.writing-chat-compose textarea')).toBeFocused();
+      await page.keyboard.down('Enter');
+    }
+  } finally { await page.keyboard.up('Enter'); }
   await expect(agent(page).locator('.writing-selected-skills')).toContainText(morph?'Morphology Review':'Syntax Review');
   await expect(agent(page).locator('.structure-suggestions')).toHaveCount(0);
   expect(snapshots).toHaveLength(0);
@@ -918,7 +937,9 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   await expect(receipt.locator('pre')).toContainText('Revised');
   if(process.env.WRITING_UI_CAPTURE)await agent(page).screenshot({path:info.outputPath('tree.png'),animations:'disabled'});
   await undoReply.click();
-  expect(await tree(page)).toEqual(original);
+  // The assistant checks that the conversation still exists before undoing an edit.
+  await expect(undoReply).toHaveCount(0);
+  await expect.poll(()=>tree(page)).toEqual(original);
   await button(page,'重做').click();
   await expect(board(page).locator('[data-tree-node=n2]')).toContainText('Revised');
   const revised = await tree(page);
@@ -1239,6 +1260,29 @@ test('all interface languages keep English rules independent and fit at touch wi
       await expect(assistant).toBeFocused();
       await expect(button(page,pack.treeDiagram.zoom.exitFullscreen)).toBeVisible();
     } finally { await page.close(); }
+  }
+});
+
+test('an explicit request for tree suggestions cannot apply a direct edit', async ({page}) => {
+  const prompts: Snapshot[] = [];
+  await page.route('**/api/ai/tree', route => {
+    prompts.push(capture(route));
+    return send(route, { intent:'edit', edits:[{ op:'set', id:'n2', label:'Changed' }] });
+  });
+  await open(page, true);
+  await chooseMode(page, '形态树');
+  await generate(page, 'blackboards');
+  const original = await tree(page);
+  await page.locator('.writing-agent-trigger').click();
+  const input = agent(page).locator('textarea');
+  for (const text of ['只给我修改建议。', 'Only suggest changes.']) {
+    await input.fill(text);
+    await input.press('Enter');
+    await expect.poll(() => prompts.at(-1)?.instruction).toBe(text);
+    expect(prompts.at(-1)?.task).toBe('review');
+    await expect(input).toHaveValue(text);
+    await expect(agent(page).getByRole('alert')).toBeVisible();
+    expect(await tree(page)).toEqual(original);
   }
 });
 
@@ -1764,6 +1808,43 @@ for (const colorScheme of ['light','dark'] as const) test('mode button matches t
   await page.locator('.structure-mode').screenshot({path:info.outputPath('title-' + colorScheme + '.png')});
 });
 
+for(const change of ['tree mode','page'])test('tree history stays with its recipient after changing '+change, async ({page}) => {
+  const sent:string[][]=[];
+  await page.route('**/api/ai/tree', route => {
+    const { messages } = route.request().postDataJSON();
+    sent.push(messages.slice(0,-1).map((line:{content:string})=>line.content));
+    return send(route,'Tree reply '+sent.length);
+  });
+  await open(page,true);
+  await button(page,'AI 助手').click();
+  const panel=agent(page), input=panel.locator('.writing-chat-compose textarea');
+  const ask=async(text:string,index:number)=>{
+    await input.fill(text);
+    await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
+    await input.press('Enter');
+    await expect(panel.getByRole('log')).toContainText('Tree reply '+index);
+  };
+  await ask('Explain this tree',1);
+  const picker=panel.locator('.writing-compose-options .setting-trigger');
+  await picker.click();
+  await panel.getByRole('option',{name:'main',exact:true}).click();
+  await expect(picker).toHaveAccessibleName('选择模型: main');
+  if(change==='tree mode'){
+    await chooseMode(page,'形态树');
+    await expect(panel.getByRole('log')).not.toContainText('Tree reply 1');
+    await chooseMode(page,'句法树');
+  }else{
+    await page.locator('nav a[href="/today"]:visible').first().click();
+    await expect(page.getByRole('heading',{name:'今日',exact:true})).toBeVisible();
+    await page.goBack();
+    await button(page,'AI 助手').click();
+  }
+  await expect(panel.getByRole('log')).toContainText('Tree reply 1');
+  await ask('What does the root represent?',2);
+  await ask('Could you give an example?',3);
+  expect(sent).toEqual([[],[],['What does the root represent?','Tree reply 2']]);
+});
+
 for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean chat, resumes only the selected thread and keeps history across reload`, async ({ page }) => {
   const treeView = area === 'tree';
   const sent: string[][] = [];
@@ -1816,8 +1897,20 @@ for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean ch
   await expect(log).not.toContainText('First topic');
   await ask('Continue here', 4);
   expect(sent[3]).toEqual(['Second topic', 'Completed reply 2']);
-  await panel.getByRole('button', { name: '助手设置' }).click();
-  await panel.getByRole('menuitem', { name: '清空对话' }).click();
+  const dialog = page.getByRole('alertdialog',{name:'删除对话'});
+  const menu = panel.getByRole('button', { name: '助手设置' });
+  const clear = panel.getByRole('menuitem', { name: '清空对话' });
+  await menu.click();
+  await clear.click();
+  await expect(dialog).toContainText('Second topic');
+  await expect(dialog.getByRole('button',{name:'取消'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(log).toContainText('Second topic');
+  await menu.click();
+  await clear.click();
+  await dialog.getByRole('button',{name:'确认删除'}).click();
+  await expect(dialog).toHaveCount(0);
   await expect(log).not.toContainText('Second topic');
   await history.click();
   await expect(entries).toHaveCount(1);
@@ -1828,7 +1921,6 @@ for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean ch
   await compose.fill('Keep this draft');
   await history.click();
   const remove = panel.getByRole('button',{name:'删除对话 · First topic'});
-  const dialog = page.getByRole('alertdialog',{name:'删除对话'});
   await remove.click();
   await expect(dialog).toContainText('First topic');
   await expect(dialog.getByRole('button',{name:'取消'})).toBeFocused();
@@ -1860,6 +1952,120 @@ for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean ch
   await history.click();
   await expect(entries).toHaveCount(1);
   await expect(entries).toContainText('Fresh topic');
+});
+
+for (const action of ['overwrite', 'clear', 'delete']) test('a stale tree tab cannot ' + action + ' a newer local conversation', async ({ page, context }) => {
+  let replies = 0;
+  await context.route('**/api/ai/tree', route => send(route, 'Local reply ' + ++replies));
+  async function ask(tab: Page, text: string, number: number) {
+    const input = agent(tab).locator('.writing-chat-compose textarea');
+    await input.fill(text);
+    await input.press('Enter');
+    await expect(agent(tab).getByRole('log')).toContainText('Local reply ' + number);
+  }
+  const lastReply = (stored: boolean) => page.evaluate(async stored => {
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { readChats } = await import('/src/data/assistantChats.ts' as string);
+    const profileId = 'local-guest';
+    const draft = await readTreeDraft(profileId);
+    if (!stored) return draft?.chat?.at(-1)?.content;
+    const [thread] = await readChats({ profileId, area: 'tree', target: draft?.workId });
+    return thread?.messages.at(-1)?.content;
+  }, stored);
+
+  await open(page, true);
+  await button(page, 'AI 助手').click();
+  await ask(page, 'Explain this tree', 1);
+  await expect.poll(() => lastReply(false)).toBe('Local reply 1');
+  const other = await context.newPage();
+  try {
+    await open(other);
+    await button(other, 'AI 助手').click();
+    await expect(agent(other).getByRole('log')).toContainText('Local reply 1');
+    await ask(other, 'Tell me more', 2);
+    await agent(other).getByRole('button', { name: '新建对话' }).click();
+    await expect.poll(() => lastReply(true)).toBe('Local reply 2');
+    await expect.poll(() => lastReply(false)).toBeUndefined();
+    const input = agent(page).locator('.writing-chat-compose textarea');
+    await input.fill('Unsent question');
+    if (action === 'delete') {
+      await agent(page).getByRole('button', { name: '对话历史' }).click();
+      await agent(page).getByRole('button', { name: '删除对话 · Explain this tree' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: '确认删除' }).click();
+    } else if (action === 'clear') {
+      await agent(page).getByRole('button', { name: '助手设置' }).click();
+      await agent(page).getByRole('menuitem', { name: '清空对话' }).click();
+      await page.getByRole('alertdialog').getByRole('button',{ name: '确认删除' }).click();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    } else await agent(page).getByRole('button', { name: '新建对话' }).click();
+    const notice = action === 'delete' ? page.getByRole('alertdialog') : agent(page);
+    await expect.soft(notice).toContainText('其他窗口已有修改');
+    expect(await lastReply(true)).toBe('Local reply 2');
+    await expect(input).toHaveValue('Unsent question');
+  } finally { await other.close(); }
+});
+
+for(const replace of [false,true])test('a tree edit cannot follow a conversation deleted in another tab'+(replace?' with a newer board':''),async ({page,context})=>{
+  const pending:Route[]=[];
+  await page.route('**/api/ai/tree',route=>{pending.push(route);});
+  await open(page,true);
+  await button(page,'AI 助手').click();
+  const input=agent(page).locator('.writing-chat-compose textarea');
+  const ask=async(text:string)=>{
+    await input.fill(text);await input.press('Enter');
+    await expect.poll(()=>pending.length).toBe(1);
+    return pending.shift()!;
+  };
+  await send(await ask('First tree question'),'First tree reply');
+  await expect(agent(page).getByRole('log')).toContainText('First tree reply');
+  const edit=await ask('Rename the root to Revised');
+  const original=await tree(page);
+  await input.fill('Unsent tree question');
+  const other=await context.newPage();
+  await other.goto('/settings');
+  const replacement=await other.evaluate(async replace=>{
+    const {readTreeDraft,saveTreeDraft}=await import('/src/data/treeDraft.ts' as string);
+    const {removeChat}=await import('/src/data/assistantChats.ts' as string);
+    const profileId='local-guest';
+    const draft=await readTreeDraft(profileId);
+    if(!draft.chat?.length)throw Error('MISSING_TEST_CHAT');
+    const workId=crypto.randomUUID();
+    if(replace)await saveTreeDraft(profileId,{...draft,workId,chatId:crypto.randomUUID(),chat:[{role:'user',content:'Newer board'}]});
+    await removeChat({profileId,area:'tree',target:draft.workId,snapshotId:draft.snapshotId},draft.chatId??draft.workId);
+    return workId;
+  },replace);
+  await send(edit,{intent:'edit',edits:[{op:'set',id:original.root,label:'Revised'}]}).catch(()=>{});
+  await expect(agent(page).getByRole('log')).not.toContainText('First tree reply');
+  await expect(input).toHaveValue('Unsent tree question');
+  if(replace){
+    const saved=await other.evaluate(async()=>(await import('/src/data/treeDraft.ts' as string)).readTreeDraft('local-guest'));
+    expect(saved).toMatchObject({workId:replacement,chat:[{role:'user',content:'Newer board'}]});
+    return;
+  }
+  await chooseMode(page,'形态树');
+  await expect(input).toHaveValue('');
+  const replay=await agent(page).evaluateHandle(panel=>{
+    let shown=false;
+    const observer=new MutationObserver(()=>{
+      if(panel.querySelector('.writing-chat-thread')?.textContent?.includes('First tree reply'))shown=true;
+    });
+    observer.observe(panel,{subtree:true,childList:true,characterData:true});
+    return ()=>{observer.disconnect();return shown;};
+  });
+  await chooseMode(page,'句法树');
+  await expect(input).toHaveValue('Unsent tree question');
+  await expect(button(page,'发送给服务商')).toBeEnabled();
+  const next=await ask('A fresh question');
+  expect(await replay.evaluate(stop=>stop())).toBe(false);
+  await replay.dispose();
+  expect(next.request().postData()).not.toMatch(/First tree|Rename the root/);
+  await send(next,'Independent tree reply');
+  await expect(agent(page).getByRole('log')).toContainText('Independent tree reply');
+  expect(await tree(page)).toEqual(original);
+  await page.reload();
+  await button(page,'AI 助手').click();
+  await expect(agent(page).getByRole('log')).toContainText('Independent tree reply');
+  await expect(agent(page).getByRole('log')).not.toContainText('First tree reply');
 });
 
 const theoryPanel = (page:Page) => page.locator('.theory-panel');
@@ -2210,6 +2416,23 @@ test('Enter parses an unsupported word with morphology and rejects replies for a
   await expect(board(page)).toContainText('-ες');
   expect(count).toBe(2);
   expect((await tree(page)).analysis).toMatchObject({language:'el',autoLanguage:true});
+});
+
+test('a blocked service worker leaves the tree editor usable when opening the assistant offline', async ({ page, context }) => {
+  await open(page);
+  const source = field(page);
+  await source.fill('The birds sing.');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      get() { throw new DOMException('Storage denied', 'SecurityError'); },
+    });
+  });
+  await context.setOffline(true);
+  await button(page, 'AI 助手').click();
+  await expect(page.locator('.tree-page [role=alert]')).toContainText(languagePacks['zh-Hans'].structure.connectionError);
+  await expect(source).toHaveValue('The birds sing.');
+  await expect(source).toBeEditable();
+  expect(await page.pageErrors()).toEqual([]);
 });
 
 test('Enter does not send offline and a changed input supersedes a pending analysis',async({page,context})=>{
@@ -2619,6 +2842,42 @@ test('theory assistant refuses a stale reply after the same tree is edited in a 
   await page.reload();
   await expect(root(page)).toHaveText('Peer-root');
   expect(waiting).toHaveLength(1);
+});
+
+test('a new tree reading carries only the conversation shared with its reviewer',async({page})=>{
+  const calls:string[]=[];
+  await page.route('**/api/ai/tree',route=>{
+    calls.push(JSON.stringify(route.request().postDataJSON().messages));
+    if(calls.length===1)return send(route,'Earlier private reply');
+    if(calls.length===2)return send(route,{intent:'review',answer:'Consider this alternative.',items:[
+      {node:'n2',severity:'variant',reason:'Alternative convention',edits:[{op:'set',id:'n2',label:'Nominal phrase'}]},
+    ]});
+    if(calls.length===3)return send(route,{intent:'accept',choice:1});
+    return send(route,'Explanation of the new label');
+  });
+  await open(page,true);
+  await generate(page,'The girl loves sushi.');
+  await button(page,'AI 助手').click();
+  const panel=agent(page), input=panel.locator('textarea');
+  const ask=async(text:string)=>{
+    await input.fill(text);
+    await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
+    await input.press('Enter');
+  };
+  await ask('Explain the original tree.');
+  await expect(panel).toContainText('Earlier private reply');
+  const picker=panel.locator('.writing-compose-options .setting-trigger');
+  await picker.click();
+  await panel.getByRole('option',{name:'main',exact:true}).click();
+  await expect(picker).toHaveAccessibleName('选择模型: main');
+  await ask('Compare the labels.');
+  await expect(panel).toContainText('Alternative convention');
+  await ask('采用第一种。');
+  await expect(board(page)).toContainText('Nominal phrase');
+  await ask('Why does this work?');
+  await expect(panel).toContainText('Explanation of the new label');
+  expect(calls[3]).toContain('Compare the labels.');
+  expect(calls.slice(1).join(' ')).not.toContain('Earlier private reply');
 });
 
 test('theory assistant retains unchosen alternatives for comparison, including after refresh',async({page})=>{

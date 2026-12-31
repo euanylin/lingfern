@@ -284,6 +284,22 @@ test('keyboard selection, library input, export dialog and RTL use the selected 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
+test('editing the palette in another tab keeps the saved mode in the first-paint cache', async ({ page, context }) => {
+  await page.goto('/settings');
+  const other = await context.newPage();
+  await other.goto('/settings');
+  const palette = other.getByRole('button', { name: /^主题配色:/u });
+  await expect(palette).toBeEnabled();
+  await page.getByRole('button', { name: /^外观:/u }).click();
+  await page.locator('[role=option][data-value=dark]').click();
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await palette.click();
+  await other.locator('[role=option][data-value=plum]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'plum');
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await other.evaluate(() => JSON.parse(localStorage.getItem('lingfern-appearance-v1')!))).toEqual({ mode: 'dark', palette: 'plum' });
+});
+
 test('keeps the saved first-paint palette and mode when IndexedDB cannot open', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('lingfern-appearance-v1', JSON.stringify({ mode: 'dark', palette: 'plum' }));

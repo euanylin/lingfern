@@ -1,22 +1,26 @@
 import { AnimatedDetails } from './AnimatedDetails';
 import { messages } from '../locales';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
 import type { Locale } from '../shared/content';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { createShareSchema, sharingConnectionsSchema, sharingSummariesSchema } from '../shared/sharing';
-import { attempts, db, profiles, settings } from '../data/db';
+import { attempts, db, profiles, settings, type Profile } from '../data/db';
 import { jsonRequest } from '../data/syncClient';
 import { SettingsPicker } from './SettingsPicker';
+import { connectionLabels, profileName } from './duplicateLabels';
 
 const labels = messages('sharingUpload');
 // Key by exact content so edits invalidate approval.
 export function SharingUpload({ locale, profileId, attemptId, title, text }: { locale: Locale; profileId: string; attemptId: string; title: string; text: string }) {
   const t = labels[locale];
   const [session, setSession] = useState<SessionSummary>();
-  const [profileName, setProfileName] = useState('');
+  const [sourceProfile, setSourceProfile] = useState<Pick<Profile, 'name' | 'nameIsCustom'>>();
   const [clients, setClients] = useState<z.infer<typeof sharingConnectionsSchema>['connections']>();
   const [clientId, setClientId] = useState(''), [confirmed, setConfirmed] = useState(false);
+  // Keep the same names and tie-breakers as permission management, even for mixed grants.
+  const options = useMemo(() => connectionLabels(clients ?? [], locale).filter(({ client }) => client.contextsRead === 1), [clients, locale]);
+  const recipient = options.find(option => option.value === clientId);
   const [busy, setBusy] = useState(false), [submitted, setSubmitted] = useState(false), [message, setMessage] = useState('');
   const operation = useRef<AbortController | undefined>(undefined), cooldown = useRef(0);
   useEffect(() => () => operation.current?.abort(), []);
@@ -25,7 +29,7 @@ export function SharingUpload({ locale, profileId, attemptId, title, text }: { l
     return db.transaction('r', settings, attempts, profiles, async () => {
       const active = await settings.get('activeProfile'), attempt = await attempts.get(attemptId), profile = await profiles.get(profileId);
       if ((active?.value ?? 'local-guest') !== profileId || attempt?.profileId !== profileId || !profile) throw new Error('SHARING_SCOPE_CHANGED');
-      return profile.name;
+      return { name: profile.name, nameIsCustom: profile.nameIsCustom };
     });
   }
   async function run(upload = false) {
@@ -37,14 +41,14 @@ export function SharingUpload({ locale, profileId, attemptId, title, text }: { l
     setBusy(true); setMessage('');
     let sent = false;
     try {
-      const name = await localScope();
+      const source = await localScope();
       const current = sessionSummarySchema.parse(await jsonRequest('/api/session', signal));
       if (!current.account || !current.csrfToken) { setSession(undefined); setClients(undefined); setMessage(t.login); return; }
       if (upload && current.account.id !== session?.account?.id) throw new Error('SHARING_SCOPE_CHANGED');
-      const live = sharingConnectionsSchema.parse(await jsonRequest('/api/ai/connections', signal)).connections.filter(client => client.contextsRead === 1 && client.expiresAt * 1000 > Date.now());
+      const live = sharingConnectionsSchema.parse(await jsonRequest('/api/ai/connections', signal)).connections.filter(client => client.expiresAt * 1000 > Date.now());
       if (sessionSummarySchema.parse(await jsonRequest('/api/session', signal)).account?.id !== current.account.id) throw new Error('SHARING_SCOPE_CHANGED');
-      if (!upload) { setSession(current); setProfileName(name); setClients(live); setClientId(''); setConfirmed(false); return; }
-      const client = live.find(client => client.id === clientId);
+      if (!upload) { setSession(current); setSourceProfile(source); setClients(live); setClientId(''); setConfirmed(false); return; }
+      const client = live.find(client => client.id === clientId && client.contextsRead === 1);
       if (!client) throw new Error('SHARING_SCOPE_CHANGED');
       const value = createShareSchema.parse({ profileId, connectionId: clientId, title, text, confirm: true });
       await localScope(); signal.throwIfAborted();
@@ -68,10 +72,10 @@ export function SharingUpload({ locale, profileId, attemptId, title, text }: { l
   }
   return <AnimatedDetails className="sharing-upload"><summary>{t.title}</summary><button className="button" type="button" disabled={busy || submitted} onClick={() => void run()}>{busy ? t.loading : t.load}</button>
     {tooLarge && <p className="error" role="alert">{t.large}</p>}
-    {clients && session?.account && <><p>{t.account}: <strong>{session.account.login}</strong><br/>{t.profile}: {profileName}</p>
-      {!clients.length ? <p>{t.empty}</p> : <><SettingsPicker label={t.client} value={clientId} disabled={busy || submitted} options={[{ value: '', label: t.choose }, ...clients.map(client => ({ value: client.id, label: client.name }))]} onChange={value => { setClientId(value); setConfirmed(false); }}/>
+    {clients && session?.account && sourceProfile && <><p>{t.account}: <strong>{session.account.login}</strong><br/>{t.profile}: <bdi>{profileName(sourceProfile.name, messages('profileBackup')[locale].local, sourceProfile.nameIsCustom)}</bdi></p>
+      {!options.length ? <p>{t.empty}</p> : <><SettingsPicker floating label={t.client} value={clientId} disabled={busy || submitted} options={[{ value: '', label: t.choose }, ...options]} onChange={value => { setClientId(value); setConfirmed(false); }}/>
       <article className="ai-preview"><h4>{t.preview}: {title}</h4><p>{text}</p></article><p className="muted">{t.lifetime} {t.copies}</p>
-      <label className="ai-request"><input type="checkbox" disabled={busy || submitted || tooLarge || !clientId} checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/>{t.confirm}</label>
+      <label className="ai-request"><input type="checkbox" disabled={busy || submitted || tooLarge || !clientId} checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/><span>{t.confirm}{recipient?.detail && <><br/><bdi>{recipient.label}{recipient.detail}</bdi></>}</span></label>
       <button className="button" type="button" disabled={busy || submitted || tooLarge || !confirmed || !clientId} onClick={() => void run(true)}>{busy ? t.busy : t.send}</button></>}
     </>}
     <p role="status" aria-live="polite">{message}</p><a href="/settings#mcp">{t.settings}</a>

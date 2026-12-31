@@ -3,29 +3,29 @@ title: "イタリア語・スペイン語・ポルトガル語の形態データ
 description: "3 言語の派生・屈折データの出典を比較し、綴りの変化、不規則形、接語を辞書で処理する方法を紹介します。"
 ---
 
-Lingfernは、変換された辞書`content/morphology-{it,es,pt}.json`や、`content/morphology-profiles.json`に記載されている文字数情報を、[CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/)のライセンスの下で提供しています。[完全なライセンス詳細](../../../public/ipa/CC-BY-SA-3.0.txt)は、オフラインでも入手可能です。ソースプロジェクト、その貢献者、Wiktionaryおよびウィキペディアの貢献者、およびLingfernの貢献者を明記し、変更点を確認し、変更されたデータに対して適切な「同種共有」条件を保持する。
+Lingfern は`content/morphology-{it,es,pt}.json` の改編した辞書と `content/morphology-profiles.json` の文字ごとの出現回数を [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) の下で配布しています。[ライセンス全文](../../../public/ipa/CC-BY-SA-3.0.txt) はオフラインでも読めます。出典のプロジェクトとその貢献者、およびウィクショナリー、ウィキペディア、Lingfern の貢献者を明記し、変更箇所を示してください。データを改変する際は、該当する継承条件を維持してください。
 
 ## 出典と変更点 {#sources-and-changes}
 
-- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。v1の派生および変形ファイル（[イタリア語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/ita)、[スペイン語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/spa)、[ポルトガル語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/por)）には、Wiktionaryから導かれた親語ペア、カテゴリ、付加語および変形形が含まれる。[出典ライセンス](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license)。
-- [UniMorph](https://unimorph.github.io/) の貢献者。Lingfern は [イタリア語](https://github.com/unimorph/ita/blob/fa2cc6ce173643e748bd8f4162709365bdc98805/README.md)、[スペイン語](https://github.com/unimorph/spa/blob/b9655efb0e5ce0f99809badaa7f4e93017ab8430/README.md) および [ポルトガル語](https://github.com/unimorph/por/blob/fc2778e08e2da476d9d2f27f15f218b1cbb25ad5/README.md) の変形パターンから欠落した動詞のセルを補完します。各リリースはその attribution および CC BY-SA 3.0 条項を記載しています。
-- Khuyagbaatar Batsuren · [SIGMORPHON 2022 共通タスクチーム](https://aclanthology.org/2022.sigmorphon-1.11/)。[イタリア語](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/ita.word.train.tsv) および [スペイン語](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/spa.word.train.tsv) の単語トレーニングスプリットは、単語全体および境界の証拠を提供し、イタリア語の複合語候補も含む。[ソースライセンスおよび上流の帰属情報](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)。ポルトガル語では SIGMORPHON スプリットを使用しない。
-- 共有の幅優先親検索はAvinash Bhojanapalliによる[Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)を適応したものであり、その実装には[MITライセンス](../../../public/licenses/english-morphology/Crosstem-MIT.txt)が付属しています。
+- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。[イタリア語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/ita)、[スペイン語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/spa)、[ポルトガル語](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/por)の派生・屈折ファイルには、Wiktionary 由来の語基と派生語の対、品詞、接辞、屈折形が収録されています。[原典のライセンス](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license)。
+- [UniMorph](https://unimorph.github.io/) の貢献者。Lingfern は[イタリア語](https://github.com/unimorph/ita/blob/fa2cc6ce173643e748bd8f4162709365bdc98805/README.md)、[スペイン語](https://github.com/unimorph/spa/blob/b9655efb0e5ce0f99809badaa7f4e93017ab8430/README.md)、[ポルトガル語](https://github.com/unimorph/por/blob/fc2778e08e2da476d9d2f27f15f218b1cbb25ad5/README.md)の動詞活用表を基に、不足している語形を補います。各リンク先に出典の表示方法と CC BY-SA 3.0 の条件が記載されています。
+- Khuyagbaatar Batsuren と [SIGMORPHON 2022 共有タスクの担当チーム](https://aclanthology.org/2022.sigmorphon-1.11/)。[イタリア語](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/ita.word.train.tsv)と[スペイン語](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/spa.word.train.tsv)の単語分割用訓練データを使って、分割しない単語と語の内部の境界を特定します。イタリア語の複合語候補の抽出にも使います。[元データのライセンスと出典](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)をご覧ください。ポルトガル語には SIGMORPHON のデータを使いません。
+- 各解析器に共通する、親へのリンクを幅優先でたどる処理は、Avinash Bhojanapalli の [Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs) を応用したものです。コードには元の [MIT ライセンス](../../../public/licenses/english-morphology/Crosstem-MIT.txt)が付属します。
 
-LingfernはUnicodeを標準化し、特徴バンドルをマッピングし、競合するカテゴリや不透明なペアをフィルタリングし、選択されたスペル変形および不規則形を追加し、論理的にグループ化された逆方向のリライトをコンパイルする。これらの辞書から量子化された文字三項頻度を導き出し、ローカル検索の順序を決定します。推定されたまたは競合する読み方は修正が必要な場合があります。読み順はヒューリスティックです。
+Lingfern は Unicode を正規化し、素性の組み合わせを対応付けます。品詞の矛盾や関係が不明な語の対を除き、一部の綴りの交替や不規則形を補って、逆変換できる規則を見出し語ごとにまとめます。辞書内で連続する3文字の出現頻度を量子化し、端末上の検索順を決めます。順位は目安です。推定した解析や複数の解釈が可能な分析結果は修正が必要な場合があります。
 
-以下の文法参照は、個別のルールに基づいています。追加のテーブルや録音ファイルはバンドルされていません。
+一部の規則を定める際に次の文法資料を参照しました。表や録音は別途収録していません。
 
-- イタリア語の分詞は、[Treccaniの一致の説明](https://www.treccani.it/enciclopedia/participio_%28La-grammatica-italiana%29/)に従う。補助動詞形および複合代名詞は、[Zanichelli](https://staticmy.zanichelli.it/catalogo/assets/a03.9788808128300.pdf#page=24)、[Collins](https://www.collinsdictionary.com/it/coniugazione/italiano/avere)および[Treccani](https://www.treccani.it/enciclopedia/pronomi-personali_%28La-grammatica-italiana%29/)に従う。
-- スペイン語の付加語の強調は [RAEのスペルガイド](https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf#page=16) に従う。
-- ポルトガル語の不規則な形態については、[Infopédiaによる morrer](https://www.infopedia.pt/dicionarios/verbos-portugueses/morrer)や、Priberamによる [repor](https://dicionario.priberam.org/conjugar/reposto)、[eleger](https://www.dicionario.priberam.org/conjugar/eleger)を参照して確認しました。
-- ポルトガル語のスペルや接尾辞の扱い方は、Ciberdúvidasの議論に基づいています。その議論では、[過去形の終止子 -ámos](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/a-norma-e-as-terminacoes--amos-e--amos/27730)、[代名詞の付加法](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/pronomes-pessoais/6149)、そして[-loや-noという形](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/a-origem-de--lo-e--no-pronome-pessoal--o/34400)について説明されています。
+- イタリア語の分詞の一致は [Treccani の解説](https://www.treccani.it/enciclopedia/participio_%28La-grammatica-italiana%29/)に従います。助動詞の形と代名詞の組み合わせは [Zanichelli](https://staticmy.zanichelli.it/catalogo/assets/a03.9788808128300.pdf#page=24)、[Collins](https://www.collinsdictionary.com/it/coniugazione/italiano/avere)、[Treccani](https://www.treccani.it/enciclopedia/pronomi-personali_%28La-grammatica-italiana%29/) に基づきます。
+- スペイン語の動詞に代名詞が後接するときのアクセント表記は [RAE の正書法ガイド](https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf#page=16)に従います。
+- ポルトガル語の不規則形は [Infopédia の morrer の項目](https://www.infopedia.pt/dicionarios/verbos-portugueses/morrer)と Priberam の [repor](https://dicionario.priberam.org/conjugar/reposto)、[eleger](https://www.dicionario.priberam.org/conjugar/eleger) の項目に照らして確認しています。
+- ポルトガル語の綴りと後接代名詞は、Ciberdúvidas の[過去形の語尾 -ámos](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/a-norma-e-as-terminacoes--amos-e--amos/27730)、[代名詞の接続](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/pronomes-pessoais/6149)、[-lo と -no の形](https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/a-origem-de--lo-e--no-pronome-pessoal--o/34400)に関する解説に基づきます。
 
 ## ビルドの再現 {#reproduction}
 
-ピンされたURLおよびSHA-256値を`scripts/morphology-romance-sources.json`に使用してください。十二のビルド入力は、それぞれのマニフェスト名に従って1つのローカルディレクトリに配置してください。 Spanishの派生部分、ポルトガル語のファイル（`pt.inflectional.v1.tsv`）および拡張子のないUniMorphファイル（`ita`、`spa`、`por`）を含めます。4つの開発およびテストファイルはオプションで、コンパイルから除外されます。
+`scripts/morphology-romance-sources.json` に記載の URL と SHA-256 値を使います。ビルドに必要な 12 ファイルを、一覧どおりの名前で端末の同じディレクトリに置きます。スペイン語の屈折データは分割された 2 ファイルとも必要です。ポルトガル語の `pt.inflectional.v1.tsv` と拡張子のない UniMorph の `ita`、`spa`、`por` も含めてください。開発・テスト用の 4 ファイルは任意で、コンパイルには使いません。
 
-Node 24, でリポジトリのルートから以下のコマンドを実行します。インデックスを再生成する場合はコンパイラコマンドから `--check` を省略します。検証はローカルで公開データおよび合成回帰ケースを読み取ります。
+リポジトリのルートで、プロジェクト指定の Node.js 環境を使って次のコマンドを実行します。索引を再生成するにはコンパイル用コマンドから `--check` を外します。検証には手元の公開データと合成した回帰テスト用の例を使います。
 
 ```sh
 node scripts/morphology-romance.mjs /path/to/files --check
@@ -36,4 +36,4 @@ node scripts/morphology-romance-benchmark.mjs it /path/to/files/ita.word.test.go
 node scripts/morphology-romance-benchmark.mjs es /path/to/files/spa.word.test.gold.tsv
 ```
 
-オプションのSIGMORPHONチェックは、サポートされている小文字アルファベットの正確な葉のシーケンスを測定します。ソースデータは他の辞書と重複しています。これらの比較は、親の順序、カテゴリ、または文法的特徴の検証にはなりません。
+任意の SIGMORPHON 検査では、対応する小文字で書かれた語について、葉ノードの並びが正解と完全に一致するかを調べます。元データはほかの辞書と重複します。この検査では親ノードの順序、範疇、文法素性の正しさは確認できません。

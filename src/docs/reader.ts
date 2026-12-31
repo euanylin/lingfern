@@ -1,3 +1,4 @@
+import { isImeKey } from '../app/ime';
 import './reader.css';
 import { dismissOnScroll } from '../app/dismissOnScroll';
 import { closeModal, showModal } from '../app/modal';
@@ -6,12 +7,13 @@ import { restoreReloadScroll } from '../app/pageHistory';
 import { scrollbarVisibility } from '../app/scrollbarVisibility';
 import { touchFeedback } from '../app/touchFeedback';
 import { appearanceMode, paletteId } from '../shared/palettes';
-import { docsPath, docsRoute, type SearchEntry } from '../shared/docs';
+import { docsPath, docsRoute } from '../shared/docs';
+import { withDeadline } from '../shared/deadline';
 import { browserLocale, languages, type Language } from '../shared/languages';
 import { offlineDocument, savedEdition } from '../shared/docCache';
 import { saveOffline } from './offline';
 import { waitForOfflineWorker } from '../data/workerReady';
-import { makeSearch, markMatches } from './search';
+import { loadSearch, markMatches, searchGroup } from './search';
 import type labels from '../../docs/site/ui/en.json';
 
 const root = document.documentElement;
@@ -96,13 +98,14 @@ function setupPickers() {
       stopWatching = undefined;
       if (!menu.open) return;
       fit();
-      const chosen = select(menu.dataset.auto === 'true' ? '[data-choice=browser]' : '[aria-current]', list);
+      const chosen = select('[aria-current]', list);
       if (chosen && document.activeElement === summary) list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
       stopWatching = dismissOnScroll(panel, () => { menu.open = false; });
     };
     new MutationObserver(syncOpen).observe(menu, { attributes: true, attributeFilter: ['open'] });
     if (menu.open) syncOpen();
     menu.addEventListener('keydown', event => {
+      if (isImeKey(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         menu.open = false;
@@ -126,7 +129,10 @@ function setupPickers() {
     });
     window.addEventListener('resize', fit);
     document.addEventListener('pointerdown', ev => { if (menu.open && !menu.contains(ev.target as Node)) menu.open = false; });
-    menu.addEventListener('focusout', ev => { if (ev.relatedTarget && !menu.contains(ev.relatedTarget as Node)) menu.open = false; });
+    menu.addEventListener('focusout', ({ relatedTarget }) => {
+      // WebKit can focus the enclosing main before a link receives its click.
+      if (relatedTarget instanceof Node && !menu.contains(relatedTarget) && !relatedTarget.contains(menu)) menu.open = false;
+    });
     if (menu.matches('.topics')) list.addEventListener('click', event => {
       if (event.target instanceof Element && event.target.closest('a')) menu.open = false;
     });
@@ -142,22 +148,57 @@ function savedChoice(): Language | 'browser' {
   return 'browser';
 }
 
+// Headings follow the document order. Avoid reading every layout box on scroll.
+function sectionIndex(sections: HTMLElement[], y: number, height: number) {
+  let start = 0, end = sections.length;
+  if (y >= height - 2) return end - 1;
+  while (start < end) {
+    const mid = (start + end) >>> 1;
+    if (sections[mid].getBoundingClientRect().top <= 145) start = mid + 1;
+    else end = mid;
+  }
+  return start - 1;
+}
+
+function readingFragment(fallback = '') {
+  if (!page || root.scrollHeight <= innerHeight) return location.hash;
+  if (scrollY <= 0) return fallback;
+  // The sidebar omits short tutorials and headings below level three.
+  const sections = all('.prose :is(h2,h3,h4,h5,h6)[id], .prose > #steps, .prose .footnotes li[id]');
+  const current = sections[sectionIndex(sections, scrollY, root.scrollHeight - innerHeight)];
+  return current ? '#' + current.id : fallback;
+}
+
 function setupLanguage() {
   let preferred = savedChoice();
+  let revision = 0;
   const selected = preferred === 'browser' ? detected() : preferred;
   const fixed = docsRoute(location.pathname, locale)?.fixed;
+  // A server outage can leave navigator.onLine true. Only follow automatic
+  // changes to a readable edition until the reader explicitly picks a link.
+  const canFollowOnline = () => navigator.onLine && !root.hasAttribute('data-docs-fallback');
   if (!fixed && selected !== locale) {
     const next = docsPath(selected, page);
-    if (navigator.onLine) {
+    if (canFollowOnline()) {
       location.replace(next + location.hash);
       return true;
     }
-    void offlineDocument(next, selected).then(cached => { if (cached) location.replace(next + location.hash); }).catch(() => {});
+    void offlineDocument(next, selected).then(cached => {
+      // The initial redirect can run before the browser scrolls to the fragment.
+      if (cached && revision === 0) location.replace(next + readingFragment(location.hash));
+    }).catch(() => {});
   }
   const menu = select<HTMLDetailsElement>('.language');
-  menu.dataset.auto = String(preferred === 'browser' && locale === selected);
   const summary = select('summary', menu);
   const choices = all<HTMLAnchorElement>('[data-choice]', menu);
+  const selectLanguage = (automatic: boolean) => {
+    const current = automatic ? 'browser' : locale;
+    for (const link of choices) {
+      if (link.dataset.choice === current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  selectLanguage(preferred === 'browser' && locale === selected);
   const reset = () => { menu.open = false; summary.focus({ preventScroll: true }); };
   let pending = false;
   for (const link of choices) link.addEventListener('click', event => {
@@ -165,15 +206,22 @@ function setupLanguage() {
     event.preventDefault();
     if (pending) return;
     pending = true;
+    revision++;
     const choice = link.dataset.choice as Language | 'browser';
     const lang = choice === 'browser' ? detected() : choice;
     const next = docsPath(lang, page);
     const switchLanguage = async () => {
-      if (!navigator.onLine && lang !== locale && !await offlineDocument(next, lang)) {
-        announce(t.needsNetwork);
-        return;
-      }
       menu.setAttribute('aria-busy', 'true');
+      if (lang !== locale && !canFollowOnline() && !await offlineDocument(next, lang)) {
+        // An explicit choice can retry the server without losing the current article or preference.
+        const response = navigator.onLine && await withDeadline(new AbortController().signal, 8_000, signal =>
+          fetch(next, { method: 'HEAD', credentials: 'omit', cache: 'no-store', redirect: 'error', signal }));
+        if (!response || response.status !== 200 || response.headers.get('Content-Language') !== lang
+          || !response.headers.get('Content-Type')?.startsWith('text/html')) {
+          announce(t.needsNetwork);
+          return;
+        }
+      }
       try {
         const { saveDocumentLanguage } = await import('../app/initialInterface');
         await saveDocumentLanguage(choice);
@@ -183,22 +231,24 @@ function setupLanguage() {
         localStorage.setItem(storedKey, JSON.stringify({ desktop: saved?.desktop ?? 'text', mobile: saved?.mobile ?? 'both', locale: lang, followBrowser: choice === 'browser' }));
       } catch { /* Public, language-specific links work without local storage. */ }
       preferred = choice;
-      menu.dataset.auto = String(choice === 'browser');
+      selectLanguage(choice === 'browser');
       reset();
-      if (lang !== locale) location.assign(next + location.hash);
+      if (lang !== locale) location.assign(next + readingFragment());
     };
     void switchLanguage().catch(() => announce(t.needsNetwork)).finally(() => { pending = false; menu.removeAttribute('aria-busy'); });
   });
   const follow = async (choice: Language | 'browser') => {
+    const request = ++revision;
     const lang = choice === 'browser' ? detected() : choice;
     const next = docsPath(lang, page);
-    if (lang !== locale && !navigator.onLine && !await offlineDocument(next, lang)) {
+    const available = lang === locale || canFollowOnline() || await offlineDocument(next, lang).catch(() => undefined);
+    if (request !== revision) return;
+    if (!available) {
       announce(t.needsNetwork);
       return;
     }
-    if (pending || choice !== preferred) return;
-    menu.dataset.auto = String(choice === 'browser');
-    if (lang !== locale) location.replace(next + location.hash);
+    selectLanguage(choice === 'browser');
+    if (lang !== locale) location.replace(next + readingFragment());
   };
   window.addEventListener('storage', event => {
     if (event.key !== storedKey || pending || !event.newValue) return;
@@ -210,7 +260,9 @@ function setupLanguage() {
     void follow(choice).catch(() => announce(t.needsNetwork));
   });
   window.addEventListener('languagechange', () => {
-    if (menu.dataset.auto === 'true' && preferred === 'browser') void follow('browser').catch(() => announce(t.needsNetwork));
+    if (!pending && preferred === 'browser' && (!fixed || menu.querySelector('[data-choice=browser][aria-current]'))) {
+      void follow('browser').catch(() => announce(t.needsNetwork));
+    }
   });
 }
 
@@ -221,8 +273,10 @@ function setupSearch() {
   const query = select<HTMLInputElement>('input', panel);
   const list = select('ol', panel);
   const status = select('p', panel);
-  let search: ReturnType<typeof makeSearch> | undefined;
+  let search: Awaited<ReturnType<typeof loadSearch>> | undefined;
   let loading: Promise<void> | undefined;
+  // A later input or focus change can return to the same query before the index arrives.
+  let navigation = 0;
   let timer = 0;
   const show = () => {
     clearTimeout(timer);
@@ -243,10 +297,10 @@ function setupSearch() {
       const type = document.createElement('small');
       markMatches(heading, hit.entry.title, terms, locale);
       markMatches(fragment, hit.text, terms, locale);
-      const detail = hit.heading || t.groups[hit.entry.group as keyof typeof t.groups];
+      const detail = hit.heading || searchGroup(t.groups, hit.entry.group);
       markMatches(type, detail, terms, locale);
       a.appendChild(heading);
-      if (detail !== hit.entry.title) a.appendChild(type);
+      if (detail && detail !== hit.entry.title) a.appendChild(type);
       if (hit.text && hit.text !== hit.entry.title && hit.text !== detail) a.appendChild(fragment);
       if (modal) a.addEventListener('click', () => modal.close());
       item.appendChild(a);
@@ -257,15 +311,13 @@ function setupSearch() {
     status.textContent = '';
     query.setAttribute('aria-busy', 'true');
     try {
-      const result = await fetch(docsPath(locale, 'search.json'), { credentials: 'omit' });
-      if (!result.ok) throw Error('SEARCH');
-      const index: SearchEntry[] = await result.json();
-      search = makeSearch(index, locale, t.groups);
+      search = await loadSearch(locale, t.groups);
       show();
     } catch { status.textContent = t.unavailable; }
     finally { query.removeAttribute('aria-busy'); loading = undefined; }
   };
   const open = () => {
+    navigation++;
     if (modal) showModal(modal);
     query.focus();
     query.select();
@@ -280,7 +332,9 @@ function setupSearch() {
     query.addEventListener('focus', () => { if (!search && !loading) loading = load(); });
   }
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) for (const key of all('.find kbd')) key.textContent = 'Ctrl K';
+  query.addEventListener('blur', () => { navigation++; });
   query.addEventListener('input', () => {
+    navigation++;
     clearTimeout(timer);
     // The initial fetch renders the latest query. A second, delayed render
     // would remove a result just as the reader moves keyboard focus to it.
@@ -288,22 +342,27 @@ function setupSearch() {
     else timer = window.setTimeout(show, 85);
   });
   panel.addEventListener('keydown', event => {
-    if (event.isComposing) return;
+    if (isImeKey(event)) return;
     if (event.key === 'Escape') {
+      navigation++;
       // A native search field would otherwise consume Escape to clear its value.
       event.preventDefault();
       if (modal) dismiss(modal);
       else { query.value = ''; show(); query.focus(); }
       return;
     }
+    // Update pending results before native Tab chooses a link.
+    if (event.key === 'Tab' && event.target === query && timer) show();
     const enter = event.key === 'Enter' && event.target === query;
     if (!enter && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     const from = document.activeElement as HTMLElement;
     if (from !== query && !list.contains(from)) return;
     event.preventDefault();
+    const request = ++navigation;
     const value = query.value;
     const navigate = () => {
-      if (!search || document.activeElement !== from || query.value !== value || (modal && !modal.open)) return;
+      if (!search || request !== navigation || document.activeElement !== from || query.value !== value
+        || (modal && (!modal.open || modal.dataset.closing))) return;
       if (timer) show();
       if (enter) return list.querySelector('a')?.click();
       const results = [query, ...all('a', list)];
@@ -317,7 +376,7 @@ function setupSearch() {
   // before that guard so Escape followed immediately by Ctrl/Command+K works.
   document.addEventListener('keydown', event => {
     const modifier = event.ctrlKey || event.metaKey;
-    if (event.isComposing || event.altKey || !(modifier ? event.key.toLowerCase() === 'k' : event.key === '/')) return;
+    if (isImeKey(event) || event.altKey || !(modifier ? event.key.toLowerCase() === 'k' : event.key === '/')) return;
     const dialog = select<HTMLDialogElement>('dialog[open]');
     if (dialog && !dialog.dataset.closing) return;
     if (!dialog && event.target === query) return;
@@ -410,10 +469,13 @@ function setupReading() {
     const block = button.previousElementSibling as HTMLElement;
     if (!block?.matches('.code-block')) return;
     const target = block.cloneNode(true) as HTMLElement;
+    target.hidden = true;
     button.replaceWith(target);
-    void import('../app/writing/chatMarkdown').then(({ drawDiagrams }) => {
-      drawDiagrams([target], new AbortController().signal);
-    }).catch(() => target.replaceWith(button));
+    // A successful render has already replaced the hidden copy.
+    const restore = () => target.replaceWith(button);
+    void import('../app/writing/chatMarkdown').then(({ drawDiagrams }) =>
+      drawDiagrams([target], new AbortController().signal)
+    ).then(restore, restore);
   });
 }
 
@@ -462,7 +524,7 @@ function readingProgress(bar: HTMLButtonElement) {
   let previous = 0, completed = false, timer = 0;
   return (y: number) => {
     const rect = prose.getBoundingClientRect();
-    const inset = mast.offsetHeight + (mobile.matches ? tools.offsetHeight : 0);
+    const inset = mast.offsetHeight + tools.offsetHeight;
     // Finish at the last line, before related links. For a short article
     // measure just the scroll needed to bring the whole text into view.
     const end = y + rect.bottom - innerHeight;
@@ -501,16 +563,7 @@ function setupScroll() {
   const update = () => {
     pending = false;
     const y = scrollY, height = root.scrollHeight - innerHeight;
-    // Headings follow the document order. Avoid reading every layout box on
-    // each frame of a scroll through a long reference page.
-    let start = 0, end = sections.length;
-    if (y >= height - 2) start = end;
-    while (start < end) {
-      const mid = (start + end) >>> 1;
-      if (sections[mid].getBoundingClientRect().top <= 145) start = mid + 1;
-      else end = mid;
-    }
-    const next = start - 1;
+    const next = sectionIndex(sections, y, height);
     if (progress) progress(y);
     else {
       const hidden = y < innerHeight * .7 || y > height - 84;
@@ -536,19 +589,26 @@ function setupScroll() {
   update();
 }
 
+function offlineWorker() {
+  try {
+    if (import.meta.env.PROD && window.isSecureContext && window.caches) return navigator.serviceWorker;
+  } catch { /* Storage restrictions must not disable reading or search. */ }
+}
+
 function setupOffline() {
   const panel = select('.download');
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !('caches' in window) || !window.isSecureContext) { panel.hidden = true; return; }
+  const worker = offlineWorker();
+  if (!worker) { panel.hidden = true; return; }
   const button = select<HTMLButtonElement>('button', panel);
   const label = select('span', button);
   const progress = select<HTMLProgressElement>('progress', panel);
   const status = select('small', panel);
   // Reuse the app worker if available. Register a new worker only on explicit save.
-  if (!navigator.serviceWorker.controller) status.textContent = t.firstOffline;
+  if (!worker.controller) status.textContent = t.firstOffline;
   void savedEdition(locale).then(saved => { if (saved) label.textContent = t.update; }).catch(() => {});
   const install = async () => {
     button.disabled = true;
-    const first = !navigator.serviceWorker.controller;
+    const first = !worker.controller;
     const phase = (text: string) => {
       status.textContent = text;
       progress.setAttribute('aria-label', text);

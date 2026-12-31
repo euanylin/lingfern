@@ -4,6 +4,27 @@ import { languagePacks } from '../../src/locales';
 import { confirmTask } from './task-start';
 import { selectPicker } from './picker';
 
+for (const [path, moduleName, selector] of [
+  ['/introduction', 'Welcome', '.welcome-stage'],
+  ['/library/ipa', 'IpaChart', '.ipa-page'],
+  ['/library/dictionary', 'Dictionary', '.dictionary'],
+  ['/library/grammar', 'GrammarLookup', '.grammar-page'],
+  ['/settings/about', 'About', '.about-page'],
+]) test(`a delayed entry module keeps its mounted view on ${path}`, async ({ page, context }) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(`**/src/app/${moduleName}.tsx*`, async route => { await promise; await route.continue(); });
+  try {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(languagePacks['zh-Hans'].app.loadingPage, { exact: true })).toBeAttached();
+  } finally { resolve(); }
+  const view = page.locator(selector);
+  await expect(view).toBeVisible();
+  const mounted = await view.elementHandle();
+  await context.setOffline(true);
+  await expect(page.locator('.network-status')).toHaveAttribute('data-state', 'offline');
+  expect(await view.evaluate((element, first) => element === first, mounted)).toBe(true);
+});
+
 for (const entry of [
   { path: '/library', heading: '.library-page-heading', sections: ['.offline-install', '.community-import'], modules: ['OfflineInstall', 'CommunityImport'] },
   { path: '/progress', heading: '#today-records h1', sections: ['.history-entry-link'], modules: ['SessionHistory'] },

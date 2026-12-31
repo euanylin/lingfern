@@ -4,6 +4,7 @@ import { displaySchema, fitsTreeForm, formDefault, inferTheory, languageTag, syn
 // Bound memory use and recursion for imported trees.
 export const maxNodes = 5000;
 export const maxChildren = maxNodes;
+export const maxDependencyOrder = 999_999;
 export const maxDepth = 1000;
 export const maxLabel = 200;
 export const maxRole = 80;
@@ -51,7 +52,7 @@ export const nodeSchema = z.object({
   localTheory: theorySchema.optional(),
   morph: morphologySchema.optional(),
   role: roleSchema.optional(),
-  order: z.number().int().min(0).max(999999).optional(),
+  order: z.number().int().min(0).max(maxDependencyOrder).optional(),
 }).strict();
 
 export const treeForms = ['constituency', 'dependency', 'xbar', 'bare', 'tag', 'cst', 'ast', 'ccg', 'feature'] as const;
@@ -142,6 +143,15 @@ export const treeDiagramSchema = graph.safeExtend({ basis:graph.optional(), phra
   !tree.basis || (tree.analysis?.mode === tree.basis.analysis?.mode && tree.analysis?.original === tree.basis.analysis?.original
     && tree.basis.kind !== 'dependency' && tree.kind !== 'dependency'), 'Invalid analysis basis');
 export type TreeDiagram = z.infer<typeof treeDiagramSchema>;
+
+// Indentation alone can exceed the paste budget. Keep all fields even if the edited
+// tree now exceeds it in compact form, so the download remains a recovery copy.
+export function treeJson(diagram: TreeDiagram) {
+  const pretty = JSON.stringify(diagram, null, 2);
+  const text = pretty.length <= maxStructureLength ? pretty : JSON.stringify(diagram);
+  return { text, tooLarge: text.length > maxStructureLength };
+}
+
 export function readTreeJson(text:string) {
   if (text.length > maxStructureLength) throw Error('TREE_TOO_BIG');
   return treeDiagramSchema.parse(JSON.parse(text));

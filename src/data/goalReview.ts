@@ -1,4 +1,5 @@
 import type { Lesson } from '../shared/content';
+import { compareTimestamps } from '../shared/timestamps';
 import type { Attempt, Session } from './db';
 import { progressRecords, type ResolvedSummary } from './progress';
 
@@ -16,6 +17,9 @@ export type GoalReview = {
   clockAnomaly?: boolean;
 };
 
+// For simultaneous answers, schedule review from the result needing the most practice.
+const tieOrder: Record<Result, number> = { independent: 0, assisted: 1, incorrect: 2 };
+
 const intervals = [1, 3, 7, 14, 30];
 const day = 86_400_000;
 
@@ -30,7 +34,7 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
     if (Date.parse(entry.attempt.submittedAt) > now.getTime() + 5 * 60_000) { clockAnomalies.add(goalKey); continue; }
     const previous = practice.get(goalKey) ?? { roots: new Set<string>(), at: '' };
     previous.roots.add(entry.attempt.rootId);
-    if (entry.attempt.submittedAt >= previous.at) previous.at = entry.attempt.submittedAt;
+    previous.at = entry.attempt.submittedAt;
     practice.set(goalKey, previous);
     const key = JSON.stringify([goalKey, entry.session.id, entry.attempt.rootId]);
     const group = grouped.get(key) ?? [];
@@ -53,7 +57,7 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
       if (session.status === 'completed' && responses.some(entry => entry.mark !== '◇')) {
         const key = `${session.lesson.skill}:${session.lesson.targetLevel}:${session.lesson.goalId}`;
         const at = responses.at(-1)!.attempt.submittedAt;
-        if (Number.isFinite(Date.parse(at)) && at > (unscoredRecurrences.get(key) ?? '')) unscoredRecurrences.set(key, at);
+        if (Number.isFinite(Date.parse(at)) && compareTimestamps(at, unscoredRecurrences.get(key) ?? '') > 0) unscoredRecurrences.set(key, at);
       }
       continue;
     }
@@ -68,7 +72,8 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
   }
   const reviews = new Map<string, GoalReview>();
   for (const goal of goals) {
-    const timeline = (events.get(goal.key) ?? []).sort((a, b) => a.at.localeCompare(b.at) || a.rootId.localeCompare(b.rootId));
+    const timeline = (events.get(goal.key) ?? []).sort((a, b) =>
+      compareTimestamps(a.at, b.at) || tieOrder[a.result] - tieOrder[b.result] || a.rootId.localeCompare(b.rootId));
     const independentRoots = new Set<string>();
     const streakRoots = new Set<string>();
     const countedDays = new Set<string>();
@@ -94,7 +99,7 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
       nextSuggestedAt = new Date(Date.parse(event.at) + interval * day).toISOString();
     }
     const unscoredAt = unscoredRecurrences.get(goal.key);
-    if (unscoredAt && (!timeline.length || unscoredAt > timeline.at(-1)!.at)) {
+    if (unscoredAt && (!timeline.length || compareTimestamps(unscoredAt, timeline.at(-1)!.at) > 0)) {
       nextSuggestedAt = new Date(Date.parse(unscoredAt) + day).toISOString();
       lastResult = undefined;
     }

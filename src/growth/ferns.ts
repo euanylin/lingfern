@@ -47,8 +47,7 @@ function maidenhair():Part[] {
     const main=frond(i,paths,spec);
     if(!slim){
       const [from,to]=spec;
-      // Opaque stems appear first. A translucent, hairline shaft used to
-      // disappear under the leaflets at small sizes.
+      // Show stems before leaflets so they stay visible at small sizes.
       main.frames!.splice(1,0,{at:round(from+(to-from)*.11),x:120,y:165,sx:round(spec[3]*.16),
         sy:round(spec[4]*.16),angle:round(spec[2]*.38),opacity:.87});
     }

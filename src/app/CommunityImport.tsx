@@ -4,6 +4,7 @@ import { notifyResourceChange } from '../data/resourceChanges';
 import { liveQuery } from 'dexie';
 import type { InspectedPack } from '../data/installImportedPack';
 import { isSourcePack } from '../data/sourcePacks';
+import { catalogueRevision } from '../data/runtimeResources';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '../shared/content';
 import { communityPacks, type CommunityPackageRecord } from '../data/db';
@@ -24,7 +25,9 @@ async function inspectFile(file: File, signal: AbortSignal) {
         if ('pack' in event.data) resolve(event.data);
         else reject(new Error(event.data.error ?? 'COMMUNITY_INVALID'));
       };
-      worker.onerror = () => reject(new Error('COMMUNITY_INVALID'));
+      const fail = () => reject(new Error('COMMUNITY_INVALID'));
+      worker.addEventListener('error', fail);
+      worker.addEventListener('messageerror', fail);
       worker.postMessage(file);
     });
   } finally {
@@ -96,7 +99,7 @@ export function InstalledResources({ locale, profileId }: { locale: Locale; prof
       return Promise.all(found.map(async pack => ({ pack, ready: await communityPackageReady(pack) })));
     }).subscribe({ next: value => { setPackages(value); setError(false); }, error: () => setError(true) });
     return () => subscription.unsubscribe();
-  }, [profileId]);
+  }, [profileId, catalogueRevision]);
   if (error) return <p className="error" role="alert">{t.failed}</p>;
   if (!packages.length) return null;
   return <AnimatedDetails className="installed-resources"><summary>{t.installed} <span className="muted" data-nosnippet="">{packages.length}</span><span className="installed-resources-chevron" aria-hidden="true">⌄</span></summary>

@@ -24,6 +24,64 @@ async function selectPassageWord(page: Page, word: string) {
   await highlightPassageWord(page, word);
 }
 
+test('reading lookups ignore discretionary breaks and retain exact highlights', async ({ page }) => {
+  const word = 's\u00adtu\u200bd\u2060en\ufefft';
+  await page.goto('/today');
+  const { id, start } = await page.evaluate(async word => {
+    const { createSession } = await import('/src/data/db.ts' as string);
+    const lesson = structuredClone((await import('/tests/fixtures/content/a1-reading.json' as string)).default);
+    const block = lesson.materials[0].blocks[0];
+    block.text += ' Each ' + word + ' has a card.';
+    return { id: (await createSession(lesson)).id, start: block.text.indexOf(word) };
+  }, word);
+  await page.goto('/learn/' + id);
+  await selectPassageWord(page, word);
+  const menu = page.locator('.selection-dictionary-menu');
+  const lookup = menu.getByRole('button', { name: '查词', exact: true });
+  await expect(lookup).toBeVisible();
+  await menu.getByRole('button', { name: languagePacks['zh-Hans'].readingMaterial_readingAnnotationCopy.highlight }).click();
+  const mark = page.locator('.passage mark');
+  await expect(mark).toBeVisible();
+  expect(await mark.textContent()).toBe(word);
+  await mark.click();
+  await lookup.click();
+  await expect(page.locator('.selection-dictionary h2')).toHaveText('student');
+  expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id))
+    .readingAnnotations[0].highlights, id)).toMatchObject([{ start, end: start + word.length, text: word }]);
+});
+
+test('a failed highlight can be retried after changing the interface language', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { id } = await openSnapshot(page, 'a1-reading', true);
+  await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const update = sessions.update.bind(sessions);
+    sessions.update = async (id: string, changes: { readingAnnotations?: unknown[] }) => {
+      if (!changes.readingAnnotations) return update(id, changes);
+      sessions.update = update;
+      throw new Error('DISK_FULL');
+    };
+  });
+  const zh = languagePacks['zh-Hans'], en = languagePacks.en.readingMaterial_readingAnnotationCopy;
+  const menu = page.locator('.selection-dictionary-menu');
+  await selectPassageWord(page, 'library');
+  await menu.getByRole('button', { name: zh.readingMaterial_readingAnnotationCopy.highlight, exact: true }).click();
+  await expect(menu.getByRole('alert')).toHaveText(zh.readingMaterial_readingAnnotationCopy.error);
+  await expect(page.locator('.passage mark')).toHaveCount(0);
+  const settings = await context.newPage();
+  try {
+    await settings.goto('/settings');
+    await selectPicker(settings, zh.app.language, 'en');
+    await expect(menu.getByRole('alert')).toHaveText(en.error);
+  } finally { await settings.close(); }
+  await menu.getByRole('button', { name: en.highlight, exact: true }).click();
+  await expect(page.locator('.passage mark')).toHaveText('library');
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('.reading-notes [role=status]')).toHaveText(en.saved);
+  expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id))
+    .readingAnnotations[0].highlights, id)).toMatchObject([{ text: 'library' }]);
+});
+
 test('a dismissed pending lookup cannot mark the next material as dictionary-assisted', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let release!: () => void;
@@ -51,6 +109,34 @@ test('a dismissed pending lookup cannot mark the next material as dictionary-ass
     return (await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance;
   }, id);
   expect(assistance.dictionaryUsed).not.toBe(true);
+});
+
+for (const failure of ['local', 'record']) test('selection dictionary retries a failed ' + failure + ' lookup before opening links', async ({ page }) => {
+  const { id } = await openSnapshot(page, 'a1-reading', true);
+  if (failure === 'local') await page.route('**/dictionary/oewn-2025/s.json', route => route.abort(), { times: 1 });
+  else await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'sessions' && args[0]?.assistance?.dictionaryUsed) {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Synthetic write failure', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+  const used = () => page.evaluate(async id =>
+    !!(await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance.dictionaryUsed, id);
+  await selectPassageWord(page, 'student');
+  await page.getByRole('button', { name: '查词', exact: true }).click();
+  const popup = page.locator('.selection-dictionary');
+  const alert = popup.getByRole('alert');
+  await expect(alert).toBeVisible();
+  expect(await used()).toBe(failure === 'local');
+  await expect(popup.locator('a.selection-dictionary-online')).toHaveCount(failure === 'local' ? 1 : 0);
+  await alert.getByRole('button').click();
+  await expect(alert).toHaveCount(0);
+  await expect(popup.locator('a.selection-dictionary-online')).toBeVisible();
+  expect(await used()).toBe(true);
 });
 
 test('local suggestions rank exact entries first and support keyboard and touch-sized selection', async ({ page }) => {
@@ -387,6 +473,9 @@ test('dictionary finds course, WordNet, inflected, multiword and missing terms',
   await lookup('zzzxxyyqq');
   await expect(page.getByText('站内词典未收录这个词条。')).toBeVisible();
   await expect(page.locator('.online-lookup-links').getByRole('link', { name: '在 Cambridge Dictionary 中查询“zzzxxyyqq”（打开外部网站）' })).toHaveAttribute('href', /zzzxxyyqq/);
+  await query.fill('cost $& tax');
+  await expect(page.locator('.online-lookup-links').getByRole('link', { name: '在 Cambridge Dictionary 中查询“cost $& tax”（打开外部网站）' }))
+    .toHaveAttribute('href', /cost%20%24%26%20tax/);
 });
 
 test('learning lookup retains the current task while opening one external dictionary', async ({ page, context }) => {
@@ -515,6 +604,21 @@ for (const [width, term] of [[568, 'library'], [320, 'Meet at the library at ten
 test.describe('touch selection', () => {
   test.use({ hasTouch: true });
 
+  test('a tap opens a suggestion without losing the search field first', async ({ page }) => {
+    await page.goto('/library/dictionary');
+    await page.locator('#dictionary-query').fill('appl');
+    await page.getByRole('option', { name: 'apple', exact: true }).tap();
+    await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
+  });
+
+  test('a tap highlights the selected passage word', async ({ page }) => {
+    await openSnapshot(page, 'a1-reading', true);
+    await selectPassageWord(page, 'library');
+    const name = languagePacks['zh-Hans'].readingMaterial_readingAnnotationCopy.highlight;
+    await page.locator('.selection-dictionary-menu').getByRole('button', { name, exact: true }).tap();
+    await expect(page.locator('.passage mark').first()).toHaveText('library');
+  });
+
   test('selecting text reveals an adjacent action and a bounded glass card', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -527,7 +631,7 @@ test.describe('touch selection', () => {
     const selectionBottom = await page.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
     expect((await menu.boundingBox())!.y).toBeCloseTo(selectionBottom + 10, 0);
     await page.screenshot({ path: 'output/playwright/learning-word-menu-touch-375x812-dark-zh-Hans.png' });
-    await page.getByRole('button', { name: '查词', exact: true }).click();
+    await page.getByRole('button', { name: '查词', exact: true }).tap();
     const card = page.locator('.selection-dictionary');
     await expect(card).toHaveCSS('backdrop-filter', /blur/);
     await expect(page.getByRole('dialog', { name: '查词: library' }).getByText('A place where you can read or borrow books.')).toBeVisible();
@@ -641,7 +745,7 @@ test('online dictionary preference persists and invalid saved values fall back',
   const fresh = await context.browser()!.newContext({ locale: 'zh-CN' });
   try {
     const freshPage = await fresh.newPage();
-    await freshPage.goto('http://127.0.0.1:5173/settings');
+    await freshPage.goto('/settings');
     await expect(freshPage.getByRole('button', { name: '默认在线词典' })).toHaveAttribute('data-value', 'cambridge');
     await freshPage.evaluate(async () => {
       const request = indexedDB.open('lingfern');
@@ -697,3 +801,11 @@ test('reviewed course meanings rank the matching sense ahead of unrelated uses',
   await page.screenshot({ path: 'output/playwright/dictionary-reviewed-sense-320-light-zh-Hans.png' });
 });
 
+test('a possible related term opens on request without presenting a guess as a lemma', async ({ page }) => {
+  await page.goto('/library/dictionary?q=scoped');
+  const result = page.locator('.dictionary-results');
+  await expect(result.locator('.sense-definition')).toHaveCount(0);
+  await result.getByRole('button', { name: /scope/ }).click();
+  await expect(result.locator('h3')).toHaveText('scope');
+  await expect(result.locator('.sense-definition').first()).toBeVisible();
+});

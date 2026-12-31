@@ -183,9 +183,9 @@ test('a started unfinished check shares only contact references and prevents ano
   expect(JSON.stringify(sent!.batch)).not.toMatch(/"(?:answer|draft|blocks|correct|assistance)"/);
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 375, height: 812 } });
   try {
-    const second = await context.newPage(); await second.goto('http://127.0.0.1:5173/settings'); await selectPicker(second, '语言', 'en');
+    const second = await context.newPage(); await second.goto('/settings'); await selectPicker(second, '语言', 'en');
     const candidate = await second.evaluate(async lesson => { const session = await (await import('/src/data/db.ts' as string)).createSession(lesson); return session.id; }, draft);
-    await second.goto(`http://127.0.0.1:5173/learn/${candidate}`); await expect(second.locator('.check-intro')).toBeVisible(); expect(await second.locator('.passage').count()).toBe(0);
+    await second.goto(`/learn/${candidate}`); await expect(second.locator('.check-intro')).toBeVisible(); expect(await second.locator('.passage').count()).toBe(0);
     const received = await second.evaluate(async incoming => (await import('/src/data/sync.ts' as string)).receiveSyncBatch('local-guest', incoming!.batch, incoming!.hash), sent);
     expect(received).toBe('received'); await second.getByRole('button', { name: 'Begin check', exact: true }).click(); await expect(second.getByRole('alert')).toContainText('No unused test materials are available yet.'); expect(await second.locator('.passage').count()).toBe(0); await expect(second.getByRole('button', { name: 'Begin check', exact: true })).toHaveCount(0);
     expect(await second.evaluate(async candidate => (await (await import('/src/data/db.ts' as string)).sessions.get(candidate))?.checkStartedAt, candidate)).toBeUndefined();

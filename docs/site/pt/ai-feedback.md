@@ -4,13 +4,13 @@ description: "Escolha entre receber sugestões, alterar o rascunho, pedir uma ex
 ---
 
 1. Veja a origem do modelo em [Assistente de IA](https://lingfern.com/settings/assistant). Abra [Escrita](https://lingfern.com/writing) e selecione um parágrafo que possa compartilhar.
-2. Na barra lateral, peça “Sugira duas formas mais naturais e mantenha o original”. Compare as opções e diga qual aplicar. Um pedido explícito de edição pode alterar o documento diretamente. Confira as mudanças.
-3. Para questões abertas de leitura ou escuta, conclua e envie a atividade. Abra **Correção por IA**, selecione as respostas e veja os comentários por critério.
+2. Na barra lateral, peça “Sugira duas formas mais naturais e mantenha o original”. Compare as duas opções e diga qual delas quer aplicar. Se você pedir uma alteração de forma explícita, o assistente poderá editar o documento diretamente. Confira o resultado.
+3. Envie a prática de leitura ou escuta. Em **Correção por IA**, escolha **Corrigir respostas pendentes** para corrigir todas as respostas abertas ainda sem nota ou **Corrigir esta resposta** ao lado de uma única resposta.
 4. Para uma explicação, escolha **Perguntar à IA** e revise o material, a pergunta e a resposta antes de enviar. Você pode salvar o retorno como nota.
 
 ## Diferença entre explicação e nota {#check}
 
-Pedir uma explicação acrescenta comentários e preserva a resposta e a pontuação originais. Para obter uma nota, use a correção e confira os critérios. A IA fica indisponível durante o teste.
+A explicação mantém a resposta e a pontuação originais. Se pedir uma correção, confira a nota de cada critério. Os testes não oferecem explicações nem correção por IA, mesmo depois do envio.
 
 Consulte [as formas de ajuda disponíveis na prática e no teste](doc:practice-or-test) antes de começar.
 

@@ -3,36 +3,36 @@ title: "読解・リスニング用コーパスの選定と検証"
 description: "文章と録音の出典をたどり、教材に採用する条件や端末で練習問題を生成する際の根拠を確認します。"
 ---
 
-[準備決定](../../../content/corpus/runtime-audit.json) · [指導目的](../../../docs/teaching-coverage-matrix.md) · [インストール可能なパッケージ](../../../public/resources/catalogue.json)
+[教材の選定記録](../../../content/corpus/runtime-audit.json) · [学習目標](../../../docs/teaching-coverage-matrix.md) · [インストールできるパッケージ](../../../public/resources/catalogue.json)
 
-記事、抜粋、録音、目標、ZIPをそれぞれ別々にカウントする。カタログでは`sources.packs`が読書および聴取用のトピックパッケージを表示する。`offline.groups`は各オフラインリソース内のファイルを説明し、`downloads.packs`はその中でZIPが含まれているリソースをリストアップする。インストールパスやバッチの再開方法については、[ZIPのインストール](../../../community-content.md#installing-a-zip)を参照してください。
+記事、抜粋、録音、学習目標、ZIP ファイルは別々に集計します。カタログの `sources.packs` には読解とリスニングのテーマ別パッケージ、`offline.groups` にはオフライン教材ごとのファイル、`downloads.packs` には ZIP で配布される教材が記載されています。インストール方法と一括処理の再開手順は[ZIP のインストール](../../../community-content.md#installing-a-zip)を参照してください。
 
 ## 確認の範囲 {#review-scope}
 
-収集時の権利決定は変更のない素材に対して適用されます。新しいまたは変更されたソース、編集版、用語、または矛盾する証拠については確認が必要です。解決されていない権利や文脈は保留されます。レビュー担当者、対象範囲、ハッシュ値、および除外項目を記録します。AIを補助したレビューは受け入れられます。オーディションは必須ではありません。ASRの合意だけでは、ソースアライメントや教育的適性を確立できません。初心者向けの発話に対しては、合成録音には別途出力権、ラベル付け、および元の情報の追跡が必要です。
+資料に変更がなければ、収集時の利用許諾に関する判断を引き継ぎます。出典、使用する版、利用条件の追加や変更がある場合や、根拠が食い違う場合は再確認してください。権利や文脈が不明な資料は保留し、確認者、対象範囲、ハッシュ値、除外項目を記録します。確認には AI を利用でき、試聴は任意です。自動音声認識（ASR）の結果と本文が一致するだけでは、録音と原文の対応や教材としての適性は確認できません。初級向けに合成音声を使う場合は、出力音声の利用権を別途確認し、合成音声であることと出典を明記します。
 
-ブロックス取得は、明示的に承認された公開データおよびコードを使用する独自のColab CLIランタイムを用いる。ドライブのマウント、認証情報やプライベート入力は不要。ハードウェアの選定は、測定されたスループットとコストに基づく。結果を取得して検証した上で、そのランタイムを公開する。新規に選定された非Wikiquote抜粋は、選定されたWikiquote抜粋を上回る必要があります。英語のWikiquoteが唯一の日々の引用ソースです。聖書および強い宗教的コンテンツについては除外を維持してください。
+一括収集には自分で管理する Colab CLI のランタイムを使い、明示的に許可した公開データとコードだけを扱います。Drive をマウントしたり、認証情報や非公開データを渡したりしないでください。実測した処理速度と費用に応じてハードウェアを選び、結果を回収して検証した後でランタイムを解放します。各回の収集で新たに基準を満たした抜粋のうち、Wikiquote 以外からの件数が Wikiquote からの件数を上回るようにします。毎日の引用は英語版 Wikiquote に限り、聖書や宗教色の強い資料は除外します。
 
 ## 復旧と出典の追跡 {#recovery-and-provenance}
 
-ワークスペースを移動する際には、`private/corpus/spoken/` を別途バックアップしてください。再試行インデックス、録音、原始HTML、およびクレジットは一緒に保持してください。[取得報告](../../../content/corpus/spoken-report.json)
+ワークスペースの移行時は `private/corpus/spoken/` を別途バックアップします。再開に必要な索引、録音、元の HTML、クレジットをまとめて保存してください。[収集レポート](../../../content/corpus/spoken-report.json)
 
-1つずつ[プロセッサ](../../../scripts/spoken-process.mjs)を実行します。中断された作業はチェックポイントから復元します。[復元テスト](../../../tests/spoken-process-batch.test.mjs)
+[処理スクリプト](../../../scripts/spoken-process.mjs)は同時に複数実行しないでください。中断した場合はチェックポイントから再開します。[復旧テスト](../../../tests/spoken-process-batch.test.mjs)
 
 ## 参照元 {#source-references}
 
 - <https://commons.wikimedia.org/wiki/Category:Spoken_English_Wikipedia>
 - <https://www.mediawiki.org/wiki/API:Categorymembers>
 - <https://www.mediawiki.org/wiki/API:Imageinfo>
-- <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html>（確認済み完全版回答）
+- <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html>（この版に対する API 応答全体を確認済み）
 - <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use>
 
-個別録音ライセンスは変更しない。テキストのライセンスおよび署名は、音声ライセンスとは別である。CC BY-SAコンテンツはその「共有あり」条件を維持する。総合的なプロジェクトライセンスは、それらの条件を代用してはならない。
+各録音のライセンスは変更しません。本文の権利とクレジットの条件は、音声の権利とは別に確認します。CC BY-SA の継承条件を含め、個別の条件をプロジェクト全体のライセンスで置き換えることはできません。
 
 ## 診断と更新（任意） {#optional-diagnostics-and-refresh}
 
-スコープ付きの診断を行うには、`HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` を mlx-audio-notes transcriber およびキャッシュされたモデルとともに実行してください。利用可能なペアを、[審査レポート](../../../content/corpus/spoken-audit-report.json) に記載された実際の審査数と比較してください。Python やモデル重みは準備環境に属します。
+対象を絞って調べるには、準備環境にインストールした mlx-audio-notes の文字起こしツールとキャッシュ済みのモデルで `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` を実行します。[検査レポート](../../../content/corpus/spoken-audit-report.json)で、比較可能な組数と実際に検査した組数を確認してください。Python とモデルの重みは準備環境でのみ使います。
 
-アクティブなコレクターを確認した上で、要求されたスコープのみでメタデータを更新します。元のバイトデータ、リビジョン、除外項目は保持されます。古い CC BY/CC BY-SA レコードは、それぞれの署名・共有条件を維持します。再検証されたディレクトリのメタデータには、拒絶されたレコードを含めることはできません。
+実行中の収集処理を確認してから、指定範囲のメタデータだけを更新してください。元のバイト列、改訂情報、除外記録を残します。既存の CC BY と CC BY-SA の録音には、それぞれの表示条件と、該当する場合は継承条件が引き続き適用されます。目録の更新時に除外済みの録音を採用しないでください。
 
-クラウド準備用に[読み取りとWikiquoteワークフロー](../../../scripts/wikiquote-colab-cli.md)および[聴取ワークフロー](../../../scripts/listening-colab.md)を使用します。ローカルパッケージについては[トピックパッケージ化](../../../community-content.md)を、公開チェックについては[リリースランブック](../../../docs/release-runbook.md)を参照してください。
+クラウドでの準備は[読解と Wikiquote](../../../scripts/wikiquote-colab-cli.md)と[リスニング](../../../scripts/listening-colab.md)の手順を参照してください。ローカルでの作成方法は[テーマ別パッケージ](../../../community-content.md)、公開前の確認事項は[公開手順書](../../../docs/release-runbook.md)に記載しています。

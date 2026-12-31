@@ -1,11 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { createServer, type Plugin, type ResolvedConfig } from 'vite';
+import { createServer, type Plugin, type ResolvedConfig, type ResolveModulePreloadDependenciesFn } from 'vite';
 import { publicPages, prerenderPath, renderPageHtml } from '../src/shared/seo.ts';
 import { localeSchema } from '../src/shared/locale.ts';
 import type { PublicPageState } from '../src/shared/prerender.ts';
 import { formatCalendarDay } from '../src/core/dailyQuoteFormat.ts';
+import { wordEditorDependency } from './build-chunks.ts';
 
 // Mirror the views prepared on entry. Keep optional tools and data out of the preload graph.
 const settings = ['ApiSettingsSummary', 'GithubIdentity', 'ProfileBackup', 'SyncConflicts'];
@@ -17,6 +18,19 @@ const entryViews: Record<string, string[]> = {
   '/today': ['dailyQuoteOnDemand', 'Fern', 'CorpusPractice'], '/progress': ['SessionHistory', 'CompletionTiming'],
   '/settings': settings, '/library/history': ['LookupHistory'], '/library/saved': ['SavedWords'],
 };
+const pageModules = new Set([
+  ...Object.values(entryViews).flat(),
+  'ApiSettings', 'GrowthSettings', 'HistoryResources', 'Learning', 'TaskCatalogue', 'UnsavedDemo',
+]);
+
+export const preloadDependencies: ResolveModulePreloadDependenciesFn = (entry, files, { hostType }) => {
+  if (hostType === 'html') return files;
+  // Page retry checks these links before reloading, even on private query routes.
+  if (pageModules.has(basename(entry).split('-')[0])) return files.includes(entry) ? files : [entry, ...files];
+  // Keep retryable entries and the editor's ordered imports out of WebKit's preload cache.
+  return files.filter(file => file !== entry && !wordEditorDependency(file) && !/^(?:officeImport|wordRoundTrip)-.*\.js$/.test(basename(file)));
+};
+
 const attributeJson = (value: object) => JSON.stringify(value).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
 
 // Discover render-blocking styles before the scripts, preserving cascade order.

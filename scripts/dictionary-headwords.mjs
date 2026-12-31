@@ -23,9 +23,78 @@ for (const record of review.records) {
 }
 if (course.entries.some(entry => entry.senseId && !review.records.some(record => record.term === entry.term && record.decision === 'mapped'))) throw new Error('Unreviewed course sense mapping');
 const valid = term => term.length <= 80 && /^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term);
-const terms = new Set([...buckets.flatMap(bucket => Object.keys(bucket)), ...Object.keys(forms), ...course.entries.map(entry => entry.term.normalize('NFKC').toLocaleLowerCase('en-US').trim())].filter(valid));
+// Keep installed indexes usable by bundling extra spellings with the app.
+const headwords = buckets.flatMap(bucket => Object.keys(bucket));
+const symbols = headwords.filter(term => !valid(term)).sort();
+if (symbols.some(term => term.length > 80 || !/[\p{L}\p{N}]/u.test(term) || /[^\p{L}\p{N} .'/+-]/u.test(term))) throw Error('Unsupported OEWN spelling');
+const supplement = new URL('src/shared/dictionary-symbols.json', root);
+const symbolContent = JSON.stringify(symbols) + '\n';
+const terms = new Set([...headwords, ...Object.keys(forms), ...course.entries.map(entry => entry.term.normalize('NFKC').toLocaleLowerCase('en-US').trim())].filter(valid));
 const content = JSON.stringify([...terms].sort()) + '\n';
 const output = new URL('headwords.json', dictionary);
+
+// Keep the full morphology data out of dictionary lookups.
+const morphology = JSON.parse(await readFile(new URL('content/morphology-en.json', root), 'utf8'));
+const words = Object.assign(Object.create(null), ...buckets);
+const extra = new Map();
+const add = (form, base, pos) => {
+  if (!form || !valid(form) || words[form] || Object.hasOwn(forms, form)
+    || !words[base]?.some(entry => entry.pos === pos)) return;
+  if (!extra.has(form)) extra.set(form, new Set());
+  extra.get(form).add(base);
+};
+const weak = new Set(morphology.variants.split(' '));
+const doubles = new Set(morphology.doubles.split(' '));
+// Some verbs allow regular alternatives, sometimes for a particular sense (hanged, flied).
+const regularPast = new Set([...weak,
+  ...'abide awake belie broadcast chide cleave daydream dwell fly forecast greenlight hang input interweave'.split(' '),
+  ...'kneel misspell outshine rebroadcast shine sling speed string strive sync tear telecast thrive undergird wake weave'.split(' '),
+]);
+const irregularPast = ['be'];
+for (const row of morphology.irregular) {
+  const [base, past, participle] = row.split(':');
+  if (past && !regularPast.has(base)) irregularPast.push(base);
+  for (const form of [...past.split(' '), ...participle.split(' ')]) add(form, base, 'verb');
+  // A strong verb cannot supply the regular past of its silent-e neighbour.
+  if (past && !weak.has(base) && !doubles.has(base) && !/[^aeiou]y$/.test(base)) add(base + 'ed', base + 'e', 'verb');
+}
+// Only change an irregular head at a recorded compound boundary.
+const plurals = new Map([['man', 'men'], ['foot', 'feet'], ['tooth', 'teeth'], ['mouse', 'mice'], ['goose', 'geese']]);
+function compound(prefix, head) {
+  // These dictionary entries are a trademark and an apple cultivar.
+  if (head === 'man' && (prefix === 'walk' || prefix === 'stay')) return;
+  if (!plurals.has(head) || head === 'man' && words[prefix + 'woman']?.some(entry => entry.pos === 'noun')) return;
+  add(prefix + plurals.get(head), prefix + head, 'noun');
+}
+for (const pair of [...morphology.compounds.split(' '), ...morphology.inferred.split(' ')]) compound(...pair.split('+'));
+for (const row of morphology.hyphenated.split(' ')) {
+  const [prefix, head] = row.split(':')[0].split('-');
+  compound(prefix + '-', head);
+}
+// Inflect the final noun only when the whole phrase has a dictionary entry.
+const heads = new Map([...plurals, ['titmouse', 'titmice'], ['ox', 'oxen']]);
+for (const word of headwords) {
+  if (word.endsWith('child')) add(word + 'ren', word, 'noun');
+  const start = word.lastIndexOf(' ') + 1;
+  if (!start || /^(?:flying dutchman|trench foot|immersion foot|sweet tooth)$/.test(word)) continue;
+  const prefix = word.slice(0, start), head = word.slice(start);
+  if (/\b(?:and|of|a|to|in|by|on|for) $|['’]s $/.test(prefix) || head === 'man' || head.endsWith('woman')) continue;
+  if (heads.has(head)) add(prefix + heads.get(head), word, 'noun');
+  else if (head.endsWith('man') && !words[word.slice(0, -3) + 'woman']
+    && (words[head.slice(0, -3) + 'woman']?.some(entry => entry.pos === 'noun') || extra.get(head.slice(0, -3) + 'men')?.has(head))) {
+    add(word.slice(0, -3) + 'men', word, 'noun');
+  }
+}
+for (const base of (morphology.gradable + ' clever gentle old quiet simple smart wise').split(' ')) {
+  if (base === 'good' || base === 'bad') continue;
+  const stem = /[^aeiou]y$/.test(base) ? base.slice(0, -1) + 'i'
+    : base.endsWith('e') ? base.slice(0, -1) : doubles.has(base) ? base + base.at(-1) : base;
+  if (stem.length > 2) for (const suffix of ['er', 'est']) add(stem + suffix, base, 'adjective');
+}
+const inflectionPath = new URL('src/shared/dictionary-inflections.json', root);
+const uniqueForms = Object.fromEntries([...extra.keys()].sort().filter(key => extra.get(key).size === 1)
+  .map(key => [key, [...extra.get(key)][0]]));
+const inflectionContent = JSON.stringify({ attribution: morphology.attribution, forms: uniqueForms, irregularPast: irregularPast.sort() }) + '\n';
 
 // Four-bit sense counts estimate POS frequency in noun, verb, adjective, adverb order.
 const posBuckets = letters.map((letter, index) => {
@@ -40,13 +109,16 @@ const posBuckets = letters.map((letter, index) => {
 const posOutput = letters.map(letter => new URL(`pos-${letter}.json`, dictionary));
 const check = process.argv.includes('--check');
 if (check) {
+  if (await readFile(inflectionPath, 'utf8').catch(() => '') !== inflectionContent) throw new Error('Dictionary inflection index is stale; run npm run dictionary:index');
+  if (await readFile(supplement, 'utf8').catch(() => '') !== symbolContent) throw new Error('Dictionary symbol index is stale; run npm run dictionary:index');
   if (await readFile(output, 'utf8').catch(() => '') !== content) throw new Error('Dictionary suggestions are stale; run npm run dictionary:index');
   for (const [index, file] of posOutput.entries()) {
     if (await readFile(file, 'utf8').catch(() => '') !== posBuckets[index]) throw new Error(`Dictionary POS index is stale: ${letters[index]}; run npm run dictionary:index`);
   }
-  console.log(`Verified ${terms.size} local dictionary suggestions and ${letters.length} POS buckets`);
 } else {
+  await writeFile(inflectionPath, inflectionContent);
+  await writeFile(supplement, symbolContent);
   await writeFile(output, content);
   for (const [index, file] of posOutput.entries()) await writeFile(file, posBuckets[index]);
-  console.log(`Wrote ${terms.size} local dictionary suggestions and ${letters.length} POS buckets`);
 }
+console.log(`${check ? 'Verified' : 'Wrote'} ${terms.size} local dictionary suggestions, ${symbols.length} additional spellings, ${Object.keys(uniqueForms).length} inflections and ${letters.length} POS buckets`);

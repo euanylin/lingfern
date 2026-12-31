@@ -4,7 +4,8 @@ import type { Lesson } from '../shared/content';
 import { listeningRanges, priorityHeader, type ListeningFiles, type ListeningManifest, type ListeningRange } from '../shared/listeningRanges';
 import { checkRecording, communityCacheName } from './communityInstall';
 import { communityPacks, db, syncClocks } from './db';
-import { verifiedResourceBytes, verifyBytes } from './resourceBytes';
+import { openResourceReader, verifiedResourceBytes, verifyBytes } from './resourceBytes';
+import { untilAborted, withDeadline } from '../shared/deadline';
 import { mutateResourceCache } from './resourceMutation';
 import { loadRuntimeResources } from './runtimeResources';
 import { completeListeningPack, pendingListening, sourcePacks } from './sourcePacks';
@@ -18,21 +19,29 @@ const error = 'CORPUS_INTEGRITY';
 async function receive<T>(controller: AbortController, read: () => Promise<T>) {
   controller.signal.throwIfAborted();
   const timer = setTimeout(() => controller.abort(new DOMException('Download stalled', 'TimeoutError')), 30_000);
-  try { return await read(); }
+  try { return await untilAborted(controller.signal, read); }
   finally { clearTimeout(timer); }
 }
 
 // The browser may split or combine ranges at any byte. Preserve unused data
 // between the early recording checks and the rest of the ordinary ZIP verifier.
 export function archiveReader(body: ReadableStream<Uint8Array>, size: number, controller = new AbortController()) {
-  const reader = body.getReader(), bytes = new Uint8Array(size);
-  const nextChunk = () => receive(controller, () => reader.read());
+  const { reader, close } = openResourceReader(body, controller.signal);
+  const bytes = new Uint8Array(size);
+  const nextChunk = () => receive(controller, async () => {
+    for (;;) {
+      const next = await reader.read();
+      controller.signal.throwIfAborted();
+      if (next.done || next.value.length) return next;
+    }
+  });
   let chunk: Uint8Array | undefined;
   let received = 0;
   const read = async (parts: ListeningRange[], progress?: (bytes: number) => void) => {
     for (const [start, end] of parts) {
       let offset = start;
       while (offset < end) {
+        controller.signal.throwIfAborted();
         if (!chunk?.length) {
           const next = await nextChunk();
           if (next.done) throw new Error(error);
@@ -47,10 +56,6 @@ export function archiveReader(body: ReadableStream<Uint8Array>, size: number, co
       }
     }
   };
-  const close = async () => {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  };
   return {
     bytes, read, close,
     async finish(parts: ListeningRange[], progress?: (bytes: number) => void) {
@@ -58,7 +63,7 @@ export function archiveReader(body: ReadableStream<Uint8Array>, size: number, co
         await read(parts, progress);
         if (chunk?.length || !(await nextChunk()).done) throw new Error(error);
         return bytes;
-      } finally { await close(); }
+      } finally { close(); }
     },
   };
 }
@@ -86,13 +91,14 @@ async function prioritize(entry: Entry, profileId: string, bank: SpokenCorpus, f
   const plan = listeningRanges(priority, entry.bytes);
   if (!plan) return false;
   const controller = new AbortController();
-  const response = await receive(controller, () => fetch('/api/listening-stream/' + entry.id + '.zip', { credentials: 'omit', cache: 'no-store',
-    headers: { [priorityHeader]: priority }, redirect: 'error', priority: 'high', signal: controller.signal }));
-  if (response.status !== 200 || !response.body || response.headers.get(priorityHeader) !== priority) {
-    await response.body?.cancel().catch(() => {});
-    return false;
-  }
-  const archive = archiveReader(response.body, entry.bytes, controller);
+  const body = await receive(controller, async () => {
+    const response = await fetch('/api/listening-stream/' + entry.id + '.zip', { credentials: 'omit', cache: 'no-store',
+      headers: { [priorityHeader]: priority }, redirect: 'error', priority: 'high', signal: controller.signal });
+    if (!controller.signal.aborted && response.status === 200 && response.headers.get(priorityHeader) === priority) return response.body;
+    void response.body?.cancel().catch(() => {});
+  });
+  if (!body) return false;
+  const archive = archiveReader(body, entry.bytes, controller);
   try {
     await archive.read(plan.first);
     const recordings: Record<string, Blob> = {};
@@ -106,7 +112,7 @@ async function prioritize(entry: Entry, profileId: string, bank: SpokenCorpus, f
       recordings[clip.audio.src] = new Blob([bytes], { type: 'audio/mpeg' });
     }));
     if (pendingListening(profileId) || !sourcePacks.some(row => row.id === entry.id && row.sha256 === entry.sha256)) {
-      await archive.close();
+      archive.close();
       return false;
     }
     const token = await stage(entry, profileId, recordings);
@@ -115,7 +121,7 @@ async function prioritize(entry: Entry, profileId: string, bank: SpokenCorpus, f
     completeListeningPack(entry, profileId, token, controller, report => archive.finish(plan.rest, report));
     return true;
   } catch (reason) {
-    await archive.close();
+    archive.close();
     throw reason;
   }
 }
@@ -125,11 +131,14 @@ export async function listeningStart(manifest: ListeningManifest, entry: Entry, 
   if (!file || !navigator.serviceWorker || entry.path !== '/source-packs/' + entry.id + '.zip') return;
   const catalogue = await loadRuntimeResources('await-refresh');
   if (!catalogue.sources.packs.some(row => row.id === entry.id && row.sha256 === entry.sha256 && row.bytes === entry.bytes)) return;
-  const response = await fetch('/assets/listen-' + file.sha256 + '.bin', {
-    credentials: 'omit', redirect: 'error', priority: 'high', signal: AbortSignal.timeout(12_000),
-  });
-  if (!response.ok || !response.body) { await response.body?.cancel(); return; }
-  const bytes = await verifiedResourceBytes(response.body, file, error);
+  const bytes = await withDeadline(new AbortController().signal, 12_000, async signal => {
+    const response = await fetch('/assets/listen-' + file.sha256 + '.bin', {
+      credentials: 'omit', redirect: 'error', priority: 'high', signal,
+    });
+    if (!response.ok || !response.body || signal.aborted) { void response.body?.cancel().catch(() => {}); return; }
+    return verifiedResourceBytes(response.body, file, error, signal);
+  }, 'CORPUS_DOWNLOAD_TIMEOUT');
+  if (!bytes) return;
   const json = inflateSync(bytes, { out: new Uint8Array(file.expanded) });
   if (json.length !== file.expanded) throw new Error(error);
   const data: { id: string; bank: unknown; files: ListeningFiles } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json));

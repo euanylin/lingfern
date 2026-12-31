@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createServer } from 'vite';
-import { sha, readFrozenSources, paragraphOffsets } from './open-reading-corpus.mjs';
+import { createReadingServer, sha, readFrozenSources, paragraphOffsets } from './reading-source.mjs';
 import { corpusShards } from './corpus-shards.mjs';
 
 // Freeze independent edition/rights/source review before pinning.
@@ -75,7 +74,7 @@ export async function prepareGutenbergExpansion(corpus) {
     if (existing.length > 1 || existing.length && JSON.stringify(existing[0]) !== JSON.stringify(record)) throw Error('GUTENBERG_EXPANSION_CHANGED_ROOT');
   }
   const expanded = { ...corpus, records: [...corpus.records, ...records.filter(record => !previousRoots.has(record.rootId))] };
-  const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const server = await createReadingServer();
   try {
     const { corpusSchema } = await server.ssrLoadModule('/src/core/corpus.ts');
     for (const shard of corpusShards(expanded)) corpusSchema.parse(JSON.parse(shard));

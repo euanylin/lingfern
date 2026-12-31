@@ -6,7 +6,7 @@ for (const engine of ['chromium', 'webkit'] as const) for (const touch of [false
   const page = await context.newPage();
   const activate = async (control: import('@playwright/test').Locator) => { if (touch) await control.tap(); else await control.click(); };
   try {
-    await page.goto('http://127.0.0.1:5173/settings');
+    await page.goto('/settings');
     for (const selector of ['.settings-language', '.settings-appearance']) {
       const root = page.locator(selector), trigger = root.locator('.setting-trigger').first(), menu = root.locator('.setting-menu');
       const value = await trigger.getAttribute('data-value');
@@ -31,7 +31,7 @@ for (const engine of ['chromium', 'webkit'] as const) for (const touch of [false
     await expect(language).toHaveAttribute('aria-expanded', 'false');
     await expect(appearance).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
-    await page.goto('http://127.0.0.1:5173/today');
+    await page.goto('/today');
     await page.locator('.reading-task [data-practice-skill=reading]').first().click();
     const dialog = page.locator('.practice-options-dialog[open]'), field = dialog.locator('.setting-trigger').first();
     // A locator retry during the slide-in can scroll the field to the top,

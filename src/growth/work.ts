@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { graphemePrefix } from '../shared/graphemes';
 import { hex, identifier, palette } from './appearance';
 
 import { limits } from './limits';
@@ -146,7 +147,7 @@ export function checkWork(value: unknown): Work {
   if (!result.success) {
     const issue = result.error.issues[0];
     const field = [...issue.path, ...('keys' in issue ? issue.keys : [])].join('.') || 'JSON';
-    throw new WorkError(field.slice(0,100), field === 'version' ? 'version' : issue.code === 'too_big' ? 'large' : 'invalid');
+    throw new WorkError(graphemePrefix(field,100), field === 'version' ? 'version' : issue.code === 'too_big' ? 'large' : 'invalid');
   }
   const work = result.data;
   if (byteSize(JSON.stringify(work)) > limits.bytes) throw new WorkError('JSON', 'large');

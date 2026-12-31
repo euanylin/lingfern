@@ -7,9 +7,9 @@ Lingfern 以 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 发
 
 ## 英语维基词典 {#english-wiktionary}
 
-© [English Wiktionary contributors](https://en.wiktionary.org/wiki/Wiktionary:Copyrights)，采用 CC BY-SA 4.0 许可。使用词条时，请在 [English Wiktionary](https://en.wiktionary.org/wiki/Special:Search) 的语言部分及其 **View history**（查看历史）标签页中引用头词。地址为 `https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE`，其中头词已进行 URL 编码，空格替换为下划线。对于词形变化和不同拼写形式，请参见相关词根及其完整拼写形式的条目。[示例条目](https://en.wiktionary.org/wiki/学校#Japanese) 和 [编辑历史](https://en.wiktionary.org/w/index.php?title=学校&action=history)。
+© [英文维基词典贡献者](https://en.wiktionary.org/wiki/Wiktionary:Copyrights)，依据 CC BY-SA 4.0 许可使用。为单个词条注明出处时，请在[英文维基词典](https://en.wiktionary.org/wiki/Special:Search)中找到对应词头和语言小节，并查看 **View history**（查看历史）标签页。词条地址为 `https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE`，请把词头中的空格换成下划线，再对词头做 URL 编码。遇到屈折形式或其他拼写时，还要核对链接指向的原形和完整拼写对应的词条。[词条例子](https://en.wiktionary.org/wiki/学校#Japanese)与[编辑历史](https://en.wiktionary.org/w/index.php?title=学校&action=history)。
 
-语言文件经过了 [kaikki.org](https://kaikki.org/dictionary/) 次处理，提取自 2026-10-01 英文维基词典数据备份，于 2026-10-30 使用 [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) 和 [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109) 提取。感谢 Tatu Ylonen 及提取工具贡献者。以下源 URL 可能指向更新的快照。
+各语言文件来自 [kaikki.org](https://kaikki.org/dictionary/) 处理后的提取结果。数据源是 2026-10-01 的英文维基词典快照，提取日期为 2026-10-30，所用工具为 [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) 和 [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109)。感谢 Tatu Ylonen 和提取工具的贡献者。下方链接可能已指向更新的快照。
 
 - [他加禄语](https://kaikki.org/dictionary/Tagalog/kaikki.org-dictionary-Tagalog.jsonl.gz) · `tl`
 - [斯瓦希里语](https://kaikki.org/dictionary/Swahili/kaikki.org-dictionary-Swahili.jsonl.gz) · `sw`
@@ -25,28 +25,28 @@ Lingfern 以 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 发
 - [中文](https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl.gz) · `zh`
 - [阿拉伯语](https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz) · `ar`
 
-Lingfern 根据语言、文字和可用的词类对条目进行筛选，标准化拼写，选择屈折和结构化复合词、前缀和重复形式信息，合并重复记录，并压缩数据。中文包还包含字符位置计数和变体对应关系。乌尔都语包采用了来自印地语词头的明确乌尔都语拼写。阿拉伯语包使用了补充功能词读音。索引中不包含定义和例句。 Lingfern 生成了建议的结构和排序。
+Lingfern 按语言、文字系统和可用词类筛选词条，统一拼写，提取屈折词形和有结构标注的复合、词缀、重叠信息，去重后压缩。中文词包还包含汉字在词中各位置的频数和异体字对应关系。乌尔都语词包收录印地语词条中明确列出的乌尔都语拼写。阿拉伯语词包补充了功能词的词形分析。索引不含释义或例句。结构分析和排序由 Lingfern 完成。
 
 ## 日语 {#japanese}
 
-该应用程序使用了 [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project)，版权属于 James William Breen 及电子词典研究与开发小组，授权方式为 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。详情请参见 [EDRDG 许可声明](https://www.edrdg.org/edrdg/licence.html)、[HTML 源码中的本地副本](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt) 以及 [Wiki 格式中的项目文档](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)。
+Lingfern 使用的 [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) 采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 许可，版权归 James William Breen 和 Electronic Dictionary Research and Development Group 所有。参见 [EDRDG 许可声明](https://www.edrdg.org/edrdg/licence.html)、[HTML 源码格式的本地副本](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt)和 [Wiki 格式的本地项目文档](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)。
 
-英文版由 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) 在 [release 3.6.2+20261215195728](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) 版本中转换为 JSON 格式。Lingfern 选择书写形式、读音、词类、常用形式以及动词和形容词类别，然后将其与日本维基词典数据结合。它不提供 JMdict 释义。
+Lingfern 使用[英文版 JMdict JSON 数据](https://github.com/scriptin/jmdict-simplified)，来源为 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)。日语词典将其中的拼写、读音、词类、常用形式和动词、形容词类别与维基词典中的日语数据合并，不收录 JMdict 的释义。
 
 ## 现代标准阿拉伯语 {#modern-standard-arabic}
 
-[Camel Morph MSA v1.0](https://github.com/CAMeL-Lab/camel_morph) © 2024 由 [纽约大学阿布扎比校区](https://nyuad.nyu.edu) 提供，许可协议为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[本地许可文本](../../../public/licenses/lingfern/CC-BY-4.0.txt)
+[Camel Morph MSA](https://github.com/CAMeL-Lab/camel_morph) © 2024 [New York University Abu Dhabi](https://nyuad.nyu.edu)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。[许可全文的本地副本](../../../public/licenses/lingfern/CC-BY-4.0.txt)
 
 Christian Khairallah, Salam Khalifa, Reham Marzouk, Mayar Mohamadein Nassar and Nizar Habash (2024). [Camel Morph MSA. A Large-Scale Open-Source Morphological Analyzer for Modern Standard Arabic](https://aclanthology.org/2024.lrec-main.240/). LREC-COLING 2024.
 
-Lingfern 从[官方数据库](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db)中选择并压缩了词干、词形变化拼写、词根、验证过的模式、语法特征、附着词记录、兼容性表和词项权重。它省略了专有名词类、回退条目和释义。该应用程序提供自己的匹配、实现和排序代码。组合数据包包含上述额外的维基词典读音。
+Lingfern 从[官方数据库](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db)选取并压缩词干、词元拼写、词根、已验证的词型、语法特征、附着词记录、兼容性表和词汇权重，排除专名类别、回退条目和释义。匹配、词形生成和排序由应用完成。合并后的词包也包含上文注明来源的维基词典补充词形分析。
 
 ## 复现构建结果 {#reproduction}
 
-原始文件名、源地址和SHA-256校验值位于Lingfern源代码分发中的`scripts/morphology-dictionaries-sources.json`中。请将原始文件保留在应用程序外部。解压已锁定的JMdict英文文件至`jmdict-eng.json`。从仓库根目录，Node 24 可重现并检查打包数据（离线使用）。
+`scripts/morphology-dictionaries-sources.json` 列出原始文件名、来源地址和 SHA-256 校验值。请将原件放在应用目录外，把指定的英文版 JMdict 解压为 `jmdict-eng.json`。在仓库根目录使用项目指定的 Node.js 环境运行下列命令，即可离线重建并校验词包。
 
 ```sh
 node scripts/morphology-dictionaries.mjs /path/to/sources --check
 ```
 
-普通应用构建和本地分析器不会向源服务发送请求。
+常规构建和本地分析都不会向上游数据源发送请求。

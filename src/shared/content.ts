@@ -61,10 +61,11 @@ const matchingQuestionSchema = z.object({
   evidence: evidenceSchema, additionalEvidence: z.array(additionalEvidenceSchema).optional(),
   hints: z.array(localizedSchema).length(3).optional(), explanation: localizedSchema,
 }).strict();
+export const responsePartsSchema = z.array(z.string().min(1).max(1000)).min(2).max(12);
 const responseQuestionSchema = z.object({
   kind: z.literal('response'), id: z.string().min(1), blockId: z.string().min(1), prompt: z.string().min(1),
   modelAnswer: z.string().min(1).max(4000).optional(), criteria: z.array(localizedSchema).min(2).max(4),
-  parts: z.array(z.string().min(1).max(1000)).min(2).max(12).optional(),
+  parts: responsePartsSchema.optional(),
   evidence: evidenceSchema, additionalEvidence: z.array(additionalEvidenceSchema).optional(),
   hints: z.array(localizedSchema).length(3).optional(), explanation: localizedSchema,
 }).strict();
@@ -112,7 +113,10 @@ const lessonShape = z.object({
     questions: z.array(questionSchema).min(1),
   }).strict()).min(1),
 }).strict();
-const validateLesson = (normalize: (value: string) => string) => lessonShape.superRefine((lesson, ctx) => {
+const validateLesson = (normalize: (value: string) => string, mode: 'new' | 'saved' | 'replay' = 'saved') => lessonShape.superRefine((lesson, ctx) => {
+  const wholeNumbers = normalize === normalizeCompletion || normalize === completionV4;
+  const current = wholeNumbers || normalize === completionV3;
+  const cell = mode === 'new' ? normalizeTableAnswer : normalizeAnswer;
   if (lesson.materials.some(material => material.quantity) && answerPointCount(lesson.materials.flatMap(material => material.questions)) > (lesson.skill === 'reading' ? 12 : 20)) ctx.addIssue({ code: 'custom', message: 'Practice exceeds the shared answer-point budget' });
   if (lesson.generation?.generator === 'corpus-check-v1' ? lesson.mode !== 'check' || lesson.skill !== 'reading' || !!lesson.communityPackageId || lesson.targetLevel !== lesson.generation.startingPoint : lesson.generation && (lesson.mode === 'check' || lesson.reviewStatus !== 'draft' || (lesson.communityPackageId && (lesson.generation.generator !== 'corpus-v1' || lesson.skill !== 'listening')))) ctx.addIssue({ code: 'custom', message: 'Generated practice stays draft; generated checks require the dedicated reading-check shape' });
   if (lesson.communityPackageId && (lesson.mode === 'check' || lesson.reviewStatus !== 'draft')) ctx.addIssue({ code: 'custom', message: 'Community lessons are draft learning only' });
@@ -159,24 +163,37 @@ const validateLesson = (normalize: (value: string) => string) => lessonShape.sup
       if ('gaps' in q) {
         let restored = q.passage;
         const unique = new Set<string>(); let end = q.evidence.start, audioEnd = 0;
+        // Even legacy replacements cannot remove more than the remaining markers.
+        const maximum = q.evidence.end - q.evidence.start + q.gaps.reduce((sum, gap) => sum + gap.id.length + 4, 0);
         for (const gap of q.gaps) {
+          if (restored.length > maximum) break;
           const token = `{{${gap.id}}}`;
-          if (unique.has(gap.id) || restored.split(token).length !== 2 || gap.evidence.start < end || gap.evidence.end > q.evidence.end || text?.slice(gap.evidence.start, gap.evidence.end) !== gap.answer || !gap.accepted.some(value => normalize(value) === normalize(gap.answer)) || gap.accepted.some(value => value.trim().split(/\s+/).length > gap.maxWords)) ctx.addIssue({ code: 'custom', message: 'Invalid gap source/answer/marker' });
+          const accepted = gap.accepted.map(normalize);
+          if (unique.has(gap.id) || restored.split(token).length !== 2 || gap.evidence.start < end || gap.evidence.end > q.evidence.end || text?.slice(gap.evidence.start, gap.evidence.end) !== gap.answer || !accepted.includes(normalize(gap.answer)) || current && accepted.includes('') || gap.accepted.some(value => value.trim().split(/\s+/).length > gap.maxWords)) ctx.addIssue({ code: 'custom', message: 'Invalid gap source/answer/marker' });
           if (material.audio && (gap.evidence.audioStart === undefined || gap.evidence.audioEnd === undefined || gap.evidence.audioStart < audioEnd || gap.evidence.audioStart < (q.evidence.audioStart ?? 0) || gap.evidence.audioEnd > (q.evidence.audioEnd ?? material.audio.duration) || gap.evidence.audioStart >= gap.evidence.audioEnd || gap.evidence.audioEnd > material.audio.duration)) ctx.addIssue({ code: 'custom', message: 'Invalid aligned gap timing' });
-          restored = restored.replace(token, gap.answer); unique.add(gap.id); end = gap.evidence.end; audioEnd = gap.evidence.audioEnd ?? 0;
+          // Older snapshots used JavaScript replacement patterns for dollar signs.
+          restored = mode === 'new' ? restored.replace(token, () => gap.answer) : restored.replace(token, gap.answer);
+          unique.add(gap.id); end = gap.evidence.end; audioEnd = gap.evidence.audioEnd ?? 0;
         }
         if (restored !== text?.slice(q.evidence.start, q.evidence.end) || /\{\{g\d+\}\}/.test(restored)) ctx.addIssue({ code: 'custom', message: 'Gap passage must preserve its exact source' });
       }
       const invalidChoice = 'options' in q && (q.answer >= q.options.length || new Set(q.options).size !== q.options.length || q.explanations.length !== q.options.length);
-      const invalidTable = 'rows' in q && (new Set(q.rows.map(row => row.label)).size !== q.rows.length || q.rows.some(row => !row.accepted.map(normalizeAnswer).includes(normalizeAnswer(row.answer))));
+      const invalidTable = 'rows' in q && (new Set(q.rows.map(row => row.label)).size !== q.rows.length || q.rows.some(row => {
+        const accepted = row.accepted.map(cell);
+        return current && accepted.includes('') || !accepted.includes(cell(row.answer));
+      }));
       const invalidSequence = 'steps' in q && (new Set(q.steps).size !== q.steps.length || q.acceptedOrders.some(order => order.length !== q.steps.length || new Set(order).size !== q.steps.length || order.some(step => !q.steps.includes(step))) || new Set(q.acceptedOrders.map(order => JSON.stringify(order))).size !== q.acceptedOrders.length);
       const invalidCompletion = 'kind' in q && q.kind === 'completion' && (() => {
         const accepted = q.accepted.map(normalize), answer = normalize(q.answer);
         const evidence = normalize(text?.slice(q.evidence.start, q.evidence.end) ?? '');
-        const numbers = /[+±∓-]*[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/gu;
-        const numericAnswer = normalize === normalizeCompletion && answer.match(numbers)?.[0] === answer;
-        const supported = numericAnswer ? evidence.match(numbers)?.includes(answer) : evidence.includes(answer);
-        return new Set(accepted).size !== accepted.length || !accepted.includes(answer) || !supported;
+        const numbers = /(?<![+±∓-])[+±∓-]*[.,]?\p{Nd}+(?:[.,/]\p{Nd}+)*(?: \p{Nd}+\/\p{Nd}+)?/gu;
+        const numericAnswer = normalize !== legacyCompletion && answer.match(numbers)?.[0] === answer;
+        // Punctuation is already stripped. Mark whole numbers so $5 cannot match $50.
+        const supported = numericAnswer ? evidence.match(numbers)?.includes(answer)
+          : wholeNumbers && /\p{Nd}/u.test(answer)
+            ? evidence.replace(numbers, '|$&|').includes(answer.replace(numbers, '|$&|'))
+            : evidence.includes(answer);
+        return current && accepted.includes('') || mode !== 'replay' && new Set(accepted).size !== accepted.length || !accepted.includes(answer) || !supported;
       })();
       const invalidMatching = 'pairs' in q && (new Set(q.choices.map(normalizeAnswer)).size !== q.choices.length || new Set(q.pairs.map(pair => normalizeAnswer(pair.label))).size !== q.pairs.length || q.pairs.some(pair => !q.choices.includes(pair.answer)));
       const invalidEvidence = 'spans' in q && (() => {
@@ -205,9 +222,11 @@ const validateLesson = (normalize: (value: string) => string) => lessonShape.sup
     }
   }
 });
-export const lessonSchema = validateLesson(normalizeCompletion);
+export const lessonSchema = validateLesson(normalizeCompletion, 'new');
 // Older snapshots can contain authored variants that passed the original punctuation rules.
-export const savedLessonSchema = lessonSchema.or(validateLesson(legacyCompletion));
+export const savedLessonSchema = lessonSchema.or(validateLesson(normalizeCompletion)).or(validateLesson(completionV4)).or(validateLesson(completionV3)).or(validateLesson(completionV2)).or(validateLesson(legacyCompletion));
+// Older variants may now match each other. Replay still requires valid answers and evidence.
+export const replayLessonSchema = lessonSchema.or(savedLessonSchema.pipe(validateLesson(normalizeCompletion, 'replay')));
 export type Lesson = z.infer<typeof lessonSchema>;
 export function asTestLesson(raw: Lesson): Lesson {
   const snapshot = structuredClone(lessonSchema.parse(raw));
@@ -237,11 +256,50 @@ export function questions(lesson: Lesson) {
 }
 
 function normalizeAnswer(value: string) { return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\b([ap])\.m\./g, '$1m'); }
+// Keep scoring independent of the browser's currency list.
+const currencyCodes = new Set((
+  'aed afn all amd ang aoa ars aud awg azn bam bbd bdt bgn bhd bif bmd bnd bob brl bsd btn bwp byn bzd ' +
+  'cad cdf chf clp cny cop crc cuc cup cve czk djf dkk dop dzd egp ern etb eur fjd fkp gbp gel ghs gip gmd gnf gtq gyd ' +
+  'hkd hnl hrk htg huf idr ils inr iqd irr isk jmd jod jpy kes kgs khr kmf kpw krw kwd kyd kzt lak lbp lkr lrd lsl lyd ' +
+  'mad mdl mga mkd mmk mnt mop mru mur mvr mwk mxn myr mzn nad ngn nio nok npr nzd omr pab pen pgk php pkr pln pyg ' +
+  'qar rmb ron rsd rub rwf sar sbd scr sdg sek sgd shp sle sll sos srd ssp stn svc syp szl thb tjs tmt tnd top try ttd twd tzs ' +
+  'uah ugx usd uyu uzs ves vnd vuv wst xaf xcd xcg xdr xof xpf xsu yer zar zmw zwg zwl'
+).split(' '));
+function separateMixedNumber(value: string) {
+  // Separate the whole part before NFKC expands 2½ into 21⁄2.
+  return value.replace(/(?<=\p{Nd})[¼½¾\u2150-\u215e\u2189]/gu, ' $&');
+}
+function normalizeTableAnswer(value: string) {
+  return normalizeAnswer(separateMixedNumber(value)).replace(/(?<=\p{Nd})⁄(?=\p{Nd})/gu, '/');
+}
 function normalizeCompletion(value: string) {
+  const text = separateMixedNumber(value).normalize('NFKC').toLowerCase();
+  if (!/[/⁄]/.test(text)) return currencyCompletion(text);
+  // Preserve one fraction bar. Dates such as 12/05/2026 keep their original punctuation rules.
+  const numbers = text.replace(/(?<!\p{Nd})\p{Nd}+(?:\s*[/⁄]\s*\p{Nd}+)+/gu, token => {
+    const parts = token.split(/\s*[/⁄]\s*/);
+    return parts.join(parts.length === 2 ? '/' : ' ');
+  });
+  return currencyCompletion(numbers, true);
+}
+function completionV4(value: string) { return currencyCompletion(value.normalize('NFKC').toLowerCase()); }
+function currencyCompletion(text: string, fractions = false) {
+  if (!/[+±∓−-]/.test(text)) return numericCompletion(text, fractions);
+  // US$-5 and -US$5 agree. A second sign must not cancel the first.
+  const amount = /(?<![+±∓−-])(?:([+±∓−-]+)\s*)?([a-z]{0,3}\p{Sc}|\b[a-z]{3})(?:\s*([+±∓−-]+))?(?=\s*[.,]?\p{Nd})/gu;
+  return numericCompletion(text.replace(amount, (match, before = '', label: string, after = '') =>
+    (before || after) && (currencyCodes.has(label) || /\p{Sc}/u.test(label)) ? label + ' ' + before + after : match), fractions);
+}
+function completionV3(value: string) {
+  // A currency symbol can separate the sign from the amount, as in −£5.
+  return numericCompletion(value.normalize('NFKC').toLowerCase().replace(/([+±∓−-])\s*\p{Sc}\s*(?=[.,]?\p{Nd})/gu, '$1'));
+}
+function completionV2(value: string) { return numericCompletion(value.normalize('NFKC').toLowerCase()); }
+function numericCompletion(value: string, fractions = false) {
   // Retain a number's sign and separators while tolerating punctuation around words.
-  return value.normalize('NFKC').toLowerCase()
-    .replace(/([+±∓−-]+)\s*(?=[.,]?\p{Nd})|([.,])(?=\p{Nd})|[\p{P}\p{S}]/gu,
-      (_, sign: string | undefined, separator: string | undefined) => sign?.replaceAll('−', '-') ?? separator ?? ' ')
+  return value
+    .replace(/([+±∓−-]+)\s*(?=[.,]?\p{Nd})|([.,])(?=\p{Nd})|(?<=\p{Nd})(\/)(?=\p{Nd})|[+±∓−-]+|[\p{P}\p{S}]/gu,
+      (_, sign: string | undefined, separator: string | undefined, slash?: string) => sign?.replaceAll('−', '-') ?? separator ?? (fractions && slash ? '/' : ' '))
     .replace(/\s+/g, ' ').trim();
 }
 function legacyCompletion(value: string) { return value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
@@ -269,29 +327,46 @@ export function validateAnswer(question: Question, answer: Answer, partial = fal
   } else if (!Number.isInteger(answer) || typeof answer !== 'number' || answer < 0 || answer >= question.options.length) throw new Error('INVALID_ANSWER');
 }
 
+function matchesAnswer(accepted: string[], answer: string, normalize: (value: string) => string) {
+  const target = normalize(answer);
+  return accepted.some(value => normalize(value) === target);
+}
+
 export function score(question: Question, answer: Answer): { correct: boolean | null; rule: string } {
   validateAnswer(question, answer);
-  if ('gaps' in question) return { correct: scoreParts(question, answer).every(part => part.correct), rule: 'gap-fill-exact-source-v2' };
+  if ('gaps' in question) return { correct: scoreParts(question, answer).every(part => part.correct), rule: 'gap-fill-exact-source-v5' };
   if ('criteria' in question) return { correct: null, rule: 'open-response-unscored-v1' };
   if ('pairs' in question) return { correct: question.pairs.every((pair, index) => pair.answer === (answer as string[])[index]), rule: 'matching-authored-pairs-v1' };
-  if ('kind' in question && question.kind === 'completion') return { correct: question.accepted.some(value => normalizeCompletion(value) === normalizeCompletion(answer as string)), rule: 'completion-authored-variants-v2' };
+  if ('kind' in question && question.kind === 'completion') return { correct: matchesAnswer(question.accepted, answer as string, normalizeCompletion), rule: 'completion-authored-variants-v5' };
   if ('steps' in question) return { correct: question.acceptedOrders.some(order => order.every((step, index) => step === (answer as string[])[index])), rule: 'sequence-authored-orders-v1' };
   if ('spans' in question) return { correct: question.accepted.includes(answer as number), rule: 'evidence-authored-ranges-v1' };
-  if ('rows' in question) {
-    const values = answer as string[];
-    return { correct: question.rows.every((row, i) => row.accepted.some(accepted => normalizeAnswer(accepted) === normalizeAnswer(values[i]))), rule: 'table-authored-variants-v1' };
-  }
+  if ('rows' in question) return { correct: scoreParts(question, answer).every(part => part.correct), rule: 'table-authored-variants-v2' };
   return { correct: answer === question.answer, rule: 'exact-option-v1' };
 }
 
 export function scoreParts(question: Question, answer: Answer, saved?: { rule: string; correct: boolean | null }): { id: string; correct: boolean | null }[] {
   if ('criteria' in question && question.parts) return question.parts.map((_, index) => ({ id: String(index + 1), correct: null }));
   if ('gaps' in question) {
-    const normalize = saved?.rule === 'gap-fill-exact-source-v1' ? legacyCompletion : normalizeCompletion;
-    return question.gaps.map((gap, index) => ({ id: gap.id, correct: gap.accepted.some(value => normalize(value) === normalize(Array.isArray(answer) ? answer[index] ?? '' : '')) }));
+    const normalize = saved?.rule === 'gap-fill-exact-source-v1' ? legacyCompletion
+      : saved?.rule === 'gap-fill-exact-source-v2' ? completionV2
+      : saved?.rule === 'gap-fill-exact-source-v3' ? completionV3
+      : saved?.rule === 'gap-fill-exact-source-v4' ? completionV4 : normalizeCompletion;
+    return question.gaps.map((gap, index) => ({ id: gap.id, correct: matchesAnswer(gap.accepted, Array.isArray(answer) ? answer[index] ?? '' : '', normalize) }));
   }
   if ('pairs' in question) return question.pairs.map((pair, index) => ({ id: String(index + 1), correct: Array.isArray(answer) && answer[index] === pair.answer }));
-  if ('rows' in question) return question.rows.map((row, index) => ({ id: String(index + 1), correct: row.accepted.some(value => normalizeAnswer(value) === normalizeAnswer(Array.isArray(answer) ? answer[index] ?? '' : '')) }));
+  if ('rows' in question) {
+    const legacy = saved?.rule === 'table-authored-variants-v1';
+    return question.rows.map((row, index) => {
+      const value = Array.isArray(answer) ? answer[index] ?? '' : '';
+      let variants = row.accepted;
+      if (!legacy && !matchesAnswer(variants, row.answer, normalizeTableAnswer)) {
+        // Older tables could list only the joined digits of a mixed number.
+        const joined = normalizeAnswer(row.answer);
+        variants = variants.map(text => normalizeAnswer(text) === joined ? row.answer : text);
+      }
+      return { id: String(index + 1), correct: matchesAnswer(variants, value, legacy ? normalizeAnswer : normalizeTableAnswer) };
+    });
+  }
   return [{ id: question.id, correct: saved ? saved.correct : score(question, answer).correct }];
 }
 
@@ -306,8 +381,16 @@ export function answerText(question: Question, answer: Answer) {
   return typeof answer === 'number' ? question.options[answer] ?? '' : '';
 }
 
+// The source spelling can exceed the word limit even when an equivalent variant fits.
+export function gapAnswerText(gap: Extract<Question, { kind: 'gap-fill' }>['gaps'][number]) {
+  if (validGapAnswer(gap.answer, gap.maxWords)) return gap.answer;
+  const source = normalizeCompletion(gap.answer);
+  const usable = gap.accepted.filter(value => validGapAnswer(value, gap.maxWords));
+  return usable.find(value => normalizeCompletion(value) === source) ?? usable[0] ?? gap.answer;
+}
+
 export function correctAnswerText(question: Question) {
-  if ('gaps' in question) return question.gaps.map(gap => `${gap.id}: ${gap.answer}`).join(' · ');
+  if ('gaps' in question) return question.gaps.map(gap => `${gap.id}: ${gapAnswerText(gap)}`).join(' · ');
   if ('criteria' in question) return question.modelAnswer ?? '';
   if ('pairs' in question) return question.pairs.map(pair => `${pair.label}: ${pair.answer}`).join(' · ');
   if ('kind' in question && question.kind === 'completion') return question.answer;

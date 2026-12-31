@@ -1,10 +1,13 @@
 ---
 title: "Hol-CCG による英語の CCG 導出"
-description: "導出に使う RoBERTa モデルと範疇分類器の出典、ブラウザーでの実装、各コンポーネントの著作者を確認できます。"
+description: "英語の CCG 導出でカテゴリと結合の仕方を確認し、モデルの出典を参照できます。"
 ---
 
-ブラウザーの追加エンジンで使うチェックポイント · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [ソースコード · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [ライセンス](../../../public/licenses/hol-ccg/LICENSE).
+Hol-CCG は端末上で英語の文にカテゴリを割り当て、導出の候補を示します。各単語のカテゴリと隣接する構成素の結合を確認してから結果を使ってください。
 
-Lingfern はエンコーダおよびスパン/カテゴリ分類器を ONNX にエクスポートし、大きなエンコーダ行列に対してチャネルごとの符号付き 8-ビットストレージを使用する。ブラウザーポートでは、チェックポイントから抽出されたカテゴリおよび文法統計を用いて円周相関およびCKYを実装する。このパッケージには CCGbank の文節、Boxer コード、C&C グラマーディエンジン、または非商用 C&C リソースは含まれていません。すべての生成されたカテゴリおよび導出は、レビューのための提案です。
+RoBERTa、スパンとカテゴリの分類器、循環相関、CKY 探索を使用します。大きなエンコーダ行列はチャネルごとに倍率を持つ符号付き 8 ビット値です。CCGbank の例文、Boxer のコード、C&C エンジン、C&C の非営利利用限定リソースは含まれません。
 
-単語分割はNLTKのTreebankトークナイザー（Copyright 2001–2026 NLTKプロジェクト、Edward Loper、Michael HeilmanおよびTom Aarsen）を採用しています。[NLTK Apache-2.0ライセンス](../../../public/licenses/nltk-treebank/LICENSE.txt)。RoBERTaのサブワードトークナイゼーションはHugging Faceの[Tokenizers.js 0.2.0](https://github.com/huggingface/tokenizers.js)を使用しています。[Apache-2.0ライセンス](../../../public/licenses/tokenizers@0.2.0/LICENSE)。 CPUのWebAssembly推論では[ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1)、[MITライセンス](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE)および[第三者の通知](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)を使用します。
+- Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · [ソースコード](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [MIT](../../../public/licenses/hol-ccg/LICENSE)
+- © 2001–2026 NLTK Project, Edward Loper, Michael Heilman & Tom Aarsen · [NLTK Treebank (Apache-2.0)](../../../public/licenses/nltk-treebank/LICENSE.txt)
+- [Hugging Face Tokenizers.js](https://github.com/huggingface/tokenizers.js) · [Apache-2.0](../../../public/licenses/tokenizers@0.2.0/LICENSE)
+- [ONNX Runtime Web](https://registry.npmjs.org/onnxruntime-web/1.31.1) · [MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) · [権利表記](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)

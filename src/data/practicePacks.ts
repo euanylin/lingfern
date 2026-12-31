@@ -1,12 +1,11 @@
 import { communityPacks, db, type CommunityPackageRecord } from './db';
+import { loadRuntimeResources } from './runtimeResources';
 import { communityPackageReady } from './communityInstall';
-
-export const practicePackKeys = (profileId: string) =>
-  communityPacks.where(':id').between([profileId], [profileId, []], false, false).primaryKeys();
+import { communityImports, communityPackKeys } from './communityInventory';
 
 export function practiceInventory(profileId: string) {
   return db.transaction('r', communityPacks, async () => {
-    const keys = await practicePackKeys(profileId);
+    const keys = await communityPackKeys(profileId);
     const staged = new Set(keys.length ? (await communityPacks.where('state').equals('staged').primaryKeys())
       .filter(([owner]) => owner === profileId).map(([, hash]) => hash) : []);
     return { staged, hashes: keys.map(([, hash]) => hash).filter(hash => !staged.has(hash)) };
@@ -45,7 +44,7 @@ export async function readingSources(profileId: string, file: import('../shared/
   if (!file || reading.length + entries.length > 512) return;
   const [index, catalogue] = await Promise.all([
     import('./readingArchive').then(module => module.readingSupplements(file)),
-    import('./runtimeResources').then(module => module.loadRuntimeResources()),
+    loadRuntimeResources(),
   ]);
   const available = new Map(index.banks.map(bank => [bank.hash, bank]));
   const current = new Map(catalogue.sources.packs.filter(entry => entry.skill === 'reading').map(entry => [entry.sha256, entry.id]));
@@ -83,15 +82,7 @@ export async function publicListeningHashes(profileId: string, hashes: string[],
 // The catalogue displays every imported lesson, but needs only one working
 // source per skill to offer corpus practice. Never scan all site recordings.
 export async function cataloguePacks(profileId: string, builtin: boolean) {
-  const keys = await practicePackKeys(profileId);
-  if (!keys.length) return [];
-  const known = await import('virtual:source-only-packs').then(module => module.default, () => undefined);
-  const other = known ? keys.filter(([, hash]) => !Object.hasOwn(known, hash)) : keys;
-  const imports: CommunityPackageRecord[] = [];
-  for (let i = 0; i < other.length; i += 24) {
-    const rows = await communityPacks.bulkGet(other.slice(i, i + 24));
-    for (const pack of rows) if (pack?.state === 'ready' && (pack.lessons.length || pack.corpus || pack.spoken)) imports.push(pack);
-  }
+  const { keys, known, imports } = await communityImports(profileId, pack => !!(pack.lessons.length || pack.corpus || pack.spoken));
   if (!builtin && !imports.some(pack => pack.lessons.length)) return [];
   const ready = await Promise.all(imports.map(communityPackageReady));
   const available = imports.filter((_, i) => ready[i]);
@@ -110,7 +101,7 @@ export async function cataloguePacks(profileId: string, builtin: boolean) {
 // Keep one snapshot and the same hash order as the profile index. Read a bounded page
 // at a time so a small picker need not keep unrelated texts and dictionaries in memory.
 export async function readyPracticePacks(profileId: string, accepts: (pack: CommunityPackageRecord) => boolean, scope?: 'reading' | 'listening' | 'lessons') {
-  const keys = scope && import.meta.env.PROD ? await practicePackKeys(profileId) : undefined;
+  const keys = scope && import.meta.env.PROD ? await communityPackKeys(profileId) : undefined;
   if (keys && !keys.length) return [];
   const known = keys && keys.length >= 8
     ? await import('virtual:source-only-packs').then(module => module.default, () => undefined) : undefined;
@@ -118,7 +109,7 @@ export async function readyPracticePacks(profileId: string, accepts: (pack: Comm
     const packs: CommunityPackageRecord[] = [];
     const batch = 24;
     if (known) {
-      const keys = await practicePackKeys(profileId);
+      const keys = await communityPackKeys(profileId);
       const relevant = keys.filter(([, hash]) => !Object.hasOwn(known, hash) || known[hash] === scope);
       if (relevant.length < keys.length / 2) {
         for (let i = 0; i < relevant.length; i += batch) {

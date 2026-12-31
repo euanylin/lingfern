@@ -12,7 +12,7 @@ description: "Scegli un compagno e personalizza colori e sfondo. Puoi visualizza
 
 ## Attività che contribuiscono alla crescita {#check}
 
-Le risposte agli esercizi e le ricerche nel dizionario salvate nel profilo contribuiscono alla crescita. Toccare il compagno, riprodurre l’anteprima o cambiare compagno non modifica i progressi.
+Le risposte agli esercizi contribuiscono alla crescita solo dopo l’invio. Contano anche le ricerche nel dizionario. Le bozze, i tocchi, le anteprime e il cambio di compagno non modificano i progressi.
 
 Per realizzare un compagno personalizzato consulta [il formato e i requisiti di importazione](doc:growth).
 

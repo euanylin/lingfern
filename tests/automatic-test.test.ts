@@ -3,8 +3,11 @@ import { createHash } from 'node:crypto';
 import { beforeEach, expect, it } from 'vitest';
 import { unzipSync, zipSync } from 'fflate';
 import { corpusLesson, corpusSchema } from '../src/core/corpus';
+import { wordListeningLesson } from '../src/core/wordListening';
+import recordings from '../public/ipa/SOURCES.json';
 import { asTestLesson, lessonSchema, questions, score, type Answer } from '../src/shared/content';
-import { advance, attempts, beginCheck, claimSession, createCombinedPractice, createSession, db, recordDictionaryUse, revealHint, saveSelfAssessment, sessions, submit } from '../src/data/db';
+import { advance, attempts, beginCheck, claimSession, createCombinedPractice, createSession, db, practiceFromHistory, recordDictionaryUse, revealHint, saveSelfAssessment, sessions, settings, submit } from '../src/data/db';
+import { openPracticeTest, previewPracticeTest } from '../src/data/practice';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import listening from './fixtures/content/a1-listening.json';
 import independent from './fixtures/content/a1-check-reading.json';
@@ -46,6 +49,8 @@ it('reuses generated questions, IDs, answers and exact evidence while removing a
 
 it('keeps practice and test variants separate and blocks assistance without an independent-check introduction', async () => {
   const normal = await createSession(practice), tested = await createSession(testLesson);
+  const pending = previewPracticeTest([normal, tested], normal.profileId, normal.lesson)!;
+  expect((await openPracticeTest(pending))?.id).toBe(tested.id);
   expect(normal.contentHash).not.toBe(tested.contentHash);
   expect(tested.assistance).toEqual({ hintLevel: 0 }); expect(tested.checkDeviceId).toBeUndefined();
   await expect(createSession(testLesson)).rejects.toThrow('VARIANT_ALREADY_SAVED');
@@ -69,6 +74,87 @@ it('keeps practice and test variants separate and blocks assistance without an i
   expect(finished.status).toBe('completed'); expect(finished.checkStartedAt).toBeUndefined();
   expect(await attempts.where('sessionId').equals(tested.id).count()).toBe(4);
   expect(finished.lesson.mode).toBe('test'); expect(finished.checkDeviceId).toBeUndefined();
+  expect(previewPracticeTest([normal, finished], normal.profileId, normal.lesson)).toBeUndefined();
+  expect(await openPracticeTest(pending)).toBeUndefined();
+  expect(await sessions.get(normal.id)).toEqual(normal);
+  await settings.put({ key: 'activeProfile', value: normal.profileId });
+  const redo = await practiceFromHistory(finished.lesson, normal.profileId);
+  expect(redo.id).not.toBe(finished.id);
+  expect(await openPracticeTest(pending)).toBeUndefined();
+  const refreshed = previewPracticeTest(await sessions.toArray(), normal.profileId, normal.lesson)!;
+  expect((await openPracticeTest(refreshed))?.id).toBe(redo.id);
+  expect(await sessions.count()).toBe(3);
+});
+
+it('compares the whole test snapshot within the current profile and keeps ordinary catalogue tests repeatable', async () => {
+  const saved = { ...await createSession(testLesson), status: 'completed' as const };
+  const revised = structuredClone(practice);
+  revised.materials[0].questions[0].prompt += ' Revised prompt.';
+  expect(previewPracticeTest([saved], saved.profileId, revised)?.lesson).toEqual(asTestLesson(revised));
+  expect(previewPracticeTest([saved], 'other', practice)?.lesson).toEqual(testLesson);
+  const authored = lessonSchema.parse(listening);
+  const prior = { ...await createSession(asTestLesson(authored)), status: 'completed' as const };
+  expect(previewPracticeTest([prior], prior.profileId, authored)?.lesson).toEqual(prior.lesson);
+  expect(previewPracticeTest([], saved.profileId, lessonSchema.parse(independent))).toBeUndefined();
+});
+
+it.each([false, true])('opens a revised generated test once under the same lesson ID (combined: %s)', async combined => {
+  const previous = await createSession(testLesson);
+  const revised = structuredClone(practice);
+  revised.materials[0].questions[0].prompt += ' Revised prompt.';
+  const preview = previewPracticeTest([previous], previous.profileId, revised, combined ? lessonSchema.parse(listening) : undefined)!;
+  const [opened, concurrent] = await Promise.all([openPracticeTest(preview), openPracticeTest(preview)]);
+  expect(opened?.lesson).toEqual(asTestLesson(revised));
+  expect(opened?.id).not.toBe(previous.id);
+  expect(concurrent?.id).toBe(opened!.id);
+  expect(await sessions.get(previous.id)).toEqual(previous);
+  expect(await sessions.count()).toBe(combined ? 3 : 2);
+});
+
+it('keeps identical listening tests drawn with different seeds from opening twice', async () => {
+  const pair = recordings.filter(row => row.word === 'bed' || row.word === 'cat');
+  const draw = (seed: number) => wordListeningLesson(pair, new Set(), seed)!;
+  const previews = [0, 2].map(seed => previewPracticeTest([], 'p', draw(seed))!);
+  expect(previews[0].lesson.materials).toEqual(previews[1].lesson.materials);
+  const results = await Promise.all(previews.map(openPracticeTest));
+  expect(results.filter(Boolean)).toHaveLength(1);
+  const saved = (await sessions.toArray())[0];
+  expect(await sessions.count()).toBe(1);
+  expect(previewPracticeTest([saved], 'p', draw(saved.lesson.generation!.seed))?.resumeId).toBe(saved.id);
+  expect(previewPracticeTest([saved], 'p', draw(4))).toBeUndefined();
+});
+
+it('does not duplicate a test or resume another draft when only the starting point changes', async () => {
+  const saved = await createSession(testLesson);
+  const other = lessonSchema.parse({ ...practice, generation: { ...practice.generation, startingPoint: 'C1' } });
+  expect(previewPracticeTest([saved], saved.profileId, other)).toBeUndefined();
+  await expect(createSession(asTestLesson(other))).rejects.toThrow('VARIANT_ALREADY_SAVED');
+  expect(previewPracticeTest([saved], saved.profileId, practice)?.resumeId).toBe(saved.id);
+});
+
+it('resumes only the matching test group and never recreates it from a stale preview', async () => {
+  const spoken = lessonSchema.parse({ ...listening, generation: { generator: 'corpus-v1', seed: 2, startingPoint: 'A1' } });
+  const ordinary = await createCombinedPractice(practice, spoken);
+  const profileId = ordinary[0].profileId;
+  const preview = previewPracticeTest(ordinary, profileId, practice, spoken)!;
+  const [first, concurrent] = await Promise.all([openPracticeTest(preview), openPracticeTest(preview)]);
+  expect(first?.id).toBeDefined();
+  expect(concurrent?.id).toBe(first!.id);
+  const history = await sessions.toArray();
+  const second = history.find(row => row.practiceGroupId === first!.practiceGroupId && row.lesson.skill === 'listening')!;
+  expect(history).toHaveLength(4);
+  expect(previewPracticeTest(history, profileId, practice)).toBeUndefined();
+  expect(previewPracticeTest([first!, { ...second, practiceGroupId: 'other' }], profileId, practice, spoken)).toBeUndefined();
+  expect(previewPracticeTest([first!, { ...second, recordsDeleted: true }], profileId, practice, spoken)).toBeUndefined();
+  const pending = previewPracticeTest(history, profileId, practice, spoken)!;
+  await sessions.update(first!.id, { status: 'completed' });
+  expect((await openPracticeTest(pending))?.id).toBe(second.id);
+  await sessions.update(second.id, { status: 'completed' });
+  expect(previewPracticeTest(await sessions.toArray(), profileId, practice, spoken)).toBeUndefined();
+  expect(await openPracticeTest(pending)).toBeUndefined();
+  expect(await openPracticeTest(preview)).toBeUndefined();
+  expect(await sessions.count()).toBe(4);
+  expect(await attempts.count()).toBe(0);
 });
 
 it('atomically groups two test snapshots and restores the same modes and unscored responses', async () => {

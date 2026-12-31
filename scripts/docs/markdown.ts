@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { Marked, Renderer, type TokenizerAndRendererExtension } from 'marked';
 import { renderToString } from 'katex';
+import { escapeMarkup as escape } from '../../src/shared/markup.ts';
 import type { Article, Chapter, Publication, Text, links } from './content.ts';
 
-export const escape = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 // Inline markup does not introduce word boundaries or spaces before punctuation.
 export const plain = (html: string) => html.replace(/<\/?(?:a|bdi|code|em|strong|span|del)\b[^>]*>/g, '')
   .replace(/<[^>]+>/g, ' ').replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, name: string) =>
@@ -108,7 +108,8 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
   renderer.link = function ({ href, tokens }) {
     const { url, title } = resolve(doc, href);
     const label = title ? escape(title) : this.parser.parseInline(tokens);
-    if (!url) return label;
+    if (!url) return href === 'http://127.0.0.1:8787/today'
+      ? `${label} <code dir="ltr">${escape(href)}</code>` : label;
     const external = /^https?:/.test(url) ? ' rel="noreferrer noopener"' : '';
     return `<a href="${escape(url)}"${external}>${label}</a>`;
   };

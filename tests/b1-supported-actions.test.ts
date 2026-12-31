@@ -1,26 +1,16 @@
-import {readFileSync} from 'node:fs';
-import {unzipSync} from 'fflate';
+import {readingSource} from './fixtures/readingSource';
 import {expect,it} from 'vitest';
-import catalogue from '../content/source-packs.json';
 import scopes from '../content/corpus/short-reading-scopes.json';
-import {corpusActionSelection,corpusLesson,corpusRequests,type Corpus} from '../src/core/corpus';
+import {corpusActionSelection,corpusLesson,corpusRequests} from '../src/core/corpus';
 import {corpusOperation} from '../src/core/corpusPractice';
 import {reviewedReading} from '../src/data/corpus';
 import {asTestLesson,questions,score} from '../src/shared/content';
-const records=new Map<string,Corpus['records'][number]>();
-function source(root:string){
- if(!records.size)for(const p of catalogue.packs.filter(p=>p.skill==='reading')){
-  const files=unzipSync(new Uint8Array(readFileSync('public'+p.path)),{filter:f=>f.name==='corpus.json'});
-  for(const r of (JSON.parse(new TextDecoder().decode(files['corpus.json'])) as Corpus).records)records.set(r.rootId,r);
- }
- return records.get(root)!;
-}
-function text(root:string){const scope=scopes.records.filter(s=>s.rootId===root).at(-1)!;return source(root).passages.find(p=>p.id===scope.parentId)!.text.slice(scope.start,scope.end);}
+function text(root:string){const scope=scopes.records.filter(s=>s.rootId===root).at(-1)!;return readingSource(root).passages.find(p=>p.id===scope.parentId)!.text.slice(scope.start,scope.end);}
 it.each([
  ['choice','choice:conditional-action','wikipedia-article-198435','wikipedia-article-94057'],
  ['matching','matching:Match each action to what the request asks for or rules out.','wikipedia-article-18362','gutenberg-book-1661'],
 ] as const)('generates exact two-root supported B1 %s, scores, preserves Test and exhausts',async(kind,operation,first,second)=>{
- const selected=await reviewedReading([source(first),source(second)],160);
+ const selected=await reviewedReading([readingSource(first),readingSource(second)],160);
  const bank={version:1 as const,failures:[],records:selected.map(r=>({...r,passages:r.passages.filter(p=>p.text===text(r.rootId))}))};
  expect(bank.records.map(r=>r.passages.length)).toEqual([1,1]);
  for(let seed=0;seed<6;seed++){

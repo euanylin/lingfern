@@ -3,89 +3,97 @@ title: "Colab を使った英語リスニング教材の作成"
 description: "録音の出典に応じて処理方法を選び、専用の実行環境で音声を準備し、FLEURS などの利用範囲と採用条件を確認します。"
 ---
 
-設定された Colab CLI および認可されたタスク所有のランタイムを使用してください。公開入力、プライバシー、ハードウェアおよび承認に関しては、[コーパスの制約](../../../content/corpus/README.md#review-scope) を遵守してください。[コミュニティコンテンツ](../../../community-content.md) がローカルパッケージの所有を担当します。準備記録を解釈する際には、マニフェストおよびコードハッシュを確認してください。
+設定済みの Colab CLI と、この作業専用に承認されたランタイムを使います。公開データ、プライバシー、ハードウェア、採用条件については[コーパスの制約](../../../content/corpus/README.md#review-scope)に従ってください。ローカルでのパッケージ作成は[コミュニティコンテンツ](../../../community-content.md)を参照してください。処理記録を読む際はマニフェストとコードのハッシュを確認します。
 
 ## 出典に応じた処理手順の選択 {#choose-a-source-specific-pipeline}
 
-入力マニフェストおよびソースホルドを読み取り、必要なバイトとスコープに一致する acquisitions を再利用する。
+入力マニフェストと採用保留中の出典を確認します。取得済みのファイルは、内容がバイト単位で一致し、取得範囲も一致する場合にのみ再利用できます。
 
-| スコープ | 依存関係の順に並べた既存のステージ |
+| 対象 | 処理の順序 |
 |---|---|
-| LibriSpeech test-clean | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-candidates-colab.mjs` |
-| 公式機関プログラム/音声ペアを修正 | `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs` |
-| FLEURS 英語 | `fleurs-listening-allowlist.json` → `listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`。取得は保持されているすべての候補を残す |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`。適用可能なスケールステージは`--partition train-clean-360`を使用します |
-| LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
+| LibriSpeech test-clean と NOAA・NASA の番組 5 本および各番組の録音 | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`。同じ作業ディレクトリで順に実行します。最後の処理には両方の結果が必要です。位置合わせ用のスクリプトは `/content/spoken-align.py` に置き、`spoken-listening-clips.mjs` は `listening-candidates-colab.mjs` と同じディレクトリに置きます。 |
+| FLEURS 英語 | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`。取得後もすべての候補を保留にします。 |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`。候補の作成、エクスポート、ローカル検証の各段階で `--partition train-clean-360` を指定します。 |
+| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
 
-元のFLAC、トランスクリプト、メタデータ、編集版および権利証明を完全に保持。オリジナルを完全にデコードし、スクリプトの公式ホスト、抽出、識別およびソース要件の守りを維持する。
+元の FLAC、書き起こし、メタデータ、版の情報、権利を裏付ける資料をすべて保存します。原音を最後までデコードし、指定された公式ホスト、展開処理、ファイルの同一性、出典の前提条件に関するスクリプトの検査を維持してください。
 
-独立ASRは診断的である。モデルのリビジョンおよびファイルのハッシュ、依存関係、設定、デバイスを記録する。既存のスケールモデルにおいては、`word_timestamps=True`、VADの無効化およびビームサイズ1を保持する。新しい比較データが確認されていない限りは。診断結果をキャッシュを再使用する際には、モデル、オプション、およびソースのハッシュが一致している場合に限る。ハードウェアの選定は、測定されたスループットに基づく。
+独立した自動音声認識（ASR）は診断用です。モデルのリビジョン、ファイルのハッシュ、依存関係、設定、機器を記録します。大規模処理では `word_timestamps=True`、VAD 無効、ビーム幅 1 を維持します。変更には新たな比較データと審査が必要です。モデル、オプション、原資料のハッシュがすべて一致する場合のみ診断結果のキャッシュを再利用します。実測した処理速度に基づいて機器を選んでください。
 
 ## 処理後の音声の採用判定 {#qualify-prepared-audio}
 
-候補者はプライベートに保持され、ソース認証を通じて未承認の状態で管理される。元の作業と正確なテキストを記録し、地域別テキストと録音権を分離し、連続的なトランスクリプト・証拠の一致、完全なデコード、サンプルおよび時間境界、技術的マージン、およびソースコンテキストを保持する。強い宗教的コンテンツおよび未解決の文脈を保持する。アジェンシー音楽および第三者の声を別々に検証する。大文字を含む原始トランスクリプトを保持し、表示されるテキストを正確な元のスパンに紐づける。結合やパディングは避ける。
+出典が承認されるまで候補は非公開のまま保留します。原作と正確な原文を記録し、地域ごとに文章と録音の権利を別々に確認します。書き起こしと根拠資料の連続した対応、全編のデコード結果、サンプル位置と時刻の境界、技術的な余裕、原資料の文脈を記録します。宗教色の強い作品は全体を保留し、文脈が不明な素材も保留します。機関の番組に含まれる音楽と第三者の声は別々に確認します。大文字の書き起こし原文を残し、表示文を原文の正確な範囲に対応させます。音声のつなぎ合わせや埋め合わせは避けてください。
 
-適切な指導およびスコアリング、同一操作に対する異なる元のルートを確認し、オフライン再生のインストール、検索および答えの保存／復元を試行。実際のデバイスおよびテスト環境を記録する。 ASR契約、デコード、データセットライセンスおよびプレイバックはそれぞれの範囲内で適用されます。聴取メタデータおよび元データの保持を維持します。受入は、ここに記載された元データ、権利、アライメント、メディア、および指導チェックを使用します。
+教材や採点に適しているか、同じ練習で使う素材の原作が異なるかを確認します。インストール後にオフラインで再生、再生位置の移動、解答の保存と復元を試し、実機とテスト環境を記録します。ASR の一致、デコード、データセットのライセンス、再生が裏付けるのはそれぞれの範囲だけです。試聴メタデータと出典の保留記録を残します。採用には出典、権利、対応関係、音声、教材としての適性の確認が必要です。
 
 ## FLEURS 英語公開データの対象範囲 {#fleurs-english-public-input-scope}
 
-[公開アライアンス](../../../scripts/fleurs-listening-allowlist.json)は取得を管理します。各基本的な記事には独立した権利および元の証拠が必要です。その根拠を特定した上で、異なる作品をカウントします。未解決の行はすべて保留しておきます。[ソースカード](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
+取得できるのは[公開許可リスト](../../../scripts/fleurs-listening-allowlist.json)の対象だけです。原記事ごとに権利と出典を裏付ける資料が必要です。原作を特定してから重複を除いて数え、未審査の行はすべて保留します。[データセットの説明](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
-固定公開Allowlistおよび処理スクリプトのみをタスク所有のランタイムにアップロードし、Driveまたはプライベート学習者からの入力なしに、設定されたColab CLIを通じて実行する。
+新しい FLEURS ジョブでは、許可リスト、取得スクリプト、`listening-scale-colab.py` を `/content/lingfern-listening-diverse-20261011/processing-code/fleurs/` に置きます。このディレクトリで FLEURS のコマンドを実行し、ファイルは変更せずに保管します。音声認識には `listening-asr-colab.py` と A100 GPU、エクスポートには `listening-scale-export.py` も必要です。
+
+指定された公開許可リストと処理スクリプトだけを作業専用のランタイムにアップロードします。設定済みの Colab CLI で実行し、Drive や学習者の非公開データは使用しません。
 
 ```sh
 python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-すべての3つのパーティションと、正確なバイトおよびハッシュの保存を要求する。元のアーカイブ、メタデータ、完全なデコード結果、ファイルおよびレコードのハッシュ、除外項目、コードのハッシュおよびジョブログを保持する。別途承認された `listening-fleurs-asr-colab.py --stage run --workers 4` は、元のファイルおよびメタデータを確認した後、固定版診断を使用する。その `--stage self-test` はローカル境界を検証する。モデル、オプション、依存関係、ソースバインディング、暖められたCPU/GPUサンプル、失敗および実行時間は、実行記録と共に保持される。
+3 つの分割データをすべてそろえ、バイト単位の内容とハッシュが完全に一致することを確認します。元のアーカイブ、メタデータ、全編のデコード結果、ファイルとレコードのハッシュ、除外項目、コードのハッシュ、ジョブログを保存します。`python3 listening-fleurs-asr-colab.py --stage run --workers 4` の実行には別途承認が必要です。元のファイルとメタデータを検証後、指定リビジョンのモデルで診断します。`--stage self-test` はローカルでの処理範囲を検査します。モデル、オプション、依存関係、原資料との対応、CPU と GPU のウォームアップ後のサンプル、失敗と所要時間を実行記録とともに残します。
 
-GPU診断のために、実行時で利用可能なCUDAおよびcuDNNライブラリを確認し、正確なモデルを使用してウォームアップを実行してください。[公開されたGPU要件](https://github.com/SYSTRAN/faster-whisper#gpu)
+GPU の診断ではランタイムから CUDA と cuDNN のライブラリが見えることを確認し、実際に使うモデルでウォームアップを行って結果を記録します。[GPU の動作要件](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## セルフチェックとクラウドでの実行記録 {#self-check-and-cloud-evidence}
 
-クラウド上で `listening-scale-colab.py --stage self-test` を実行し、その実際の PyAV/フルフレームのフィクスチャ依存性が利用可能になるようにする。取得、テキスト/ソース、ASR、エンコーディング/デコーディング、および意味/メディア保持フェーズをそれぞれ分離し、各フェーズに実際の処理コードパス/SHAとタイミングを記録する。エクスポート前にフリーズフェーズのコードを固定する。中断されたジョブと変更不可能なフェーズ出力は、各々の除外設定に基づいて保持されます。
+PyAV と全フレームのテストに必要な依存関係がそろったクラウド環境で `python3 listening-scale-colab.py --stage self-test` を実行します。取得、原文と出典の確認、ASR、エンコードとデコード、意味や音声に関する保留判定は別々に行います。各段階で実際に使ったコードのパス、SHA、所要時間を記録し、エクスポート前にコードを固定します。中断したジョブの記録、変更不可の各段階の出力、それぞれの除外項目を保存します。
 
-必要に応じて、bounded background/transfer helper を使用するが、プライベートなCLIステートの出力は行わない。元のアーカイブまたはハッシュバインドされたソース部分を完全にエクスポートし、処理された出力、マニフェスト、除外項目、ソース/ライセンスページ、および診断証拠を併せて提供する。 `--data-only` は完全な受入ではなく、不完全な元情報の取得です。
+LibriSpeech のエクスポート前に、ジョブのディレクトリ内に `processing-code/phase-code-manifest.json` を作成します。`train-clean-100` では `/content/lingfern-listening-scale-20261009`、`train-clean-360` では `/content/lingfern-listening-diverse-20261011/librispeech-360` を使います。各段階（`acquire`, `text`, `asr`, `candidates`）の JSON オブジェクトで、`path` に実行したスクリプトの `processing-code/` で始まる相対パス、`sha256` にそのファイルのハッシュ値を小文字で指定します。`train-clean-360` の実行スクリプトには A100 GPU が必要です。
+
+必要に応じて実行範囲を制限したバックグラウンド処理や転送ツールを使い、CLI の非公開情報は出力しません。完全な原本アーカイブまたはハッシュ付きの分割ファイルを、処理結果、マニフェスト、除外項目、出典と権利の説明ページ、診断資料とともにエクスポートします。
+
+FLEURS では、3 つの分割データすべての診断結果がそろったら、Colab で `python3 listening-fleurs-export.py --stage export` を実行します。
 
 ## ローカルに取得したファイルの検証 {#local-retrieval-verification}
 
-固定テストクリーンアーカイブでは、Python 3.12+ および対応するテストクリーンレジャーを使用します。
+例のパスは非公開のパスに置き換え、出力先には未使用の名前を指定します。`FLEURS_MANIFEST_SHA256` と `SCALE_MANIFEST_SHA256` には、各エクスポート時に Colab で別途記録したマニフェストのハッシュ値をそれぞれ設定します。
+
+test-clean の検証には NOAA と NASA の計 5 番組の記録を含む統合アーカイブが必要です。Python 3.12+ と対応する test-clean の台帳を使います。
 
 ```sh
 python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py <downloaded-zip> <manifest-json> <new-private-destination> <verification-json>
+python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
-アグェンシーのエクスポートには、その独自のマニフェスト/メンバー/ソース/オーディオ/ライセンスの検証が必要であり、それらに対しては固定テスト・クリーン検証を実行したり、一般のアーカイブの整合性をソースの承認と同等に扱うべきではありません。
+NOAA または NASA のデータを単独でエクスポートした場合は、機関別の処理スクリプトの出力とマニフェスト、各ファイル、出典、音声、権利を照合します。単独の出力に test-clean 用の検証ツールは使いません。アーカイブの整合性だけでは出典の採用は判断できません。
 
-FLEURS で完全なオリジナルデータと証拠:
+次のコマンドで FLEURS の完全な原資料と証拠を検証します。
 
 ```sh
 python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage export
-python3 scripts/listening-fleurs-export.py --stage check --parts <downloaded-parts> --destination <new-private-directory> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
-CLIの大型部分転送が失敗した場合、確認済み部分を保持する。同じ6つの公式アーカイブ/TSVバイトを固定Allowlistから取得し、正確なクラウド/公式サイズおよびSHAを検証した後、`--original-sources <verified-original-directory>`をチェックに渡す。これはバイトごとの元データの一致確認であり、ローカル置換コーパスの事前処理ではありません。検証は、すべての証拠メンバー、各完全な元ファイルおよびすべての元音声メンバーが、メタデータ／診断情報と文字通り一致することを確認します。未解決のルートおよび保持データは保持されます。プライベートなオリジナルデータおよびクラウド上の証拠は、別々に回復が必要です。プロジェクトスナップショットにはこれらは含まれません。
+CLI で大きな分割ファイルを転送できない場合は、検証済みの分を保存します。指定の許可リストから同じ公式ファイル 6 件（アーカイブと TSV）を取得し、サイズと SHA がクラウド上のものと完全に一致することを確認して、検証時に `--original-sources private/fleurs-originals` を指定します。バイト単位で同一の原本を取得し、ローカルで代替コーパスを前処理しないでください。すべての証拠資料、完全な原本ファイルと原音声の各項目を、元のメタデータおよび診断記録と照合します。原作が未確定の記録と保留状態を維持してください。非公開の原本とクラウド上の証拠はプロジェクトのスナップショットに含まれないため、別途復旧手段が必要です。
 
-スケールエクスポートについては：
+次のコマンドで一括エクスポートの結果を検証します。
 
 ```sh
 python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
-train-clean-360, のパス `--partition train-clean-360` を候補に渡し、エクスポートおよびローカルチェックを行う。実際の取得、テキスト、ASRおよび候補コードに加え、すべてのヘルパーをエクスポート前にフリーズする。復帰フェーズを含む。新しい目的地を使用し、各部分を確認してください。再構築された ZIPファイル、各メンバー、および公式オリジナルのハッシュ値を検証します。ローカルで取得したバイト完全に一致する公式アーカイブは、元のソースを証明するものです。最終準備およびトピックグループから除外されるすべてのオリジナルおよび保持されたクリップの結果を記録する。
+`--stage check` では、元のアーカイブを指定せず、マニフェストにも出力済みの分割ファイルが記載されていない場合に、`--data-only` を付けると検証を続けられます。`--source-parts` で出力した元のアーカイブの分割ファイルを検証するには、`--original-archive` とそのパスを省略します。アーカイブを指定すると、分割ファイルの検証は省略されます。`scale-local-verification.json` の `completeSourceArchivePending` が `true` なら、検収前に元のアーカイブとその中のファイルを検証してください。
 
-必要な出力の取得および検証後に、タスクが所有する空のランタイムを解放する。実際のジョブと解放状態を記録する。承認されたパッケージングおよびリリース手順を通じてのみ、承認されたソースを公開する。
+train-clean-360 では候補の作成、エクスポート、ローカル検証の各段階で `--partition train-clean-360` を指定します。再開した段階も含め、取得、テキスト処理、ASR、候補作成に使ったコードとすべての補助スクリプトをエクスポート前に固定します。新しい保存先を使い、各分割ファイル、復元した ZIP、その中の全ファイル、公式原本のハッシュを確認します。ローカルで取得したバイト単位で同一の公式アーカイブは原資料の証拠になります。原本ごとの結果を記録し、保留中の音声は最終処理やトピックグループから除外してください。
+
+必要な出力を取得して検証した後、この作業専用のランタイムがアイドル状態になったことを確認してから、そのランタイムだけを解放します。ジョブの実際の状態と解放の有無を記録します。承認された出典のみを、承認されたパッケージ作成と公開の手順で公開します。
 
 ## ダウンロードの再開と FLORES の出典確認 {#download-recovery-and-flores-provenance-continuation}
 
-誤ったハッシュのパーシャルと既存のオリジナルを保持する。ドライバーおよびデコーダのハッシュを実行マニフェストと比較して検証する。
+ハッシュが一致しないダウンロード途中のファイルや既存の原本も保存します。実行時のマニフェストと処理スクリプトおよびデコーダーのハッシュを照合します。
 
-`listening-fleurs-provenance-colab.py --stage inspect` は公式 FLORES のオリジナルアーカイブおよび固定コミット権限ドキュメントを取得し、すべての tar メンバーを検証してアーカイブを保持します。`--stage map` 以前にメタデータヘッダーを確認し、`rawTranscription` を文字列で結合して、一致しないおよび曖昧な行を保持します。
+`python3 listening-fleurs-provenance-colab.py --stage inspect` は FLORES の公式原本アーカイブと指定コミットの権利資料を取得し、tar の全項目を検査してアーカイブを保存します。`--stage map` の前にメタデータのヘッダーを確認してください。`rawTranscription` の値をそのまま照合して結合し、一致しない行や候補が複数ある行も残します。
 
 ## 原著と転送の検証 {#original-book-and-transfer-checks}
 
-中断したブックの準備を再開する前に`python3 scripts/listening-original-text-colab.py --self-test`を実行してください。失敗したソースは保留しておきます。部分的回復には検証済みのチェックサム、ローカルスケールチェックには独立して記録されたマニフェストSHAを提供してください。`--data-only`は元のメンバーの検証を保留しています。
+中断した原書の処理を再開する前に `python3 scripts/listening-original-text-colab.py --self-test` を実行します。処理に失敗した出典は保留します。部分的な復旧には検証済みのチェックサムを、ローカルでの一括検証には別途記録したマニフェストの SHA を指定します。

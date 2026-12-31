@@ -1,9 +1,73 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { db } from '../src/data/db';
+import { db, profiles, projectPreferences, settings } from '../src/data/db';
+import { purgeDeletedRecords } from '../src/data/deletion';
+import { receiveSyncBatch } from '../src/data/sync';
+import { validateSyncBatch } from '../src/shared/sync';
 import * as client from '../src/data/syncClient';
 import { startSyncSchedule } from '../src/data/syncSchedule';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('applies a later page when a purge removed exactly as many received batches', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { onLine: true });
+  const profileId = 'merge-pages', deviceId = 'peer', occurredAt = new Date().toISOString();
+  const scope = { accountId: 1, profileId, bindingVersion: 'a'.repeat(43) };
+  async function deliver(counter: number, type: string, payload: unknown) {
+    const answer = type === 'submitted_answer';
+    const { batch, hash } = await validateSyncBatch({
+      product: 'Lingfern', formatVersion: answer ? 8 : 1, profileId, deviceId,
+      batchId: (answer ? 'lf8-' : '') + crypto.randomUUID(),
+      events: [{ id: crypto.randomUUID(), counter, type, payload, occurredAt, deviceId }],
+    });
+    await receiveSyncBatch(profileId, batch, hash);
+  }
+  await profiles.put({ id: profileId, name: 'Synthetic', createdAt: occurredAt });
+  await deliver(1, 'submitted_answer', { recordId: 's:q', sessionId: 's', questionId: 'q', rootId: 'r',
+    contentHash: 'a'.repeat(64), title: 'Title', prompt: 'Prompt', answer: 'Answer' });
+  vi.spyOn(client, 'prepareAutoSync').mockResolvedValue({ scope, id: crypto.randomUUID() });
+  vi.spyOn(client, 'synchronize').mockImplementation(async (_profile, _consent, onMerge) => {
+    await deliver(2, 'deletion', { target: 'record', targetId: 's:q' });
+    await onMerge();
+    return undefined;
+  });
+  let first = true;
+  const merge = vi.fn(async () => {
+    await purgeDeletedRecords(profileId);
+    await projectPreferences(profileId);
+    if (first) {
+      first = false;
+      await deliver(3, 'setting', { key: 'locale', value: 'zh-Hant' });
+    }
+  });
+  const stop = startSyncSchedule(profileId, merge, { account: null, syncAvailable: false });
+  try {
+    await vi.waitFor(async () => expect((await settings.get(`profile:${profileId}:locale`))?.value).toBe('zh-Hant'));
+    expect(merge).toHaveBeenCalledTimes(2);
+  } finally {
+    stop();
+    await settings.where('key').startsWith(`profile:${profileId}:`).delete();
+    for (const table of ['syncClocks', 'syncBatches', 'syncEvents']) await db.table(table).where('profileId').equals(profileId).delete();
+    await profiles.delete(profileId);
+  }
+});
+
+it('bounds the timer if the clock changes while scheduling a retry', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { onLine: true });
+  const scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  vi.spyOn(client, 'prepareAutoSync').mockResolvedValue({ scope, id: crypto.randomUUID() });
+  const run = vi.spyOn(client, 'synchronize').mockRejectedValue(
+    new Error('SYNC_RETRY_LATER', { cause: { retryAt: Date.now() + 90 * 86_400_000 } }));
+  const timer = vi.spyOn(globalThis, 'setTimeout');
+  const stop = startSyncSchedule('p', async () => {}, { account: null, syncAvailable: false });
+  try {
+    await vi.waitFor(() => expect(timer.mock.calls.some(([, delay]) => delay === client.syncRetryLimit)).toBe(true));
+    expect(run).toHaveBeenCalledOnce();
+  } finally { stop(); }
+});
 
 it('skips a pending merge if the profile leaves during the batch count', async () => {
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));

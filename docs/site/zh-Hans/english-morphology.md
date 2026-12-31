@@ -3,19 +3,19 @@ title: "英语词根、词缀与屈折变化的识别"
 description: "解释英语分析器如何沿词族关系查找可能的构词路径，结合词类和词形变化筛选结果，并对候选分析排序。"
 ---
 
-[法语](../../../public/licenses/french-morphology/README.md)，[意大利语、西班牙语和葡萄牙语](../../../public/licenses/romance-morphology/README.md) 以及 [德语、俄语、波兰语、匈牙利语和芬兰语](../../../public/licenses/paradigm-morphology/README.md) 的分析器使用相同的图遍历。每个关联的说明文档记录了数据、过滤、许可证和重建步骤。
+[法语](../../../public/licenses/french-morphology/README.md)、[意大利语、西班牙语和葡萄牙语](../../../public/licenses/romance-morphology/README.md)以及[德语、俄语、波兰语、匈牙利语和芬兰语](../../../public/licenses/paradigm-morphology/README.md)的分析器沿用同一套图遍历方法。各语言的说明列出了数据来源、筛选规则、许可和重建步骤。
 
 ## 算法 {#algorithm}
 
-Lingfern 采用了 Avinash Bhojanapalli 的 [Crosstem 遍历](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)。该实现附带了 [原始 MIT 通知](../../../public/licenses/english-morphology/Crosstem-MIT.txt)。Lingfern 保留了沿父链接的广度优先搜索，并将英语家庭大小作为排序信号。它追踪每条路径的类别和附着历史，允许不同路径汇聚到同一基底，并以 TypeScript 的方式重建中间成分、复合词和屈折形式。浏览器运行时无需 Python 或 Rust 服务。
+Lingfern 采用 Avinash Bhojanapalli 的 [Crosstem 遍历方法](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)，并附上[原始 MIT 许可声明](../../../public/licenses/english-morphology/Crosstem-MIT.txt)。分析器沿父节点链接做广度优先搜索，排序时参考英语词族的规模。它分别记录每条路径的词类和附着顺序，允许多条路径回到同一个基础形式，再用 TypeScript 还原中间成分、复合词和屈折形式。浏览器运行时无需 Python 或 Rust 服务。
 
 ## 数据 {#data}
 
-`content/morphology-en.json` 中改编后的英语形态索引按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 发布。[许可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可离线查阅。各项原始材料保留原有的许可条款。
+英语形态索引 `content/morphology-en.json` 及据此整理的词典词形对照表 `src/shared/dictionary-inflections.json` 均按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 许可发布。[许可全文](../../../public/ipa/CC-BY-SA-3.0.txt) 可离线查阅。各项原始材料仍适用各自的许可条款。
 
-- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia (2021), [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。Lingfern 使用了 MorphyNet 的 [English v1](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/eng) 以及 Wiktionary 的贡献者，[CC BY-SA 3.0](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license)。Lingfern 过滤拼写变化，检查类别转换，按词缀对授权词干进行分组，并保留屈折例外情况。
-- Khuyagbaatar Batsuren · [SIGMORPHON 2022 共享任务团队](https://aclanthology.org/2022.sigmorphon-1.11/)，[英文词级别训练数据](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/eng.word.train.tsv)，[CC BY-SA 3.0](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)。该任务整合了维基词典贡献者的工作、UniMorph、MorphyNet 和 Universal Dependencies 的成果。 Lingfern 提取复合词的边界，并将各成员与词典进行比对。其他联合形式利用反复出现的成分和词典证据。树状结构及候选词排序是 Lingfern 的改进方案。
-- [打开英语WordNet 2025](https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition) 和普林斯顿WordNet。Lingfern提取词类、屈折和词义关系，以验证和补充索引。参见[词典版权信息](../../../public/dictionary/oewn-2025/README.md)、[CC BY 4.0](../../../public/dictionary/oewn-2025/LICENSE.md) 和[普林斯顿WordNet许可协议](../../../public/dictionary/oewn-2025/WNDB_License.txt)。
+- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia (2021), [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。MorphyNet 和维基词典贡献者提供的[英语数据](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/eng)采用 [CC BY-SA 3.0](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license) 许可。Lingfern 筛选拼写变化、检查词类转换、按词缀归类符合条件的词基，并保留不规则屈折形式。
+- Khuyagbaatar Batsuren 与 [SIGMORPHON 2022 共享任务团队](https://aclanthology.org/2022.sigmorphon-1.11/)，[英语词级训练数据](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/eng.word.train.tsv)，[CC BY-SA 3.0](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)。该任务整合了维基词典贡献者的成果以及 UniMorph、MorphyNet 和 Universal Dependencies 的资料。Lingfern 提取复合词内部的边界，对照词典核实各个构词成分，并根据反复出现的成分和词典记录补充连写形式。构词树和候选分析排序由 Lingfern 在此基础上生成。
+- [Open English WordNet](https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition) 和 Princeton WordNet。Lingfern 提取词类、屈折形式和词汇关系，用于核对和补充索引。参见[词典署名](../../../public/dictionary/oewn-2025/README.md)、[CC BY 4.0](../../../public/dictionary/oewn-2025/LICENSE.md) 和 [Princeton WordNet 许可协议](../../../public/dictionary/oewn-2025/WNDB_License.txt)。
 
 ## 复现构建结果 {#reproduction}
 
@@ -26,10 +26,10 @@ Lingfern 采用了 Avinash Bhojanapalli 的 [Crosstem 遍历](https://github.com
 - [eng.word.train.tsv](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/eng.word.train.tsv)
 - [english-wordnet-2025-json.zip](https://en-word.net/static/english-wordnet-2025-json.zip)
 
-从项目根目录运行 `node scripts/morphology-lexicon.mjs /path/to/files --check` 以逐字比较编译后的索引。省略 `--check` 将重新生成它。正常构建和应用程序均使用已提交的索引。在没有这些下载的情况下，两者均可正常工作。
+在项目根目录运行 `node scripts/morphology-lexicon.mjs /path/to/files --check`，逐字节核对编译后的索引与仓库中的文件是否一致。去掉 `--check` 即可重新生成索引。常规构建和应用运行都使用已提交的索引，无需下载原始文件。
 
 ## 评估 {#evaluation}
 
-运行 `node_modules/.bin/vitest run tests/morphology.test.ts tests/structure-tree.test.ts` 进行成分结构、附着、拼写、类别和编辑检查。运行 `node scripts/morphology-benchmark.mjs --index` 以检查拼写重构和附着链接在捆绑的派生、复合词及不规则形式中的情况。此操作包含单节点结果，但不评估语言学准确性。
+运行 `node_modules/.bin/vitest run tests/morphology.test.ts tests/structure-tree.test.ts` 检查构词成分、词缀附着、拼写、词类和编辑器功能。运行 `node scripts/morphology-benchmark.mjs --index`，核对索引所收派生词、复合词和不规则词形的拼写还原及词缀附着关系。后一项检查涵盖单节点分析，不评价语言学准确性。
 
-对于单独的分段诊断，将 [SIGMORPHON 英语测试标签](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/eng.word.test.gold.tsv) 保存在源树之外，并运行 `node scripts/morphology-benchmark.mjs /path/to/eng.word.test.gold.tsv`。编译器不会读取该文件。该诊断会检查叶标签的精确序列，以匹配小写 ASCII 单词。它分别报告首选匹配和任一候选匹配。数据来源与 MorphyNet 有重叠。标签不评估依存顺序、词类或其他解释。特别是，一个不规则形式可以有一个表面片段和一个不同的底层词干。
+若要单独检查语素切分结果，请将 [SIGMORPHON 英语测试标签](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/eng.word.test.gold.tsv) 保存在源码目录之外，并运行 `node scripts/morphology-benchmark.mjs /path/to/eng.word.test.gold.tsv`。编译器不会读取该文件。诊断只检查由小写 ASCII 字母组成的单词，对比叶节点标签序列是否完全一致，分别统计首选分析和任一候选分析的匹配数。数据来源与 MorphyNet 有重叠。这些标签不评估词缀的附着顺序、词类或其他可能的分析。不规则词形即使在表层只切分出一段，也可能与词典原形不同。

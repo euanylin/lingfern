@@ -106,7 +106,7 @@ it('transfers the same stated-origin relation with simple three-language teachin
   for (const source of bank.records) expect(corpusLesson(bank, new Set([source.passages[0].id]), 0, 160, 'A2', [], 'choice', operation)).toBeUndefined();
 });
 
-it('rejects all21 isolated actual-passage mutations through helper and product focus rather than another task fallback', () => {
+it('rejects all 21 passage mutations in both the helper and the selected exercise', () => {
   expect(design.negativeDesigns).toHaveLength(21);
   const source = bank.records.find(source => source.rootId === design.positives[1].rootId)!;
   const original = source.passages[0];

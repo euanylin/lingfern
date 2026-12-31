@@ -1,11 +1,11 @@
 import type { WritingRevision } from '../../shared/writing';
 
-export async function openDocument(row: Pick<WritingRevision, 'title' | 'markdown' | 'docx'>) {
+export async function openDocument(row: Pick<WritingRevision, 'title' | 'markdown' | 'docx'>, previous?: string) {
   if (row.docx) {
     // Reuse the package already unpacked and checked against the saved Markdown.
-    const [{ currentWord }, { wordForEditing }] = await Promise.all([import('./formats'), import('./wordRoundTrip')]);
-    const source = await currentWord(row.docx, row.markdown);
-    return { ...await wordForEditing(source), recovered: !!source.recovered };
+    const [{ currentWord, wordSelectionRange }, { wordForEditing }] = await Promise.all([import('./formats'), import('./wordRoundTrip')]);
+    const source = await currentWord(row.docx, row.markdown, previous);
+    return { ...await wordForEditing(source), recovered: !!source.recovered, locate: wordSelectionRange };
   }
   const [{ exportOffice }, { officePackage }, formats] = await Promise.all([
     import('./officeExport'), import('./officeImport'), row.markdown ? import('./formats') : undefined,
@@ -20,5 +20,5 @@ export async function openDocument(row: Pick<WritingRevision, 'title' | 'markdow
     if (row.markdown.includes('<!--')) throw new Error('WRITING_FORMAT');
     await formats.verifyWordProjection(files,wordProjectionKey(wordProjectionHtml(formats.renderMarkdown(row.markdown))));
   }
-  return { bytes, files, recovered: false };
+  return { bytes, files, recovered: false, locate: formats?.wordSelectionRange };
 }

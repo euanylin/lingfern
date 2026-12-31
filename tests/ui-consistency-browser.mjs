@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
-const root='src/app',files=(await readdir(root)).filter(name=>name.endsWith('.tsx'));
+const root='src/app',files=(await readdir(root,{recursive:true})).filter(name=>name.endsWith('.tsx'));
 for(const file of files){const source=await readFile(`${root}/${file}`,'utf8');assert(!/<select\b/.test(source),`${file}: use SettingsPicker`);assert(!/style=\{\{[^}]*#[\da-f]{3,8}/i.test(source),`${file}: use colour tokens`);}
 const origin='http://127.0.0.1:8787',browser=await chromium.launch({channel:'chrome',headless:true});
 const context=await browser.newContext({locale:'zh-CN'}),page=await context.newPage(),errors=[];

@@ -105,6 +105,26 @@ export function replacePageHistory(state: object | null, url: string) {
   history.replaceState({ ...state, lingfernPosition: position }, '', url);
 }
 
+export function isBracketTreeLink(search: string) {
+  return /^\?(?:\[|%5b)/i.test(search);
+}
+
+// Bind only this history entry. A link opened separately belongs to the receiving profile.
+export function searchForProfile(profileId?: string) {
+  if (!profileId || !location.search || !/^\/library\/(dictionary|grammar|ipa|trees)$/.test(location.pathname)) return location.search;
+  const url = new URL(location.href);
+  const { lingfernLookupProfile: owner, ...state } = history.state ?? {};
+  const bracketed = url.pathname === '/library/trees' && isBracketTreeLink(url.search);
+  if (owner === profileId || !bracketed && !url.searchParams.has('q')) return location.search;
+  if (owner === undefined) replacePageHistory({ ...state, lingfernLookupProfile: profileId }, url.href);
+  else {
+    if (bracketed) url.search = '';
+    else url.searchParams.delete('q');
+    replacePageHistory(state, url.href);
+  }
+  return url.search;
+}
+
 export function acceptPageHistory(canLeave: () => boolean) {
   const destination = history.state?.lingfernPosition;
   if (!Number.isSafeInteger(destination)) return true;

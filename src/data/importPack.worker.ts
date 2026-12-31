@@ -1,6 +1,7 @@
 import { inspectResourcePack } from './resourcePack';
 import { inspectCommunityPack } from './communityPack';
 
+self.addEventListener('messageerror', () => self.postMessage({ error: 'PACKAGE_MESSAGE' }));
 self.onmessage = async (event: MessageEvent<File | Uint8Array>) => {
   try {
     const bytes = event.data instanceof Uint8Array ? event.data : new Uint8Array(await event.data.arrayBuffer());

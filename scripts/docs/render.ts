@@ -7,7 +7,7 @@ import { docsPath } from '../../src/shared/docs.ts';
 import { languages, languageChoicesByName, nativeNames, type Language } from '../../src/shared/languages.ts';
 import { localeDirection } from '../../src/shared/locale.ts';
 import { shareLocale, siteOrigin } from '../../src/shared/seo.ts';
-import { escape as e } from './markdown.ts';
+import { escapeMarkup as e } from '../../src/shared/markup.ts';
 import type { Publication, Text, Topic } from './content.ts';
 
 type Assets = { js: string; css: string[] };

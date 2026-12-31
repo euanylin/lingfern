@@ -2,12 +2,12 @@ import type Dexie from 'dexie';
 import { maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
 import { profileIdSchema } from '../shared/repository';
-import { lookupHistorySchema, lookupKey, lookupRecordSchema, type LookupRecord as Lookup } from '../shared/lookupHistory';
+import { lookupHistorySchema, lookupKey, lookupRecordSchema, availableTreeTerm, mayAliasTreeTerm, treeHistoryTerm, treeHistoryTitle, type LookupRecord as Lookup } from '../shared/lookupHistory';
 import type { TreeDiagram } from '../shared/tree-diagram';
-import { canonicalJson, countMergedLookups, mergedLookupHistory, type SyncEvent } from '../shared/sync';
+import { canonicalJson, countMergedLookups, lookupObservationLimit, mergedLookupHistory, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
-export type LookupRecord = Lookup & { id: string };
+export type LookupRecord = ReturnType<typeof mergedLookupHistory>[number];
 const types: SyncEvent['type'][] = ['lookup', 'lookup_remove', 'lookup_clear'];
 const key = (profileId: string) => `profile:${profileIdSchema.parse(profileId)}:lookupHistory`;
 
@@ -31,9 +31,10 @@ export async function migrateLookupHistory(profileId: string, database: Dexie = 
   });
 }
 
-export async function readLookupHistory(profileId: string, database: Dexie = db): Promise<LookupRecord[]> {
+export async function readLookupHistory(profileId: string, database: Dexie = db, includeTreeCopies = false): Promise<LookupRecord[]> {
   profileIdSchema.parse(profileId);
-  return mergedLookupHistory(await readSyncEvents(profileId, database, types));
+  return mergedLookupHistory(await readSyncEvents(profileId, database, types), includeTreeCopies)
+    .map(row => row.kind === 'tree' ? { ...row, term: treeHistoryTitle(row.term) } : row);
 }
 
 export async function readLookupCount(profileId: string, database: Dexie = db) {
@@ -50,9 +51,18 @@ export async function recordLookup(profileId: string, kind: Exclude<Lookup['kind
 }
 
 export async function recordTree(profileId: string, term: string, diagram: TreeDiagram, database: Dexie = db) {
-  const record = lookupRecordSchema.parse({ kind: 'tree', term: term.normalize('NFKC').trim().replace(/\s+/g, ' '), lookedUpAt: new Date().toISOString(), diagram });
+  const record = lookupRecordSchema.parse({ kind: 'tree', term: treeHistoryTerm(term), lookedUpAt: new Date().toISOString(), diagram });
   await migrateLookupHistory(profileId, database);
-  return (await appendSyncEvent(profileId, { type: 'lookup', payload: record }, database)).id;
+  return database.transaction('rw', ['syncEvents', 'syncClocks'], async () => {
+    // Avoid legacy key collisions in either insertion order.
+    let storedTerm = record.term;
+    if (mayAliasTreeTerm(storedTerm)) {
+      const events = await readSyncEvents(profileId, database, ['lookup']);
+      const existing = events.flatMap(event => event.type === 'lookup' ? [event.payload] : []);
+      storedTerm = availableTreeTerm(term, existing);
+    }
+    return (await appendSyncEvent(profileId, { type: 'lookup', payload: { ...record, term: storedTerm } }, database)).id;
+  });
 }
 
 export async function findSavedTree(profileId: string, term: string, database: Dexie = db) {
@@ -61,20 +71,37 @@ export async function findSavedTree(profileId: string, term: string, database: D
   return match?.kind === 'tree' ? match : undefined;
 }
 
-function observedLookups(events: SyncEvent[]) {
+function* observedLookups(events: SyncEvent[]) {
   const seen = new Map<string, SyncCounter>();
   for (const event of events) if (event.type === 'lookup') seen.set(event.deviceId, maxSyncCounter(seen.get(event.deviceId) ?? 0, event.counter));
-  return Object.fromEntries(seen);
+  // Restoring a profile adds a device. One deletion may need several events.
+  if (seen.size <= lookupObservationLimit) {
+    yield Object.fromEntries(seen);
+    return;
+  }
+  const entries = [...seen];
+  for (let i = 0; i < entries.length; i += lookupObservationLimit) {
+    yield Object.fromEntries(entries.slice(i, i + lookupObservationLimit));
+  }
 }
 
-export async function removeLookup(profileId: string, recordId: string, database: Dexie = db) {
+export async function removeLookup(profileId: string, target: string | LookupRecord, database: Dexie = db) {
   await migrateLookupHistory(profileId, database);
   await database.transaction('rw', ['settings', 'syncEvents', 'syncClocks'], async () => {
     const active = await database.table('settings').get('activeProfile');
     if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const events = await readSyncEvents(profileId, database, types);
-    const record = mergedLookupHistory(events).find(record => record.id === recordId);
-    if (record) await appendSyncEvent(profileId, { type: 'lookup_remove', payload: { kind: record.kind, term: record.term, seen: observedLookups(events) } }, database);
+    const recordId = typeof target === 'string' ? target : target.id;
+    const checkCopies = typeof target !== 'string' && target.kind === 'tree';
+    const record = mergedLookupHistory(events, checkCopies).find(record => record.id === recordId);
+    if (!record) return;
+    if (checkCopies && record.copies) {
+      const confirmed = new Set(target.copies?.map(item => item.id));
+      if (record.copies.some(copy => !confirmed.has(copy.id))) throw new Error('CONFLICT');
+    }
+    for (const seen of observedLookups(events)) {
+      await appendSyncEvent(profileId, { type: 'lookup_remove', payload: { kind: record.kind, term: record.term, seen } }, database);
+    }
   });
 }
 
@@ -82,11 +109,14 @@ export async function clearLookupHistory(profileId: string, database: Dexie = db
   await migrateLookupHistory(profileId, database);
   await database.transaction('rw', ['syncEvents', 'syncClocks'], async () => {
     const events = await readSyncEvents(profileId, database, types);
-    if (countMergedLookups(events)) await appendSyncEvent(profileId, { type: 'lookup_clear', payload: { seen: observedLookups(events) } }, database);
+    if (!countMergedLookups(events)) return;
+    for (const seen of observedLookups(events)) {
+      await appendSyncEvent(profileId, { type: 'lookup_clear', payload: { seen } }, database);
+    }
   });
 }
 
 export function lookupHistoryUrl(record: Lookup) {
-  const { kind, term } = lookupRecordSchema.parse({ kind: record.kind, term: record.term, lookedUpAt: record.lookedUpAt, ...(record.kind === 'tree' ? { diagram: record.diagram } : {}) });
-  return `/library/${kind === 'tree' ? 'trees' : kind}?q=${encodeURIComponent(term)}`;
+  const { kind, term } = lookupRecordSchema.parse({ kind: record.kind, term: record.kind === 'tree' ? treeHistoryTerm(record.term) : record.term, lookedUpAt: record.lookedUpAt, ...(record.kind === 'tree' ? { diagram: record.diagram } : {}) });
+  return `/library/${kind === 'tree' ? 'trees' : kind}?q=${encodeURIComponent(kind === 'tree' ? treeHistoryTitle(term) : term)}`;
 }

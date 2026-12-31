@@ -6,7 +6,7 @@ description: "Compara las dos estructuras de unlockable según se añada primero
 1. En [Árbol de estructura](https://lingfern.com/library/trees), pulsa el título para pasar a **Árbol morfológico**. Abre **Teoría** y selecciona inglés en **Idioma analizado**.
 2. Escribe `unlockable` y pulsa `Enter`. Si aparecen varios análisis, revisa uno y luego cambia a otro.
 3. Empieza en la raíz `lock` y sigue las ramas hacia fuera. Fíjate en si se añade primero `un-` o `-able`.
-4. Prueba después `happy → happiness`. Observa el cambio ortográfico. Si hace falta, elige un nodo y edita su etiqueta.
+4. Prueba `happy → happiness` y observa el cambio ortográfico. Haz doble clic en un nodo para editar su etiqueta.
 
 ## Dos estructuras y dos significados {#check}
 

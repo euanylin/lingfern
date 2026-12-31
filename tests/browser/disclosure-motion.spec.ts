@@ -129,7 +129,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
   const page = await context.newPage(), errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.goto('http://127.0.0.1:5173/settings');
+    await page.goto('/settings');
     const trigger = page.locator('.settings-language .setting-trigger');
     await trigger.focus(); await trigger.press('Enter');
     const menu = page.locator('.setting-menu');
@@ -137,7 +137,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
     expect(await menu.evaluate(element => element.getAnimations().some(animation => animation.effect?.getTiming().duration === 160))).toBe(true);
     await page.keyboard.press('Escape'); await expect(trigger).toBeFocused();
     await expect(menu).toHaveCount(0);
-    await page.goto('http://127.0.0.1:5173/settings/about');
+    await page.goto('/settings/about');
     const detail = page.locator('.about-credit-details').first(), summary = detail.locator(':scope>summary');
     const closed = (await detail.boundingBox())!.height;
     await summary.focus(); await summary.press('Enter');
@@ -154,7 +154,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
     await expect.poll(() => detail.evaluate(element => element.getAnimations().length)).toBe(0);
     await expect(detail).toHaveAttribute('open', '');
     await expect(detail.locator(':scope>[inert]')).toHaveCount(0);
-    await page.goto('http://127.0.0.1:5173/library/grammar');
+    await page.goto('/library/grammar');
     await page.getByRole('textbox').fill('since / for');
     const grammar = page.locator('.grammar-results details').first();
     expect(await grammar.evaluate(async element => {
@@ -174,7 +174,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
     await expect(grammar.locator('.grammar-detail')).toHaveCount(0);
     await grammar.evaluate(element => { (element as HTMLDetailsElement).open = true; });
     await expect(grammar.locator('.grammar-detail')).toBeVisible();
-    await page.goto('http://127.0.0.1:5173/library');
+    await page.goto('/library');
     const group = page.locator('.offline-source-group').filter({ has: page.locator('.offline-source-group-toggle:not([aria-controls$=":general"])') }).first();
     const panel = group.locator('.disclosure-panel');
     const toggle = group.locator('.offline-source-group-toggle');
@@ -211,7 +211,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
     await expect(installed).toHaveAttribute('open', '');
     await installed.locator(':scope>summary').click(); await expect(installed).not.toHaveAttribute('open', '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('http://127.0.0.1:5173/settings/about');
+    await page.goto('/settings/about');
     const reduced = page.locator('.about-credit-details').first();
     await reduced.locator('summary').click(); await expect(reduced).toHaveAttribute('open', '');
     expect(await reduced.evaluate(element => element.getAnimations().length)).toBe(0);
@@ -221,9 +221,9 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
   } finally { await context.close(); await alternate?.close(); }
 });
 
-for (const engine of ['chromium', 'webkit'] as const) test(`foldout feedback stays intact during motion and repeated activation in ${engine}`, async ({ browser }) => {
+for (const engine of ['chromium', 'webkit'] as const) test(`foldout feedback stays intact during motion and repeated activation in ${engine}`, async ({ browser, baseURL }) => {
   const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
-  const context = await (alternate ?? browser).newContext({ baseURL: 'http://127.0.0.1:5173', viewport: { width: 1440, height: 900 }, colorScheme: engine === 'webkit' ? 'dark' : 'light', locale: 'zh-CN' });
+  const context = await (alternate ?? browser).newContext({ baseURL, viewport: { width: 1440, height: 900 }, colorScheme: engine === 'webkit' ? 'dark' : 'light', locale: 'zh-CN' });
   const page = await context.newPage(), server = autoSyncFixture();
   try {
     await server.attach(context); await connectSync(page); await page.goto('/settings');

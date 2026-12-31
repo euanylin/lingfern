@@ -147,7 +147,7 @@ function scan(input: string) {
 }
 
 const arrowToken = /^(?:->|<-|<>)[1-9]\d{0,3}$/u;
-const hasArrow = /->|<-|<>/u;
+export const hasArrow = /->|<-|<>/u;
 type Grouping = { merge:boolean; optional?:boolean };
 function readNode(tokens: BracketToken[], start: number, depth = 0, grouping?: Grouping): { node: Raw; next: number } {
   if (depth > maxDepth) throw new Error('TREE_TOO_BIG');
@@ -230,7 +230,9 @@ export function readMorphologyBrackets(text: string) {
 }
 
 export function checkedTreeInput(input: string) {
-  const text = normalizeTreeInput(input).trim();
+  // Tabular word forms and relations are literal, including superscripts and spacing.
+  const raw = input.trim();
+  const text = raw.split('\n', 1)[0].trimEnd() === dependencyHeader ? raw : normalizeTreeInput(input).trim();
   if (!text || text.length > maxTreeSourceLength || !validTreeText(text.replace(/[\t\r\n]/gu, ''))) throw new Error('TREE_PARSE');
   return text;
 }

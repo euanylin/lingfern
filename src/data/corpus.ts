@@ -1,4 +1,5 @@
 import { offlineReadingCaches, verifiedReadingJson } from './readingArchive';
+import { corpusUnavailable } from './corpusDownload';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import faithfulParaphraseScopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
 import complexPragmaticsScopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
@@ -190,7 +191,7 @@ async function loadFamily(source: typeof readingFamilies[number], selected?: Rea
 const reviewedBundles = new WeakMap<Corpus, { maxWords: number; request: Promise<Corpus['records']> }>();
 async function bundledReading(source: typeof readingFamilies[number], maxWords: number, selected?: ReadonlySet<string>, local?: ReadingCaches) {
   const bank = await loadFamily(source, selected, local).catch(error => {
-    if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return;
+    if (corpusUnavailable(error)) return;
     throw error;
   });
   if (!bank?.records.length) return [];

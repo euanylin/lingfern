@@ -9,9 +9,19 @@ import type { WritingRevision, WritingSyncVersion } from '../../shared/writing';
 
 const labels = messages('writingSync');
 type Labels = (typeof labels)[keyof typeof labels];
+
+function previews({ local, heads }: WritingBranch) {
+  const rows: { row: WritingRevision; head?: WritingSyncVersion; copy?: WritingSyncVersion }[] = [];
+  if (local) rows.push({ row: local, copy: heads.find(head => head.localOnly && matchingWriting(head, local)) });
+  for (const head of heads) {
+    if (!local || !matchingWriting(head, local)) rows.push({ row: head, head, copy: head });
+  }
+  return rows;
+}
+
 function VersionDetails({ row, head, t, locale, busy, onKeep, onCopy }: {
   row: WritingRevision; head?: WritingSyncVersion; t: Labels; locale: Locale; busy: boolean;
-  onKeep: () => void; onCopy: () => void;
+  onKeep: () => void; onCopy?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return <AnimatedDetails onExpandedChange={expanded => { if (expanded) setOpen(true); }}
@@ -21,7 +31,7 @@ function VersionDetails({ row, head, t, locale, busy, onKeep, onCopy }: {
       <strong>{row.title}</strong>
       <pre tabIndex={0} aria-label={messages('writing')[locale].preview}>{row.markdown}</pre>
       <button type="button" className="button" disabled={busy} onClick={onKeep}>{t.retain}</button>
-      {head && <button type="button" className="button" disabled={busy} onClick={onCopy}>{t.copy}</button>}
+      {onCopy && <button type="button" className="button" disabled={busy} onClick={onCopy}>{t.copy}</button>}
     </>}
   </AnimatedDetails>;
 }
@@ -58,7 +68,8 @@ export function WritingSyncConflicts({ locale, profileId, onPrepare, onSaved }: 
     setResult(undefined);
     try {
       if (!await onPrepare()) throw new Error('WRITING_SAVE');
-      const saved = copy ? await saveWritingBranch(profileId, copy) : await resolveWritingBranches(profileId, group.id, group.local?.revision, group.heads.map(head => head.revision), choice);
+      const saved = copy ? await saveWritingBranch(profileId, copy)
+        : await resolveWritingBranches(profileId, group.id, group.local?.revision, group.heads, choice);
       onSaved(saved);
       setResult(copy ? 'copied' : 'resolved');
     } catch { setResult('failed'); }
@@ -71,11 +82,9 @@ export function WritingSyncConflicts({ locale, profileId, onPrepare, onSaved }: 
       <summary>{t.conflicts} ({groups.length})</summary>
       {groups.map(group => <section key={group.id}>
         <h3>{group.local?.title ?? group.heads[0]?.title}</h3>
-        {[...(group.local ? [{ row: group.local, head: undefined }] : []),
-          ...group.heads.filter(head => !group.local || !matchingWriting(head, group.local)).map(head => ({ row: head, head }))]
-          .map(({ row, head }) => <VersionDetails key={head?.revision ?? 'local'} row={row} head={head} t={t} locale={locale} busy={busy}
-            onKeep={() => void perform(group, head?.revision ?? 'local')}
-            onCopy={() => { if (head) void perform(group, head.revision, head); }}/>)}
+        {previews(group).map(({ row, head, copy }) => <VersionDetails key={head?.revision ?? 'local'} row={row} head={head} t={t} locale={locale} busy={busy}
+          onKeep={() => void perform(group, head?.revision ?? 'local')}
+          onCopy={copy ? () => void perform(group, copy.revision, copy) : undefined}/>)}
       </section>)}
     </AnimatedDetails>}
   </section>;

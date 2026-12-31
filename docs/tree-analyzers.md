@@ -1,14 +1,14 @@
 # 接入本地结构树分析器
 
-[英语适配器](../src/data/treeAnalyzers/english.ts)提供句法和形态分析，[法语适配器](../src/data/treeAnalyzers/french.ts)、[意、西、葡语适配器](../src/data/treeAnalyzers/romance.ts)、[德、俄、波、匈、芬语适配器](../src/data/treeAnalyzers/paradigms.ts)、[印尼语、马来语适配器](../src/data/treeAnalyzers/malindo.ts)、[土耳其语适配器](../src/data/treeAnalyzers/turkish.ts)和[另十三种词典适配器](../src/data/treeAnalyzers/dictionaries.ts)只提供形态分析。新增语言时，在同一目录实现 `TreeAnalyzers`，再在[注册表](../src/data/treeAnalyzers.ts)的 `analyzers` 中加入一项。编辑器会把注册的语言加入手动菜单。[自动识别](../src/shared/tree-language.ts)与界面语言、本地算法各自独立。注册地区变体不会让识别器自动推断地区。
+[英语适配器](../src/data/treeAnalyzers/english.ts)支持句法和形态分析。[法语](../src/data/treeAnalyzers/french.ts)、[意大利语、西班牙语和葡萄牙语](../src/data/treeAnalyzers/romance.ts)、[德语、俄语、波兰语、匈牙利语和芬兰语](../src/data/treeAnalyzers/paradigms.ts)、[印尼语和马来语](../src/data/treeAnalyzers/malindo.ts)、[土耳其语](../src/data/treeAnalyzers/turkish.ts)及[其余十三种语言](../src/data/treeAnalyzers/dictionaries.ts)的适配器只分析词形。在同一目录实现 [`TreeAnalyzers`](../src/data/treeAnalyzers.ts)，再将语言加入[注册表](../src/data/treeSession.ts)的 `analyzers`，编辑器就会把它列入手选菜单。[自动识别](../src/shared/tree-language.ts)独立于界面语言和本机算法。注册地区变体不会让识别器自动推断地区。
 
 ## 注册和选择
 
-当前的[分析语言菜单](../src/shared/tree-language.ts)有 26 种语言，全部支持本地形态分析。英语适配器还提供[七种句法树型](../src/shared/tree-diagram.ts)。菜单语言、自动识别结果、界面语言和 IPA 发音表的语言清单各有用途。不要用界面语言数量推断词典覆盖范围。扩展注册表时同步核对[用户指南](structure-tree.md#分析单词)、各语言 README、页面摘要和[关于页范围检查](../tests/aboutCredits.test.ts)。
+当前的[分析语言菜单](../src/app/structure/TheoryPanel.tsx)有 26 种语言，全部支持本地形态分析。英语适配器还提供[七种句法树型](../src/shared/tree-diagram.ts)。菜单语言、自动识别结果、界面语言和 IPA 发音表的语言清单各有用途。不要用界面语言数量推断词典覆盖范围。扩展注册表时同步核对[用户指南](structure-tree.md#分析单词)、各语言 README、页面摘要和[关于页范围检查](../tests/aboutCredits.test.ts)。
 
 句法树型和形态分析约定分别匹配。以假设的 `zh-Hant-TW` 为例，按 `zh-Hant-TW`、`zh-Hant`、`zh` 依次查找，忽略标签大小写。若地区适配器只支持形态分析，句法仍可用上级适配器。若上级只实现依存树，其他树型继续向上查找。传给算法和保存在树上的语言始终是本次选定或识别的完整标签。
 
-下面是接入示例，假定已经实现了对应模块。仅接入一种模式时，省略另一种模式及其限制。
+下例中的分析模块路径和函数名仅作示意，请替换为实际模块路径和导出名称。只接入一种模式时，省略另一种模式及其限制。
 
 ```ts
 import type { TreeAnalyzers } from '../treeAnalyzers';
@@ -29,39 +29,39 @@ export const adapter:TreeAnalyzers = {
 | `conventions` | 限制支持的形态分析约定。省略时允许所有约定。 |
 | `written` | 可选的本机词素切分与构词步骤处理。只接受符合输入边界的完整分析。找不到匹配时保留用户标出的边界。 |
 | `recognizesWord` | 可选的本机词典查询。手选语言跳过词典竞争。自动模式下可用已识别的上下文和本地词条判断同形词。 |
-| `defaultForWords` | 默认单词词典。当前为英语。明确命中时优先保留，只有推测性词缀时返回 `inferred`，允许其他已证实的词条覆盖。 |
+| `defaultForWords` | 布尔标记，指定默认单词词典，当前为英语。明确命中时优先采用英语。若仅凭假设的前缀推断出读法，`recognizesWord` 返回 `inferred`，此时法语词典的明确命中优先。 |
 
 ## 公共形态引擎
 
-新词典可参照[法语适配器](../src/data/treeAnalyzers/french.ts)，把字符范围和动态导入函数交给 [`localWords`](../src/data/treeAnalyzers/words.ts)。它为同一语言提供普通词、手写输入和本机词条识别三个入口。载入失败时，编辑器保留原树与输入，提示重新联网加载。括号树始终由通用输入模块直接读取。
+新词典可参照[法语适配器](../src/data/treeAnalyzers/french.ts)，把字符范围和动态导入函数交给 [`localWords`](../src/data/treeAnalyzers/words.ts)。它为同一语言提供三个入口，分别处理普通单词、用户标出的词素边界或构词步骤，以及本机词条查询。载入失败时，编辑器保留原树与输入，提示重新联网加载。括号树始终由通用输入模块直接读取。
 
 [形态引擎](../src/shared/morphology-engine.ts)定义 `WordRules`、词类、构词关系和候选树。每种语言提供父词查询、可接受的拼写变化、显式切分的还原方式和候选排序。反查时逐路径防环，保留能抵达同一词基的不同附加次序。从词基正向重建时，`form` 是分析形式，`surface` 是这一层的实现，`links` 指向本层词基。每次生成至多返回六个互相独立的候选。
 
 [通用输入处理](../src/shared/morphology-input.ts)保留括号、词素边界和用户提供的构词步骤。浏览器按需加载[英语规则](../src/shared/morphology-en.ts)、[法语规则](../src/shared/morphology-fr.ts)、[意、西、葡语规则](../src/shared/morphology-romance.ts)、[德、俄、波、匈、芬语规则](../src/shared/morphology-paradigm-analyzer.ts)、[印尼语、马来语规则](../src/shared/morphology-malindo.ts)、[土耳其语规则](../src/shared/morphology-tr.ts)或[其他语言的独立词典](../src/data/treeAnalyzers/dictionaries.ts)。命令行审查可用[同步入口](../src/shared/morphology.ts)。法语索引按共享词形变化模式编译，仅在词基所属的模式中应用逆向规则。应用预缓存覆盖分块和许可文件，分析时无需联网获取原始资料。
 
-意、西、葡语分别加载独立索引，共用[词形还原](../src/shared/morphology-romance-lexicon.ts)和候选构建逻辑。编译器按词基记录可逆的拼写变换和特征，运行时用词基的合法规则反查。手动选语言时只加载对应模块。自动模式先查语境中的语言线索和词条，再沿用已有英法选择。未命中时[字符三元组](../src/shared/morphology-profiles.ts)决定查询顺序，仍需词典或构词证据。多种语言都能成立时建议手动选定。词典加载出错会保留输入及原树。
+意大利语、西班牙语和葡萄牙语各有独立索引，共用[词形还原](../src/shared/morphology-romance-lexicon.ts)和候选生成逻辑。编译器为每个词基记录可逆的拼写变化和特征，反查时只应用该词基允许的规则。手选只加载对应模块。自动模式先用词典核实语境线索。孤立单词先查英语，再查法语。若英语只有推测读法，法语命中可取代它。两者都没有结果时，按[字符三元组](../src/shared/morphology-profiles.ts)排列这三种语言的查词顺序，候选仍须有词条或构词依据。多种语言都成立时可手选。加载失败会保留输入和原树。
 
-- [英语](../public/licenses/english-morphology/README.md)、[法语](../public/licenses/french-morphology/README.md)、[意、西、葡语](../public/licenses/romance-morphology/README.md)和[德、俄、波、匈、芬语](../public/licenses/paradigm-morphology/README.md)的重建说明列出许可、固定数据版本与校验方法。
-- `node scripts/morphology-romance.mjs /path/to/files --check` 对照[来源清单](../scripts/morphology-romance-sources.json)复建三个独立索引和识别用的三元组表，逐字节比较。编译不读取回归集或公开开发、测试集。
-- `node scripts/morphology-romance-benchmark.mjs --check` 运行每种语言的首组 300 词开发回归。加 `--evaluation` 运行第二组，并检查两组标注的词基、中间形式和目标词无重叠。每组手选语言后，200 个复杂词的首选至少匹配 170 个，100 个对照词误拆不超过 3 个。`auto` 统计自动选对语言的数量，`autoMiss` 统计手选首选正确但自动选错语言的数量。两组都用于开发复核，不能据此外推出任意文本的准确率。加 `--index` 改为逐词检查表层还原、附加关系和候选名称。另见[变位、手写、歧义与六类理论测试](../tests/morphology-romance.test.ts)。
-- `node scripts/morphology-french-benchmark.mjs --check` 运行第一组 300 词回归，加 `--evaluation` 运行第二组。脚本校验两组标注词基和目标词不重复。`--verbose` 显示不匹配项。每组按手选法语核对词基、派生次序、词缀、词类、指定屈折特征和歧义候选。首选至少匹配 170/200，另 100 个对照词的误拆不超过 3 个。自动判为法语的数量单列。两组都用于开发复核，成绩不能外推到任意法语词。
+- [英语](../public/licenses/english-morphology/README.md)、[法语](../public/licenses/french-morphology/README.md)、[意大利语、西班牙语和葡萄牙语](../public/licenses/romance-morphology/README.md)及[德语、俄语、波兰语、匈牙利语和芬兰语](../public/licenses/paradigm-morphology/README.md)的词典说明列出许可、固定的数据来源和核验方法。
+- 运行 `node scripts/morphology-romance.mjs /path/to/files --check`，按[来源清单](../scripts/morphology-romance-sources.json)重建三个独立索引和语言识别用的字符三元组表，与现有文件逐字节比较。编译时不读取回归样本或公开的开发集和测试集。
+- `node scripts/morphology-romance-benchmark.mjs --check` 对每种语言运行第一组 300 词回归测试。加 `--evaluation` 运行第二组，同时检查两组标注的词基、中间形式和目标词是否重叠。每组手动指定语言后，200 个复杂词中至少 170 个的首选分析须正确，100 个对照词中最多允许误拆 3 个。在这 200 个复杂词中，`auto` 统计自动选对语言的词数，`autoMiss` 统计手动指定语言时首选分析正确、自动识别却选错语言的词数。两组测试仅供开发验证，结果不能代表任意文本的准确率。加 `--index` 则改为逐词检查表层形式的还原、附着关系和候选名称。另见[动词变位、手动输入、歧义与六种理论的测试](../tests/morphology-romance.test.ts)。
+- `node scripts/morphology-french-benchmark.mjs --check` 运行第一组 300 词回归测试，加 `--evaluation` 则运行第二组。脚本会核对两组标注的词基和目标词没有重叠。加 `--verbose` 可查看不匹配项。每组手动指定法语后，检查词基、派生顺序、词缀、词类、指定的屈折特征和歧义候选。200 个复杂词中至少 170 个的首选分析须正确，100 个对照词中最多允许误拆 3 个。自动识别为法语的词数单独报告。这两组测试仅供开发验证，不能用来预测任意法语词的分析准确率。
 - 分别运行 `node scripts/morphology-benchmark.mjs --index` 和 `node scripts/morphology-french-benchmark.mjs --index`，遍历已编译的索引并核对节点和附加关系。外部切分评测单独运行，无法判定派生层级。
 - 接入新语言时应在[注册测试](../tests/tree-analyzers.test.ts)和[形态回归测试](../tests/morphology-french.test.ts)一并覆盖手选、自动、地区标签、歧义、缺包、切换和取消。分析失败时保留原输入，禁止转交远端重试。
 
 ### 德语、俄语、波兰语、匈牙利语和芬兰语
 
-手选时[适配器](../src/data/treeAnalyzers/paradigms.ts)只加载指定词包。孤立单词沿用原有五语命中的优先级，再按文字系统和[字符三元组](../src/shared/morphology-paradigm-profiles.ts)查找。俄语可尝试把 `е` 恢复成 `ё`。邻近主语等明确语境线索须经词条核实才能改变语言选择。识别表只负责筛选和排序，不能单独产生读法。五个新适配器都没有注册句法能力。
+手选时[适配器](../src/data/treeAnalyzers/paradigms.ts)只加载指定词包。孤立单词在英语、法语、意大利语、西班牙语和葡萄牙语中均未匹配时，按文字系统和[字符三元组](../src/shared/morphology-paradigm-profiles.ts)筛选本组词典。俄语可尝试将 `е` 还原为 `ё`。邻近主语等语境线索须经词典核实才能改变选语结果。识别表只筛选和排序，不能单独产生读法。这五种语言仅支持形态分析。
 
 [词形索引](../src/shared/morphology-paradigms.ts)先校验词包语言、解压边界、校验和、规则和词条引用。检索按拼写变化反查候选原形，再检查原形所属的范式。共享的拼写变换只用于查词，不能直接当成词素边界。[构词规则](../src/shared/morphology-word-formation.ts)分别处理词缀、复合词中心语和连接成分。[德语与斯拉夫语屈折](../src/shared/morphology-inflection.ts)及[匈牙利语与芬兰语屈折](../src/shared/morphology-uralic.ts)保留词干变化、零形式和各层特征。复合词猜测、类推和竞争读法标为不确定。[专项测试](../tests/morphology-paradigms.test.ts)覆盖形态层级、地区标签、手写输入、语境、取消、损坏数据和六种理论的往返转换。
 
 - `node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check` 按[来源清单](../scripts/morphology-paradigms-sources.json)验证原文件并逐字节复建词包。需要本机 `xz`。普通应用构建直接使用已生成的文件。
 - `node scripts/morphology-paradigms-benchmark.mjs --check` 和加 `--review` 的命令分别运行回归集和复核集。每种语言各含 200 个复杂词和 100 个对照词，首选至少匹配 170 个，误拆最多 3 个。自动选语、未分析和不确定项单列。加 `--verbose` 可定位未命中项。
-- `--evaluation` 单独运行未经人工消歧的上游抽样。它只认可标注中的词基深度和指定格，可能把其他合法读法判为不匹配。三组在同一语言内核对标注词基、中间词和目标词无交集。它们与编译词表有共同来源，不能据此推算开放词汇准确率。
+- `--evaluation` 单独运行未经人工消歧的上游抽样。它只认可标注中的词基深度和指定格，可能把其他合法读法判为不匹配。运行评测集时，脚本检查它与回归集是否重叠。运行复核集时，脚本再检查它与另外两组是否重叠。比对范围是同一语言内标注的词基、中间词和目标词。三组与编译词表有共同来源，不能据此推算开放词汇准确率。
 - `--index` 逐词遍历全部索引，验证每棵候选的结构、附加关系和拼写。另用 `--projections` 抽查六种理论和 JSON 回读。词典对照、外部切分的入口与限制见[复建说明](../public/licenses/paradigm-morphology/README.md)。
 
 ## 加载和结果校验
 
-输入提示与提交共用 `createTreeAnalyzerSession`。预览时只选算法，可能查询本机词典。执行 `run` 才会调用加载函数。加载函数可使用编辑器提供的分析 Worker 和本次加载的取消信号。每次 `analyze` 都会收到新的信号，耗时操作应及时响应取消。不要把第一次请求的信号当作引擎的生命周期。
+编辑器的输入提示与提交共用 `createTreeSession`。`createTreeAnalyzerSession` 封装这个入口，可在选择句法分析器前同步确定语言。预览时只选算法，可能查询本机词典。执行 `run` 才会调用引擎加载函数。加载函数可使用编辑器提供的分析 Worker 和本次加载的取消信号。每次 `analyze` 都会收到新的信号，耗时操作应及时响应取消。不要把第一次请求的信号当作引擎的生命周期。
 
 引擎可实现 `dispose(keep?)`。传入树型时，释放不再需要的资源，保留可复用的分析。无参数时，终止任务并清空缓存。跨语言、跨模式运行和退出编辑器时，不共享上一次分析的模型状态。
 
@@ -77,7 +77,7 @@ export const adapter:TreeAnalyzers = {
 
 以 `Who are you` 为例，`you` 作主语，前置的 `Who` 对应名词性表语。默认 X′ 树显示表语链和系词的 V → T → C 两步移位。选择 GB 时保留 IP 和谓语内的主语位置，最简方案按配置显示低位副本。依存树和 CCG 分别用依存关系和范畴表达分析。遇到 `Who is John?` 这样的歧义句，候选各自保留可重新投射的底稿。
 
-运行 `npx vitest run tests/tree-wh-questions.test.ts tests/tree-parser.test.ts` 可重放 [30 句双模型原始输出](../tests/fixtures/tree-wh-questions.ts)，并检查原文、空位类型、分段箭头、理论转换和本地回退。模型输出只用作适配器的输入。新增用例时应明确写出预期语法关系，不能仅按下标数量判断。
+运行 `npx vitest run tests/tree-wh-questions.test.ts tests/tree-parser.test.ts` 可重放 [Stanza 和 Charniak 对 30 个句子的原始输出](../tests/fixtures/tree-wh-questions.ts)，并检查原文、空位类型、各步移位的起点和终点、理论转换和本地回退。模型输出只用作适配器的输入。新增用例时应明确写出预期语法关系，不能仅按下标数量判断。
 
 ## 助手生成的树
 
@@ -99,7 +99,7 @@ export const adapter:TreeAnalyzers = {
 
 [解析顺序和资源规划](../src/data/treeEngines.ts)按树型区分手动偏好和自动选择。未保存偏好时，英语成分树依次检查 AJ-BERT、Stanza、Charniak，使用首个已安装且依赖完整的模型，否则使用内置规则。AJ-BERT 可在支持 WebAssembly SIMD 的手机、平板和电脑上安装，仅用于英语成分树，需要 UDPipe 标注词性。提交原句后由 [AJ Worker](../public/tree-parser/aj-bert-v1.js)分词，返回括号树。[原文投影](../src/shared/tree.ts)继续校验词序、还原表面标点、生成读法和语迹。
 
-手动选择任何算法都会写入当前档案和树型的本机偏好，包括标准模式。重新启用自动选择会清除该偏好。旧版本没有单独记录手动选择标准模式的操作，因此缺少偏好的旧档案也采用自动选择。安装与移除只改变可用资源，保留手动偏好和当前树。
+手选算法（包括标准模式）会按档案和树型保存到本机。启用自动选择会清除对应偏好。没有保存偏好的档案默认使用自动选择。安装或移除资源包不会改动手选偏好和当前树。
 
 每次请求核对两个资源组的版本和完成标记。Worker 从已安装的缓存按片读取，校验后直接展开到 WASM 内存，启动时自测 SIMD 点积和注意力。运行时不会下载缺片。单次模型推理沿用 12 秒期限，AJ 空闲 60 秒后释放。故障时优先回退至已安装的 Charniak，再走本地规则。只有特定句子被拒绝时，下一句仍可用 AJ。启动或内存错误会暂停重试，校验失败需显式修复相应资源。
 
@@ -115,7 +115,7 @@ export const adapter:TreeAnalyzers = {
 
 ## 印尼语和马来语
 
-两个形态入口按需加载一个[共享词包](../content/morphology-malindo.json)。每条路径标明适用语种和来源，分语种保留词类与拼写。手选始终优先。无语境时先保留原十语词典的选择，新语种同形时沿用相容的检测结果，缺乏线索时按固定顺序选择。只有原词出现在语境中且已提示印尼语或马来语时才使用[两语线索](../src/shared/morphology-malindo-context.ts)。词界和词形由[拼写规则](../src/shared/morphology-malindo-forms.ts)复核，句法识别不使用这套规则。
+印尼语和马来语按需加载[共享词包](../content/morphology-malindo.json)，分别保留词类、拼写和来源。手选优先。没有语境时，在德语、俄语、波兰语、匈牙利语和芬兰语这一组之后查询。识别结果指向马来语时先查马来语，否则先查印尼语。单纯词须与识别结果相符。只有语境包含目标词且已提示其中一种语言时才使用[两语线索](../src/shared/morphology-malindo-context.ts)。[拼写规则](../src/shared/morphology-malindo-forms.ts)核对词界和词形，句法识别不使用这套规则。
 
 - [编译器与许可说明](../public/licenses/malindo-morphology/README.md)列明原表范围及复建命令。`node scripts/morphology-malindo.mjs /path/to/files --check` 校验[来源文件](../scripts/morphology-malindo-sources.json)并逐字节比较词包。普通构建只读取词包。
 - `node scripts/morphology-malindo-benchmark.mjs --check --verbose` 运行[固定样本](../tests/fixtures/morphology-malindo.txt)。每语 200 个复杂词中首选至少 170、前六候选至少 190，100 个对照词的首选误拆至多 3 个。两语共享部分题目，手选、自动语言标签、自动结构命中分别计数。
@@ -123,17 +123,17 @@ export const adapter:TreeAnalyzers = {
 
 ## 土耳其语
 
-- [词包](../content/morphology-tr.json)使用两个带词类的词典。仅把副词表中明确标作整词的读法加入索引，同形的名词、形容词和可验证的派生保留为独立候选。[来源清单](../scripts/morphology-tr-sources.json)固定提交、文件名和 SHA-256。[许可与编译说明](../public/licenses/turkish-morphology/README.md)列出上游及保留的原始声明。用 Node 24 运行 `node scripts/morphology-tr.mjs /path/to/files --check` 可离线逐字节复核词包。
+- [词包](../content/morphology-tr.json)使用两部标有词类的词典。副词表中只有明确标为整词的读法才会进入索引。同形的名词、形容词和有依据的派生形式分别保留为候选。[来源清单](../scripts/morphology-tr-sources.json)固定了提交、文件名和 SHA-256 校验值。[许可与编译说明](../public/licenses/turkish-morphology/README.md)列出上游来源及随附声明。在项目指定的 Node.js 环境中运行 `node scripts/morphology-tr.mjs /path/to/files --check` 可离线逐字节核对词包。
 - [索引](../src/shared/morphology-tr-index.ts)按词干和可能的变体检索。[拼写规则](../src/shared/morphology-tr-forms.ts)在土耳其语内部处理大小写、和谐、软化、元音脱落和辅音重叠。每条路径都需正向还原输入。[派生](../src/shared/morphology-tr-derive.ts)最多四层，其他规则各有次数限制，总路径最多十二步。候选会保留所有中间词基、本层词缀、表层和附加方向。
 - [名词](../src/shared/morphology-tr-nominal.ts)按复数、领属、格展开，支持一次关系后缀 `-ki` 后重开名词屈折。[动词](../src/shared/morphology-tr-finite.ts)区分语态、否定、能愿、时体和人称。`gelemeyebilirsiniz` 的 `gel + eme + yebil + ir + siniz` 分开记录不能和可能。标准形式把未显现的第三人称单数记在词形上，显式零词素另加 `∅` 节点。组合形式和同形词可能有多个解释，按词类与句中局部线索排序。
-- 手选及地区标签优先。自动模式让原十二语先匹配，再用土耳其语拼写线索筛选。ASCII 词若同时属于原印尼语、马来语单纯词表，沿用原有选择。句法入口不加载土耳其语词典。
-- `node scripts/morphology-tr-benchmark.mjs --check --all --verbose` 先核对[冻结的 300 词](../tests/fixtures/morphology-tr.txt)及两种约定下的六种投射。复杂词的每层词类、词基、词缀顺序和指定特征须一致。首选目标为 170/200，前六候选为 190/200，100 个对照词至多误拆 3 个。`--all` 增加全词表及合成屈折检查，`--projections` 对每棵候选树都做六种投射及 JSON 往返。合成检查验证结构、拼写和链接，语言质量另行评估。
+- 手选和地区标签优先。自动模式在印尼语和马来语之后检查土耳其语，按语言提示或拼写筛选，再查词典。若一个词只含 ASCII 字母，且印尼语或马来语也能识别，则保留初步识别结果。句法分析不加载土耳其语词典。
+- `node scripts/morphology-tr-benchmark.mjs --check --all --verbose` 先核对[固定的 300 词](../tests/fixtures/morphology-tr.txt)及两种约定下的六种投射。复杂词比对词基、各步词类和词缀顺序，指定特征在根节点核对。首选至少命中 170/200，前六候选至少命中 190/200，100 个对照词至多误拆 3 个。命令中的 `--all` 还会检查全词表和合成屈折形式，并抽查投射。加 `--projections` 则对每棵候选树都做六种投射和 JSON 往返。合成检查验证结构、拼写和链接，语言质量另行评估。
 
 ### 可选外部对照
 
 将 [UniMorph tur](https://github.com/unimorph/tur/tree/6c179ace7d2f3d7f3484020e5304c1544d07bb6b) 的 `tur` 和 [UD Turkish BOUN](https://github.com/UniversalDependencies/UD_Turkish-BOUN/tree/09521f40c90904df85524b8e0b43afba6e4c7823) 的开发、测试两个 `.conllu` 文件放在独立目录。[对照脚本](../scripts/morphology-tr-reference.mjs)校验原件哈希，保留完整分母和剔除项，按词类统计。词元可命中树中的同词类中间词基。UniMorph 另核对能映射的格、数、领属、人称、时体、语气及极性。UD 只比较有适配词类的单词词次。连字符、专名撇号及非法标点均保留在比较分母里。
 
-本机已备 [Zemberek](https://github.com/ahmetaa/zemberek-nlp) 及依赖时，可附加[切分边界对照](../scripts/CheckTurkish.java)。以下命令在项目根目录运行，`refs` 指向上述三个原件的目录，`jars` 指向本地 Java 依赖目录。临时目录保存纯评测数据。普通构建和浏览器都不需要 Java、语料或外部服务。
+本机已备 [Zemberek](https://github.com/ahmetaa/zemberek-nlp) 及依赖时，可附加[切分边界对照](../scripts/CheckTurkish.java)。以下命令在项目根目录运行，`refs` 指向上述三个原件的目录，`jars` 指向本地 Java 依赖目录。临时目录存放编译后的类文件和评测数据。普通构建和浏览器都不需要 Java、语料或外部服务。
 
 ```sh
 work=$(mktemp -d)
@@ -147,27 +147,27 @@ node scripts/morphology-tr-reference.mjs "$refs" "$work/reference.tsv"
 
 ## 其余十三种形态词典
 
-固定菜单的 26 种语言均可在本机分析单个词项。英语仍是唯一提供本机句法分析的语言。手选及地区标签优先。[形态选语](../src/shared/morphology-routes.ts)先按文字和局部语境筛选。拉丁字母裸词沿用前十三种词典的选择，再尝试他加禄语、斯瓦希里语和越南语。语境须包含目标词且有本机词条或构词依据。纯汉字同形词可借助实际包含该词的假名语境区分。自动模式不保证区分所有同形词。
+菜单中的 26 种语言均可在本机分析单词，英语还支持本机句法分析。手选和地区标签优先。[形态选语](../src/shared/morphology-routes.ts)按文字系统和邻近语境筛选词典。孤立的拉丁字母词在土耳其语之后还可尝试他加禄语、斯瓦希里语和越南语。需要语境消歧时，语境须包含目标词，并有词条或构词证据支持该读法。例如，包含目标词的假名语境有助于区分纯汉字同形词。仍有歧义时可手选语言。
 
 | 语言与入口 | 支持范围和边界 |
 | --- | --- |
-| [他加禄语](../src/shared/morphology-tl.ts) | 中缀、前后缀、环缀、部分重叠和体。`lumiliban` 先复制 `li`，再在 `l\|iliban` 处插入 `um`。|
+| [他加禄语](../src/shared/morphology-tl.ts) | 中缀、前缀、后缀、环缀、部分重叠和体。构成 `lumiliban` 时，先重叠 `li`，再在 `l\|iliban` 标出的位置插入 `um`。 |
 | [斯瓦希里语](../src/shared/morphology-sw.ts) | 名词类别、数和处所后缀。动词区分主语、时体、宾语、否定及词干扩展。`amefua` 的两层前缀各自附着。 |
 | [中文](../src/shared/morphology-zh.ts) | 字位分布、完整词和构词成分共同限制复合、派生和重叠。`对接点` 先成“对接”。并列、动宾、偏正分别标注，证据不足时保留整词。简繁按实际字形检索。 |
-| [日语](../src/shared/morphology-ja.ts) | 五段、一段及部分不规则词、形容词、使役和被动、可能、否定、敬体和多层助动词。`読んでいました` 保留 `読む` 及连用形变化。 |
+| [日语](../src/shared/morphology-ja.ts) | 五段动词、一段动词、部分不规则动词和形容词。可分析使役、被动、可能、否定、敬体及多个助动词连用的形式。分析 `読んでいました` 时，保留词典形 `読む` 和连用形的音变。 |
 | [韩语](../src/shared/morphology-ko.ts) | 谓词变体、缩合、敬语、过去时、句末词尾和名词助词。末尾辅音在原位置复原，标注保留可读的词典形。 |
 | [印地语](../src/shared/morphology-hi.ts)、[乌尔都语](../src/shared/morphology-ur.ts) | 共用[性数、格和一致规则](../src/shared/morphology-hindustani.ts)，各自检索词形。斜格单数和直接格复数可同形，后置词只参与排序。乌尔都语不自动转写印地语词形。 |
 | [泰米尔语](../src/shared/morphology-ta.ts) | 数、格、有限动词的时态和人称。`மரங்களில்` 的词干、复数和处所格分别保留底层形式及表面元音符号。词典仅有原形的部分 `-am` 名词可按[规则变格](https://ccat.sas.upenn.edu/plc/tamilweb/book/chapter2/node3.html)，推导结果标为不确定。已有变格表优先，不给仅收录单数表的名词补复数。 |
 | [波斯语](../src/shared/morphology-fa.ts) | 半空格、复数、领属、比较级、否定、现在与过去词干、连写完成式。只接受有依据的半空格位置。|
-| [阿拉伯语](../src/shared/morphology-ar.ts) | 现代标准语的前后附着成分、词根模板、性数人称和部分格。三张兼容表约束词干及附着组合。已有附标参与筛选，无附标时优先保留有区别的词元和语态。 |
+| [阿拉伯语](../src/shared/morphology-ar.ts) | 现代标准阿拉伯语的前附着词和后附着词、词根与词型、性、数、人称和部分格标记。三张兼容表限制词干与附着词的组合。输入带附标时按附标筛选，否则优先保留词元或语态不同的候选。 |
 | [希伯来语](../src/shared/morphology-he.ts) | 冠词、介词、并列连词、性数、动词变位和有依据的词型。与阿拉伯语共用[附标比对](../src/shared/morphology-pointed.ts)，元音点保留在原文中。 |
 | [越南语](../src/shared/morphology-vi.ts)、[泰语](../src/shared/morphology-th.ts) | 共用[有词项依据的复合和重叠](../src/shared/morphology-compounds.ts)。保留越南语声调及词内空格、泰语 `ๆ` 的复制范围。不把任意短语或整句切分成树。 |
 
-[新词典索引](../src/shared/morphology-dictionary.ts)把词元、词类与其他构词证据分开，首次使用时解压并校验。两张表都按完整行的 UTF-16 顺序排列。查找时用字段分隔符确定完整词和记录类别的边界，二分定位后只拆开命中的行。无须为每个词再常驻一个映射项。普通词最多 200 个 UTF-16 码元，各语言按证据范围限制候选长度。`analysis.original` 保存修剪首尾后的输入，检索键可以规范化。普通词的根形式还须与原文经 NFC 规范化后相同。中缀和复制、模板与词根通过 `links` 记录位置或作用范围。显式零词素只在相应范式有证据时增加。只能确认拼写时允许返回不确定的单节点树。JSON 保留构词特征和关系，括号文本用于交换类别和末端标记。
+[词典索引](../src/shared/morphology-dictionary.ts)将词元和词类与其他构词证据分开保存，首次使用时解压并校验。两张表按完整行的 UTF-16 顺序排列。借助字段分隔符定位完整词和记录类别，二分查找后只解析命中行，无须为每个词常驻一个映射项。普通词最多 200 个 UTF-16 码元，各语言按证据限制候选长度。`analysis.original` 保留去掉首尾空白的输入。检索键可以规范化，普通词的根形式须与输入经 NFC 规范化后相同。中缀、重叠、模板和词根用 `links` 记录位置或作用范围。显式零词素须有范式依据。只能确认拼写时可返回标为不确定的单节点树。JSON 保留特征与关系，括号文本传递类别和叶节点标签。
 
-中文区分词典的转写维护标记和音译来源。音义兼顾的词先保留整词。若它还有更长的派生词项、两个成分各有名词证据且右侧可作能产的中心语，再提供标记为不确定的复合候选。纯音译词沿用整词保护。
+中文区分词典的转写维护标记和音译来源。音义兼顾的词先保留整词。只有当双字名词还出现在更长的名词词条开头、两个字各有名词证据、右边的字能充当多个复合词的中心语，且两个字在相应位置的搭配数量达标时，才会另给一个标为不确定的复合词分析。纯音译词沿用整词保护。
 
-新语言的长特征列表仅在[画布和打印视图](../src/shared/morphology-view.ts)里按词项换行。印地语、泰米尔语的独立元音附标可用虚线圆圈显示位置，原始形态数据保留附标本身。PDF 和 XeLaTeX 将波斯语半空格、阿拉伯语和希伯来语词根的分隔点放在同一个从右至左的片段中。打印 TeX 文件需要相应的 TeX Live 字体，包括 Amiri、Shobhika、FreeSerif 和东亚文字所需字体。网站不需要安装 TeX。
+这十三种语言的长特征列表仅在[画布和打印视图](../src/shared/morphology-view.ts)中按项换行。单独显示印地语和泰米尔语的元音附标时可用虚线圆圈标明位置，数据只保存附标。PDF 和 XeLaTeX 将波斯语半空格、阿拉伯语和希伯来语词根的分隔点保留在各自从右至左的片段中。编译 TeX 文件需要相应的 TeX Live 字体，包括 Amiri、Shobhika、FreeSerif 和所用东亚文字的字体。网站运行无须安装 TeX。
 
 ### 离线编译与回归
 

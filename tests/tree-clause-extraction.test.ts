@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { editableTree } from '../src/app/StructureTools';
 import { convertTheory } from '../src/shared/theory-conversion';
@@ -7,9 +6,9 @@ import { anchorMovements, movementPairs } from '../src/shared/tree-movement';
 import { theoryPresets } from '../src/shared/tree-theory';
 import { diagnose, syntaxTerminals } from '../src/shared/tree-validation';
 import { posLookup } from '../src/shared/wordnet-pos';
+import { buckets, forms } from './fixtures/treeWordNet';
 
-const dictionary = (file: string) => JSON.parse(readFileSync(`public/dictionary/oewn-2025/${file}.json`, 'utf8'));
-const lookup = posLookup(new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(key => [key, dictionary('pos-' + key)])), dictionary('forms'));
+const lookup = posLookup(buckets, forms);
 const question = 'Which book did the professor who teaches linguistics recommend that the students read before they submitted their final essays';
 
 function edge(tree: TreeDiagram, word: string, head: string, role: string) {

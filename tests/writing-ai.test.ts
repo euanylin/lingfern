@@ -187,6 +187,78 @@ it('keeps embedded image data out of the request and rejects missing, repeated a
   }
 });
 
+it.each([
+  'data:image/svg+xml;charset=utf-8;base64,QUJDRA==',
+  'DATA:IMAGE/BMP;BASE64,QUJDRA==',
+  'data:image/avif;base64,QUJDRA==',
+  'data:image/svg+xml,%3Csvg%20width%3D%2210%22%3E%3C%2Fsvg%3E',
+  "data:image/svg+xml,%3Csvg%20fill='url(%23a(b))'%3E%3C/svg%3E",
+])('keeps embedded draft images local in whole documents and selections (%s)', uri => {
+  const sample = `Intro ![logo](${uri}) tail`;
+  const source = assistantSource(sample);
+  expect(source.markdown).toBe('Intro ![logo](lingfern-image:1) tail');
+  expect(source.restore(source.markdown)).toBe(sample);
+  const selection = assistantSource(sample, { start: 6, end: sample.length - 5 });
+  expect(selection.markdown).toBe('![logo](lingfern-image:1)');
+  expect(selection.restore(selection.markdown)).toBe(`![logo](${uri})`);
+});
+
+it.each([
+  ['<img src="data:image/svg+xml; charset=utf-8,%3Csvg%3E%3C/svg%3E" alt="map">', '<img src="lingfern-image:1" alt="map">'],
+  ["<img src='DATA:IMAGE/PNG ; charset = UTF-8 ;\tBASE64 ,QUJD\nRA=='>", "<img src='lingfern-image:1'>"],
+  ['![plot](<data:image/png; name="plot one.png"; base64,QUJDRA==> "title")', '![plot](<lingfern-image:1> "title")'],
+  ['data:image/png = example, then text.', 'data:image/png = example, then text.'],
+  ['![icon](data:image/svg+xml;profile=http://example.invalid/icon,%3Csvg%2F%3E)', '![icon](lingfern-image:1)'],
+  ['data:image/png; this is prose, not an image.', 'data:image/png; this is prose, not an image.'],
+  ['<img src="data:image/svg+xml;utf8,<svg width=\'12\'></svg>">', '<img src="lingfern-image:1">'],
+  ["<img src=' data:image/png;base64,QUJD\nRA=='>", "<img src=' lingfern-image:1'>"],
+  ['![plot](<data:image/png;base64,QUJD RA==> "plot")', '![plot](<lingfern-image:1> "plot")'],
+  ['![plot](data:image/png;base64,QUJDRA== "caption")', '![plot](lingfern-image:1 "caption")'],
+  ['"data:image/png;base64,QUJDRA== is an example"', '"lingfern-image:1 is an example"'],
+])('keeps the text around a quoted or delimited image (%s)', (image, expected) => {
+  const sample = image + ' Next sentence.';
+  const source = assistantSource(sample);
+  expect(source.markdown).toBe(expected + ' Next sentence.');
+  expect(source.restore(source.markdown)).toBe(sample);
+});
+
+it.each([
+  ['![plot][fig]\n\n[fig]: <', '> "caption"'],
+  ['![plot](' + ' '.repeat(80) + '<', '>)'],
+  ['<img src=' + ' '.repeat(150) + '"', '">'],
+])('protects the entire delimited image, including partial selections (%s)', (before, after) => {
+  const uri = 'data:image/png;base64,QUJD RA==';
+  const sample = before + uri + after;
+  const source = assistantSource(sample);
+  expect(source.markdown).toBe(before + 'lingfern-image:1' + after);
+  expect(source.restore(source.markdown)).toBe(sample);
+  const start = sample.indexOf('RA==');
+  expect(() => assistantSource(sample, { start, end: start + 4 })).toThrow('SCOPE');
+  expect(() => assistantSource(sample, { start: 0, end: start })).toThrow('SCOPE');
+});
+
+it('keeps the full image local when MIME parameters contain spaces', () => {
+  const uri = 'data:image/png; charset=utf-8; base64,' + 'A'.repeat(200_000);
+  const sample = 'Before ![image](<' + uri + '>) after.';
+  const start = sample.indexOf(uri), end = start + uri.length;
+  const source = assistantSource(sample);
+  expect(source.markdown.length).toBeLessThan(100);
+  expect(source.markdown).toBe('Before ![image](<lingfern-image:1>) after.');
+  expect(source.restore(source.markdown)).toBe(sample);
+  expect(() => assistantSource(sample, { start: start + 5, end })).toThrow('SCOPE');
+  expect(() => assistantSource(sample, { start, end: end - 1 })).toThrow('SCOPE');
+  expect(assistantSource(sample, { start: end, end: sample.length }).markdown).toBe('>) after.');
+});
+
+it('blocks partial image selections before publishing them', () => {
+  const sample = 'Intro ![logo](data:image/png;base64,QUJDRA==) tail';
+  for (const [start, end] of [[0, 38], [38, 40], [26, sample.length]]) {
+    expect(() => assistantSource(sample, { start, end })).toThrow('SCOPE');
+  }
+  expect(assistantSource(sample, { start: 0, end: 5 }).markdown).toBe('Intro');
+  expect(assistantSource(sample, { start: sample.length - 4, end: sample.length }).markdown).toBe('tail');
+});
+
 it('resolves local changes once against the original scope without cascading or guessing', () => {
   const id = '11111111-1111-4111-8111-111111111111';
   const doc = {id,title:'Draft',markdown:'I go to class.\n\nWe go to class.\n\nTail.'};

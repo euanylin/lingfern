@@ -6,7 +6,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
   const page = await context.newPage();
   const destructiveColor = width === 320 ? 'rgb(229, 154, 136)' : 'rgb(158, 63, 46)';
   try {
-    await page.goto('http://127.0.0.1:5173/today');
+    await page.goto('/today');
     await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
     const id = await page.evaluate(async () => {
       const data = await import('/src/data/db.ts' as string), raw = (await import('/tests/fixtures/content/a1-reading.json' as string)).default;
@@ -47,7 +47,8 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     if (width === 320) await remove.tap(); else { await remove.focus(); await remove.press('Enter'); }
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: '确认删除', exact: true })).toHaveCSS('color', destructiveColor);
-    await expect(dialog.locator('p')).toHaveCount(1);
+    await expect(dialog.locator('p')).toHaveText('找到集合地点');
+    await expect(dialog).toHaveAccessibleDescription('找到集合地点');
     await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
     await page.keyboard.press('Escape'); await expect(remove).toBeFocused();
     await remove.click(); await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -58,7 +59,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     await expect(page.locator('.history-grid .history')).toHaveCount(0);
     expect(await page.evaluate(async id => (await import('/src/data/db.ts' as string)).sessions.get(id), id)).toBeUndefined();
     await page.reload(); await expect(page.locator('.history-grid .history')).toHaveCount(0);
-    await page.goto('http://127.0.0.1:5173/library'); await page.locator('.library-history-entry a').click();
+    await page.goto('/library'); await page.locator('.library-history-entry a').click();
     await expect(page.locator('.lookup-history-list .history')).toHaveCount(3);
     await expect(back).toHaveText('←'); await expect(back).toHaveAccessibleName('资料库'); await expect(back).toHaveCSS('text-decoration-line', 'none');
     await back.focus(); await back.press('Enter'); await expect(page).toHaveURL(/\/library$/);
@@ -101,6 +102,7 @@ test('a failed linked-session deletion keeps both rows and permits retry', async
   await page.locator('.history-entry-heading .history-delete').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('关联的两部分将一并删除。', { exact: true })).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(/关联的两部分将一并删除。$/);
   await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(dialog.getByRole('alert')).toBeVisible(); await expect(page.locator('.history-grid .history')).toHaveCount(2);
   await dialog.getByRole('button', { name: '确认删除', exact: true }).click();

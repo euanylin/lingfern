@@ -1,3 +1,4 @@
+import { isImeKey } from './ime';
 import { messages } from '../locales';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { lookupLocalDictionary, type communityDictionary } from '../data/communityInstall';
@@ -18,7 +19,7 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const [entry, setEntry] = useState<Entry>();
   const [community, setCommunity] = useState<Community>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'failed' | 'offline' | 'recordFailed'>();
   const [loading, setLoading] = useState(false);
   const open = !!entry || !!error;
   const [all, setAll] = useState(false);
@@ -47,7 +48,7 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
 
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) onClose(); };
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); dismiss(true); } };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !isImeKey(event)) { event.preventDefault(); dismiss(true); } };
     const scroll = (event: Event) => { if (!(event.target instanceof Node && root.current?.contains(event.target))) onClose(); };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
@@ -61,24 +62,30 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   async function lookup(term: string) {
     if (!lookupEnabled || loading) return;
     const token = ++request.current;
-    // Keep the selection menu (or the previous result) in place until the
-    // complete entry is available, including suggestions for a missing term.
+    // Keep the current result visible while loading the entry and suggestions.
     setLoading(true);
     try {
-      const { community: local, ...found } = await lookupLocalDictionary(profileId, term);
-      // A closed or replaced popup must not mark a later question as assisted.
+      const result = await lookupLocalDictionary(profileId, term).catch(() => undefined);
+      // A closed popup must not mark a later question as assisted.
       if (token !== request.current) return;
-      await onLookup().catch(() => { throw new Error('LOOKUP_RECORD'); });
+      if (result || online) await onLookup();
       if (token !== request.current) return;
-      const suggestions = !local.length && !found.course.length && !found.senses.length
-        ? (await suggestDictionary(term).catch(() => [])).filter(word => word !== term).slice(0, 3) : [];
-      if (token === request.current) {
-        setEntry(found); setCommunity(local); setSuggestions(suggestions); setError('');
+      if (!result) {
+        setEntry(undefined);
+        setError(online ? 'failed' : 'offline');
+        return;
       }
-    } catch (cause) {
+      const { community: local, ...found } = result;
+      const related = found.suggestion ? [found.suggestion] : [];
+      const suggestions = !local.length && !found.course.length && !found.senses.length
+        ? [...new Set([...related, ...await suggestDictionary(term, () => token === request.current).catch(() => [])])].filter(word => word !== term).slice(0, 3) : [];
+      if (token === request.current) {
+        setEntry(found); setCommunity(local); setSuggestions(suggestions); setError(undefined);
+      }
+    } catch {
       if (token === request.current) {
         setEntry(undefined);
-        setError(cause instanceof Error && cause.message === 'LOOKUP_RECORD' ? t.recordFailed : t.failed);
+        setError('recordFailed');
       }
     } finally {
       if (token === request.current) { setTerm(term); setAll(false); setLoading(false); }
@@ -101,13 +108,13 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const popupStyle: CSSProperties & { '--lookup-tip-x': string; '--lookup-height': string } = { left, width, '--lookup-height': `${availableHeight}px`, '--lookup-tip-x': `${tip}px`, ...edge };
   const menuBelow = viewportBottom - selected.rect.bottom >= menuSize.height + 10;
   return <div ref={root} className={open ? 'selection-dictionary' : 'selection-dictionary-menu'} data-placement={useViewport && open ? 'viewport' : below ? 'below' : 'above'} data-input={selected.input} style={open ? popupStyle : { left: Math.max(viewportLeft + 8, Math.min(selected.x - menuSize.width / 2, viewportLeft + viewportWidth - menuSize.width - 8)), top: Math.max(viewportTop + 8, Math.min(menuBelow ? selected.rect.bottom + 10 : selected.rect.top - menuSize.height - 10, viewportBottom - menuSize.height - 8)), maxWidth: `${viewportWidth - 16}px`, maxHeight: `${Math.max(44, viewportBottom - viewportTop - 16)}px`, overflowY: 'auto' }}>
-    {!open ? <>{lookupEnabled && <button type="button" aria-busy={loading || undefined} onPointerDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>
+    {!open ? <>{lookupEnabled && <button type="button" aria-busy={loading || undefined} onMouseDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>
       {t.lookup}
     </button>}{actions}</> : <section role="dialog" aria-modal="false" aria-label={`${t.lookup}: ${term}`}>
       <div className="selection-dictionary-heading"><h2 lang="en">{term}</h2><button type="button" aria-label={t.close} onClick={() => dismiss(true)}>×</button></div>
       <div className="selection-dictionary-body" aria-live="polite">
         {loading && <p className="sr-only" role="status">{t.loading}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{error === 'recordFailed' ? t.recordFailed : t.failed} <button type="button" disabled={loading} onClick={() => void lookup(term)}>{messages('app')[locale].retry}</button></p>}
         {entry && <>{entry.matched !== entry.term && <p className="muted">{t.base}: <span lang="en">{entry.matched}</span></p>}
           {!entry.course.length && !community.length && !entry.senses.length && <><p>{t.missing}</p>{suggestions.map(word => <button className="selection-dictionary-suggestion" key={word} type="button" onClick={() => void lookup(word)}>{t.suggestion} <span lang="en">{word}</span>?</button>)}</>}
           {entry.course.map((sense, i) => <article key={`${sense.term}-${i}`}><small>{t.course}</small><p lang="en">{sense.definition}</p><p className="muted" lang="en">{sense.example}</p></article>)}
@@ -115,7 +122,7 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
           {entry.senses.length > 0 && <><small>{t.source}</small>{entry.senses.slice(0, all ? undefined : 2).map(sense => <article key={sense.id}><small lang="en">{sense.pos}</small><p lang="en">{sense.definition}</p>{sense.example && <p className="muted" lang="en">{sense.example}</p>}</article>)}{entry.senses.length > 2 && !all && <button className="selection-dictionary-more" type="button" onClick={() => setAll(true)}>{t.more} ({entry.senses.length})</button>}</>}
         </>}
       </div>
-      {online ? <a className="selection-dictionary-online" href={onlineDictionaryUrl(term, defaultId)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.online}</a> : <p className="selection-dictionary-online muted">{t.offline}</p>}
+      {(entry || error === 'failed' || !online) && (online ? <a className="selection-dictionary-online" href={onlineDictionaryUrl(term, defaultId)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.online}</a> : <p className="selection-dictionary-online muted">{t.offline}</p>)}
     </section>}
   </div>;
 }

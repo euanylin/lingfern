@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
 
@@ -138,6 +138,84 @@ test('a cached Library catalogue keeps its rows while installation status is pen
   await checkbox.check();
   await expect(page.locator('.offline-remove')).toBeEnabled();
   await expect(page.locator('.offline-actions .primary')).toHaveCount(0);
+});
+
+async function interruptLibraryScan(page: Page, path: '/library' | '/introduction') {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/resources/catalogue.json', async route => { await gate; await route.continue(); });
+  await page.route(/\/src\/data\/offline\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+      let reads = 0;
+      offlineInventory = async () => {
+        const read = ++reads;
+        if (read === 1) await new Promise(resolve => window.finishFirstScan = resolve);
+        if (read === 2) throw new DOMException('Storage unavailable', 'InvalidStateError');
+        return { installed: new Set(), stored: new Set(), retained: new Set() };
+      };` });
+  });
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
+  if (path === '/introduction') await page.locator('.welcome-dots button').nth(1).click();
+  const section = page.locator('.offline-install');
+  await expect(section).toHaveAttribute('aria-busy', 'true');
+  release();
+  await page.waitForFunction(() => typeof Reflect.get(window, 'finishFirstScan') === 'function');
+  await page.evaluate(() => window.dispatchEvent(new Event('lingfern-resources-installed')));
+  await expect(section.locator('[role=alert]')).toBeVisible();
+  await page.evaluate(() => Reflect.get(window, 'finishFirstScan')());
+  return section;
+}
+
+test('a failed refresh during the first Library scan leaves a working retry button', async ({ page }) => {
+  const section = await interruptLibraryScan(page, '/library');
+  const retry = section.getByRole('button', { name: languagePacks['zh-Hans'].app.retry, exact: true });
+  await retry.press('Enter');
+  await expect(section.getByRole('textbox')).toBeFocused();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  await expect(section).toHaveAttribute('aria-busy', 'false');
+});
+
+test('the read-only Library preview recovers on the next inventory notification', async ({ page }) => {
+  const section = await interruptLibraryScan(page, '/introduction');
+  await page.evaluate(() => window.dispatchEvent(new Event('lingfern-resources-installed')));
+  await expect(section.locator('[role=alert]')).toHaveCount(0);
+  await expect(section.locator('.offline-search textarea')).toBeEnabled();
+  expect(await section.evaluate(element => !!element.closest('[inert]'))).toBe(true);
+});
+
+test('a slow Library scan cannot undo a newer install or removal', async ({ page }) => {
+  await page.route(/\/src\/data\/offline\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+      let installed = false, hold = false;
+      offlineInventory = async () => {
+        const items = installed ? ['dictionary'] : [];
+        if (hold) await new Promise(resolve => window.finishOlderScan = resolve);
+        return { installed: new Set(items), stored: new Set(items), retained: new Set() };
+      };
+      window.changeInstall = () => {
+        hold = true;
+        window.dispatchEvent(new Event('lingfern-resources-installed'));
+        hold = false;
+        installed = !installed;
+        window.dispatchEvent(new Event('lingfern-resources-installed'));
+      };` });
+  });
+  await page.goto('/library');
+  const row = page.locator('.package-row').filter({ has: page.getByRole('checkbox', { name: '英英词典', exact: true }) });
+  await expect(row.getByRole('checkbox')).toBeEnabled();
+  const status = row.locator('.package-status');
+  for (const count of [1, 0]) {
+    await page.evaluate(() => Reflect.get(window, 'changeInstall')());
+    await expect(status).toHaveCount(count);
+    await page.evaluate(async () => {
+      Reflect.get(window, 'finishOlderScan')();
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(status).toHaveCount(count);
+  }
 });
 
 for (const [locale, width, colorScheme] of [['zh-Hans', 390, 'dark'], ['en', 1440, 'light'], ['ar', 375, 'dark']] as const) test.describe(`navigation state: ${locale}, ${width}px`, () => {

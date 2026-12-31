@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { readWritingDocuments, readWritingView, readWritingDocument, purgeWriting, saveWriting, type WritingView } from '../../data/writing';
+import { pendingWriting, readWritingDocuments, readWritingView, readWritingDocument, purgeWriting, saveWriting, type WritingView } from '../../data/writing';
 import { queueWriting } from '../../data/writingSync';
 import { writingFields, type WritingContent, type WritingRevision } from '../../shared/writing';
 
-type Draft = { base: WritingRevision; content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
+type Draft = { base: WritingRevision; content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; command?: boolean };
 type QueueIssue = { revision: string; reason: 'tooLarge' | 'queueFailed' };
 
 export function useWriting(profileId: string, ready: boolean) {
@@ -16,7 +16,7 @@ export function useWriting(profileId: string, ready: boolean) {
   const [queueIssues, setQueueIssues] = useState<Record<string, QueueIssue>>({});
   const queuing = useRef(new Map<string, string>());
   const pending = useRef(new Map<string, Draft>());
-  const running = useRef(new Map<string, Promise<void>>());
+  const running = useRef(new Map<string, Promise<boolean>>());
   const lastVersion = useRef(new Map<string, number>());
   // Keep saved content and revision paired until the next render.
   const committed = useRef(new Map<string, WritingRevision>());
@@ -35,7 +35,10 @@ export function useWriting(profileId: string, ready: boolean) {
     const error = () => setLoadError(true);
     const rows = liveQuery(() => readWritingDocuments(profileId)).subscribe({ next: setDocuments, error });
     const prefs = liveQuery(() => readWritingView(profileId)).subscribe({ next: value => setView(value ?? null), error });
-    return () => { rows.unsubscribe(); prefs.unsubscribe(); };
+    const uploads = liveQuery(() => pendingWriting(profileId)).subscribe({
+      next: next => setQueueIssues(Object.fromEntries(next)), error,
+    });
+    return () => { rows.unsubscribe(); prefs.unsubscribe(); uploads.unsubscribe(); };
   }, [profileId, ready, reload]);
 
   useEffect(() => {
@@ -47,30 +50,27 @@ export function useWriting(profileId: string, ready: boolean) {
     const leaving = () => { if (document.visibilityState === 'hidden' && pending.current.size) void flushAll(); };
     window.addEventListener('beforeunload', prevent);
     document.addEventListener('visibilitychange', leaving);
-    return () => { window.removeEventListener('beforeunload', prevent); document.removeEventListener('visibilitychange', leaving); };
+    return () => {
+      window.removeEventListener('beforeunload', prevent);
+      document.removeEventListener('visibilitychange', leaving);
+      void flushAll();
+    };
   }, []);
 
   async function queue(row: WritingRevision) {
     // Sync failures stay separate from edits that have already committed locally.
     if (queuing.current.get(row.id) === row.revision) return;
     queuing.current.set(row.id, row.revision);
-    let issue: QueueIssue | undefined;
-    try { await queueWriting(profileId, row); }
-    catch (error) {
-      const code = error instanceof Error ? error.message : '';
-      if (code !== 'SYNC_NOT_BOUND' && code !== 'WRITING_CONFLICT') {
-        issue = { revision: row.revision, reason: code === 'WRITING_SYNC_SIZE' ? 'tooLarge' : 'queueFailed' };
-      }
-    }
+    try { await queueWriting(profileId, row, { saved: true }); }
+    catch { /* The durable marker stays visible until the queue commit succeeds. */ }
     if (queuing.current.get(row.id) !== row.revision) return;
     queuing.current.delete(row.id);
-    setQueueIssues(prior => {
-      if (issue) return { ...prior, [row.id]: issue };
-      if (!prior[row.id]) return prior;
-      const next = { ...prior };
-      delete next[row.id];
-      return next;
-    });
+    setQueueIssues(prior => prior[row.id]?.revision === row.revision ? { ...prior } : prior);
+  }
+
+  function clearDraft(id: string) {
+    pending.current.delete(id);
+    setEdits(prior => { const { [id]: done, ...rest } = prior; void done; return rest; });
   }
 
   function flush(id: string) {
@@ -79,10 +79,10 @@ export function useWriting(profileId: string, ready: boolean) {
     const previous = running.current.get(id);
     if (previous) return previous;
     const operation = (async () => {
-      while (pending.current.has(id)) {
+      while (pending.current.get(id)?.status === 'saving') {
         const draft = pending.current.get(id)!;
         const now = Date.now();
-        const version = draft.checkpoint || now - (lastVersion.current.get(id) ?? 0) >= 30_000;
+        const version = draft.command || now - (lastVersion.current.get(id) ?? 0) >= 30_000;
         try {
           const saved = await saveWriting(profileId, id, draft.expected, draft.content, version);
           committed.current.set(id, saved);
@@ -91,18 +91,30 @@ export function useWriting(profileId: string, ready: boolean) {
           const next = pending.current.get(id);
           if (next && next !== draft) {
             next.expected = saved.revision;
-            continue;
-          }
-          pending.current.delete(id);
+            if (!draft.command) continue;
+            // A later edit has its own outcome and must not change the command result.
+          } else clearDraft(id);
           setDocuments(prior => prior?.map(row => row.id === id ? saved : row));
-          setEdits(prior => { const { [id]: done, ...rest } = prior; void done; return rest; });
+          return true;
         } catch (error) {
           const latest = pending.current.get(id) ?? draft;
+          // A failed trash, restore or batch command must never run on the next autosave.
+          if (draft.command) {
+            if (latest === draft) { clearDraft(id); return false; }
+            // Keep any title or folder typed while the command was in flight.
+            const { title, folder } = latest.content;
+            latest.content = {
+              ...writingFields(draft.base),
+              ...(title !== draft.content.title && { title }),
+              ...(folder !== draft.content.folder && { folder }),
+            };
+          }
           latest.status = error instanceof Error && error.message === 'WRITING_CONFLICT' ? 'conflict' : 'error';
           setEdits(prior => ({ ...prior, [id]: { ...latest } }));
-          return;
+          return false;
         }
       }
+      return !pending.current.has(id);
     })().finally(() => {
       running.current.delete(id);
       if (pending.current.get(id)?.status === 'saving') schedule(id);
@@ -116,27 +128,30 @@ export function useWriting(profileId: string, ready: boolean) {
     timers.current.set(id, setTimeout(() => { void flush(id); }, settle));
   }
 
-  function change(row: WritingRevision, patch: Partial<WritingContent>, checkpoint = false) {
+  function change(row: WritingRevision, patch: Partial<WritingContent>, command = false) {
     const prior = pending.current.get(row.id);
     const base = committed.current.get(row.id) ?? row;
     const draft = {
       base: prior?.base ?? base,
       content: { ...writingFields(prior?.content ?? base), ...patch },
       expected: prior?.expected ?? base.revision,
-      status: checkpoint && prior?.status === 'error' ? 'saving' : prior?.status ?? 'saving',
-      checkpoint: checkpoint || prior?.checkpoint,
+      status: prior?.status ?? 'saving',
+      command,
     } satisfies Draft;
     pending.current.set(row.id, draft);
     setEdits(edits => ({ ...edits, [row.id]: draft }));
-    if (draft.status !== 'saving') return Promise.resolve();
-    if (checkpoint) return flush(row.id);
+    if (draft.status !== 'saving') return Promise.resolve(false);
+    if (command) return flush(row.id);
     schedule(row.id);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   async function commit(row: WritingRevision, patch: Partial<WritingContent>) {
-    await change(row, patch, true);
-    return !pending.current.has(row.id);
+    // Resolve real edits first so rolling back a command cannot lose them.
+    if (pending.current.has(row.id)) {
+      if (pending.current.get(row.id)?.command || !await flushDraft(row.id) || pending.current.has(row.id)) return false;
+    }
+    return change(row, patch, true);
   }
 
   function remember(rows: WritingRevision[]) {
@@ -165,24 +180,24 @@ export function useWriting(profileId: string, ready: boolean) {
   }
 
   function flushAll() {
-    return Promise.all([...pending.current.keys()].map(id => flush(id)));
+    return Promise.all([...pending.current.keys()].map(flushDraft));
+  }
+
+  async function settleDocument(id: string) {
+    while (pending.current.has(id)) {
+      if (!await flushDraft(id)) throw new Error('WRITING_SAVE');
+    }
   }
 
   async function settleForBackup() {
-    while (pending.current.size) {
-      await flushAll();
-      if ([...pending.current.values()].some(draft => draft.status !== 'saving')) throw new Error('WRITING_SAVE');
-    }
+    while (pending.current.size) await Promise.all([...pending.current.keys()].map(settleDocument));
   }
 
   async function recover(row: WritingRevision) {
     const draft = pending.current.get(row.id);
     if (!draft) return;
     const copy = await saveWriting(profileId, crypto.randomUUID(), undefined, { ...draft.content, deleted: false });
-    if (pending.current.get(row.id) === draft) {
-      pending.current.delete(row.id);
-      setEdits(prior => { const { [row.id]: recovered, ...rest } = prior; void recovered; return rest; });
-    }
+    if (pending.current.get(row.id) === draft) clearDraft(row.id);
     return copy;
   }
 
@@ -200,12 +215,12 @@ export function useWriting(profileId: string, ready: boolean) {
     return purgeWriting(profileId, [row]);
   }
 
-  // Keep drafts recoverable after deletion in another tab.
+  // Keep failed edits recoverable even if the document was trashed during the write.
   const visible = useMemo(() => {
     if (!documents) return;
     let rows = documents;
-    for (const { base, content } of Object.values(edits)) {
-      if (content.deleted || base.deleted) continue;
+    for (const { base, content, status } of Object.values(edits)) {
+      if (base.deleted || content.deleted && status === 'saving') continue;
       const current = rows.find(row => row.id === base.id);
       if (!current || current.deleted) rows = [...rows.filter(row => row !== current), base];
     }
@@ -214,9 +229,9 @@ export function useWriting(profileId: string, ready: boolean) {
 
   return {
     documents: visible, view, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); },
-    edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup,
+    edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleDocument, settleForBackup,
     hasPending: (id: string) => pending.current.has(id),
-    queueIssue: (row: WritingRevision) => queueIssues[row.id]?.revision === row.revision ? queueIssues[row.id].reason : undefined,
+    queueIssue: (row: WritingRevision) => queuing.current.get(row.id) !== row.revision && queueIssues[row.id]?.revision === row.revision ? queueIssues[row.id].reason : undefined,
     retryQueue: queue,
   };
 }

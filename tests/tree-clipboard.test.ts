@@ -7,6 +7,18 @@ import { generatePhrases } from '../src/shared/tree-phrases';
 import { layoutTree } from '../src/shared/tree-render';
 import { treeLatex } from '../src/shared/tree-latex';
 
+it('retains phonetic modifiers in typed and edited leaves across text copies', () => {
+  const typed = drawTree('［Ｓ ［Ｎ pʰ］ ［Ｖ tʲ］］');
+  expect(typed.nodes.filter(node => !node.children.length).map(node => node.label)).toEqual(['pʰ', 'tʲ']);
+  for (const tree of [typed, drawTree('1 x 2 nsubj\n2 y 0 root')]) {
+    const leaf = tree.nodes.find(node => !node.children.length)!;
+    leaf.label = 'kʷ';
+    for (const text of [treeClipboardText(tree, false), treeText(tree)]) {
+      expect(drawTree(text).nodes.some(node => node.label === 'kʷ'), text).toBe(true);
+    }
+  }
+});
+
 function shown(tree: TreeDiagram, display: Partial<TreeDisplay> = {}) {
   return {...tree,analysis:{mode:'syntax' as const,language:'en',convention:'standard',original:'synthetic',
     display:{...initialDisplay,arrows:true,...display}}};
@@ -181,6 +193,23 @@ it('quotes numeric terminals and keeps a multiword base separate from its script
   const stacked = shown(drawTree('[S [T^0_2 was] [V t_2]]'));
   expect(treeClipboardText(stacked,false)).toBe('[S [T⁰_2 was] [V t_2]]');
   expect(drawTree(treeClipboardText(stacked,false)).nodes).toEqual(stacked.nodes);
+});
+
+it.each([
+  '[S "NP->VP"]',
+  '[S ["X<-Y" word]]',
+  '[S [V "a<>b"]]',
+  '[S ["_NP" "a  b"@] ["_{V}" slept]]',
+  '[S ["N"@"subj->topic" "left->right" ->2] [V returns]]',
+  '[S [N "left  right_2"@"source role"] [V "x<>y"_1]]',
+  '[NP "other" "word" ->3 [V last]]',
+  '[VP "saw" "her" "there" <>1]',
+  '[VP "x" "y"@"obj" <-1]',
+])('preserves literal labels, roles and column links in %s',source=>{
+  const tree = shown(drawTree(source));
+  for (const text of [treeText(tree), treeClipboardText(tree,false)]) {
+    expect(drawTree(text).nodes, text).toEqual(tree.nodes);
+  }
 });
 
 it('keeps lexical coindices independent of display ordinals when indices or arrows are hidden',()=>{

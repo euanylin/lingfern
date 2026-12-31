@@ -1,12 +1,13 @@
 import { AnimatedDetails } from './AnimatedDetails';
 import { RefreshIcon } from './RefreshIcon';
 import { messages } from '../locales';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
 import type { Locale } from '../shared/content';
 import { sessionSummarySchema } from '../shared/auth';
 import { sharingConnectionsSchema, sharingSummariesSchema, sharingRevokedSchema } from '../shared/sharing';
 import { jsonRequest } from '../data/syncClient';
+import { connectionLabels, duplicateLabels } from './duplicateLabels';
 
 const labels = messages('sharingManagement');
 export function SharingManagement({ locale, accountId }: { locale: Locale; accountId: number }) {
@@ -15,6 +16,10 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
   const root = useRef<HTMLDetailsElement>(null), disclosure = useRef<HTMLElement>(null);
   const focusIndex = useRef<number | undefined>(undefined);
   const [data, setData] = useState<{ connections: z.infer<typeof sharingConnectionsSchema>['connections']; shares: z.infer<typeof sharingSummariesSchema>['shares'] }>();
+  const clients = useMemo(() => connectionLabels(data?.connections ?? [], locale), [data, locale]);
+  const shares = useMemo(() => duplicateLabels((data?.shares ?? []).map(share => ({
+    value: share.id, label: share.title, createdAt: share.createdAt * 1000, share,
+  })), locale), [data, locale]);
   const [operationKind, setOperationKind] = useState<'discovery' | 'manual'>();
   const busy = !!operationKind, manual = operationKind === 'manual';
   const [message, setMessage] = useState<'limited' | 'offline' | 'changed' | 'unavailable' | 'failed'>();
@@ -79,8 +84,21 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
     {open && <button className="sharing-refresh" type="button" aria-label={t.load} aria-busy={manual} disabled={manual} onClick={() => void run('refresh')}><RefreshIcon/></button>}
     <div id={`${id}-permissions`} aria-busy={busy}>
     {(busy || message) && <p className={busy ? 'sr-only' : 'muted'} role="status">{busy ? t.loading : message && t[message]}</p>}
-    {data && <><h3>{t.shares}</h3>{!data.shares.length && <p className="sharing-empty">{t.empty}</p>}{data.shares.map(share => <article key={share.id}><div><h4>{share.title}</h4><p>{granted(share.createdAt)}<br/>{data.connections.find(client => client.id === share.connectionId)?.name}<br/>{t.profile}: {share.profileId}<br/>{t.expires}: {date(share.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeShare}: ${share.title}`} onClick={() => void run({ path: `/api/ai/shares/${share.id}`, title: share.title })}>{t.revoke}</button></article>)}
-    <h3>{t.clients}</h3>{!data.connections.length && <p className="sharing-empty">{t.empty}</p>}{data.connections.map(client => <article key={client.id}><div><h4>{client.name}</h4><p>{granted(client.createdAt)}<br/>{[client.contextsRead ? t.context : '', client.materialsRead ? t.material : ''].filter(Boolean).join(' · ')}<br/>{t.expires}: {date(client.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeClient}: ${client.name}`} onClick={() => void run({ path: `/api/ai/connections/${client.id}`, title: client.name })}>{t.revoke}</button></article>)}</>}
+    {data && <><h3>{t.shares}</h3>{!shares.length && <p className="sharing-empty">{t.empty}</p>}{shares.map(({ share, label, detail }) => {
+      const client = clients.find(option => option.value === share.connectionId);
+      const recipient = client && client.label + (client.detail ?? '');
+      const title = label + (detail ?? '');
+      const target = recipient && (detail || client?.detail) ? `${title} · ${recipient}` : title;
+      return <article key={share.id}><div><h4><bdi>{title}</bdi></h4>
+        <p>{!detail && <>{granted(share.createdAt)}<br/></>}{recipient && <><bdi>{recipient}</bdi><br/></>}{t.profile}: {share.profileId}<br/>{t.expires}: {date(share.expiresAt)}</p></div>
+        <button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeShare}: ${target}`} onClick={() => void run({ path: `/api/ai/shares/${share.id}`, title: target })}>{t.revoke}</button></article>;
+    })}
+    <h3>{t.clients}</h3>{!clients.length && <p className="sharing-empty">{t.empty}</p>}{clients.map(({ client, label, detail }) => {
+      const name = label + (detail ?? '');
+      return <article key={client.id}><div><h4><bdi>{name}</bdi></h4>
+        <p>{!detail && <>{granted(client.createdAt)}<br/></>}{[client.contextsRead ? t.context : '', client.materialsRead ? t.material : ''].filter(Boolean).join(' · ')}<br/>{t.expires}: {date(client.expiresAt)}</p></div>
+        <button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeClient}: ${name}`} onClick={() => void run({ path: `/api/ai/connections/${client.id}`, title: name })}>{t.revoke}</button></article>;
+    })}</>}
     </div>
   </AnimatedDetails><div className="service-toast" role="status" aria-live="polite" aria-atomic="true">{revokedTitle !== undefined && messages('sharingManagement', { name: revokedTitle })[locale].done}</div></>;
 }

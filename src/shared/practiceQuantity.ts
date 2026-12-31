@@ -25,22 +25,34 @@ export function englishWords(text: string) {
   return text.match(/(?:[A-Za-z]\.){2,}|[A-Za-z0-9]+(?:['’\-‐‑][A-Za-z0-9]+)*(?:[.,][0-9]+)*/g) ?? [];
 }
 
-export function readingBody(material: Pick<Lesson['materials'][number], 'blocks'>) {
+export function readingParagraphs(material: Pick<Lesson['materials'][number], 'blocks'>) {
   const seen = new Set<string>();
-  const paragraphs: { blockId: string; start: number; end: number; text: string }[] = [];
+  const paragraphs: { blockId: string; start: number; end: number; text: string; repeated: boolean }[] = [];
   for (const block of material.blocks) {
     if (/^(?:navigation|vocabulary|glossary|word list|translation|answers?|explanations?)$/i.test(block.title?.trim() ?? '')) continue;
     for (const match of block.text.matchAll(/[^\r\n]+(?:\r?\n(?!\s*\r?\n)[^\r\n]+)*/g)) {
       const text = match[0], key = text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
-      if (!key || /^(?:home|next|previous|back|contents|table of contents|navigation)$/i.test(key) || seen.has(key)) continue;
-      seen.add(key); paragraphs.push({ blockId: block.id, start: match.index, end: match.index + text.length, text });
+      if (!key || /^(?:home|next|previous|back|contents|table of contents|navigation)$/i.test(key)) continue;
+      paragraphs.push({ blockId: block.id, start: match.index, end: match.index + text.length, text, repeated: seen.has(key) });
+      seen.add(key);
     }
   }
   return paragraphs;
 }
 
+export function readingBody(material: Pick<Lesson['materials'][number], 'blocks'>) {
+  return readingParagraphs(material).filter(part => !part.repeated);
+}
+
 export const readingWordCount = (material: Pick<Lesson['materials'][number], 'blocks'>) => readingBody(material).reduce((sum, part) => sum + englishWords(part.text).length, 0);
-export const afterListeningQuestion = (question: Question) => /\b(?:main (?:point|idea)|overall|purpose of (?:the|this)|speaker.s attitude|summari[sz]e)\b/i.test(question.prompt);
+export function afterListeningQuestion(question: Question) {
+  // Quoted words in a timed gap can themselves mention the main point.
+  if ('kind' in question && (question.kind === 'completion' || question.kind === 'gap-fill')) return false;
+  return 'pairs' in question && question.pairs.length === 2 && question.evidence.audioStart !== undefined
+    && /^corpus-[a-f0-9]{64}-(?:ind|org|arg|reg)$/.test(question.id)
+    && question.id.startsWith(question.blockId + '-') && question.prompt.startsWith('Match each ')
+    || /\b(?:main (?:point|idea)|overall|purpose of (?:the|this)|speaker.s attitude|summari[sz]e)\b/i.test(question.prompt);
+}
 export const questionSlots = (question: Question): number => 'gaps' in question ? question.gaps.length : 'rows' in question ? question.rows.length : 'pairs' in question ? question.pairs.length : 'criteria' in question ? question.parts?.length ?? 1 : 1;
 export const answerPointCount = (questions: readonly Question[]) => questions.reduce((sum, question) => sum + questionSlots(question), 0);
 

@@ -1,5 +1,6 @@
+import { compareTimestamps } from '../shared/timestamps';
 import { lookupDictionarySense } from '../shared/dictionary';
-import { projectSyncEvents, syncReferenceLimit, type SyncEvent } from '../shared/sync';
+import { syncReferenceLimit, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents, syncReference } from './sync';
 import { db, maxBookmarkIdLength, memories, syncEvents, syncClocks, type Memory } from './db';
 
@@ -26,22 +27,31 @@ export async function savedSenseIds(profileId: string, ids: string[]) {
 
 export async function saveSense(profileId: string, memoryId: string, term: string, definition: string) {
   if (!memoryId || memoryId.length > maxBookmarkIdLength || !term || !definition) throw new Error('MEMORY_INVALID');
-  await projectMemories(profileId);
-  await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
-    if (!await memories.get([profileId, memoryId])) {
-      await memories.add({ profileId, memoryId, term, definition, savedAt: new Date().toISOString() });
-      await appendSyncEvent(profileId, { type: 'saved_item', payload: { memoryId, saved: true } });
-    }
-  });
+  return changeSense(profileId, memoryId, { term, definition });
 }
 
-export async function removeSense(profileId: string, memoryId: string) {
-  await projectMemories(profileId);
+export function removeSense(profileId: string, memoryId: string) {
+  return changeSense(profileId, memoryId);
+}
+
+// A star changes one sense. Never wait for dictionary downloads to commit it.
+async function changeSense(profileId: string, memoryId: string, meaning?: Pick<Memory, 'term' | 'definition'>) {
   const reference = await syncReference(memoryId);
   await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
-    if (!await memories.get([profileId, memoryId]) && !projectSyncEvents(await readSyncEvents(profileId, db, ['saved_item'])).savedItems.get(reference)?.payload.saved) return;
-    await memories.delete([profileId, memoryId]);
-    await appendSyncEvent(profileId, { type: 'saved_item', payload: { memoryId: reference, saved: false } });
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    const row = await memories.get([profileId, memoryId]);
+    let saved = !!row, firstSavedAt: string | undefined;
+    for (const event of await readSyncEvents(profileId, db, ['saved_item'])) {
+      if (event.type !== 'saved_item' || event.payload.memoryId !== reference) continue;
+      saved = event.payload.saved;
+      firstSavedAt = saved ? firstSavedAt ?? event.occurredAt : undefined;
+    }
+    if (meaning) {
+      if (saved && row) return;
+      // A synced bookmark can already exist without a local definition.
+      await memories.put({ profileId, memoryId, ...meaning, savedAt: firstSavedAt ?? new Date().toISOString() });
+    } else if (row) await memories.delete([profileId, memoryId]);
+    if (saved !== !!meaning) await appendSyncEvent(profileId, { type: 'saved_item', payload: { memoryId: reference, saved: !!meaning } });
   });
 }
 
@@ -70,18 +80,22 @@ export async function projectMemories(profileId: string) {
     });
   }
   const items = new Map<string, Memory>(snapshot.items.map(item => [item.memoryId, item]));
+  // Start missing lookups together so even a failed bucket is requested only once per snapshot.
+  const pending = new Map<string, ReturnType<typeof lookupDictionarySense>>();
+  for (const [id, { latest }] of changes) {
+    if (latest.payload.saved && !items.has(id)) pending.set(id, lookupDictionarySense(id).catch(() => undefined));
+  }
   const problems: MemoryProblem[] = [];
   for (const [memoryId, { latest, first, reset }] of changes) {
     if (!latest.payload.saved) { items.delete(memoryId); continue; }
     const firstSavedAt = first!.occurredAt;
     let item = items.get(memoryId);
     if (!item) {
-      let meaning;
-      try { meaning = await lookupDictionarySense(memoryId); } catch { /* Keep received IDs pending until their dictionary is available. */ }
+      const meaning = await pending.get(memoryId);
       if (!meaning) { problems.push({ memoryId, code: 'DICTIONARY_UNAVAILABLE' }); continue; }
       item = { profileId, memoryId, ...meaning, savedAt: firstSavedAt };
     }
-    const savedAt = reset ? firstSavedAt : item.savedAt < firstSavedAt ? item.savedAt : firstSavedAt;
+    const savedAt = reset ? firstSavedAt : compareTimestamps(item.savedAt, firstSavedAt) < 0 ? item.savedAt : firstSavedAt;
     items.set(memoryId, item.savedAt === savedAt ? item : { ...item, savedAt });
   }
   // A settled list needs only its consistent read snapshot. Keep the second

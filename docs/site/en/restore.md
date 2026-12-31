@@ -10,7 +10,7 @@ description: "Undo a recent change or recover an earlier saved version. Keep a c
 
 ## How edits are grouped into versions {#check}
 
-A saved point can cover several edits. Restoration may be unavailable while saving. If a save fails, retry or keep a draft using the recovery area’s save-as option.
+A saved point can cover several edits. Restoration may be unavailable while saving. If saving fails, keep the tab open. Select **Retry** if available. Use the recovery option shown with the error. **Save as** saves a Word file and **Download** saves a Markdown copy.
 
 Before moving drafts between devices, check [what profile backups and sync include](doc:backup-sync).
 

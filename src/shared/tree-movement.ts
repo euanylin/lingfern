@@ -1,10 +1,11 @@
+import { normalizeWithPhonetics } from './graphemes.ts';
 import type { TreeDiagram } from './tree-diagram';
 
 // A shared label subscript links a moved constituent to its trace across saves and exports.
 const MOVEMENT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
 const subscriptRun = /(?<=[₀-₉])_[₀-₉]+$|[₀-₉]+$/u;
 // A trace is an empty node: the conventional "t", the empty-category glyph, or "e".
-const traceShape = /^(?:t|∅|e|⟨[^⟩]+⟩)(?:@[^@\s]+)?$/u;
+export const traceShape = /^(?:t|∅|e|⟨[^⟩]+⟩)(?:@[^@\s]+)?$/u;
 const maxIndex = 99;
 export const columnArrow = / (->|<-|<>)([1-9]\d{0,3})$/u;
 
@@ -178,15 +179,21 @@ export function movementPairs(nodes: readonly MovementNode[], _root: string, { b
   return pairs;
 }
 
-// Resolve lexical indices after attachment and before folding. Skip explicit trees and manual
-// links.
+// Store manual placement in the trace ID so older readers can still open the tree.
+export const manualTracePrefix = 'lfmove';
+const manualTraceId = new RegExp('^' + manualTracePrefix + '[1-9][0-9]*$');
+export const isManualTrace = (id: string) => manualTraceId.test(id);
+
+// Resolve lexical indices after attachment and before folding. Leave manual chains alone.
 export function anchorMovements(tree: TreeDiagram): TreeDiagram {
   if (!supportsMovement(tree) ||
     !tree.nodes.some(node => isTraceLabel(node.label))) return tree;
   const config = tree.analysis?.theory;
   const bare = config?.mode === 'syntax' ? !!config.lexical : tree.form === 'bare';
   const english = (tree.analysis?.language ?? 'en').split('-')[0] === 'en';
-  const pairs = movementPairs(tree.nodes,tree.root,{bare});
+  const chains = movementPairs(tree.nodes,tree.root,{bare});
+  const manual = new Set(chains.filter(pair => isManualTrace(pair.trace)).map(pair => pair.index));
+  const pairs = manual.size ? chains.filter(pair => !manual.has(pair.index)) : chains;
   if (!pairs.length) return tree;
   type Node = TreeDiagram['nodes'][number];
   const nodes = new Map(tree.nodes.map(n=>[n.id,n]));
@@ -277,5 +284,5 @@ export function normalizeMovementLabel(label: string): string {
 
 // NFKC would flatten movement subscripts. Normalize only the intervening text.
 export function normalizeTreeInput(input: string): string {
-  return input.replace(/[^₀-₉]+/gu, part => part.normalize('NFKC'));
+  return input.replace(/[^₀-₉]+/gu, normalizeWithPhonetics);
 }

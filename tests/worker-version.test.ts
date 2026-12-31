@@ -61,3 +61,43 @@ it('redirects only known trailing-slash pages and gives document 404s a return l
   for (const path of ['/missing.js', '/missing.zip']) expect(await (await handle(path, 'GET', '*/*')).text()).toBe('');
   const api = await handle('/api/missing'); expect(api.status).toBe(404); expect(api.headers.get('Content-Type')).toContain('application/json');
 });
+
+it('requests headers only for application, documentation and missing pages', async () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const fetch = vi.fn(async (request: Request) => {
+    const status = new URL(request.url).pathname === '/unknown' ? 404 : 200;
+    const html = '<head><!--seo:start--><!--seo:end--></head>';
+    return new Response(request.method === 'HEAD' ? null : html, { status, headers: { 'Content-Type': 'text/html' } });
+  });
+  const env = { LOCAL_AUTH: 'true', CF_VERSION_METADATA: { id }, ASSETS: { fetch } } as unknown as Parameters<typeof worker.fetch>[1];
+  for (const path of ['/today', '/library/ipa', '/docs/fr/guide', '/unknown']) {
+    const request = new Request('https://lingfern.test' + path, { method: 'HEAD', headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+    expect(response.status).toBe(path === '/unknown' ? 404 : 200);
+    expect(response.body).toBeNull();
+    if (path === '/today') expect(response.headers.get('X-Lingfern-Version')).toBe(id);
+    if (path === '/docs/fr/guide') expect(response.headers.get('Content-Language')).toBe('fr');
+  }
+  expect(fetch.mock.calls.map(([request]) => request.method)).toEqual(Array(5).fill('HEAD'));
+});
+
+it('releases discarded document responses and keeps the chosen 404 readable', async () => {
+  for (const fallback of ['custom', 'missing', 'offline']) {
+    const cancelled: string[] = [];
+    const fetch = async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/404' && fallback === 'custom') return new Response('return to Today');
+      if (path === '/404' && fallback === 'offline') throw new TypeError('Unavailable');
+      if (path === '/docs/en/missing' && fallback !== 'custom') return new Response('original', { status: 404 });
+      return new Response(new ReadableStream({ cancel() { cancelled.push(path); } }), { status: 404 });
+    };
+    const env = { LOCAL_AUTH: 'true', ASSETS: { fetch } } as unknown as Parameters<typeof worker.fetch>[1];
+    const request = new Request('https://lingfern.test/docs/en/missing', { headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe(fallback === 'custom' ? 'return to Today' : 'original');
+    const discarded = ['/prerender/docs/en/missing.html.txt'];
+    if (fallback !== 'offline') discarded.push(fallback === 'custom' ? '/docs/en/missing' : '/404');
+    expect(cancelled).toEqual(discarded);
+  }
+});

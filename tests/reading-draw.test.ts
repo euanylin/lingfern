@@ -5,13 +5,13 @@ import { corpusLesson, filterCorpusRoots } from '../src/core/corpus';
 import { startingBounds } from '../src/core/corpusPractice';
 import { loadReadingCorpus } from '../src/data/corpus';
 import { communityPacks } from '../src/data/db';
-import { inspectCommunityPack } from '../src/data/communityPack';
+import { installedPack } from './fixtures/installedPack';
 import { materialTopic, readingTopic } from '../src/data/materialTopics';
 import { selectableReading } from '../src/core/corpusBounds';
 import { materialChoices } from '../src/app/practiceMaterials';
 import { indexedReading, selectedBooks } from '../src/data/readingDraw';
 import { withReadingDraw } from '../src/data/readingIndex';
-import type { ReadingManifest, ReadingSupplements, ReadingTable } from '../src/shared/readingDraw';
+import type { ReadingManifest, ReadingQuote, ReadingSupplements, ReadingTable } from '../src/shared/readingDraw';
 
 const profileId = 'isolated-reading-draw';
 const assets = new Map<string, string>();
@@ -51,6 +51,10 @@ it('uses the full resolver when an optional index is unavailable, without hiding
   vi.doMock('virtual:reading-draw', () => ({ default: manifest }));
   await expect(withReadingDraw(resolve)).resolves.toBe('ready');
   await expect(withReadingDraw(async () => { throw new Error('MISSING_CORPUS'); })).resolves.toBeUndefined();
+  await expect(withReadingDraw(async () => { throw new DOMException('CORPUS_DOWNLOAD_TIMEOUT', 'TimeoutError'); })).resolves.toBeUndefined();
+  for (const error of [new DOMException('Cancelled', 'AbortError'), new DOMException('OTHER_TIMEOUT', 'TimeoutError')]) {
+    await expect(withReadingDraw(async () => { throw error; })).rejects.toBe(error);
+  }
   await expect(withReadingDraw(async () => { throw new Error('CORPUS_INTEGRITY'); })).rejects.toThrow('CORPUS_INTEGRITY');
 });
 
@@ -179,7 +183,7 @@ it('reads only the matching ID page, retries invalid bytes and checks every suff
 it('uses the installed C1 pair only for its owner and rechecks availability on every draw', async () => {
   const fetch = vi.fn(read);
   vi.stubGlobal('fetch', fetch);
-  const pack = await inspectCommunityPack(new Uint8Array(readFileSync('tests/fixtures/c1-implicit-reading-contexts.zip')));
+  const pack = await installedPack(readFileSync('tests/fixtures/c1-implicit-reading-contexts.zip'));
   const owner = profileId + '-owner';
   const request = { profileId: owner, point: 'C1' as const, maxWords: 900, seen: empty, excluded: empty, seed: 78, packSeed: 0,
     focus: 'choice' as const, operation: 'choice:implicit-intention' };
@@ -211,7 +215,7 @@ it('merges private and public copies in primary key order and rechecks removed b
     await checkChoices(owner, true, point, full);
     expect(fetch.mock.calls.map(([path]) => path).filter(path => path.startsWith('/corpus/') || path.includes('/reading-source-'))).toEqual([]);
   };
-  const custom = await inspectCommunityPack(new Uint8Array(readFileSync('tests/fixtures/c1-implicit-reading-contexts.zip')));
+  const custom = await installedPack(readFileSync('tests/fixtures/c1-implicit-reading-contexts.zip'));
   const roots = custom.corpus!.records.map(record => record.rootId);
   const index: ReadingSupplements = JSON.parse(assets.get(manifest.supplements!.path)!);
   const catalogue = JSON.parse(readFileSync('public/resources/catalogue.json', 'utf8')) as import('../src/shared/resourceCatalogue').ResourceCatalogue;
@@ -221,7 +225,7 @@ it('merges private and public copies in primary key order and rechecks removed b
   const packs = [custom];
   for (const bank of new Set([...overlap, extra])) {
     const path = catalogue.sources.packs.find(entry => entry.sha256 === bank.hash)!.path;
-    packs.push(await inspectCommunityPack(new Uint8Array(readFileSync('public' + path))));
+    packs.push(await installedPack(readFileSync('public' + path)));
   }
   const wanted = [...roots, extra.records[0][0]];
   try {
@@ -324,7 +328,7 @@ it('verifies public additions against the installed owner, even after a cached p
     !bundled.has(root) && rows.some(([, words]) => words <= 300)).length >= 3)!;
   const entry = JSON.parse(readFileSync('public/resources/catalogue.json', 'utf8')).sources.packs
     .find((pack: { sha256: string }) => pack.sha256 === bank.hash);
-  const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + entry.path)));
+  const pack = await installedPack(readFileSync('public' + entry.path));
   const owner = profileId + '-public', key: [string, string] = [owner, bank.hash];
   const row = { ...pack, profileId: owner, state: 'ready' as const, installedAt: '2026-12-01T00:00:00.000Z' };
   const roots = bank.records.map(([root]) => root).filter(root => !bundled.has(root));
@@ -370,7 +374,7 @@ it('resolves partially installed offline groups and independent archives in the 
   try {
     for (const bank of banks) {
       const path = catalogue.sources.packs.find(entry => entry.sha256 === bank.hash)!.path;
-      const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + path)));
+      const pack = await installedPack(readFileSync('public' + path));
       await communityPacks.put({ ...pack, profileId: owner, state: 'ready', installedAt: '2026-12-01T00:00:00.000Z' });
     }
     for (const group of [undefined, 'corpus', 'corpus-open-reading']) {
@@ -384,6 +388,20 @@ it('resolves partially installed offline groups and independent archives in the 
       // Build the reference from the fixture files even after checkChoices went offline.
       const full = await loadReadingCorpus(owner, 300, available, true);
       fetch.mockClear();
+      const quotes: ReadingQuote[] = JSON.parse(assets.get(manifest.quotationIndex!.path)!);
+      for (const i of banks[0].quotes.slice(0, 2)) {
+        const [root, id] = quotes[i];
+        const excerpts = new Map([[root, id]]);
+        const saved = await selectedBooks(manifest, owner, 700, [root], false, { point: 'B2', excerpts });
+        // A quotation may repeat an entire paragraph from the installed book.
+        const matches = saved?.records.flatMap(row => row.passages.filter(p => p.id === id));
+        expect(matches).toHaveLength(1);
+        if (!group) {
+          expect(matches![0].quoteProvenance).toBeDefined();
+          const missing = await selectedBooks(manifest, profileId, 700, [root], false, { point: 'B2', excerpts });
+          expect(missing?.records).toEqual([]);
+        }
+      }
       await checkChoices(owner, false, 'B2', full);
       expect(fetch.mock.calls.some(([path]) => path.startsWith('/corpus/'))).toBe(false);
       const seen = new Set<string>();

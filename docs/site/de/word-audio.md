@@ -5,15 +5,15 @@ description: "Vergleiche für jedes Wort die Ogg-Originalaufnahme von Dvortygirl
 
 [Lingfern](https://lingfern.com)
 
-Aufnahmen von [Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl), aus Wikimedia Commons. Ausgewählte Lizenz: [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). [Lizenztext lokal](../../../public/audio/a1-words/CC-BY-SA-3.0.txt). Eine Zustimmung wird nicht impliziert.
+Aufnahmen von [Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl), aus Wikimedia Commons. Ausgewählte Lizenz: [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). [Lokale Kopie des Lizenztexts](../../../public/audio/a1-words/CC-BY-SA-3.0.txt). Die Nutzung der Aufnahmen bedeutet keine Empfehlung von Lingfern durch die Rechteinhaber.
 
-Die ursprünglichen Ogg-Dateien werden unverändert beibehalten. Lingfern wandelte sie mit FFmpeg in MP3 um, um eine Wiedergabekompatibilität zu gewährleisten; es erfolgen keine Ausschnitte, Pitch- oder Geschwindigkeitsänderungen. Die MP3-Kopien behalten die Lizenzbedingungen CC BY-SA 3.0. Diese Lizenz gilt für die Aufnahmen und nicht für die gesamte Anwendung.
+Die ursprünglichen Ogg-Dateien bleiben unverändert erhalten. Für eine bessere Wiedergabekompatibilität hat Lingfern sie mit FFmpeg in MP3 umgewandelt, ohne sie zu schneiden oder Tonhöhe und Geschwindigkeit zu ändern. Auch die MP3-Kopien stehen unter CC BY-SA 3.0. Diese Lizenz gilt nur für diese Aufnahmen.
 
-| Word | Originalquelle | Lokal ursprünglich | Abspielkopie |
+| Englisches Wort | Originalquelle | Lokales Original | Abspielkopie |
 |---|---|---|---|
-| Bag | [En-us-bag.ogg](https://commons.wikimedia.org/wiki/File:En-us-bag.ogg) | [En-us-bag.ogg](../../../public/audio/a1-words/En-us-bag.ogg) | [MP3](../../../public/audio/a1-words/word-3.mp3) |
-| Buch | [En-us-book.ogg](https://commons.wikimedia.org/wiki/File:En-us-book.ogg) | [En-us-book.ogg](../../../public/audio/a1-words/En-us-book.ogg) | [MP3](../../../public/audio/a1-words/word-1.mp3) |
-| Tasse | [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) | [En-us-cup.ogg](../../../public/audio/a1-words/En-us-cup.ogg) | [MP3](../../../public/audio/a1-words/word-4.mp3) |
-| Stift | [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) | [En-us-pen.ogg](../../../public/audio/a1-words/En-us-pen.ogg) | [MP3](../../../public/audio/a1-words/word-2.mp3) |
+| bag | [En-us-bag.ogg](https://commons.wikimedia.org/wiki/File:En-us-bag.ogg) | [En-us-bag.ogg](../../../public/audio/a1-words/En-us-bag.ogg) | [MP3](../../../public/audio/a1-words/word-3.mp3) |
+| book | [En-us-book.ogg](https://commons.wikimedia.org/wiki/File:En-us-book.ogg) | [En-us-book.ogg](../../../public/audio/a1-words/En-us-book.ogg) | [MP3](../../../public/audio/a1-words/word-1.mp3) |
+| cup | [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) | [En-us-cup.ogg](../../../public/audio/a1-words/En-us-cup.ogg) | [MP3](../../../public/audio/a1-words/word-4.mp3) |
+| pen | [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) | [En-us-pen.ogg](../../../public/audio/a1-words/En-us-pen.ogg) | [MP3](../../../public/audio/a1-words/word-2.mp3) |
 
-SHA-1, SHA-256 und Dauer-Records befinden sich in [`content/audio-sources.json`](../../../content/audio-sources.json). Quellbeschreibungen identifizieren die gesprochenen Wörter. Diese Dateien unterstützen die Worterkennung; sie stellen allein keine Satzverständnis- oder CEFR-Klassifizierung dar.
+Die SHA-1- und SHA-256-Prüfsummen und die Dauer jeder Aufnahme stehen in [`content/audio-sources.json`](../../../content/audio-sources.json). Die Quellenbeschreibungen nennen die gesprochenen Wörter. Diese Dateien helfen dabei, einzelne Wörter zu erkennen. Allein belegen sie weder Satzverständnis noch eine CEFR-Einstufung.

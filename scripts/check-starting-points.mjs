@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {parseArgs} from 'node:util';
 import {createServer} from 'vite';
+import { teachingCoverage, teachingReadingBanks } from './teaching-coverage.mjs';
 import { generatorInputs } from './generator-inputs.ts';
 const {values: options} = parseArgs({options: {
   coverage: {type: 'boolean'}, 'coverage-output': {type: 'string'},
@@ -20,9 +21,8 @@ const auditInputs = new Set([
   'scripts/check-starting-points.mjs', 'src/core/corpus.ts', 'src/core/corpusPractice.ts', 'src/core/beginnerListening.ts',
   'src/core/wordListening.ts', 'src/core/spokenCorpus.ts', 'src/core/spokenAttribution.ts', 'src/core/corpusReference.ts',
   'src/core/spokenLongAdmission.ts', 'content/corpus/long-listening-admission.json', 'src/data/corpus.ts', 'src/shared/content.ts',
-  'scripts/generator-inputs.ts', ...generatorInputs,
+  'scripts/generator-inputs.ts', 'scripts/teaching-coverage.mjs', 'public/resources/catalogue.json', ...generatorInputs,
 ]);
-if (options.coverage) auditInputs.add('scripts/teaching-coverage.mjs');
 const generatorHashes = [...auditInputs].map(path => ({ path, sha256: createHash('sha256').update(fs.readFileSync(path)).digest('hex') }));
 // Probe actual starting bounds and packages without claiming CEFR calibration.
 const server=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false}});
@@ -44,34 +44,27 @@ try {
   if(pack.spoken)pack.spoken={...pack.spoken,records:(await Promise.all(pack.spoken.records.map(async record=>({...record,clips:await reviewedExcerpts(record,record.clips)})))).filter(record=>record.clips.length)};
   banks.push({skill:entry.skill,id:entry.id,hash:pack.hash,pack});
  }
- const bundledPaths=[];
- function readFamily(family) {
-  const paths=fs.readdirSync('public/corpus').filter(name=>new RegExp(`^${family}(?:-[1-9]\\d*)?\\.json$`).test(name)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(name=>'public/corpus/'+name);
-  assert(paths.includes(`public/corpus/${family}.json`),'missing corpus family');bundledPaths.push(...paths);
-  const records=paths.flatMap(path=>corpusSchema.parse(JSON.parse(fs.readFileSync(path))).records);
-  assert.equal(new Set(records.map(record=>record.rootId)).size,records.length,'duplicate bundled root');
-  return {version:1,failures:[],records};
- }
- const rawAdditional=readFamily('additional'),rawBundled=readFamily('voa'),rawGutenberg=readFamily('gutenberg'),rawWikiquote=readFamily('wikiquote'),rawOpenReading=readFamily('open-reading');
+ const {families,bundledHashes}=await teachingReadingBanks(corpusSchema);
+ const rawBundled=families.get('voa'),rawGutenberg=families.get('gutenberg');
  const bundled={...rawBundled,records:await reviewedReading(rawBundled.records)};
+ // Installed reading packs follow the database's primary key order.
+ const installedReading=banks.filter(bank=>bank.skill==='reading').sort((a,b)=>a.hash.localeCompare(b.hash,'en'));
  const readingByBounds=new Map();
  async function readingForBounds(maxWords) {
   if(readingByBounds.has(maxWords))return readingByBounds.get(maxWords);
-  const bundled={...rawBundled,records:await reviewedReading(rawBundled.records,maxWords)};
-  const gutenberg={...rawGutenberg,records:await reviewedReading(rawGutenberg.records,maxWords)};
-  const additional={...rawAdditional,records:await reviewedReading(rawAdditional.records,maxWords)};
-  const wikiquote={...rawWikiquote,records:await reviewedReading(rawWikiquote.records,maxWords)};
-  const openReading={...rawOpenReading,records:await reviewedReading(rawOpenReading.records,maxWords)};
-  const candidates=await Promise.all(banks.filter(bank=>bank.skill==='reading').map(async bank=>({id:bank.id,bank:{...bank.pack.corpus,records:await reviewedReading(bank.pack.corpus.records,maxWords)}})));
-  // Match loadReadingCorpus's bundled-then-installed precedence.
-  const application={version:1,failures:[],records:mergeReadingRecords([...bundled.records,...gutenberg.records,...additional.records,...wikiquote.records,...openReading.records,...candidates.flatMap(candidate=>candidate.bank.records)])};
-  const reviewed={bundled,candidates:[{id:'bundled-gutenberg',bank:gutenberg},{id:'bundled-additional',bank:additional},{id:'bundled-wikiquote',bank:wikiquote},{id:'bundled-open-reading',bank:openReading},...candidates],application};readingByBounds.set(maxWords,reviewed);return reviewed;
+  const inputs=[
+   ...[...families].map(([family,bank])=>({id:'bundled-'+family,bank})),
+   ...installedReading.map(({id,pack})=>({id,bank:pack.corpus})),
+  ];
+  const candidates=await Promise.all(inputs.map(async ({id,bank})=>({id,bank:{...bank,records:await reviewedReading(bank.records,maxWords)}})));
+  const application={version:1,failures:[],records:mergeReadingRecords(candidates.flatMap(candidate=>candidate.bank.records))};
+  const reviewed={candidates,application};readingByBounds.set(maxWords,reviewed);return reviewed;
  }
  const applicationListening=banks.filter(bank=>bank.skill==='listening').map(bank=>bank.pack.spoken);
  if(options.coverage) {
-  const {teachingCoverage}=await import('./teaching-coverage.mjs');
-  await teachingCoverage({server,readingForBounds,applicationListening,banks,bundledPaths,generatorHashes,outputPath});
+  await teachingCoverage({server,readingForBounds,applicationListening,banks,bundledHashes,generatorHashes,outputPath});
  } else {
+ const {listeningWork}=await server.ssrLoadModule('/src/core/spokenLongAdmission.ts');
  const result=[];
  const pairedReading = new Set([
   'choice:stated-intention', 'choice:explicit-contrast', 'choice:concessive-relation', 'choice:qualified-timing',
@@ -81,9 +74,10 @@ try {
   const bounds=corpusPracticeHistory([],[],'audit',skill,'all',level);
   console.error(`Sampling ${level} ${skill}: ${samplingPhase}`);
   const reading=skill==='reading'?await readingForBounds(bounds.maxWords):undefined;
+  const workOf=source=>skill==='listening'?listeningWork({source}):source.rootId;
   const sourceFamilies={primary:{},application:{}};
   const roots=new Set(),types=new Set(),operations=new Map();let lessons=0,longestMaterialWords=0,longestAudioSeconds=0,crossPackageApplications=0,crossPackageOnlyLessons=0;const available=new Set();
-  const candidates=skill==='reading'?['A1','A2'].includes(level)?[{id:'bundled-voa',bank:reading.bundled}]:reading.candidates:banks.filter(b=>b.skill===skill).map(b=>({id:b.id,bank:b.pack.spoken}));
+  const candidates=skill==='reading'?reading.candidates:banks.filter(b=>b.skill===skill).map(b=>({id:b.id,bank:b.pack.spoken}));
   if(skill==='listening'&&level==='A1')candidates.splice(0,candidates.length,{id:'bundled-words',bank:JSON.parse(fs.readFileSync('public/ipa/SOURCES.json'))});
   for(const {id,bank} of candidates)for(let index=0;index<13;index++) {
    // Sample the full 32-bit seed space to cover long operation cycles.
@@ -138,7 +132,7 @@ try {
      assert(owner.records.some(record=>record.rootId===material.rootId&&record.clips.some(clip=>clip.audio.sha256===material.audio.sha256)),`${level} ${id}: audio belongs to another source`);
     }
    }
-   lessons++;available.add(id);assert.equal(new Set(lesson.materials.map(m=>m.rootId)).size,lesson.materials.length);
+   lessons++;available.add(id);assert.equal(new Set(lesson.materials.map(workOf)).size,lesson.materials.length);
    assert.equal(practiceLocale(lesson,'zh-Hans'),['A1','A2'].includes(level)?'zh-Hans':'en');
    for(const [materialIndex,material] of lesson.materials.entries()) {
     const role=materialIndex===0?'primary':'application',family=material.sourceId?.split('-')[0]??'unknown';
@@ -150,14 +144,14 @@ try {
    }
    const operation=corpusOperation(lesson.materials[0].questions[0]);assert(operation,`${level} ${id}: missing first operation`);
    const coverage=operations.get(operation)??{operation,firstRoots:new Set(),applicationRoots:new Set(),sampledLessons:0,sameOperationApplications:0};
-   coverage.firstRoots.add(lesson.materials[0].rootId);coverage.sampledLessons++;
+   coverage.firstRoots.add(workOf(lesson.materials[0]));coverage.sampledLessons++;
    for(const material of lesson.materials.slice(1)) {
     const scored=material.questions.filter(q=>q.kind!=='response');
-    if(scored.length&&scored.every(q=>corpusOperation(q)===operation)){coverage.sameOperationApplications++;coverage.applicationRoots.add(material.rootId);}
+    if(scored.length&&scored.every(q=>corpusOperation(q)===operation)){coverage.sameOperationApplications++;coverage.applicationRoots.add(workOf(material));}
    }
    operations.set(operation,coverage);
    for(const {material,question:q} of questions(lesson)) {
-    roots.add(material.rootId);types.add(q.kind??'choice');
+    roots.add(workOf(material));types.add(q.kind??'choice');
     const answer=q.kind==='response'?'A supported response':q.kind==='sequence'?q.acceptedOrders[0]:q.kind==='evidence'?q.accepted[0]:q.kind==='table'?q.rows.map(r=>r.answer):q.kind==='matching'?q.pairs.map(p=>p.answer):q.answer;
     assert.equal(score(q,answer).correct,q.kind==='response'?null:true);
    }
@@ -209,7 +203,7 @@ try {
   assert.deepEqual([...operations.keys()].sort(),expected.sort());
   const intention=operations.get('choice:stated-intention');assert(intention.roots.has('voa-article-3225958')&&intention.roots.has('voa-article-3126527'));assert.equal(intention.sameOperationApplications,intention.sampledLessons);
   if(level==='A2'){const address=operations.get('choice:requested-address');assert(new Set([...address.roots,...address.applicationRoots]).has('gutenberg-book-45')&&new Set([...address.roots,...address.applicationRoots]).has('voa-article-3240468'));assert.equal(address.sameOperationApplications,address.sampledLessons);const origin=operations.get('choice:stated-origin');assert(origin.roots.has('voa-article-3113733')&&origin.roots.has('voa-article-3355849'));assert.equal(origin.sameOperationApplications,origin.sampledLessons);}
-  beginnerOperations.push({level,sampledLessons,scope:'Default beginner questions across the full kind, subtype and source-family cycle. Checks generation and scoring only.',operations:[...operations.values()].map(row=>({...row,roots:[...row.roots].sort(),applicationRoots:[...row.applicationRoots].sort()}))});
+  beginnerOperations.push({level,sampledLessons,scope:'VOA and Gutenberg beginner questions across the full kind, subtype and source-family cycle. Checks generation and scoring only.',operations:[...operations.values()].map(row=>({...row,roots:[...row.roots].sort(),applicationRoots:[...row.applicationRoots].sort()}))});
  }
  const sentenceRoots=new Set();
  for(let seed=0;seed<13;seed++) {
@@ -233,12 +227,12 @@ try {
   }
  }
  sentenceProgression.polarity={scope:'Separate atomic present-be affirmative/negative meaning after the word gate, including the exact reviewed room correction; two negative roots, not mature coverage or CEFR.',sampledLessons:13,roots:[...polarityRoots].sort()};
- for(const input of generatorHashes)assert.equal(createHash('sha256').update(fs.readFileSync(input.path)).digest('hex'),input.sha256,'Audit generator changed during verification');
+ for(const input of [...generatorHashes,...bundledHashes])assert.equal(createHash('sha256').update(fs.readFileSync(input.path)).digest('hex'),input.sha256,'Audit input changed during verification: '+input.path);
  fs.mkdirSync('private/corpus',{recursive:true});
  const report={
   verifiedAt:new Date().toISOString(),
-  scope:'Runtime-reviewed starting points sampled with seeds 0–12 and 13 dispersed 32-bit seeds per bank. The optional installed phase can replace a fallback only when independent works support the selected operation. Listening retains immutable audio owners. Samples overlap and do not establish CEFR suitability, exhaustive coverage or source approval.',
-  generatorHashes,sourceHashes:banks.map(({id,hash})=>({id,sha256:hash})),bundledHashes:['content/corpus/text-review-rules.json',...bundledPaths,'public/ipa/SOURCES.json','public/audio/a1-sentences/SENTENCES.json'].map(path=>({path,sha256:createHash('sha256').update(fs.readFileSync(path)).digest('hex')})),rows:result,beginnerOperations,sentenceProgression,
+  scope:'Base history bounds only. For directed tasks and qualified listening ceilings, see verifiedPairs in the separate --coverage report. Runtime-reviewed starting points sampled with seeds 0–12 and 13 dispersed 32-bit seeds per bank. The optional installed phase can replace a fallback only when independent works support the selected operation. Root counts group related recordings by work. Listening retains immutable audio owners. Samples overlap and do not establish CEFR suitability, exhaustive coverage or source approval.',
+  generatorHashes,sourceHashes:banks.map(({id,hash})=>({id,sha256:hash})),bundledHashes:[...bundledHashes,...['content/corpus/text-review-rules.json','public/ipa/SOURCES.json','public/audio/a1-sentences/SENTENCES.json'].map(path=>({path,sha256:createHash('sha256').update(fs.readFileSync(path)).digest('hex')}))],rows:result,beginnerOperations,sentenceProgression,
  };
  fs.writeFileSync(outputPath,JSON.stringify(report,null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({rows:result,beginnerOperations}));

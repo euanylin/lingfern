@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { corpusLesson, corpusSchema, validCorpusLanguage, type Corpus } from '../src/core/corpus';
 import { lessonSchema, score } from '../src/shared/content';
 import { reviewedReading, loadReadingCorpus } from '../src/data/corpus';
-import { inspectCommunityPack } from '../src/data/communityPack';
+import { installedPack } from './fixtures/installedPack';
 import { attempts, claimSession, communityPacks, createSession, db, sessions, submit } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import rules from '../content/corpus/text-review-rules.json';
@@ -13,7 +13,7 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 const rootId = 'wikipedia-article-445112';
 const ids = ['5c12790fa68f97d759bde154a11f4e85960cc2a54d7603c71f43b6115bff8408', '972c45ece79179ebda66f0212557c6ea8b300ca8279da8001a806ec116bafdfa'];
 async function actual() {
-  const pack = await inspectCommunityPack(readSourcePackFixture('wikipedia-reading-001'));
+  const pack = await installedPack(readSourcePackFixture('wikipedia-reading-001'));
   const source = pack.corpus!.records.find(record => record.rootId === rootId)!;
   return { pack, source: { ...source, passages: source.passages.filter(passage => ids.includes(passage.id)) } };
 }

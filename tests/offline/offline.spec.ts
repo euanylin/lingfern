@@ -1,5 +1,6 @@
 import type { Lesson } from '../../src/shared/content';
 import { questionSlots } from '../../src/shared/practiceQuantity';
+import { offlineFixtures } from '../../scripts/fixture-paths';
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { showLearningPane } from '../browser/learning-pane';
@@ -19,6 +20,19 @@ test('serves partial precached audio offline before loading a resource catalogue
     return { status: response.status, range: response.headers.get('content-range'), length: (await response.arrayBuffer()).byteLength };
   });
   expect(result).toEqual({ status: 206, range: expect.stringMatching(/^bytes 0-99\/\d+$/), length: 100 });
+  const size = Number(result.range!.split('/')[1]);
+  const tail = await page.evaluate(async size => {
+    const read = async (range: string) => {
+      const response = await fetch('/audio/a1-words/word-1.mp3', { headers: { Range: 'bytes=' + range } });
+      return [response.status, response.headers.get('content-range'), [...new Uint8Array(await response.arrayBuffer())]];
+    };
+    return Promise.all([read('-8'), read(`${size - 8}-${size + 16}`), read(size + '-')]);
+  }, size);
+  expect(tail[0][0]).toBe(206);
+  expect(tail[0][1]).toBe(`bytes ${size - 8}-${size - 1}/${size}`);
+  expect(tail[0][2]).toHaveLength(8);
+  expect(tail[1]).toEqual(tail[0]);
+  expect(tail[2]).toEqual([416, 'bytes */' + size, []]);
 });
 
 test('backup and Library deletion controls share their normal and keyboard-focus appearance', async ({ page, context }) => {
@@ -423,7 +437,7 @@ test('a failed selected package preserves earlier packages and learning records'
   await completeWorkspace(page);
   await page.getByRole('link', { name: '离开任务' }).click();
   await expect(page).toHaveURL(/\/today$/);
-  const license = Buffer.from(await readFile('/tmp/lingfern-offline-fixtures-resources/public/audio/a1-words/CC-BY-SA-3.0.txt'));
+  const license = Buffer.from(await readFile(offlineFixtures + '/public/audio/a1-words/CC-BY-SA-3.0.txt'));
   license[0] ^= 1;
   await page.route('**/audio/a1-words/CC-BY-SA-3.0.txt?offline-install=*', route => route.fulfill({ status: 200, contentType: 'text/plain', body: license }));
   await page.goto('/library');
@@ -432,6 +446,7 @@ test('a failed selected package preserves earlier packages and learning records'
   await page.getByRole('button', { name: /^通用材料/ }).last().click();
   await page.locator('.package-row').filter({ hasText: 'A1 单词与对话录音' }).locator('input').check();
   await page.getByRole('button', { name: '下载所选资源' }).click();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect(page.getByRole('alert')).toContainText('校验失败');
   await expect(page.locator('.package-row').filter({ hasText: '英语用法词典' })).toContainText('已安装');
   await expect(page.locator('.package-row').filter({ hasText: 'A1 单词与对话录音' })).not.toContainText('已安装');
@@ -464,6 +479,8 @@ test('select all toggles all packages and removal keeps learning records', async
   await expect(grammar).toBeVisible();
   await expect(page.getByRole('button', { name: '下载所选资源' })).toBeEnabled();
   await page.getByRole('button', { name: '下载所选资源' }).click();
+  // On a cold start the site must finish installing before the package can download.
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect(grammar).toContainText('已安装');
   await page.reload();
   await expect(page.locator('.package-row input:checked')).toHaveCount(0);

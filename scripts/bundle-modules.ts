@@ -1,6 +1,28 @@
 import { analyze } from 'eslint-scope';
 import { parseSync } from 'vite';
 
+// Graphviz embeds one encoded WASM string. Keep the decoder and worker API unchanged.
+export function splitGraphviz(source: string, files: Map<string, string>, prefix: string) {
+  const { program, errors } = parseSync('graphviz.js', source, { sourceType: 'module' });
+  if (errors.length) throw new Error(errors[0].message);
+  for (const node of program.body) {
+    if (node.type !== 'VariableDeclaration') continue;
+    for (const { init } of node.declarations) {
+      if (init?.type !== 'Literal' || typeof init.value !== 'string' || init.value.length < 450_000) continue;
+      const names: string[] = [], imports: string[] = [];
+      for (let i = 0; i < init.value.length; i += 380_000) {
+        const name = 'graphvizData' + names.length;
+        const id = prefix + 'graphviz-data-' + names.length;
+        files.set(id, 'export default ' + JSON.stringify(init.value.slice(i, i + 380_000)) + ';');
+        names.push(name);
+        imports.push('import ' + name + ' from ' + JSON.stringify(id) + ';');
+      }
+      return imports.join('\n') + '\n' + source.slice(0, init.start) + names.join(' + ') + source.slice(init.end);
+    }
+  }
+  return source;
+}
+
 // Keep mutually recursive declarations together and emit their dependencies first.
 function components(edges: Set<number>[]) {
   const index = new Map<number, number>(), low: number[] = [];

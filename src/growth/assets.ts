@@ -1,3 +1,4 @@
+import { decodeBase64, encodeBase64 } from '../shared/base64';
 import { byteSize, checkWork, limits, pathCost, WorkError, type Work } from './work';
 
 // Never mount a provider/file-supplied node. Only these parsed values reach
@@ -110,17 +111,6 @@ export async function vectorAsset(raw: string, field: string): Promise<Asset> {
   return {src:clean,vector,width:view[2],height:view[3],nodes:count,cost};
 }
 
-export function binary64(bytes: Uint8Array) {
-  let text = '';
-  for(let n=0;n<bytes.length;n+=16384) text+=String.fromCharCode(...bytes.subarray(n,n+16384));
-  return btoa(text);
-}
-export function unbase(s:string) {
-  const input=atob(s), result=new Uint8Array(input.length);
-  for(let i=0;i<input.length;i++)result[i]=input.charCodeAt(i);
-  return result;
-}
-
 function bitmapInfo(bytes: Uint8Array, field: string) {
   const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
   const tag = (n:number) => String.fromCharCode(...bytes.subarray(n,n+4));
@@ -151,7 +141,7 @@ export async function bitmapAsset(bytes: Uint8Array, field: string, expected?: s
   const {mime,width,height} = info;
   if (expected && expected!==mime || !width || !height) throw new WorkError(field);
   if (width>4096 || height>4096 || width*height>limits.pixels || bytes.length>limits.asset*.75) throw new WorkError(field,'large');
-  const src = 'data:' + mime + ';base64,' + binary64(bytes);
+  const src = 'data:' + mime + ';base64,' + encodeBase64(bytes);
   const picture = new Image();
   picture.src = src;
   try { await picture.decode(); } catch { throw new WorkError(field,'damaged'); }
@@ -170,7 +160,7 @@ export async function prepareWork(value: unknown): Promise<Prepared> {
       const match = /^data:(image\/(?:png|webp|jpeg));base64,([a-zA-Z0-9+/]+={0,2})$/.exec(src);
       if (!match) throw new WorkError(field,'unsafe');
       let bytes;
-      try { bytes=unbase(match[2]); } catch { throw new WorkError(field); }
+      try { bytes=decodeBase64(match[2]); } catch { throw new WorkError(field); }
       asset=await bitmapAsset(bytes,field,match[1]);
       pixels+=asset.width*asset.height;
     }

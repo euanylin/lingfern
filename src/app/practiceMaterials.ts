@@ -6,7 +6,7 @@ import { offlineReadingFiles, readingIndex, withReadingDraw } from '../data/read
 import { loadRuntimeResources } from '../data/runtimeResources';
 import type { ListeningChoice as Choice } from '../data/listeningPicker';
 import type { Preferences } from '../shared/preferences';
-import { materialPageSize } from '../shared/practiceSelection';
+import { communityMaterialChoices, materialPageSize } from '../shared/practiceSelection';
 
 const pickerModules = () => Promise.all([import('virtual:spoken-picker'), import('../data/listeningPicker')]);
 
@@ -21,17 +21,10 @@ export async function warmListeningPicker() {
 }
 
 async function lessonChoices(packs: CommunityPackageRecord[], skill: 'reading' | 'listening' = 'listening') {
-  const choices = new Map<string, Choice>();
   const imported = packs.filter(pack => pack.lessons.some(lesson => lesson.skill === skill && !lesson.mode));
-  if (imported.length) {
-    const ready = await Promise.all(imported.map(communityPackageReady));
-    for (const [index, pack] of imported.entries()) if (ready[index]) {
-      for (const lesson of pack.lessons) if (lesson.skill === skill && !lesson.mode) {
-        for (const { rootId: value, title } of lesson.materials) choices.set(value, { value, label: `${title} · ${lesson.title.en}`, group: 'community' });
-      }
-    }
-  }
-  return choices;
+  const ready = await Promise.all(imported.map(communityPackageReady));
+  return communityMaterialChoices(imported.flatMap((pack, i) => ready[i]
+    ? pack.lessons.filter(lesson => lesson.skill === skill && !lesson.mode) : []));
 }
 
 async function installedListeningChoices(packs: CommunityPackageRecord[], point: Preferences['listening'], maxSeconds: number) {

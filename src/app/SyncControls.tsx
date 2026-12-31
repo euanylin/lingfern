@@ -1,7 +1,7 @@
 import { messages } from '../locales';
 import { liveQuery } from 'dexie';
 import { chatQueueKey } from '../data/assistantChats';
-import { settings, syncClocks } from '../data/db';
+import { restoredDraftHeld, settings, syncClocks } from '../data/db';
 import { useEffect, useState } from 'react';
 import { readSyncDownload } from '../data/sync';
 import { syncControlKey, allowSyncUpload, storedSyncConsent, readSyncState, requestSyncNow, stopSyncUpload, syncConfigurationUntil, syncRetryUntil, syncConnectionError, type SyncState } from '../data/syncClient';
@@ -14,7 +14,7 @@ const labels = messages('syncControls');
 
 export function SyncControls({ locale, profileId, scope, summary, refresh }: { locale: Locale; profileId: string; scope: SyncDownloadScope; summary: SessionSummary; refresh: () => void }) {
   const t = labels[locale];
-  const [data, setData] = useState<{ enabled: boolean; partial: boolean; state?: SyncState; revision: number; configuring: boolean; retryAt?: number; progress?: string; requested?: string }>();
+  const [data, setData] = useState<{ enabled: boolean; partial: boolean; held: boolean; state?: SyncState; revision: number; configuring: boolean; retryAt?: number; progress?: string; requested?: string }>();
   const [failed, setFailed] = useState(false), [saving, setSaving] = useState(false), [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     // The scheduler prepares consent. Observe even while a binding is paused,
@@ -28,7 +28,7 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
       const progress = download?.nextCursor && download.format === syncDownloadFormat
         && download.processed !== undefined && download.total !== undefined ? `${download.processed}/${download.total}` : undefined;
       return {
-        partial, progress, retry: await syncRetryUntil(profileId, scope),
+        partial, held: enabled && await restoredDraftHeld(profileId), progress, retry: await syncRetryUntil(profileId, scope),
         requested: (await settings.get(syncControlKey(profileId, scope, 'request')))?.value,
         enabled,
         state: await readSyncState(profileId, scope), revision: (await syncClocks.get(profileId))?.localRevision ?? 0,
@@ -69,12 +69,14 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
   const queued = data && state?.phase === 'synced' && (data.revision !== state.localRevision || data.requested !== state.requestId || data.progress);
   const phase = !data?.enabled ? 'disabled' : !online ? 'offline' : data.configuring || queued ? 'pending' : state?.phase ?? 'pending';
   const problem = changed ? t.changed : state?.error?.includes('CONFLICT') || state?.error === 'SYNC_REMOTE_INVALID' || state?.error === 'SYNC_INTEGRITY' ? t.conflict : state?.error?.includes('CAPACITY') || state?.error === 'SYNC_RESPONSE_LIMIT' ? t.capacity : state?.error?.includes('LIMIT') || state?.error === 'SYNC_HTTP_429' ? t.limited : t.failed;
+  const showHeld = data?.held && phase === 'synced' && !failed;
   const canSync = data?.enabled && !data.configuring && !data.retryAt && online && state?.phase !== 'syncing' && !saving;
   return <section className="sync-controls" aria-busy={!data && !failed || undefined}><h3 className="sr-only">{t.title}</h3>
     {data && <SettingsPicker label={t.auto} value={data.enabled ? 'on' : 'off'} options={[{ value: 'on', label: t.on }, { value: 'off', label: t.off }]} disabled={data.configuring || saving} onChange={value => void toggle(value)}/>}
     {data?.partial && <p className="muted" role="status">{t.chatsLocal}</p>}
-    <div className="sync-summary">{data && <p role="status" data-sync-status={failed ? 'error' : phase}>
-      {failed || phase === 'error' ? problem : t[phase]}
+    {data?.held && !showHeld && <p className="muted" role="status">{t.draftLocal}</p>}
+    <div className="sync-summary">{data && <p role="status" data-sync-status={failed ? 'error' : showHeld ? 'partial' : phase}>
+      {failed || phase === 'error' ? problem : showHeld ? t.draftLocal : t[phase]}
       {data.enabled && !data.configuring && data.progress && <> <bdi dir="ltr">{data.progress}</bdi></>}
       {phase === 'error' && state?.error && <> <bdi dir="ltr" style={{ overflowWrap: 'anywhere' }}>{state.error}</bdi></>}
     </p>}

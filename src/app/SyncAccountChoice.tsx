@@ -4,14 +4,16 @@ import { accountProfiles, copyProfileForAccount, readSyncAccount, switchAccountP
 import type { SessionSummary } from '../shared/auth';
 import type { Locale } from '../shared/content';
 import { SettingsPicker } from './SettingsPicker';
+import { duplicateLabels, profileName } from './duplicateLabels';
 
 const labels = messages('syncAccountChoice');
+type ProfileChoice = { value: string; label: string; detail?: string; createdAt?: string; profileId: string; localProfileId?: string };
 
 export function SyncAccountChoice({ locale, localProfileId, profileId, summary, onProfileChange, children }: { locale: Locale; localProfileId: string; profileId: string; summary: SessionSummary; onProfileChange: () => Promise<void>; children: ReactNode }) {
   const t = labels[locale], account = summary.account!;
   const [matched, setMatched] = useState(false), [ready, setReady] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
-  const [choices, setChoices] = useState<{ value: string; label: string; profileId: string; localProfileId?: string }[]>([]), [target, setTarget] = useState('');
+  const [choices, setChoices] = useState<ProfileChoice[]>([]), [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [reload, setReload] = useState(0);
   const operation = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
@@ -23,9 +25,13 @@ export function SyncAccountChoice({ locale, localProfileId, profileId, summary, 
     setReady(false); setReadFailed(false); setMessage('');
     void Promise.all([readSyncAccount(localProfileId), accountProfiles(account.id)]).then(([association, items]) => {
       if (!alive) return;
-      const options: typeof choices = items.map(item => ({ value: `local:${item.id}`, localProfileId: item.id, profileId: item.logicalProfileId, label: item.nameIsCustom ? item.name : item.name.replace('Local profile', messages('profileBackup')[locale].local) }));
+      const local = messages('profileBackup')[locale].local;
+      const options: ProfileChoice[] = items.map(item => ({
+        value: `local:${item.id}`, localProfileId: item.id, profileId: item.logicalProfileId,
+        label: profileName(item.name, local, item.nameIsCustom), createdAt: item.createdAt,
+      }));
       for (const binding of summary.bindings ?? []) if (!options.some(option => option.profileId === binding.profileId)) options.push({ value: `remote:${binding.profileId}`, profileId: binding.profileId, label: `${binding.owner}/${binding.name}` });
-      setChoices(options); setTarget(current => options.some(option => option.value === current) ? current : options[0]?.value ?? '');
+      setChoices(duplicateLabels(options, locale)); setTarget(current => options.some(option => option.value === current) ? current : options[0]?.value ?? '');
       setMatched(association?.accountId === account.id && association.profileId === profileId); setReady(true);
     }).catch(() => { if (alive) { setReadFailed(true); setReady(true); } });
     return () => { alive = false; };
@@ -45,7 +51,7 @@ export function SyncAccountChoice({ locale, localProfileId, profileId, summary, 
   if (readFailed) return <section className="sync-account-choice"><h3>{t.title}</h3><p role="status">{t.failed}</p><button className="button" type="button" onClick={() => setReload(value => value + 1)}>{t.retry}</button></section>;
   if (!ready && !matched) return <p role="status">{t.loading}</p>;
   const current = choices.find(choice => choice.localProfileId === localProfileId);
-  if (matched) return <>{current && <p className="github-profile-row"><span>{messages('profileBackup')[locale].profile}</span><bdi>{current.label}</bdi></p>}{children}</>;
+  if (matched) return <>{current && <p className="github-profile-row"><span>{messages('profileBackup')[locale].profile}</span><bdi>{current.label}{current.detail}</bdi></p>}{children}</>;
   return <section className="sync-account-choice"><h3>{t.title}</h3><p>{t.choose}</p>
     {choices.length > 1 && <SettingsPicker label={t.target} value={target} disabled={busy} options={choices} onChange={setTarget}/>}
     {choices.length === 1 && <p className="muted">{t.target}: {choices[0].label}</p>}

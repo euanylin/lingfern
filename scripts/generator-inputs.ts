@@ -1,7 +1,6 @@
 import { globSync } from 'node:fs';
 
-// Keep the previous rule inputs in their original byte order, then include
-// the remaining generator modules and the reviewed source conditions they use.
+// Input order is part of the generator digest.
 const originalInputs = [
   'src/core/corpus.ts',
   'src/core/practiceOrganization.ts',
@@ -38,13 +37,16 @@ const ruleFiles = globSync([
 export const generatorInputs = [...new Set([
   ...originalInputs,
   ...ruleFiles,
-  'src/data/corpus.ts', 'src/data/corpusReview.ts', 'src/data/spokenCorpora.ts', 'src/data/practicePacks.ts', 'src/data/materialTopics.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
+  'src/data/corpus.ts', 'src/data/corpusReview.ts', 'src/data/spokenCorpora.ts', 'src/data/practicePacks.ts', 'src/data/communityInventory.ts', 'src/data/materialTopics.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
   'src/data/historyPractice.ts', 'src/data/readingDraw.ts', 'src/data/readingIndex.ts', 'src/data/readingArchive.ts', 'src/shared/readingDraw.ts', 'scripts/reading-draw.ts', 'scripts/reading-supplements.ts', 'scripts/reading-materials.ts',
   'src/data/spokenDraw.ts', 'scripts/spoken-draw.ts', 'src/data/listeningStart.ts', 'src/data/listeningPlan.ts', 'src/data/listeningPicker.ts', 'src/shared/listeningRanges.ts',
-  'src/shared/content.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts',
+  'src/shared/content.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts', 'src/shared/timestamps.ts',
   'content/corpus/beginner-meaning-scopes.json', 'content/corpus/short-reading-scopes.json',
   'content/corpus/short-listening-overlaps.json', 'content/corpus/retained-listening-packs.json',
   'content/corpus/text-review-rules.json', 'content/corpus/topic-expansion-short-listening.json',
   'content/corpus/topic-expansion-sources.json', 'content/corpus/runtime-audit.json', 'content/corpus/source-topics.json',
   'content/daily-quote-exclusions.json', 'public/ipa/SOURCES.json',
+  'scripts/quote-index.ts', 'content/daily-quotes.json',
+  'src/shared/practiceWorkspace.ts', 'src/shared/resourceCatalogue.ts', 'content/quote-language-rules.json',
+  'content/corpus/open-reading-beginner-source-review.json', 'content/corpus/bccampus-beginner-source-review.json',
 ])];

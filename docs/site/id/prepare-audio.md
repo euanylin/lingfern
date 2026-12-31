@@ -3,89 +3,97 @@ title: "Menyiapkan bahan simakan bahasa Inggris di Colab"
 description: "Pilih prosedur sesuai sumber rekaman, olah audio di lingkungan khusus, dan periksa batas penggunaan kumpulan data seperti FLEURS."
 ---
 
-Gunakan Colab CLI yang dikonfigurasi dan runtime yang dimiliki oleh tugas yang diizinkan. Ikuti [kendala korpus](../../../content/corpus/README.md#review-scope) untuk input publik, privasi, perangkat keras, dan penerimaan. [Isi komunitas](../../../community-content.md) memiliki pengemasan lokal. Verifikasi hash manifest dan kode saat menafsirkan catatan persiapan.
+Gunakan Colab CLI yang telah dikonfigurasi dan runtime khusus yang disetujui untuk tugas ini. Ikuti [batasan korpus](../../../content/corpus/README.md#review-scope) untuk masukan publik, privasi, perangkat keras, dan penerimaan. Lihat [Konten komunitas](../../../community-content.md) untuk pengemasan lokal. Verifikasi hash manifes dan kode saat membaca catatan persiapan.
 
 ## Memilih alur pengolahan sesuai sumber {#choose-a-source-specific-pipeline}
 
-Baca manifest input dan penyimpanan sumber. Gunakan pengambilan data yang sesuai dengan byte dan cakupan yang dibutuhkan.
+Baca manifes masukan dan periksa sumber yang ditangguhkan. Gunakan kembali data hanya jika isinya sama persis hingga setiap bita dan cakupan pengumpulannya sesuai.
 
-| Lingkup | Tahapan yang ada, dalam urutan ketergantungan |
+| Sumber | Urutan pemrosesan |
 |---|---|
-| LibriSpeech test-clean | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-candidates-colab.mjs` |
-| Perbaiki pasangan program/audios dari lembaga resmi | `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs` |
-| FLEURS Bahasa Inggris | `fleurs-listening-allowlist.json` → `listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. Pengambilan menyisakan semua kandidat yang dipegang |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`. Gunakan `--partition train-clean-360` untuk tahap-tahap skala yang relevan |
-| LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
+| LibriSpeech test-clean serta lima program NOAA dan NASA beserta rekamannya | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`. Jalankan semua tahap secara berurutan di ruang kerja yang sama. Tahap terakhir memerlukan hasil dari kedua sumber. Simpan skrip penyelarasan di `/content/spoken-align.py` dan letakkan `spoken-listening-clips.mjs` di folder yang sama dengan `listening-candidates-colab.mjs`. |
+| FLEURS Bahasa Inggris | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. Semua kandidat tetap ditangguhkan setelah pengambilan. |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`. Gunakan `--partition train-clean-360` saat memilih kandidat, mengekspor, dan memverifikasi secara lokal. |
+| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
 
-Simpan seluruh asli FLAC, transkripsi, metadata, edisi, dan bukti hak cipta. Dekode secara penuh asal-usul dan pertahankan pengawasan host resmi, ekstraksi, identitas, dan perlindungan prasyarat sumber.
+Simpan berkas FLAC asli secara utuh, transkrip, metadata, informasi edisi, dan bukti hak penggunaan. Dekode seluruh rekaman asli. Pertahankan pemeriksaan skrip atas host resmi yang ditetapkan, ekstraksi, identitas, dan prasyarat sumber.
 
-ASR independen bersifat diagnosis. Catat perbaikan model dan hash file, ketergantungan, pengaturan, dan perangkat. Simpan `word_timestamps=True`, VAD yang dinonaktifkan dan ukuran beam 1 dalam model skala yang ada kecuali ada bukti perbandingan baru yang telah diverifikasi. Gunakan diagnosis yang di-cache hanya ketika hash model, opsi, dan sumber cocok. Pilih perangkat keras berdasarkan throughput yang diukur.
+Pengenalan ujaran otomatis (ASR) independen digunakan untuk diagnosis. Catat revisi model, hash berkas, dependensi, pengaturan, dan perangkat. Untuk pemrosesan skala besar, pertahankan `word_timestamps=True`, nonaktifkan VAD, dan atur ukuran beam ke 1. Perubahan memerlukan peninjauan dan data pembanding baru. Gunakan kembali hasil diagnosis dalam cache hanya jika hash model, opsi, dan sumber cocok. Pilih perangkat keras berdasarkan laju pemrosesan terukur.
 
 ## Menilai kelayakan audio yang sudah diolah {#qualify-prepared-audio}
 
-Jaga kandidat sebagai rahasia dan dalam status menunggu hingga penerimaan dari sumber. Catat kerja asli dan teks eksak, pisahkan teks regional dan hak pengaturan rekaman, konsistensi transkripsi/kebenaran, dekripsi lengkap, sampel dan batas waktu, margin teknis serta konteks sumber. Simpan karya-karya yang sangat beragama dan konteks yang belum terselesaikan sesuai dengan keadaan. Periksa musik agensi dan suara pihak ketiga secara terpisah. Simpan transkrip dalam huruf besar dan hubungkan teks yang ditampilkan dengan span asli. Hindari penyambungan atau penambahan.
+Jaga kerahasiaan rekaman kandidat dan tangguhkan penggunaannya sampai sumber disetujui. Catat karya asli dan teks persisnya. Periksa hak penggunaan teks dan rekaman secara terpisah untuk tiap wilayah. Dokumentasikan keselarasan transkrip dan bukti secara berkesinambungan, hasil dekode lengkap, batas sampel dan waktu, toleransi teknis, dan konteks asli. Tangguhkan seluruh karya yang sangat kental dengan tema keagamaan serta materi yang konteksnya belum jelas. Periksa musik dalam program lembaga dan suara pihak ketiga secara terpisah. Simpan transkrip mentah dalam huruf kapital dan tautkan teks yang ditampilkan ke bagian asli yang tepat. Hindari menyambung klip atau mengisi jeda.
 
-Periksa kelayakan pengajaran dan penilaian, akar asli yang unik untuk operasi yang sama, serta instalasi pemutaran offline, pencarian, dan penyimpanan/jawaban-ekstensi. Catat perangkat dan lingkungan pengujian yang sebenarnya. Perjanjian ASR, pengecekan, lisensi dataset, dan pemutaran masing-masing hanya mencakup lingkup masing-masing. Simpan metadata audisi dan penahanan sumber. Penggunaan menggunakan sumber, hak, penyesuaian, media, dan pengecekan pembelajaran yang tercantum di sini.
+Periksa kelayakan materi untuk pengajaran dan penilaian serta pastikan materi untuk latihan yang sama berasal dari karya yang berbeda. Setelah instalasi, uji pemutaran, perpindahan posisi audio, penyimpanan dan pemulihan jawaban secara luring. Catat perangkat dan lingkungan uji yang sebenarnya. Kecocokan hasil ASR, dekode, lisensi kumpulan data, dan pemutaran hanya membuktikan aspek masing-masing. Pertahankan metadata hasil penyimakan dan catatan penangguhan sumber. Penerimaan memerlukan pemeriksaan sumber, hak, penyelarasan, media, dan kelayakan pengajaran.
 
 ## Cakupan data publik FLEURS bahasa Inggris {#fleurs-english-public-input-scope}
 
-[Daftar izin publik](../../../scripts/fleurs-listening-allowlist.json) mengatur proses pembelian tersebut. Setiap artikel yang menjadi dasar pembelian perlu memiliki hak-hak yang jelas serta bukti sumber yang dapat diandalkan. Anggaplah setiap karya secara terpisah setelah menentukan asal-usulnya. Simpan semua entri yang masih belum diproses dalam keadaan tertahan. [Kartu sumber](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
+[Daftar izin publik](../../../scripts/fleurs-listening-allowlist.json) menentukan data yang boleh diambil. Setiap artikel asli memerlukan bukti hak dan asal yang terpisah. Identifikasi karya asli sebelum menghitung jumlah karya yang berbeda. Tangguhkan semua baris yang masih menunggu pemeriksaan. [Kartu sumber](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
-Unsurkan hanya daftar izin publik yang tetap dan skrip pengolahan ke runtime yang dimiliki tugas; eksekusi melalui CLI Colab yang dikonfigurasikan, tanpa Drive atau input pelajar pribadi:
+Untuk tugas FLEURS baru, letakkan daftar izin, skrip pengambilan, dan `listening-scale-colab.py` di `/content/lingfern-listening-diverse-20261011/processing-code/fleurs/`. Jalankan perintah FLEURS di direktori itu dan simpan berkas tanpa perubahan. Pengenalan suara juga memerlukan `listening-asr-colab.py` dan GPU A100. Ekspor memerlukan `listening-scale-export.py`.
+
+Unggah hanya daftar izin publik yang ditetapkan dan skrip pemrosesan ke runtime khusus tugas. Jalankan melalui Colab CLI yang dikonfigurasi tanpa Drive atau masukan pribadi pelajar.
 
 ```sh
 python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-Memerlukan semua tiga partisi dan konservasi byte serta hash yang tepat. Pertahankan arsip sumber, metadata, hasil dekode penuh, hash file dan rekam, pengecualian, hash kode, serta log pekerjaan. Versi yang diizinkan secara terpisah `listening-fleurs-asr-colab.py --stage run --workers 4` menggunakan diagnosis berbasis revisi tetap setelah memverifikasi file dan metadata asli. Komponen `--stage self-test` memeriksa batas lokal. Simpan model, opsi, ketergantungan, pengikatan sumber, sampel CPU/GPU yang telah dipanaskan, kegagalan, serta waktu eksekusi bersama catatan eksekusi.
+Ketiga partisi wajib tersedia dengan bita dan hash yang sama persis. Simpan arsip sumber, metadata, hasil dekode lengkap, hash berkas dan rekaman, pengecualian, hash kode, serta log pekerjaan. Perintah `python3 listening-fleurs-asr-colab.py --stage run --workers 4` memerlukan izin terpisah. Setelah memeriksa berkas asli dan metadata, skrip menjalankan diagnosis dengan revisi model yang ditentukan. Opsi `--stage self-test` memeriksa batas lokal. Catat model, opsi, dependensi, kaitan dengan sumber, sampel CPU dan GPU setelah pemanasan, kegagalan, serta durasi.
 
 Untuk diagnosis GPU, verifikasi library CUDA dan cuDNN yang terlihat oleh runtime dan catat pengujian pemanasan menggunakan model yang tepat. [Kebutuhan GPU yang Diterbitkan](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## Pemeriksaan mandiri dan catatan eksekusi di cloud {#self-check-and-cloud-evidence}
 
-Jalankan `listening-scale-colab.py --stage self-test` di awan di mana ketergantungan fixture PyAV/full-frame yang sebenarnya tersedia. Jaga fase pengambilan, teks/sumber, ASR, enkoding/dekoding, dan fase pemrosesan semantik/penahan media secara terpisah, masing-masing dengan jalur pemrosesan kode yang sebenarnya dan waktu eksekusi. Bebankan kode fase freeze sebelum ekspor. Hindari pekerjaan yang terputus dan output fase yang tidak dapat diubah dengan eksklusi yang diterapkan pada masing-masing.
+Jalankan `python3 listening-scale-colab.py --stage self-test` di lingkungan cloud yang menyediakan dependensi PyAV dan pengujian bingkai lengkap. Pisahkan pengambilan, pemeriksaan teks dan sumber, ASR, enkode dan dekode, serta penangguhan karena masalah makna atau media. Catat jalur dan SHA kode yang benar-benar digunakan serta durasi setiap tahap. Bekukan kode setiap tahap sebelum ekspor. Simpan pekerjaan yang terhenti, keluaran tahap yang tidak dapat diubah, serta pengecualian untuk masing-masing tahap.
 
-Gunakan bantuan latar belakang/transfer yang dibatasi saat diperlukan, tanpa mencetak state CLI privat. Ekspor arsip asli atau bagian sumber yang dibatasi berdasarkan hash secara lengkap bersama output yang telah diproses, manifest, eksklusi, halaman sumber/kekuatan hak, dan bukti diagnosis. `--data-only` adalah pengembalian data sumber asli yang tidak lengkap, bukan penerimaan penuh.
+Sebelum mengekspor LibriSpeech, buat `processing-code/phase-code-manifest.json` di direktori tugas, yaitu `/content/lingfern-listening-scale-20261009` untuk `train-clean-100` atau `/content/lingfern-listening-diverse-20261011/librispeech-360` untuk `train-clean-360`. Buat objek JSON untuk setiap tahap (`acquire`, `text`, `asr`, `candidates`). Isi `path` dengan jalur relatif skrip yang dijalankan, diawali `processing-code/`, dan `sha256` dengan hash berkas dalam huruf kecil. Skrip utama `train-clean-360` memerlukan GPU A100.
+
+Bila perlu, batasi proses latar belakang dan transfer. Jangan tampilkan status pribadi CLI. Ekspor arsip asli lengkap atau bagian sumber beserta hash-nya, hasil pemrosesan, manifes, pengecualian, halaman sumber dan hak, serta bukti diagnostik.
+
+Untuk FLEURS, jalankan `python3 listening-fleurs-export.py --stage export` di Colab setelah hasil diagnostik ketiga partisi tersedia.
 
 ## Memeriksa berkas yang diambil ke perangkat {#local-retrieval-verification}
 
-Untuk arsip test-clean yang tetap, gunakan Python 3.12+ dan ledger test-clean yang sesuai:
+Ganti jalur contoh dengan jalur privat dan pilih nama keluaran baru. Isi `FLEURS_MANIFEST_SHA256` dan `SCALE_MANIFEST_SHA256` dengan hash manifes yang dicatat secara terpisah di Colab untuk tiap ekspor.
+
+Pemeriksa test-clean membutuhkan arsip gabungan yang berisi catatan kelima program NOAA dan NASA. Gunakan Python 3.12+ dan catatan verifikasi test-clean yang sesuai.
 
 ```sh
 python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py <downloaded-zip> <manifest-json> <new-private-destination> <verification-json>
+python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
-Ekspor agensi memerlukan verifikasi manifest/anggota/sumber/audio/hak akses yang tepat terhadap output driver agensi; jangan jalankan verifikasi test-clean tetap pada mereka, atau memperlakukan integritas arsip umum sebagai penerimaan sumber.
+Jika data NOAA atau NASA diekspor secara terpisah, cocokkan manifes, tiap berkas arsip, sumber, audio, dan hak penggunaan dengan keluaran skrip lembaga terkait. Jangan gunakan pemeriksa test-clean untuk ekspor terpisah ini. Integritas arsip saja belum cukup untuk menerima sumber.
 
-Untuk FLEURS versi lengkap asli dan bukti:
+Periksa berkas asli FLEURS yang lengkap dan buktinya dengan perintah berikut.
 
 ```sh
 python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage export
-python3 scripts/listening-fleurs-export.py --stage check --parts <downloaded-parts> --destination <new-private-directory> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
-Jika pengiriman bagian besar CLI gagal, simpan bagian yang telah diverifikasi. Ambil enam byte arsip/TSV resmi dari daftar izin tetap, verifikasi ukuran eksak di cloud/official dan SHA, lalu kirim `--original-sources <verified-original-directory>` untuk pemeriksaan. Ini adalah pengambilan data byte-identical, bukan pra-pemrosesan korpus penggantian lokal. Pemeriksaan ini memverifikasi semua anggota bukti, setiap file asli lengkap dan setiap anggota audio asli, terhadap metadata/diagnostik literal, mempertahankan akar yang belum terpecahkan dan penahanan. Bukti asli dan bukti cloud membutuhkan pemulihan terpisah; snapshot proyek menghilangkan keduanya.
+Jika CLI gagal mentransfer bagian berukuran besar, simpan bagian yang telah diverifikasi. Ambil kembali enam berkas resmi yang sama (arsip dan TSV) dari daftar izin tetap. Pastikan ukuran dan hash SHA sama persis dengan salinan di cloud, lalu berikan `--original-sources private/fleurs-originals` pada perintah pemeriksaan. Pulihkan berkas asli yang identik hingga setiap bita tanpa melakukan prapemrosesan korpus pengganti secara lokal. Pemeriksaan mencocokkan semua bukti, setiap berkas asli lengkap, dan setiap rekaman asli dengan metadata dan hasil diagnostik yang persis. Pertahankan catatan asal yang belum jelas dan status penangguhan. Berkas asli pribadi dan bukti di cloud memerlukan pemulihan terpisah karena tidak disertakan dalam snapshot proyek.
 
-Untuk ekspor skala:
+Gunakan perintah berikut untuk memeriksa hasil ekspor massal.
 
 ```sh
 python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
-Untuk pelatihan-clean-360, lakukan `--partition train-clean-360` ke kandidat, ekspor dan periksa lokal. Bebaskan pengambilan aktual, teks, ASR dan kode kandidat plus semua bantuan sebelum ekspor, termasuk fase yang diresum. Gunakan tujuan baru dan verifikasi setiap bagian, ZIP yang direkonstruksi, setiap anggota, serta digest resmi asli. Arsip resmi yang diunduh secara lokal dengan byte identik menyediakan bukti sumber asli. Catat hasil dari setiap klip asli dan tahankan klip-klip tersebut dari kelompok persiapan dan topik akhir.
+Saat menjalankan `--stage check`, tambahkan `--data-only` untuk melanjutkan jika arsip asli tidak ditentukan dan manifes tidak mencantumkan bagian arsip asli yang diekspor. Untuk memeriksa bagian arsip asli yang diekspor dengan `--source-parts`, hilangkan `--original-archive` beserta jalurnya. Jika Anda menentukan arsip, skrip melewati pemeriksaan bagian tersebut. Jika `completeSourceArchivePending` bernilai `true` dalam `scale-local-verification.json`, periksa arsip asli dan isinya sebelum menerima data.
 
-Setelah mengambil dan memverifikasi output yang dibutuhkan, lepaskan hanya runtime yang tidak aktif dan dimiliki oleh tugas. Catat status pekerjaan dan perbarui status. Publikasikan sumber yang diterima hanya melalui prosedur pakaging dan rilis yang disetujui.
+Untuk train-clean-360, berikan `--partition train-clean-360` saat memilih kandidat, mengekspor, dan memverifikasi secara lokal. Sebelum ekspor, bekukan kode untuk pengambilan, teks, ASR, dan pemilihan kandidat beserta semua skrip pembantu, termasuk tahap yang dilanjutkan. Gunakan tujuan baru dan periksa setiap bagian, ZIP hasil rekonstruksi, setiap berkas di dalamnya, dan hash resmi berkas asli. Arsip resmi yang diambil secara lokal dan identik hingga setiap bita menjadi bukti asal. Catat hasil setiap berkas asli dan keluarkan klip yang ditangguhkan dari persiapan akhir serta kelompok topik.
+
+Setelah mengambil dan memverifikasi hasil, lepaskan hanya runtime khusus tugas ini saat tidak lagi digunakan. Catat status pekerjaan yang sebenarnya dan apakah runtime telah dilepas. Terbitkan sumber yang diterima hanya melalui prosedur pengemasan dan penerbitan yang disetujui.
 
 ## Melanjutkan unduhan dan verifikasi asal FLORES {#download-recovery-and-flores-provenance-continuation}
 
-Hindari bagian hash yang salah dan pertahankan versi asli. Verifikasi hash driver dan decoder terhadap manifest run mereka.
+Simpan bagian unduhan yang hash-nya salah serta berkas asli yang sudah ada. Cocokkan hash skrip pengendali dan dekoder dengan manifes eksekusi.
 
-`listening-fleurs-provenance-colab.py --stage inspect` mengambil arsip resmi FLORES asli dan dokumentasi hak komitmen yang diperbaiki, memeriksa semua anggota tar dan mengawasi arsip tersebut. Periksa header metadata sebelum `--stage map`, yang menggabungkan literal `rawTranscription` dan mempertahankan baris yang tidak cocok dan ambigu.
+`python3 listening-fleurs-provenance-colab.py --stage inspect` mengambil arsip resmi FLORES dan dokumentasi hak dari commit yang ditetapkan, memeriksa semua entri tar dan menyimpan arsip. Periksa tajuk metadata sebelum `--stage map`. Tahap ini menggabungkan baris berdasarkan kecocokan persis nilai `rawTranscription` dan menyimpan baris tanpa kecocokan atau dengan lebih dari satu kecocokan.
 
 ## Pemeriksaan buku asli dan transfer {#original-book-and-transfer-checks}
 
-Jalankan `python3 scripts/listening-original-text-colab.py --self-test` sebelum melanjutkan persiapan buku yang terputus. Tahan sumber-sumber yang gagal. Berikan checksum yang diverifikasi untuk pemulihan parsial dan manifest SHA yang direkam secara independen untuk pemeriksaan skala lokal. `--data-only` meninggalkan verifikasi anggota asli masih terbuka.
+Jalankan `python3 scripts/listening-original-text-colab.py --self-test` sebelum melanjutkan persiapan buku yang terhenti. Tangguhkan sumber yang gagal diproses. Berikan checksum terverifikasi untuk pemulihan sebagian dan SHA manifes yang dicatat terpisah untuk pemeriksaan lokal.

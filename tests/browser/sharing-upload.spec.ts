@@ -13,6 +13,52 @@ async function openUpload(page: Page) {
 function session(account = 1234) { return { account: { id: account, login: 'synthetic-learner' }, csrfToken: 'c'.repeat(43), syncAvailable: false }; }
 function clients(contextsRead = 1) { return { connections: [{ id: connectionId, name: 'Synthetic assistant', createdAt: 100, expiresAt: 2147483647, contextsRead, materialsRead: 1 }] }; }
 
+test('same-name recipients stay distinguishable and upload only to the confirmed connection', async ({ page }) => {
+  const secondId = '8c57514e-a61f-4f0b-9e97-12d33535cb89';
+  const example = clients().connections[0];
+  const connections = [
+    { ...example, createdAt: Date.UTC(2025, 1, 1) / 1000 },
+    { ...example, id: secondId, createdAt: Date.UTC(2026, 1, 1) / 1000 },
+  ];
+  const uploaded: string[] = [];
+  let reads = 0;
+  await page.route('**/api/session', route => route.fulfill({ json: session() }));
+  await page.route('**/api/ai/connections', route => route.fulfill({ json: {
+    connections: reads++ ? [...connections].reverse() : connections,
+  } }));
+  await page.route('**/api/ai/shares', route => {
+    const { profileId, connectionId, title } = route.request().postDataJSON();
+    uploaded.push(connectionId);
+    return route.fulfill({ status: 201, json: {
+      id: 'c1bbacdd-0775-44a4-a744-74943d92349c', profileId, connectionId, title, createdAt: 100, expiresAt: 86500,
+    } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openUpload(page);
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    await profiles.update('local-guest', { name: 'My Local profile', nameIsCustom: true });
+  });
+  const upload = page.locator('.sharing-upload').first();
+  await upload.getByRole('button', { name: '读取已授权客户端' }).click();
+  await expect(upload.locator(':scope > p bdi')).toHaveText('My Local profile');
+  const picker = upload.locator('.setting-trigger');
+  await picker.scrollIntoViewIfNeeded();
+  await picker.press('Enter');
+  await expect(upload.getByRole('option', { name: /Synthetic assistant.*2025/ })).toBeVisible();
+  await expect(upload).not.toContainText(secondId);
+  await upload.getByRole('option', { name: /Synthetic assistant.*2026/ }).click();
+  await expect(picker).toHaveAccessibleDescription(/2026/);
+  await expect(upload.getByRole('checkbox')).toHaveAccessibleName(/Synthetic assistant.*2026/);
+  await expect(upload.getByRole('checkbox')).not.toBeChecked();
+  expect(uploaded).toEqual([]);
+  await upload.getByRole('checkbox').check();
+  await upload.getByRole('button', { name: '确认上传' }).click();
+  await expect(upload.getByRole('status')).toContainText('分享已创建');
+  expect(uploaded).toEqual([secondId]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('the sharing settings link retains its fragment and reaches the MCP card', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.route('**/api/session', route => route.fulfill({ json: { account: null, syncAvailable: false } }));
@@ -52,6 +98,7 @@ test('only explicitly selected, previewed and confirmed content is uploaded once
   const upload = page.locator('.sharing-upload').first();
   await upload.getByRole('button', { name: '读取已授权客户端' }).click();
   await expect(upload).toContainText('synthetic-learner');
+  await expect(upload.locator(':scope > p bdi')).toHaveText('本机档案');
   await expect(upload.getByRole('button', { name: '确认上传' })).toBeDisabled();
   await selectPicker(page, '接收客户端', connectionId);
   await upload.getByRole('checkbox').check();

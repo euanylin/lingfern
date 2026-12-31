@@ -53,7 +53,7 @@ class TestWorker extends EventTarget {
 
 it('uses the same language routing for a preview, a chart and a saved diagram', async () => {
   vi.stubGlobal('Worker',class extends TestWorker {
-    postMessage(request:TreeAnalysisRequest) {
+    override postMessage(request:TreeAnalysisRequest) {
       super.postMessage(request);
       if (request.kind === 'english') this.reply(this.requests.length-1,englishWords(request.input,fallbackPos));
       if (request.kind === 'detect') this.reply(this.requests.length-1,detectSample(request.input.sample,request.input.english));
@@ -80,7 +80,7 @@ it('accepts only attested shortcuts and edits common bracket terminals synchrono
 it('reuses a completed language check for arrow edits only while the sample and session match', async () => {
   const requests: TreeAnalysisRequest[] = [];
   vi.stubGlobal('Worker',class extends TestWorker {
-    postMessage(request:TreeAnalysisRequest) {
+    override postMessage(request:TreeAnalysisRequest) {
       super.postMessage(request);
       requests.push(request);
       this.reply(this.requests.length-1,request.kind === 'english' ? false : 'en');

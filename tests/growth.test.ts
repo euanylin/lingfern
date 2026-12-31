@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadBuiltin } from '../src/growth/library';
 import { builtins, eastern, plants, western, wildlife } from '../src/growth/catalogue';
 import { capabilities, checkWork, JsonSyntaxError, type Work } from '../src/growth/work';
-import { parseJSON } from '../src/growth/exchange';
+import { exportPackage, importWork, parseJSON } from '../src/growth/exchange';
 import { definition, productionPrompt, template } from '../src/growth/instructions';
 import { applyResponse, guardPrompt } from '../src/growth/assistant';
 import { bindPart, pathPainter, pose, still } from '../src/growth/motion';
@@ -16,6 +16,20 @@ import { fromHsv, toHsv } from '../src/app/growth/color';
 const picture=(work:Work,time:number)=>JSON.stringify(work.parts.map(p=>[
   pose(p,still(time)),p.paths?.map(path=>path.morph?pathPainter(path,0)(time,0):path.d),
 ]));
+
+it('releases the ZIP worker if an archive reply cannot be decoded',async()=>{
+  const terminate=vi.fn();
+  vi.stubGlobal('Worker', class extends EventTarget {
+    postMessage(){queueMicrotask(()=>this.dispatchEvent(new Event('messageerror')));}
+    terminate=terminate;
+  });
+  try {
+    const damaged={field:'ZIP',code:'damaged'};
+    await expect(importWork(new File(['test'],'leaf.zip'),'plant','Leaf')).rejects.toMatchObject(damaged);
+    await expect(exportPackage(template)).rejects.toMatchObject(damaged);
+    expect(terminate).toHaveBeenCalledTimes(2);
+  } finally {vi.unstubAllGlobals();}
+});
 
 describe('growth catalogue',()=>{
   it('skips hidden parts and restores the sampled pose when seeking from either end',async()=>{

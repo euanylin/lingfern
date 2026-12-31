@@ -30,7 +30,7 @@ const maxQuote = await maximum(quotePattern);
 const maxTeaching = await maximum(/^teaching-.*\.js$/);
 assert.equal(files.filter(name => /^teaching-.*\.js$/.test(name)).length, 11);
 const catalogueBytes = await readFile('public/resources/catalogue.json');
-const report = { resourceCatalogue: { path: '/resources/catalogue.json', bytes: catalogueBytes.length, gzip: compressed(catalogueBytes), sha256: sha(catalogueBytes) }, passed: false, budgetBytes: 1024 * 1024, includes: 'All page-requested JS/CSS through settled translated Today and complete visible first quotation; plus conservative largest quote and teaching chunks. Resource catalogue is listed separately; background SW installation traffic is excluded. This is the Plan16 essential page JS/CSS metric, not total network transfer.', maxQuote, maxTeaching, runs: [] };
+const report = { resourceCatalogue: { path: '/resources/catalogue.json', bytes: catalogueBytes.length, gzip: compressed(catalogueBytes), sha256: sha(catalogueBytes) }, passed: false, budgetBytes: 1024 * 1024, includes: 'JS and CSS requested until Today and the first visible quotation finish loading in the selected language. The upper bound adds the largest quotation and teaching chunks. The resource catalogue is listed separately. Background installation traffic is excluded.', maxQuote, maxTeaching, runs: [] };
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   for (const locale of locales) {

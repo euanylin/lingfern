@@ -157,3 +157,25 @@ it('clears optional starting choices and reads legacy undefined values without c
   expect((await projectPreferences(id)).preferences).toEqual(expected);
   expect(preferencesSchema.safeParse({ ...cleared, extra: true }).success).toBe(false);
 });
+
+it('preserves other setup choices when a stale tab advances, changes one level or skips a step', async () => {
+  const id = 'shared';
+  await profiles.add({ id, name: 'Shared', createdAt: new Date().toISOString() });
+  const chosen = { purpose: 'travel', interests: ['music'], reading: 'B1', listening: 'A2', step: 3, completed: true } as const;
+  const edit = { before: initialPreferences, skip: false, language: false };
+  const partial = { ...chosen, completed: false };
+  await savePreferences(id, partial, 'fr');
+  expect(await savePreferences(id, { ...initialPreferences, step: 1 }, 'en', false, edit)).toEqual(partial);
+  await savePreferences(id, chosen, 'fr');
+  const saved = await savePreferences(id, { ...initialPreferences, step: 1 }, 'en', false, edit);
+  expect(saved).toEqual(chosen);
+  expect((await projectPreferences(id)).values.get('locale')).toBe('fr');
+  const levels = { ...saved, listening: 'C1' as const };
+  await savePreferences(id, levels, 'fr');
+  await savePreferences(id, { ...saved, reading: 'B2' }, 'fr', false, { ...edit, before: saved });
+  const expected = { ...levels, reading: 'B2' };
+  expect((await inspectBackup(await exportBackup(id))).summary.preferences).toEqual(expected);
+  await savePreferences(id, { ...initialPreferences, step: 3 }, 'en', false,
+    { ...edit, before: { ...initialPreferences, step: 2 }, skip: true });
+  expect((await projectPreferences(id)).preferences).toEqual({ ...expected, interests: [] });
+});

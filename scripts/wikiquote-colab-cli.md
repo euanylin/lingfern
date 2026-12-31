@@ -6,7 +6,7 @@ Follow the [corpus constraints](../content/corpus/README.md#review-scope) for pr
 
 1. Choose work from the [source records](../content/corpus/README.md#recovery-and-provenance) after checking rights and holds. Keep PG4710 held. Upload only explicitly allowlisted public inputs.
 2. Check the driver's inputs and outputs. Wikiquote uses the bundle and run scripts below, edition and work allowlists, and exact-text matchers. Use `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` and `reading-expansion-scope-colab.py` for new non-Wikiquote reading where their allowlists fit.
-3. Build the Wikiquote public bundle and run its local parser/path/manifest self-check:
+3. The first command verifies the existing Wikiquote ZIP. If it is missing, append `--inputs private/wikiquote/colab/inputs` to that command. In that separate directory, restore the frozen 35-book file `content/corpus/gutenberg.json`, `content/corpus/raw/` and the inputs under `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`) from verified copies. Leave the working corpus intact. Locally, `--self-test` uses synthetic ZIPs to check archive paths, manifest and file integrity, and protection against overwriting results. The quotation parser test runs in the cloud.
 
 ```sh
 python3 scripts/wikiquote-colab-bundle.py

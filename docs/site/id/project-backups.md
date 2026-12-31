@@ -3,26 +3,28 @@ title: "Pencadangan dan pemulihan kode sumber proyek"
 description: "Buat dan verifikasi salinan kode sumber, pulihkan ke direktori baru, lalu periksa rantai cadangan, batas penyimpanan, dan kapasitas tersisa."
 ---
 
-`npm run backup` mengembalikan titik pemulihan. Periksa kapasitas dengan `npm run backup -- --status`. Jaga rantai induk tetap utuh. [Profil browser](../../../README.md#readme-backup), rahasia, bukti pribadi, dan data produksi membutuhkan rencana pemulihan yang terpisah.
+`npm run backup` mencadangkan proyek lokal. Periksa jumlah slot yang tersisa dengan `npm run backup -- --status` dan simpan seluruh rantai cadangan induk. [Profil peramban](../../../README.md#readme-backup), rahasia, bukti pribadi, dan data produksi memerlukan cadangan terpisah.
 
-Jalankan perintah sebelum mengedit dan kembali sebelum pengiriman. Catat nama snapshot yang dikembalikan. Pohon kerja yang tidak berubah dapat mengembalikan nama yang sama dua kali. Bangun kembali situs dari sumber yang dikembalikan setelah menginstal kembali dependensinya. Untuk memindahkan data pelajar, gunakan [profil ZIP](../../../README.md#readme-backup), [eksportasi menulis](../../../docs/writing.md#storage-and-exchange) dan semua sumber daya yang disimpan secara terpisah atau file kunci terenkripsi.
+Buat cadangan sebelum menyunting dan sebelum menyerahkan hasil. Catat nama snapshot yang dikembalikan setiap kali. Untuk memindahkan data belajar, gunakan [ZIP profil](../../../README.md#readme-backup), [hasil ekspor dari Menulis](../../../docs/writing.md#storage-and-exchange), serta sumber daya atau berkas kunci terenkripsi yang disimpan terpisah.
 
 ## Pemulihan {#restore}
 
+Di shell, isi `SNAPSHOT` hanya dengan nama direktori bertanda waktu UTC di akhir jalur yang ditampilkan oleh perintah pencadangan. Isi `DESTINATION` dengan jalur direktori baru di dalam direktori yang sudah ada.
+
 ```sh
-node scripts/backup.mjs --restore <UTC-snapshot-name> <new-destination>
+node scripts/backup.mjs --restore "$SNAPSHOT" "$DESTINATION"
 ```
 
-Verifikasi file yang dipulihkan terhadap hash independen sebelum menghentikan sumber apa pun. Reinstall tergantungnya dan konfigurasikan kredensial secara terpisah.
+Pilih direktori tujuan yang belum ada. Perintah pemulihan memeriksa hash berkas sumber terhadap manifes sebelum membuat direktori, lalu memeriksa hasil salinan. Bandingkan berkas yang dipulihkan dengan hash yang disimpan terpisah sebelum membuang data asli. Pasang ulang dependensi, atur kredensial secara terpisah, lalu bangun ulang situs.
 
 ## Retensi cadangan {#retention}
 
-`npm run backup` menyimpan snapshot lengkap 30 terbaru. Proyek yang tidak berubah memperbarui snapshot terbaru. Pada kapasitas maksimum, backup yang diubah memverifikasi file-file yang diperlukan untuk mengubah snapshot kedua menjadi basis lengkap. Setelah snapshot baru disimpan, ia menerbitkan baseline tersebut dengan nama aslinya dan mengundurkan hanya snapshot terlama. Biarkan ruang untuk baseline lengkap. Jangan hapus direktori induk secara manual.
+`npm run backup` menyimpan hingga 30 snapshot lengkap. Berkas yang tidak berubah hanya digunakan kembali setelah diverifikasi. Jika salinan dari snapshot induk hilang atau rusak, snapshot baru mengambil berkas dari direktori kerja tanpa mengubah salinan lama. Saat kapasitas penuh, rotasi memeriksa berkas untuk snapshot tertua kedua terlebih dahulu. Setelah snapshot baru tersimpan, snapshot tertua kedua menjadi dasar lengkap dengan nama yang sama dan hanya yang tertua yang dihapus. Sisakan ruang untuk satu salinan lengkap. Jangan hapus direktori induk secara manual.
 
-Backup, restore, dan penggabungan berbagi satu lock. Verifikasi kepemilikan sebelum menghapus lock yang sudah usang. Jalankan kembali proses backup setelah rotasi terputus. Sejarah yang terputus membutuhkan pemeriksaan. Snapshot yang tidak lengkap dan folder backup dengan nama terpisah berada di luar rotasi otomatis.
+Pencadangan, pemulihan, dan penggabungan memakai satu penguncian. Periksa pemilik kunci yang tertinggal sebelum menghapusnya. Jalankan kembali pencadangan jika rotasi terputus. Periksa setiap rantai yang terpisah. Rotasi otomatis melewati snapshot yang belum lengkap dan folder dengan nama lain.
 
 ## Penggabungan cadangan {#consolidation}
 
-Dapatkan persetujuan eksplisit sebelum `node scripts/backup.mjs --compact`. Tindakan ini secara permanen membuang semua titik pemulihan yang lebih tua. Pemulihan terpisah membutuhkan persetujuan terpisah. Tangkap perubahan yang menunggu dengan `npm run backup` setelahnya.
+Dapatkan persetujuan tegas sebelum menjalankan `node scripts/backup.mjs --compact`. Jika rantai lain masih bergantung pada salah satu snapshot tersebut, proses dihentikan sebelum ada perubahan. Perintah ini memeriksa snapshot lengkap terbaru, menyimpan salinan mandiri, lalu menghapus secara permanen semua snapshot lama dalam rantai itu. Rantai lain dan direktori yang belum lengkap tetap disimpan. Penghapusan tambahan memerlukan persetujuan terpisah. Setelah itu, jalankan `npm run backup` untuk mencadangkan perubahan yang belum tersimpan.
 
 [uji pemulihan](../../../tests/backup.test.mjs)

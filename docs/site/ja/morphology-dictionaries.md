@@ -7,9 +7,9 @@ Lingfern はこの 13 言語のコンパイル済みデータを [CC BY-SA 4.0](
 
 ## 英語版ウィクショナリー {#english-wiktionary}
 
-© [English Wiktionary contributors](https://en.wiktionary.org/wiki/Wiktionary:Copyrights)、CC BY-SA 4.0の条件下で使用。語彙の引用には、[English Wiktionary](https://en.wiktionary.org/wiki/Special:Search)の言語セクションおよびその**履歴**タブを使用します。アドレスは`https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE`で、語頭はURLエンコードされ、スペースはアンダースコアに置き換えます。派生形や代替スペルを確認するには、関連するlemmaおよびその完全なスペルのエントリを参照してください。[例エントリ](https://en.wiktionary.org/wiki/学校#Japanese) および [編集履歴](https://en.wiktionary.org/w/index.php?title=学校&action=history)
+© [英語版 Wiktionary の寄稿者](https://en.wiktionary.org/wiki/Wiktionary:Copyrights)。CC BY-SA 4.0 に基づいて使用しています。各項目の出典には、[英語版 Wiktionary](https://en.wiktionary.org/wiki/Special:Search) の見出し語、言語別の節、**View history** タブを参照してください。アドレスは `https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE` です。見出し語の空白をアンダースコアに置き換え、URL エンコードします。活用形や異綴りについては、リンク先の基本形と、省略のない綴りの項目も確認してください。[項目の例](https://en.wiktionary.org/wiki/学校#Japanese)と[編集履歴](https://en.wiktionary.org/w/index.php?title=学校&action=history)。
 
-言語ファイルは、[kaikki.org](https://kaikki.org/dictionary/) の処理を経て、2026-10-01 英語 Wiktionary データベースの抽出結果であり、2026-10-30 に [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) および [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109) を使用して抽出された。 Tatu Ylonenおよびエクストラクションツールの貢献者に感謝します。以下のソースURLは、より新しいスナップショットを提供する可能性があります。
+各言語のファイルは [kaikki.org](https://kaikki.org/dictionary/) が後処理した抽出データです。元のデータは 2026-10-01 の英語版 Wiktionary のダンプで、2026-10-30 に [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) と [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109) を使って抽出されました。Tatu Ylonen と抽出ツールの貢献者に感謝します。以下のリンクは新しいスナップショットを指している場合があります。
 
 - [タガログ語](https://kaikki.org/dictionary/Tagalog/kaikki.org-dictionary-Tagalog.jsonl.gz) · `tl`
 - [スワヒリ語](https://kaikki.org/dictionary/Swahili/kaikki.org-dictionary-Swahili.jsonl.gz) · `sw`
@@ -25,28 +25,28 @@ Lingfern はこの 13 言語のコンパイル済みデータを [CC BY-SA 4.0](
 - [中国語](https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl.gz) · `zh`
 - [アラビア語](https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz) · `ar`
 
-Lingfernは言語、文字体系、および使用可能な語彙クラスで項目をフィルタリングし、スペルを標準化し、派生形および構造化された複合語、付加語、再複製情報を取り上げ、重複項目をマージし、データを圧縮します。中国パックには漢字の位置カウントおよび変形対応も含まれます。ウルダパックはヒンディー語の頭語から明示的なウルダ語のスペルを採用しています。アラビアパックは補助的な機能語の読みを用いています。索引には定義および例は含まれていません。 Lingfern が生成する提案された構造とランク。
+言語、文字体系、利用可能な品詞で項目を絞り、綴りを正規化します。屈折形と構造が明示された複合、接辞、畳語の情報を選び、重複するレコードをまとめて圧縮します。中国語パックには文字の位置別の頻度と異体字の対応、ウルドゥー語パックにはヒンディー語の見出し語に明記されたウルドゥー語の綴り、アラビア語パックには機能語の追加の解析結果も含めます。索引に語義や用例は含めません。構造と順位は Lingfern が決めます。
 
 ## 日本語 {#japanese}
 
 このアプリは、James William Breen および Electronic Dictionary Research and Development Group が著作権を持つ [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) を [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) の下で利用します。[EDRDG のライセンス声明](https://www.edrdg.org/edrdg/licence.html)、[HTML ソース形式のローカルコピー](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt)、[Wiki 形式のプロジェクト資料](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)をご覧ください。
 
-英語版は、[scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)によって、[release 3.6.2+20261215195728](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)でJSON形式に変換されました。Lingfernでは、書き言葉、発音、語類、一般的な形、動詞や形容詞のカテゴリーなどを選び出し、それらを日本語のウィキソンリーのデータと組み合わせています。 JMdictの説明を配布していません。
+Lingfern は[英語版 JMdict の JSON データ](https://github.com/scriptin/jmdict-simplified)を [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) から取得し、表記、読み、品詞、よく使われる形、動詞と形容詞の分類をウィクショナリーの日本語データと統合します。JMdict の語釈は除きます。
 
 ## 現代標準アラビア語 {#modern-standard-arabic}
 
-[Camel Morph MSA v1.0](https://github.com/CAMeL-Lab/camel_morph) © 2024 により [New York University Abu Dhabi](https://nyuad.nyu.edu) がライセンスされています。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[ローカルライセンステキスト](../../../public/licenses/lingfern/CC-BY-4.0.txt)。
+[Camel Morph MSA](https://github.com/CAMeL-Lab/camel_morph) © 2024 [New York University Abu Dhabi](https://nyuad.nyu.edu)。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) の下で提供されます。[ライセンス全文のローカルコピー](../../../public/licenses/lingfern/CC-BY-4.0.txt)
 
 Christian Khairallah, Salam Khalifa, Reham Marzouk, Mayar Mohamadein Nassar and Nizar Habash (2024). [Camel Morph MSA. A Large-Scale Open-Source Morphological Analyzer for Modern Standard Arabic](https://aclanthology.org/2024.lrec-main.240/). LREC-COLING 2024.
 
-Lingfernは、[公式データベース](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db)から品詞、基本形、語幹、検証済みパターン、文法的特徴、クリティック記録、互換性テーブルおよび語彙重みを選択・圧縮する。専門名詞クラス、バックオフ項目および説明を除外する。このアプリケーションは、独自のマッチング、実装、およびランキングコードを提供します。組み合わせたデータパックには、上記の通り追加のWiktionaryの読みが含まれています。
+[公式データベース](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db)から語幹、見出し語の綴り、語根、検証済みの型、文法素性、接語の記録、組み合わせの可否を示す表と語彙の重みを選んで圧縮します。固有名詞の分類、代替検索用の項目と語釈を除きます。照合、語形の生成、順位付けにはアプリ独自のコードを使います。統合パックには上記のウィクショナリーから補った解析結果も含まれます。
 
 ## ビルドの再現 {#reproduction}
 
-元のファイル名、ソースアドレスおよびSHA-256ハッシュ値は、Lingfernのソース配布版の`scripts/morphology-dictionaries-sources.json`に記載されています。オリジナルファイルはアプリケーション外に保持してください。ピンされたJMdict英語ファイルを`jmdict-eng.json`に解凍してください。リポジトリのルートから、Node 24を使用してパッケージデータを再生成・確認できます。
+元のファイル名、入手先と SHA-256 ハッシュは `scripts/morphology-dictionaries-sources.json` にあります。原本はアプリの外に置きます。指定の英語版 JMdict ファイルを `jmdict-eng.json` として展開します。リポジトリのルートでプロジェクト指定の Node.js 環境から次のコマンドを実行すると、パックをオフラインで再構築して照合できます。
 
 ```sh
 node scripts/morphology-dictionaries.mjs /path/to/sources --check
 ```
 
-通常のアプリケーションビルドおよびローカルアナライザーは、ソースサービスに要求を送信しません。
+アプリの通常のビルドや端末上での解析では、データの提供元への通信は発生しません。

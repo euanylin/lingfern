@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 import { treeDiagramSchema, type TreeDiagram } from './tree-diagram';
 import { calendarDateHead, calendarMonth } from './tree-dates';
 import { adverbialClause, contentHeadIndex, headIndex, relationalOf, selectsFiniteClause, selectsNominalPreposition, selectsObjectPP, selectsPrepositionalVerb, type RawNode } from './tree-forms';
@@ -9,19 +10,19 @@ export type Reading = { diagram: TreeDiagram; reading: string };
 type Change = { before: string; after: string; replacement: RawNode };
 const phrase = (label: string, ...children: RawNode[]): RawNode => ({ label, children });
 const word = (node?: RawNode) => node?.children[0]?.label ?? '';
-const clipped = (text: string) => text.length > 30 ? text.slice(0, 29) + '…' : text;
+const clipped = (text: string) => text.length > 30 ? graphemePrefix(text, 29) + '…' : text;
 const surface = (node: RawNode): string => node.children.length ? node.children.map(surface).join(' ') : node.label.split('|',1)[0];
 
 function readingsFor(diagram: TreeDiagram, primary: Set<string>, alternatives: Reading[]): Reading[] {
   if (!alternatives.length) return [];
-  const readings = [{diagram,reading:[...primary].join(' · ').slice(0,200)},...alternatives];
+  const readings = [{diagram,reading:graphemePrefix([...primary].join(' · '), 200)},...alternatives];
   // The editor matches works by reading across projections. Number repeated
   // contrasts here, before switching a candidate changes the menu order.
   return readings.map(item => {
     const matches = readings.filter(r => r.reading === item.reading);
     if (matches.length === 1) return item;
-    const position = matches.indexOf(item) + 1;
-    return {...item, reading:item.reading.slice(0,196) + ' · ' + position};
+    const suffix = ' · ' + (matches.indexOf(item) + 1);
+    return {...item, reading:graphemePrefix(item.reading, 200 - suffix.length) + suffix};
   });
 }
 

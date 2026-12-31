@@ -1,6 +1,46 @@
 import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 
+test('same-name profiles retain keyboard focus and identify the selected copy before deletion', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/settings');
+  const picker = page.locator('.backup-profile-row .setting-trigger');
+  await expect(picker).toBeEnabled();
+  await page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const createdAt = '2026-01-10T03:20:15.000Z';
+    await profiles.update('local-guest', { createdAt });
+    await profiles.add({ id: 'second-profile', name: '本机档案', nameIsCustom: true, createdAt });
+  });
+  const detail = picker.locator('.setting-trigger-detail');
+  await expect(detail).toContainText('2026');
+  const first = (await detail.innerText()).trim();
+  await picker.press('Enter');
+  const next = page.locator('.backup-profile-row [role=option][data-value="second-profile"]');
+  await expect(next).toHaveAccessibleName(/本机档案.*2026/);
+  const second = (await next.locator('.setting-option-detail').innerText()).trim();
+  expect(second).not.toBe(first);
+  await page.keyboard.press('ArrowDown');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveAttribute('data-value', 'second-profile');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAccessibleDescription(second);
+  await expect(detail).toHaveText(second);
+  await page.reload();
+  await expect(picker).toHaveAccessibleDescription(second);
+  await page.locator('.profile-backup .offline-remove').press('Enter');
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.locator('#profile-delete-name')).toContainText(second);
+  await expect(dialog).toHaveAccessibleDescription(/本机档案.*2026/);
+  await expect(dialog).not.toContainText('second-profile');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await selectPicker(page, '语言', 'en');
+  await expect(picker).toHaveAttribute('aria-label', 'Current profile: 本机档案');
+  await expect(detail).toHaveCount(0);
+});
+
 for (const [locale, remove, cancel] of [['zh-Hans', '删除档案', '取消'], ['en', 'Delete profile', 'Cancel'], ['ar', 'حذف الملف الشخصي', 'إلغاء']]) {
   test(`delete only the confirmed profile, switch other tabs and retain a usable last profile: ${locale}`, async ({ page, context }) => {
     await page.goto('/settings');
@@ -81,4 +121,27 @@ test('the profile deletion warning includes documents in the trash', async ({ pa
   await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('profile deletion requires fresh confirmation after another tab saves a document', async ({ page, context }) => {
+  const other = await context.newPage();
+  await Promise.all([page.goto('/settings'), other.goto('/settings')]);
+  for (const tab of [page, other]) await expect(tab.locator('.profile-backup .setting-trigger')).toHaveAttribute('data-value', 'local-guest');
+  const remove = { name: '删除档案', exact: true };
+  await page.locator('.profile-backup').getByRole('button', remove).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveAccessibleDescription(/写作文档/);
+  await other.evaluate(async () => {
+    const { saveWriting } = await import('/src/data/writing.ts' as string);
+    await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: 'New', folder: '', markdown: 'Keep', deleted: false });
+  });
+  await dialog.getByRole('button', remove).click();
+  await expect(dialog.getByRole('alert')).toContainText('写作文档已变化');
+  await expect(dialog).toHaveAccessibleDescription(/还将删除 1 篇写作文档/);
+  await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
+  await expect(page.locator('.profile-backup .setting-trigger')).toHaveAttribute('data-value', 'local-guest');
+  await dialog.getByRole('button', remove).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(other.locator('.profile-backup .setting-trigger')).not.toHaveAttribute('data-value', 'local-guest');
 });

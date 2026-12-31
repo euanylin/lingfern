@@ -66,6 +66,24 @@ it('confirms effective completion times without rewriting sources and survives r
   expect(replay.timingRows.every(row => row.originalTime.startsWith('2099') && row.time.startsWith('2026'))).toBe(true);
 });
 
+it('matches out-of-order answers to the original submission even after a time correction', async () => {
+  const [source] = await seed();
+  if (source.type !== 'completion') throw new Error('Missing fixture completion');
+  const { recordId, sessionId, rootId, questionId, contentHash } = source.payload;
+  const corrected = '2026-09-27T10:00:00.000Z';
+  await confirmCompletionTime('local-guest', source.id, await eventHash(source), corrected);
+  const response = { recordId, sessionId, rootId, questionId, contentHash, title: 'Title', prompt: 'Place?' };
+  const read = async () => mergeLearningRecords([lesson], [], [], await readSyncEvents('local-guest'));
+  await appendSyncEvent('local-guest', { type: 'submitted_answer', payload: { ...response, answer: 0, selection: 'Other' } }, db, { occurredAt: corrected });
+  expect((await read()).answers.has(recordId)).toBe(false);
+  expect((await inspectBackup(await exportBackup('local-guest'))).summary.attempts).toBe(0);
+  await appendSyncEvent('local-guest', { type: 'submitted_answer', payload: { ...response, answer: 1, selection: 'Library' } }, db, { occurredAt: source.occurredAt });
+  const result = await read();
+  expect(result.answers.get(recordId)?.answer).toBe(1);
+  expect(result.summaries.find(row => row.event.id === source.id)?.event.occurredAt).toBe(corrected);
+  expect((await inspectBackup(await exportBackup('local-guest'))).summary.attempts).toBe(1);
+});
+
 it('rejects changed sources, future/invalid times, profile switches and atomic failure', async () => {
   const [source] = await seed(), hash = await eventHash(source), time = '2026-09-27T10:00:00.000Z';
   await expect(confirmCompletionTime('local-guest', source.id, 'a'.repeat(64), time)).rejects.toThrow('COMPLETION_INVALID');
@@ -109,4 +127,38 @@ it('excludes invalid confirmations, permits explicit repair and never resurrects
   await expect(confirmCompletionTime('local-guest', source.id, await eventHash(source), '2026-09-27T10:00:00.000Z')).rejects.toThrow('COMPLETION_INVALID');
   const deleted = await mergeLearningRecords([lesson], [], [], await readSyncEvents('local-guest'));
   expect(deleted.summaries).toHaveLength(3); expect(deleted.timingRows.some(row => row.id === source.id)).toBe(false);
+});
+
+it('rejects stale corrections even when the original answer and displayed time are unchanged', async () => {
+  const events = await seed(), first = (await completionTiming(events)).rows[0];
+  const confirm = (row: typeof first, time: string) =>
+    confirmCompletionTime('local-guest', row.id, row.hash, time, row.correctionId);
+  const read = async () => (await completionTiming(await readSyncEvents('local-guest'))).rows.find(row => row.id === first.id)!;
+  const saved = '2025-10-20T10:00:00.000Z', draft = '2025-10-20T11:00:00.000Z';
+  await confirm(first, saved);
+  await expect(confirm(first, draft)).rejects.toThrow('SYNC_LOCAL_CHANGED');
+  const second = await read();
+  expect(second.time).toBe(saved);
+  await confirm(second, saved);
+  await expect(confirm(second, draft)).rejects.toThrow('SYNC_LOCAL_CHANGED');
+  const current = await read();
+  expect(current.time).toBe(saved);
+  await confirm(current, draft);
+  expect((await read()).time).toBe(draft);
+  expect(await readSyncEvents('local-guest', db, ['completion_timing'])).toHaveLength(3);
+});
+
+it('checks a corrected time without reading other answers or chats', async () => {
+  const [source] = await seed(), hash = await eventHash(source);
+  await appendSyncEvent('local-guest', { type: 'assistant_part', payload: {
+    scope: { area: 'writing', target: 'empty' }, id: crypto.randomUUID(), role: 'assistant', content: 'x'.repeat(32_000),
+  } });
+  const read = vi.fn(row => row);
+  syncEvents.hook('reading', read);
+  try {
+    await confirmCompletionTime('local-guest', source.id, hash, '2025-10-20T10:00:00.000Z', null);
+    const reads = read.mock.calls.map(([event]) => event);
+    expect(reads.some(event => event?.type === 'assistant_part')).toBe(false);
+    expect(reads.filter(event => event?.type === 'completion').map(event => event.id)).toEqual([source.id]);
+  } finally { syncEvents.hook('reading').unsubscribe(read); }
 });

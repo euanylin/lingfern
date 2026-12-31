@@ -133,6 +133,24 @@ it('rolls back projection writes and permits removing an unavailable meaning', a
   expect((await projectMemories('p')).problems).toEqual([]);
 });
 
+it('reads a failed dictionary bucket once per snapshot and restores all pending meanings on retry', async () => {
+  const ids = ['zebra', 'zebrafish', 'zinc'];
+  const events = ids.map((term, i) => ({ ...savedEvent(true, i + 1), payload: { saved: true, memoryId: term + '%1:05:00::' } }));
+  await receive(events, 'unavailable');
+  const fetchBucket = vi.fn(async () => new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', fetchBucket);
+  try {
+    expect((await projectMemories('p')).problems.map(row => row.memoryId)).toEqual(events.map(event => event.payload.memoryId));
+    expect(fetchBucket).toHaveBeenCalledOnce();
+    expect(await memories.count()).toBe(0);
+    fetchBucket.mockResolvedValueOnce(Response.json(Object.fromEntries(ids.map((term, i) =>
+      [term, [{ id: events[i].payload.memoryId, definition: 'example', pos: 'noun' }]]))));
+    expect((await projectMemories('p')).items.map(item => item.term)).toEqual(ids);
+    expect(fetchBucket).toHaveBeenCalledTimes(2);
+    expect(await memories.count()).toBe(ids.length);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('a concurrent bookmark removal during public-sense resolution prevents stale projection writes', async () => {
   await receive([savedEvent(true)], 'new');
   vi.spyOn(dictionary, 'lookupDictionarySense').mockImplementation(async () => {
@@ -204,4 +222,24 @@ it('permits concurrent readers to persist the same projection while retaining ev
   expect(results[0]).toEqual(results[1]); expect(await memories.count()).toBe(1);
   await receive([savedEvent(false, 2)], 'parallel-remove');
   expect(await Promise.all([projectMemories('p'), projectMemories('p')])).toEqual([{ items: [], problems: [] }, { items: [], problems: [] }]);
+});
+
+it('previews remote bookmark changes before the bookmarks page projects them', async () => {
+  const id = 'apple%1:13:00::', long = 'legacy-'.repeat(40);
+  await saveSense('p', long, 'word', 'meaning');
+  const add = savedEvent(true, 2, 'peer');
+  await receive([add], 'add');
+  const first = await inspectBackup(await exportBackup('p'));
+  expect(first.records.memories).toHaveLength(1);
+  expect(first.summary.memories).toBe(2);
+  expect(await savedSenseIds(await importBackup(first), [id, long])).toEqual([id, long]);
+  const remove = savedEvent(false, 4, 'peer');
+  remove.payload.memoryId = await syncReference(long);
+  // Deliver a prior event last to exercise logical ordering and long aliases.
+  await receive([remove, savedEvent(false, 5, 'peer')], 'remove-both');
+  await receive([savedEvent(true, 3, 'peer')], 'older');
+  const last = await inspectBackup(await exportBackup('p'));
+  expect(last.records.memories).toHaveLength(1);
+  expect(last.summary.memories).toBe(0);
+  expect(await savedSenseIds(await importBackup(last), [id, long])).toEqual([]);
 });

@@ -12,7 +12,7 @@ description: "Escolha um companheiro, ajuste as cores e o fundo e visualize as e
 
 ## Atividades que contam para o crescimento {#check}
 
-As respostas dos exercícios e as consultas ao dicionário salvas no perfil contam para o crescimento. Tocar no companheiro, reproduzir a prévia ou trocar de companheiro não altera o progresso.
+As respostas aos exercícios contam para o crescimento depois do envio. As consultas ao dicionário também contam. Rascunhos, toques, prévias e trocas de companheiro não alteram o progresso.
 
 Para criar seu próprio companheiro, consulte [o formato e os requisitos de importação](doc:growth).
 

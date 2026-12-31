@@ -17,6 +17,19 @@ export async function longWritingFixturePdf(page: Page, filler = '') {
   return Buffer.concat([pdf.subarray(0, trailer), Buffer.alloc(24_000_000, 32), pdf.subarray(trailer)]);
 }
 
+export async function failNextDocumentWrite(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'writingDocuments') {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Synthetic storage failure', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+}
+
 export async function openWritingPanels(page: Page, ...names: ('documents' | 'assistant')[]) {
   await page.locator('#root .writing-layout:not([data-view-pending]) .writing-editor-toolbar').waitFor();
   for (const name of names) {
@@ -28,4 +41,30 @@ export async function openWritingPanels(page: Page, ...names: ('documents' | 'as
     if (!await panel.isVisible()) await trigger.click();
     await expect(panel).toBeVisible();
   }
+}
+
+export async function dropOn(page: Page, selector: string, files: { name: string; type: string; text?: string; png?: boolean }[]) {
+  return page.evaluate(async ({ selector, files }) => {
+    const data = new DataTransfer();
+    for (const spec of files) {
+      if (spec.png) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 24;
+        canvas.height = 24;
+        const context = canvas.getContext('2d');
+        context!.fillStyle = '#3a7';
+        context!.fillRect(0, 0, 24, 24);
+        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+        data.items.add(new File([blob!], spec.name, { type: spec.type }));
+      } else {
+        data.items.add(new File([spec.text ?? ''], spec.name, { type: spec.type }));
+      }
+    }
+    const target = document.querySelector(selector)!;
+    const { x, y, width, height } = target.getBoundingClientRect();
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      target.dispatchEvent(new DragEvent(type, { clientX: x + width / 2, clientY: y + Math.min(height / 2, 100), bubbles: true, cancelable: true, dataTransfer: data }));
+    }
+    return data.items.length;
+  }, { selector, files });
 }

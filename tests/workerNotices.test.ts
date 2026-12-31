@@ -13,7 +13,7 @@ const entries: ChunkEntry[] = [
   { url: 'licenses/other/LICENSE', revision: 'changed' },
   { url: 'assets/example.js', revision: 'same' },
 ];
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 it('shares a single verified transfer while retaining separate plain-text responses and exact bytes', async () => {
   const fetch = vi.fn(async () => new Response(body));
@@ -51,4 +51,18 @@ it('does not populate a cancelled installation with late results', async () => {
   const pending = read(scope + entries[0].url);
   controller.abort();
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+it('falls back to individual notices if a detached batch body ignores its timeout', async () => {
+  vi.useFakeTimers();
+  const cancel = vi.fn(() => new Promise<void>(() => {}));
+  const stream = new ReadableStream<Uint8Array>({ cancel });
+  const fetch = vi.fn(async () => new Response(stream));
+  vi.stubGlobal('fetch', fetch);
+  const read = packedNotices(entries, scope, new AbortController().signal)!;
+  const first = read(scope + entries[0].url);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await first).toBeUndefined(); expect(await read(scope + entries[1].url)).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(1); expect(cancel).toHaveBeenCalledTimes(1);
+  expect(stream.locked).toBe(false); expect(vi.getTimerCount()).toBe(0);
 });

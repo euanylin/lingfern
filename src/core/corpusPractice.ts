@@ -1,3 +1,4 @@
+import { compareTimestamps } from '../shared/timestamps';
 import { interestWords, validateInterests } from '../shared/topicMatch';
 export { corpusInterestMatch } from '../shared/topicMatch';
 import {
@@ -38,6 +39,11 @@ export { startingBounds } from './corpusBounds';
 // Match transfer tasks by prompt so the same operation uses a new source.
 export const pairedReliancePrompt = 'In the paired statement, match each reliance to what needs it.';
 export const pairedRelianceOperation = `matching:${pairedReliancePrompt}`;
+export const yearTablePrompts = {
+  reading: 'Complete each sentence with the year given in the passage.',
+  listening: 'Listen and complete the years in the table. Write each year in digits.',
+  supplement: 'Complete each event with its stated year. Keep the timing qualifications.',
+} as const;
 export const qualificationPrompt = 'Which sentence uses wording that marks a claim as a belief, inference or possibility?';
 export const politeRequestPrompt = 'Which interpretation preserves the speaker’s request?';
 export const qualifiedTimingPrompt = 'Which summary preserves the timing qualification and what it applies to?';
@@ -66,7 +72,22 @@ export const heardNumericPrompts = { count: 'Listen. How many?', time: 'Listen. 
 export const heardMeaningPrompts = { location: 'Listen. Which location is stated?', instruction: 'Listen. What are you asked to do?', verification: 'Listen. Which detail is correct?' } as const;
 export const heardDescriptionPrompt = 'Listen. Which description answers the question?';
 export const readingPolarityPrompt = 'Read. Does the text say this?';
-export function corpusOperation(question: Lesson['materials'][number]['questions'][number] | undefined) {
+// An unset level borrows B2 length limits, but cannot select a level-specific task.
+const focusLevels = new Map<string, Preferences['reading']>([
+  [viewAttributionOperation, 'B2'], [informationSynthesisOperation, 'B2'], [speakerAttitudeOperation, 'B2'],
+  [qualifiedConcessionOperation, 'B2'], [claimExampleOperation, 'B2'], [comparisonOperation, 'B2'],
+  [informationDensityOperation, 'C1'], [indirectStanceOperation, 'C1'], [argumentBoundariesOperation, 'C1'],
+  [registerAudienceOperation, 'C1'], [implicitIntentionOperation, 'C1'], [discourseOrganizationOperation, 'C1'],
+  [rhetoricalFunctionOperation, 'C2'], [disagreementSynthesisOperation, 'C2'], [faithfulParaphraseOperation, 'C2'],
+  [complexPragmaticsOperation, 'C2'], [layeredPositionOperation, 'C2'], [nuancedMeaningOperation, 'C2'],
+]);
+
+export function allowsCorpusFocus(operation: string | undefined, level: Preferences['reading']) {
+  const required = operation && focusLevels.get(operation);
+  return !required || level === required;
+}
+
+export function corpusOperation(question: { kind?: Exclude<CorpusQuestionKind, 'choice'> | 'gap-fill' | 'response'; prompt: string } | undefined) {
   if (!question) return;
   if ('kind' in question) {
     if (question.kind === 'matching' && question.prompt === indirectStancePrompt) return indirectStanceOperation;
@@ -134,24 +155,34 @@ type PracticeSource = 'voa' | 'gutenberg' | 'wikipedia' | 'all';
 // Only the first start in a different session can establish prior exposure. Keep ties,
 // interrupted reservations and invalid clocks conservative across both skills.
 function previousExposure(history: Session[], profileId: string, now: number) {
-  const first = new Map<string, { sessionId: string; start: number; other: number }>();
+  const first = new Map<string, { sessionId: string; start: string; other?: string }>();
+  const earlier = (a: string | undefined, b: string) => a === undefined || compareTimestamps(b, a) < 0 ? b : a;
   for (const session of history) {
     if (session.profileId !== profileId) continue;
     const time = Date.parse(session.startedAt);
-    const start = Number.isFinite(time) && time <= now + 300000 ? time : -Infinity;
+    const start = Number.isFinite(time) && time <= now + 300000 ? session.startedAt : '';
     for (const { rootId } of session.lesson.materials) {
       const prior = first.get(rootId);
-      if (!prior) first.set(rootId, { sessionId: session.id, start, other: Infinity });
-      else if (prior.sessionId === session.id) prior.start = Math.min(prior.start, start);
-      else if (start < prior.start) first.set(rootId, { sessionId: session.id, start, other: prior.start });
-      else prior.other = Math.min(prior.other, start);
+      if (!prior) first.set(rootId, { sessionId: session.id, start });
+      else if (prior.sessionId === session.id) prior.start = earlier(prior.start, start);
+      else if (compareTimestamps(start, prior.start) < 0) first.set(rootId, { sessionId: session.id, start, other: prior.start });
+      else prior.other = earlier(prior.other, start);
     }
   }
-  return (root: string, id: string, at: number) => {
+  return (root: string, id: string, at: string) => {
     const prior = first.get(root);
-    return prior && (prior.sessionId === id ? prior.other : prior.start) <= at;
+    const other = prior?.sessionId === id ? prior.other : prior?.start;
+    return other !== undefined && compareTimestamps(other, at) <= 0;
   };
 }
+
+function usedHelp({hintLevel, dictionaryUsed, playbackRequests}: Attempt['assistance'], skill: 'reading' | 'listening') {
+  return hintLevel > 0 || !!dictionaryUsed || skill === 'listening' && (playbackRequests ?? 0) > 1;
+}
+
+// Restoring a ZIP changes local IDs. Keep ties in the original order.
+const sessionKey = (session: Session) => session.syncSessionId ?? session.id;
+const answerKey = (answer: Attempt) => answer.syncRecordId ?? answer.id;
 
 function practiceSupport(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: PracticeSource, startingPoint?: Preferences['reading'], goalId?: string) {
   const point = startingPoint ?? 'B2';
@@ -175,12 +206,13 @@ function practiceSupport(history: Session[], records: Attempt[], profileId: stri
     answers.set(session, saved);
     return saved;
   };
-  const lastSaved = (session: Session) => answersFor(session).reduce((last, answer) => answer.submittedAt > last ? answer.submittedAt : last, session.startedAt);
+  // Corrected answers can predate a session opened with a fast device clock.
+  const lastSaved = (session: Session) => answersFor(session).reduce((last, answer) => compareTimestamps(answer.submittedAt, last) > 0 ? answer.submittedAt : last, '') || session.startedAt;
   const completed = originals.filter(session => session.status === 'completed' && !session.recordsDeleted);
   let recent: Session | undefined, recentSavedAt: string | undefined;
   for (const session of completed) {
     const at = lastSaved(session);
-    if (!recent || (at.localeCompare(recentSavedAt!) || session.id.localeCompare(recent.id)) > 0) {
+    if (!recent || (compareTimestamps(at, recentSavedAt!) || sessionKey(session).localeCompare(sessionKey(recent))) > 0) {
       recent = session;
       recentSavedAt = at;
     }
@@ -191,15 +223,16 @@ function practiceSupport(history: Session[], records: Attempt[], profileId: stri
   const distinct = new Map<string, Attempt>();
   if (recent) for (const answer of answersFor(recent)) if (expected.has(answer.questionId) && typeof answer.correct === 'boolean') {
     const prior = distinct.get(answer.questionId);
-    if (!prior || answer.submittedAt > prior.submittedAt || answer.submittedAt === prior.submittedAt && answer.id > prior.id)
+    const order = prior ? compareTimestamps(answer.submittedAt, prior.submittedAt) : 0;
+    if (!prior || order > 0 || order === 0 && answerKey(answer) > answerKey(prior))
       distinct.set(answer.questionId, answer);
   }
   const scored = [...distinct.values()];
   const scoredHistory = recent ? answersFor(recent).filter(answer => expected.has(answer.questionId) && typeof answer.correct === 'boolean') : [];
-  const needsSupport = scoredHistory.some(answer => !answer.correct || answer.assistance.hintLevel > 0 || answer.assistance.dictionaryUsed
-    || skill === 'listening' && (answer.assistance.playbackRequests ?? 0) > 1);
+  const needsSupport = scoredHistory.some(answer => !answer.correct || usedHelp(answer.assistance, skill));
   const now = Date.now();
   const applicationRoots = new Set<string>();
+  let recentApplication = false;
   const targetOperation = recent && corpusOperation(recent.lesson.materials[0].questions[0]);
   const exposed = targetOperation && expected.size >= 2 && distinct.size === expected.size && !needsSupport
     ? previousExposure(history, profileId, now) : undefined;
@@ -211,18 +244,20 @@ function practiceSupport(history: Session[], records: Attempt[], profileId: stri
     for (const material of session.lesson.materials.slice(1)) {
       const scoredQuestions = material.questions.filter(question => !('kind' in question) || question.kind !== 'response');
       if (!scoredQuestions.length || scoredQuestions.some(question => corpusOperation(question) !== targetOperation)) continue;
-      if (exposed(material.rootId, session.id, startedAt)) continue;
+      if (exposed(material.rootId, session.id, session.startedAt)) continue;
       const required = new Set(scoredQuestions.map(question => question.id));
       const saved = answersFor(session).filter(answer => answer.rootId === material.rootId && required.has(answer.questionId));
       if (required.size && new Set(saved.map(answer => answer.questionId)).size === required.size && saved.every(answer => answer.correct === true
         && Number.isFinite(Date.parse(answer.submittedAt)) && Date.parse(answer.submittedAt) <= now + 300000
         && !teachingSupport(session.lesson, answer.rootId, answer.assistance.teachingProvided)
         && !answer.assistance.hintLevel && !answer.assistance.dictionaryUsed
-        && (skill !== 'listening' || answer.assistance.audioCompleted === true && (answer.assistance.playbackRequests ?? 0) <= 1))) applicationRoots.add(material.rootId);
+        && (skill !== 'listening' || answer.assistance.audioCompleted === true && (answer.assistance.playbackRequests ?? 0) <= 1))) {
+        applicationRoots.add(material.rootId);
+        if (session === recent) recentApplication = true;
+      }
     }
   }
-  const recentApplication = recent?.lesson.materials.slice(1).some(material => applicationRoots.has(material.rootId));
-  const independent = expected.size >= 2 && distinct.size === expected.size && !needsSupport && applicationRoots.size >= 2 && !!recentApplication
+  const independent = expected.size >= 2 && distinct.size === expected.size && !needsSupport && applicationRoots.size >= 2 && recentApplication
     && scored.every(answer => Number.isFinite(Date.parse(answer.submittedAt)) && Date.parse(answer.submittedAt) <= now + 300000
       && (skill !== 'listening' || answer.assistance.audioCompleted === true));
   const condition = needsSupport ? 0 : independent ? 2 : 1;
@@ -236,6 +271,43 @@ export function corpusPracticeLimits(history: Session[], records: Attempt[], pro
   return { maxWords, maxSeconds };
 }
 
+function retryOperation(lesson: Lesson, question: Lesson['materials'][number]['questions'][number], point: Preferences['reading']) {
+  const operation = corpusOperation(question);
+  if (!operation || operation === 'completion') return operation;
+  const beginner = point === 'A1' || point === 'A2';
+  const listening = lesson.skill === 'listening';
+  // Retries need two new materials. Supplements may lack a paired generator.
+  if (operation === 'table:' + yearTablePrompts.supplement) {
+    if (!beginner) return 'table:' + (listening ? yearTablePrompts.listening : yearTablePrompts.reading);
+    return;
+  }
+  if ('spans' in question && question.id.includes('-meaning-') && (beginner || listening && question.prompt !== qualificationPrompt)) return;
+  // The lesson's curriculum label can differ from the generator's starting point.
+  const original = lesson.generation?.generator === 'corpus-v1' ? lesson.generation.startingPoint : undefined;
+  if (listening && (point === 'A1') !== (original === 'A1')) return;
+  if (operation !== 'sequence' && beginner !== (original === 'A1' || original === 'A2')) return;
+  return operation;
+}
+
+type PracticeResult = {
+  session: Session; answer: Attempt; kind: CorpusQuestionKind; at: string; correct: boolean; helped: boolean;
+};
+
+// A guided pair tests the same skill on a second work that offers no hints.
+function completedTransfer({session, answer, at}: PracticeResult, roots: ReadonlyMap<string, PracticeResult>) {
+  const { lesson } = session;
+  if (lesson.mode || lesson.materials.length !== 2) return false;
+  const [guided, other] = lesson.materials;
+  const { hintLevel, dictionaryUsed, playbackRequests } = answer.assistance;
+  const paired = roots.get(other.rootId);
+  return guided.rootId === answer.rootId && hintLevel > 0 && !dictionaryUsed
+    && guided.questions.length === 1 && !!guided.questions[0].hints?.length
+    && other.questions.length === 1 && !other.questions[0].hints?.length
+    && paired?.session === session && compareTimestamps(paired.at, at) === 0 && paired.correct && !paired.helped
+    && !teachingSupport(lesson, other.rootId, paired.answer.assistance.teachingProvided)
+    && (lesson.skill !== 'listening' || (playbackRequests ?? 0) <= 1 && paired.answer.assistance.audioCompleted);
+}
+
 export function corpusPracticeHistory(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: PracticeSource, startingPoint?: Preferences['reading'], reviews: ReadonlyMap<string, Pick<GoalReview, 'state' | 'nextSuggestedAt'>> = new Map(), goalId?: string) {
   const { completed, answersFor, now, point, ...support } = practiceSupport(history, records, profileId, skill, source, startingPoint, goalId);
   const seen = new Set(history.filter(session => session.profileId === profileId && session.lesson.generation?.generator === 'corpus-v1')
@@ -247,36 +319,36 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     if (originalSeen.has(scope.id)) for (const id of scope.overlappingIds) seen.add(id);
     else if (scope.overlappingIds.some(id => originalSeen.has(id))) seen.add(scope.id);
   }
-  const byOperation = new Map<string, Map<string, { kind: CorpusQuestionKind; correct: boolean; helped: boolean; at: string; goalKey: string }>>();
+  const byOperation = new Map<string, Map<string, PracticeResult>>();
   const firstQuestions = new Set<string>();
   const events = completed.flatMap(session => {
     const questions = session.lesson.materials.flatMap(material => material.questions);
     return answersFor(session).map(answer => ({ session, answer, questions }));
   })
-    .sort((a, b) => a.answer.submittedAt.localeCompare(b.answer.submittedAt) || a.answer.id.localeCompare(b.answer.id));
+    .sort((a, b) => compareTimestamps(a.answer.submittedAt, b.answer.submittedAt)
+      || sessionKey(a.session).localeCompare(sessionKey(b.session))
+      || a.answer.questionId.localeCompare(b.answer.questionId)
+      || answerKey(a.answer).localeCompare(answerKey(b.answer)));
   for (const { session, answer, questions } of events) {
     const question = questions.find(item => item.id === answer.questionId);
-    const operation = corpusOperation(question);
-    if (!question || !operation
-      || typeof answer.correct !== 'boolean' || !Number.isFinite(Date.parse(answer.submittedAt)) || Date.parse(answer.submittedAt) > now + 300000) continue;
+    if (!question || typeof answer.correct !== 'boolean' || !Number.isFinite(Date.parse(answer.submittedAt)) || Date.parse(answer.submittedAt) > now + 300000) continue;
+    const operation = retryOperation(session.lesson, question, point);
+    if (!operation) continue;
     const key = JSON.stringify([answer.rootId, answer.questionId]);
     if (firstQuestions.has(key)) continue;
     firstQuestions.add(key);
     const kind = ('kind' in question ? question.kind : 'choice') as CorpusQuestionKind;
-    const roots = byOperation.get(operation) ?? new Map();
-    roots.set(answer.rootId, { kind, correct: answer.correct, helped: answer.assistance.hintLevel > 0 || !!answer.assistance.dictionaryUsed
-      || skill === 'listening' && (answer.assistance.playbackRequests ?? 0) > 1, at: answer.submittedAt, goalKey: `${session.lesson.skill}:${session.lesson.targetLevel}:${session.lesson.goalId}` });
+    const roots = byOperation.get(operation) ?? new Map<string, PracticeResult>();
+    // A tied correct answer must not hide another error or use of help on the same work.
+    const helped = usedHelp(answer.assistance, skill);
+    const prior = roots.get(answer.rootId);
+    if (prior && compareTimestamps(prior.at, answer.submittedAt) === 0 && answer.correct && (!prior.correct || prior.helped && !helped)) continue;
+    roots.set(answer.rootId, { kind, session, answer, correct: answer.correct, helped, at: answer.submittedAt });
     byOperation.set(operation, roots);
   }
   const focusCandidates = [...byOperation].flatMap(([operation, roots]) => {
-    if (operation === rhetoricalFunctionOperation && point !== 'C2') return [];
-    if (operation === disagreementSynthesisOperation && point !== 'C2') return [];
-    if (operation === faithfulParaphraseOperation && point !== 'C2') return [];
-    if (operation === complexPragmaticsOperation && point !== 'C2') return [];
-    if (operation === layeredPositionOperation && point !== 'C2') return [];
-    if (operation === nuancedMeaningOperation && point !== 'C2') return [];
-    if ((operation === informationDensityOperation || operation === indirectStanceOperation || operation === argumentBoundariesOperation || operation === registerAudienceOperation || operation === implicitIntentionOperation || operation === discourseOrganizationOperation) && point !== 'C1') return [];
-    if ((operation === viewAttributionOperation || operation === informationSynthesisOperation || operation === speakerAttitudeOperation || operation === qualifiedConcessionOperation || operation === claimExampleOperation || operation === comparisonOperation) && point !== 'B2') return [];
+    if ((operation === 'choice:stated-polarity' || operation === 'choice:stated-time') && (skill !== 'reading' || point !== 'A1')) return [];
+    if (!allowsCorpusFocus(operation, startingPoint)) return [];
     if ((operation === 'choice:concessive-relation' || operation === 'choice:qualified-timing' || operation === 'choice:polite-request') && skill !== 'reading') return [];
     if (operation === 'choice:stated-outcome' && (skill !== 'listening' || point === 'A1' || point === 'A2')) return [];
     if (['choice:main-point', 'choice:condition-outcome', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'].includes(operation) && point !== 'B1') return [];
@@ -285,15 +357,17 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     if (operation === 'choice:stated-origin' && point !== 'A2') return [];
     if (operation === 'choice:stated-intention' && (skill !== 'reading' || point !== 'A1' && point !== 'A2')) return [];
     if ((operation === 'choice:negated-necessity' || operation === 'choice:concessive-relation' || operation === 'choice:qualified-timing' || operation === 'choice:polite-request') && point !== 'C1' && point !== 'C2') return [];
-    if (operation === 'choice:explicit-contrast' && point !== 'B2') return [];
-    const recent = [...roots.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-5);
+    if (operation === 'choice:explicit-contrast' && startingPoint !== 'B2') return [];
+    const recent = [...roots.values()].sort((a, b) => compareTimestamps(a.at, b.at) || Number(b.correct) - Number(a.correct)
+      || Number(a.helped) - Number(b.helped)).slice(-5);
     const last = recent.at(-1)!;
-    const review = reviews.get(last.goalKey);
+    const { lesson } = last.session;
+    const review = reviews.get(`${lesson.skill}:${lesson.targetLevel}:${lesson.goalId}`);
     const due = review?.state === 'review_due' && !!review.nextSuggestedAt && Date.parse(review.nextSuggestedAt) <= now;
-    if (last.correct && !last.helped && !due) return [];
+    if (last.correct && !due && (!last.helped || completedTransfer(last, roots))) return [];
     const reteach = recent.length >= 2 && recent.slice(-2).every(answer => !answer.correct);
     return [{ kind: last.kind, operation, reason: reteach ? 'reteach' as const : due ? 'review' as const : 'retry' as const, at: due ? review!.nextSuggestedAt! : last.at }];
-  }).sort((a, b) => Number(b.reason === 'reteach') - Number(a.reason === 'reteach') || Number(b.reason === 'review') - Number(a.reason === 'review') || (a.reason === 'review' && b.reason === 'review' ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+  }).sort((a, b) => Number(b.reason === 'reteach') - Number(a.reason === 'reteach') || Number(b.reason === 'review') - Number(a.reason === 'review') || (a.reason === 'review' && b.reason === 'review' ? compareTimestamps(a.at, b.at) : compareTimestamps(b.at, a.at)));
   return { seen, ...support, focus: focusCandidates[0] };
 }
 
@@ -383,5 +457,5 @@ export function beginnerSentenceReady(history: Session[], records: Attempt[], pr
   const word = practiceSupport(history, records, profileId, 'listening', 'all', 'A1', 'heard-word-recognition');
   if (!word.independent) return false;
   const sentence = practiceSupport(history, records, profileId, 'listening', 'all', 'A1', 'heard-sentence-completion');
-  return !sentence.needsSupport || !!word.recentSavedAt && !!sentence.recentSavedAt && word.recentSavedAt > sentence.recentSavedAt;
+  return !sentence.needsSupport || !!word.recentSavedAt && !!sentence.recentSavedAt && compareTimestamps(word.recentSavedAt, sentence.recentSavedAt) > 0;
 }

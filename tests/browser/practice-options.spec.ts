@@ -1,7 +1,65 @@
 import { expect, test } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
+import { signedNumberReading } from '../fixtures/workspace-lessons';
 
 test.use({ hasTouch: true });
+
+test('a slow Today refresh keeps practice choices made in another tab', async ({ page, context }) => {
+  await page.route(/\/src\/data\/progress\.ts(?:\?t=\d+)?$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      export * from '/src/data/progress.ts?original';
+      import { mergeLearningRecords as merge } from '/src/data/progress.ts?original';
+      export async function mergeLearningRecords(...args) {
+        if (args[1].length) await new Promise(resolve => window.releaseHistory = resolve);
+        return merge(...args);
+      }
+    `,
+  }));
+  await page.goto('/today');
+  const options = page.locator('[data-practice-skill=listening]').first();
+  await expect(options).toHaveAttribute('data-configured', 'false');
+  const peer = await context.newPage();
+  await peer.goto('/settings');
+  await expect(peer.locator('.settings-page')).toBeVisible();
+  await peer.evaluate(async raw => {
+    const { createSession, saveSetting } = await import('/src/data/db.ts' as string);
+    await saveSetting('local-guest', 'theme', 'dark');
+    await createSession(raw);
+  }, signedNumberReading());
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseHistory') === 'function');
+  await peer.evaluate(async () => {
+    const { saveSetting } = await import('/src/data/db.ts' as string);
+    await saveSetting('local-guest', 'listeningPractice', JSON.stringify({ topics: [], kinds: ['completion'], materials: [] }));
+  });
+  await expect(options).toHaveAttribute('data-configured', 'true');
+  await page.evaluate(() => Reflect.get(window, 'releaseHistory')());
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(options).toHaveAttribute('data-configured', 'true');
+});
+
+test('an open settings panel keeps other choices saved after its last edit', async ({ page }) => {
+  await page.goto('/today');
+  const options = page.locator('[data-practice-skill=listening]').first();
+  await options.click();
+  const panel = page.locator('.practice-options-dialog');
+  const fields = panel.locator('.practice-option-fields .setting-trigger');
+  await fields.first().click();
+  await panel.locator('[role=option][data-value=science]').click();
+  await fields.first().click();
+  await expect(options).toHaveAttribute('data-configured', 'true');
+  await page.evaluate(async () => {
+    const { saveSetting } = await import('/src/data/db.ts' as string);
+    await saveSetting('local-guest', 'listeningPractice', JSON.stringify({ topics: ['science'], kinds: ['completion'], materials: [] }));
+  });
+  await fields.last().click();
+  await expect(panel.locator('[role=option][data-value=completion]')).toHaveAttribute('aria-selected', 'true');
+  await panel.locator('[role=option][data-value=choice]').click();
+  await expect.poll(() => page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string);
+    return JSON.parse((await settings.get('profile:local-guest:listeningPractice')).value);
+  })).toEqual({ topics: ['science'], kinds: ['completion', 'choice'], materials: [] });
+});
 
 test('pressing then leaving Start only warms code, without choosing a lesson or installing a pack', async ({ page }) => {
   await page.goto('/today');
@@ -81,8 +139,13 @@ test('a slow first material read stays cancellable and the drawer enters with it
   const drawer = page.locator('.practice-options-dialog');
   const afterContent = () => trigger.evaluate(button => getComputedStyle(button, '::after').content);
   try {
-    await trigger.press('Enter');
-    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    await trigger.focus();
+    await page.keyboard.down('Enter');
+    try {
+      await expect(trigger).toHaveAttribute('aria-busy', 'true');
+      await page.keyboard.down('Enter');
+      await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    } finally { await page.keyboard.up('Enter'); }
     expect(await afterContent()).toBe('none');
     await expect(status).toHaveText(languagePacks['zh-Hans'].practiceOptions.loading);
     expect(await trigger.evaluate(button => button.getAnimations({ subtree: true })
@@ -193,7 +256,13 @@ for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'da
   await expect(dialog.getByRole('checkbox', { name: 'cat', exact: true })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'bed', exact: true })).toBeChecked();
   const chips = dialog.locator('.practice-selected-materials button');
-  await chips.first().press('Enter');
+  await chips.first().focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(chips).toHaveCount(1);
+    await expect(chips.first()).toBeFocused();
+    await page.keyboard.down('Enter');
+  } finally { await page.keyboard.up('Enter'); }
   await expect(chips).toHaveCount(1);
   await expect(chips.first()).toBeFocused();
   await chips.first().press('Space');
@@ -233,7 +302,7 @@ for (const width of [1440, 900, 375]) test(`settings keep full-card mouse hover 
   await expect(dialog).toHaveCount(0);
 });
 
-test('pending settings close cannot hide a newer failed selection', async ({ page }) => {
+for (const method of ['Escape', 'Back']) test(`pending settings close cannot hide a newer failed selection via ${method}`, async ({ page }) => {
   await page.goto('/today');
   const trigger = page.locator('.reading-task [data-practice-skill=reading]');
   await trigger.click();
@@ -253,19 +322,60 @@ test('pending settings close cannot hide a newer failed selection', async ({ pag
   });
   await topic.click(); await dialog.locator('[role=option][data-value=science]').click(); await topic.click();
   await expect.poll(() => page.evaluate(() => typeof Reflect.get(window, 'releasePracticeSave'))).toBe('function');
-  await page.keyboard.press('Escape');
-  // Continue editing while Escape waits for the first pending write.
+  if (method === 'Escape') await page.keyboard.press('Escape');
+  else await page.evaluate(() => new Promise<void>(resolve => {
+    window.addEventListener('popstate', () => resolve(), { once: true });
+    history.back();
+  }));
+  // Continue editing while dismissal waits for the first pending write.
   await topic.click(); await dialog.locator('[role=option][data-value=daily-life]').click(); await topic.click();
   await page.evaluate(() => Reflect.get(window, 'releasePracticeSave')());
   await expect(dialog.getByRole('alert')).toBeVisible();
   await page.waitForTimeout(400);
   await expect(dialog).toHaveAttribute('data-open', 'true');
   await expect(topic).toHaveAttribute('data-value', 'science,daily-life');
+  expect(await page.evaluate(() => !!history.state?.practiceSettings)).toBe(true);
   await dialog.getByRole('alert').getByRole('button').click();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await dialog.locator('header button').click(); await expect(dialog).toHaveCount(0);
   const saved = await page.evaluate(async () => JSON.parse((await (await import('/src/data/db.ts' as string)).settings.get('profile:local-guest:readingPractice')).value));
   expect(saved.topics).toEqual(['science', 'daily-life']);
+});
+
+test('an oversized imported selection keeps the last saved materials and can be corrected', async ({ page }) => {
+  const items = Array.from({ length: 11 }, (_, i) => ({
+    value: 'community:' + 'a'.repeat(64) + ':' + '\u0001'.repeat(84) + i.toString(36),
+    label: 'Imported source ' + (i + 1), group: 'community',
+  }));
+  await page.route(/\/src\/app\/practiceMaterials\.ts(?:\?.*)?$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export async function materialChoices() { return ${JSON.stringify(items)} }`,
+  }));
+  await page.goto('/settings');
+  await expect(page.locator('.settings-page')).toBeVisible();
+  await page.evaluate(async selected => {
+    const data = await import('/src/data/db.ts' as string);
+    await data.saveSetting('local-guest', 'readingPractice', JSON.stringify({ topics: [], kinds: [], materials: selected }));
+  }, items.slice(0, 10).map(item => item.value));
+  const open = async () => {
+    await page.goto('/today');
+    await page.locator('[data-practice-skill=reading]').first().click();
+  };
+  await open();
+  const dialog = page.locator('.practice-options-dialog');
+  const choice = (index: number) => dialog.getByRole('checkbox', { name: items[index].label, exact: true });
+  await expect(choice(0)).toBeChecked();
+  await choice(10).click();
+  await expect(choice(10)).not.toBeChecked();
+  await expect(dialog.getByRole('alert')).toHaveText(languagePacks['zh-Hans'].practiceOptions.selectionLimit);
+  await choice(0).uncheck();
+  await choice(10).check();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await open();
+  await expect(choice(0)).not.toBeChecked();
+  await expect(choice(10)).toBeChecked();
 });
 
 test('unavailable choices remain visible and can be cleared without changing another skill', async ({ page }) => {
@@ -456,6 +566,11 @@ for (const skill of ['reading', 'listening'] as const) test(`${skill} material c
   await dialog.getByRole('textbox').fill('');
   await dialog.locator('.practice-material-search>button').click();
   await expect(dialog.getByRole('button', { name: '关闭', exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try { document.dispatchEvent(new Event('visibilitychange')); }
+    finally { Reflect.deleteProperty(document, 'hidden'); }
+  });
   // Let saves/live queries settle before checking for duplicate subscriptions.
   await page.waitForTimeout(350);
   expect(await page.evaluate(() => Reflect.get(window, 'materialReads'))).toBe(0);

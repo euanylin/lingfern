@@ -2,6 +2,7 @@ import type { ReadingFile, ReadingManifest } from '../shared/readingDraw';
 import { previousOfflineCaches, readingFiles, type ResourceCatalogue } from '../shared/resourceCatalogue';
 import type { Preferences } from '../shared/preferences';
 import { loadRuntimeResources } from './runtimeResources';
+import { corpusUnavailable } from './corpusDownload';
 import { offlineCacheName, offlineGroupReady } from './offline';
 
 // A running tab and the resource catalogue may belong to different releases.
@@ -44,7 +45,7 @@ export async function withReadingDraw<T>(resolve: (manifest: ReadingManifest, dr
   try {
     return await resolve(manifest, draw);
   } catch (error) {
-    if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return;
+    if (corpusUnavailable(error)) return;
     throw error;
   }
 }

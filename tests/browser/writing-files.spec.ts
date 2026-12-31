@@ -1,5 +1,6 @@
-import { longWritingFixturePdf, openWritingPanels, writingFixturePdf } from './writing-workspace';
+import { dropOn, longWritingFixturePdf, openWritingPanels, writingFixturePdf } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
+import { strToU8, zipSync } from 'fflate';
 
 const origin = 'http://127.0.0.1:8787';
 
@@ -10,32 +11,71 @@ async function stubModels(page: Page) {
   }));
 }
 
-// A synthetic drop: the workspace listens for real DragEvents with a DataTransfer holding files.
-async function dropOn(page: Page, selector: string, files: { name: string; type: string; text?: string; png?: boolean }[]) {
-  return page.evaluate(async ({ selector, files }) => {
-    const data = new DataTransfer();
-    for (const spec of files) {
-      if (spec.png) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 24;
-        canvas.height = 24;
-        const context = canvas.getContext('2d');
-        context!.fillStyle = '#3a7';
-        context!.fillRect(0, 0, 24, 24);
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-        data.items.add(new File([blob!], spec.name, { type: spec.type }));
-      } else {
-        data.items.add(new File([spec.text ?? ''], spec.name, { type: spec.type }));
+for (const drop of [false, true]) test(`choose an ambiguous ZIP destination before writing any files (drop ${drop})`, async ({ page }) => {
+  await page.setViewportSize({ width: drop ? 1280 : 360, height: 780 });
+  await page.goto('/today');
+  await page.evaluate(async () => {
+    const { saveWriting } = await import('/src/data/writing.ts' as string);
+    await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: 'Draft', folder: 'A:B', markdown: 'Text', deleted: false });
+  });
+  await page.goto('/writing');
+  await expect(page.locator('.writing-filename')).toHaveValue('Draft');
+  const buffer = Buffer.from(zipSync({ 'A_B/Letter.md': strToU8('Letter text') }));
+  const destination = page.getByRole('dialog', { name: '将 ZIP 导入到哪里？' });
+  const start = async () => {
+    if (drop) {
+      await page.evaluate(bytes => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File([new Uint8Array(bytes)], 'notes.zip', { type: 'application/zip' }));
+        document.querySelector('.writing-layout')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+      }, Array.from(buffer));
+    } else {
+      await page.locator('.writing-file-trigger').click();
+      await page.locator('#writing-file-menu input[type=file]').setInputFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer });
+    }
+    await expect(destination).toBeVisible();
+  };
+  const folders = () => page.evaluate(async () => {
+    const { readWritingDocuments } = await import('/src/data/writing.ts' as string);
+    return (await readWritingDocuments('local-guest')).map((row: { folder: string }) => row.folder).sort();
+  });
+  await start();
+  await expect(destination).toContainText('A:B/A_B/Letter.md');
+  await page.keyboard.press('Escape');
+  await expect(destination).toBeHidden();
+  await expect(page.locator('#writing-file-menu')).toBeHidden();
+  expect(await folders()).toEqual(['A:B']);
+  await start();
+  await destination.getByRole('button', { name: drop ? /沿用压缩包内的目录/ : /放入当前文件夹/ }).click();
+  await expect(page.locator('.writing-filename')).toHaveValue('Letter');
+  expect(await folders()).toEqual(['A:B', drop ? 'A_B' : 'A:B/A_B']);
+});
+
+test('writing rejects imports while the document list has failed to load', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getAll = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (...args) {
+      if (this.objectStore.name === 'writingDocuments') {
+        IDBIndex.prototype.getAll = getAll;
+        throw new DOMException('Synthetic read failure', 'InvalidStateError');
       }
-    }
-    const target = document.querySelector(selector)!;
-    const { x, y, width, height } = target.getBoundingClientRect();
-    for (const type of ['dragenter', 'dragover', 'drop']) {
-      target.dispatchEvent(new DragEvent(type, { clientX: x + width / 2, clientY: y + Math.min(height / 2, 100), bubbles: true, cancelable: true, dataTransfer: data }));
-    }
-    return data.items.length;
-  }, { selector, files });
-}
+      return getAll.apply(this, args);
+    };
+  });
+  await page.goto('/writing');
+  const alert = page.locator('.writing-main [role=alert]');
+  await expect(alert).toBeVisible();
+  const file = [{ name: 'check-import.md', type: 'text/markdown', text: 'Synthetic sample' }];
+  await dropOn(page, '.writing-layout', file);
+  await expect(page.locator('.writing-file-trigger')).toBeDisabled();
+  await expect(page.locator('.writing-drop')).toHaveCount(0);
+  await page.locator('.writing-paged[role=alert] button').click();
+  await expect(page.locator('.writing-empty-create')).toBeEnabled();
+  await dropOn(page, '.writing-layout', file);
+  await expect(page.locator('.writing-filename')).toHaveValue('check-import');
+  expect(await page.evaluate(async () =>
+    (await import('/src/data/db.ts' as string)).db.table('writingDocuments').count())).toBe(1);
+});
 
 test('dropping a document file on the rail imports it, and dropping an image inserts it at the caret', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

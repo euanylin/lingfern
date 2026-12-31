@@ -5,7 +5,22 @@ import { readFileSync } from 'node:fs';
 import fs, { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTopicPacks, obsoleteTopicFiles, publishTopicPacks, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
+import { createTopicPacks, obsoleteTopicFiles, publishTopicPacks, replaceTeachingPacks, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
+
+test('rebuilding teaching packs preserves the complete public catalogue and the expansion suffix', () => {
+  const original = readFileSync('content/source-packs.json', 'utf8');
+  const teaching = JSON.parse(readFileSync('content/corpus/teaching-source-packs.json', 'utf8')).packs;
+  const expansion = JSON.parse(readFileSync('content/corpus/topic-expansion-source-packs.json', 'utf8')).packs;
+  const packs = replaceTeachingPacks(JSON.parse(original).packs, teaching, teaching, expansion);
+  assert.equal(JSON.stringify({ version: 1, packs }, null, 2) + '\n', original);
+
+  const base = { id: 'base' }, first = { id: 'first' }, next = { id: 'next' }, tail = { id: 'extra' };
+  const current = [base, tail, first];
+  assert.deepEqual(replaceTeachingPacks(current, [first], [next], [tail]), [base, next, tail]);
+  assert.throws(() => replaceTeachingPacks(current, [first], [tail], [tail]), /DUPLICATE_TEACHING_PACK/);
+  assert.throws(() => replaceTeachingPacks(current, [first], [next], [{ ...tail, bytes: 1 }]), /TEACHING_EXPANSION_MISMATCH/);
+  assert.deepEqual(current, [base, tail, first]);
+});
 
 test('unusable public recordings are excluded without changing retained data or raw inputs',()=>{
  const clip=(id,qualityFlags=[])=>({id,qualityFlags,audio:{sha256:sha(id)}});
@@ -16,6 +31,32 @@ test('unusable public recordings are excluded without changing retained data or 
 });
 const titles = { science: { 'zh-Hans': '科学', 'zh-Hant': '科學', en: 'Science' } };
 const make = (skill, rootId, values) => ({ skill, topic: 'science', record: { id: 'nasa-'+rootId, rootId:'nasa-article-'+rootId, sourceHash:sha(rootId), originalUrl:'https://www.nasa.gov/example/', ...(skill==='reading'?{passages:values}:{clips:values}) }, sources:[{id:'nasa-'+rootId,title:'Science',author:'NASA',license:'Public domain',attribution:'NASA',sourceUrl:'https://www.nasa.gov/example/'}],media:{} });
+test('topic evidence ends on a complete character without changing the article', () => {
+  const start = 'w'.repeat(239);
+  for (const ending of ['🌱', 'e\u0301', '👩‍🌾']) {
+    const originalText = start + ending + ' details';
+    const record = { id: 'example', originalText };
+    assert.equal(inferSourceTopic(record).evidence, start);
+    assert.equal(record.originalText, originalText);
+  }
+});
+
+test('the host locale cannot change topic IDs or archive bytes', t => {
+  const entries = ['college-physics', 'chemistry'].map(name => make('reading', name, [{ id: sha(name), text: name }]));
+  const compare = String.prototype.localeCompare;
+  // Czech sorts the digraph ch after h. Exercise that ordering even on English hosts.
+  const build = lang => {
+    const mock = t.mock.method(String.prototype, 'localeCompare', function (other, locale = lang, options) {
+      return compare.call(this, other, locale, options);
+    });
+    try { return createTopicPacks(entries, titles)[0]; }
+    finally { mock.mock.restore(); }
+  };
+  const expected = build('en'), actual = build('cs');
+  assert.equal(actual.entry.id, expected.entry.id);
+  assert.deepEqual(actual.bytes, expected.bytes);
+});
+
 test('topic archive bytes match the original Shanghai build in every timezone', t => {
   const entry = make('reading', '1', [{ id: sha('time'), text: 'Exact source.' }]);
   const originalZone = process.env.TZ;
@@ -159,6 +200,36 @@ async function publication(t) {
   return { root, archive, catalogue, journal, retained, oldPacks, newPacks, stale, staleAudio, same, added, supplement,
     publish: (check = false) => publishTopicPacks(root, newPacks, [same, added], check) };
 }
+
+test('unlisted ZIPs block the catalogue switch before any archive is retired', async t => {
+  const f = await publication(t), before = await readFile(f.catalogue);
+  const folder = join(f.root, 'public/source-packs/staging');
+  await mkdir(folder);
+  await writeFile(join(folder, 'draft.ZIP'), 'draft');
+  await assert.rejects(f.publish(), /UNLISTED_SOURCE_ASSET/);
+  assert.deepEqual(await readFile(f.catalogue), before);
+  for (const pack of f.oldPacks) assert.deepEqual(await readFile(f.archive(pack)), pack.bytes);
+});
+
+test('cleanup preserves changes made during the catalogue switch', async t => {
+  for (const [target, error] of [
+    ['archive', /OBSOLETE_TOPIC_INTEGRITY/],
+    ['catalogue', /SOURCE_CATALOGUE_CHANGED/],
+    ['journal', /TOPIC_RETIREMENT_CHANGED/],
+  ]) await t.test(target, async t => {
+    const f = await publication(t);
+    const file = target === 'archive' ? f.archive(f.stale) : f[target];
+    const rename = fs.rename;
+    t.mock.method(fs, 'rename', async (from, to) => {
+      await rename(from, to);
+      if (to === f.catalogue) await writeFile(file, 'independent edit');
+    });
+    await assert.rejects(f.publish(), error);
+    assert.equal(await readFile(file, 'utf8'), 'independent edit');
+    assert.deepEqual(await readFile(f.archive(f.staleAudio)), f.staleAudio.bytes);
+    assert.ok((await stat(f.journal)).isFile());
+  });
+});
 
 test('failed catalogue replacement preserves all published archives and retries without rewriting matching bytes', async t => {
   const f = await publication(t), before = await readFile(f.catalogue);

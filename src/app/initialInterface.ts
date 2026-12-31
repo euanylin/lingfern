@@ -15,8 +15,7 @@ export function applyInterfaceDisplay(locale: Locale, desktop: NavDisplay, mobil
   catch { /* The profile remains authoritative when storage is unavailable. */ }
 }
 
-// Load only on an explicit language change. Reading public docs must never create a learning
-// profile.
+// Browsing public guides must not create a profile.
 export async function saveDocumentLanguage(value: Locale | 'browser') {
   await db.transaction('rw', profiles, settings, syncEvents, syncClocks, async () => {
     const selected = (await settings.get('activeProfile'))?.value;
@@ -27,7 +26,7 @@ export async function saveDocumentLanguage(value: Locale | 'browser') {
   });
 }
 
-// Read presentation settings together before the first client paint; never save defaults.
+// Read settings before first paint without persisting defaults.
 export async function readInitialInterface(fallback: Locale, checkTreeDraft = false, writingEntry = false): Promise<InitialInterface> {
   return db.transaction('r', profiles, settings, async () => {
     const selected = (await settings.get('activeProfile'))?.value;

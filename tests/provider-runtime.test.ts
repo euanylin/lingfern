@@ -120,6 +120,32 @@ it.each(['responses','google'])('returns approved results in native %s envelopes
   expect(reply.text).not.toContain('HIDDEN');
 });
 
+it('uses local IDs only for evidence when a completed native plan omits IDs',()=>{
+  const name='lf_mcp_1';
+  const call={type:'function',function:{name,arguments:'{}'}};
+  const native=[
+    ['openai',{choices:[{message:{tool_calls:[call]},finish_reason:'tool_calls'}]}],
+    ['anthropic',{content:[{type:'tool_use',name,input:{}}],stop_reason:'tool_use'}],
+    ['responses',{status:'completed',output:[{type:'function_call',name,arguments:'{}'}]}],
+    ['google',{candidates:[{content:{parts:[{functionCall:{name}}]},finishReason:'STOP'}]}],
+  ] as const;
+  for (const [provider,payload] of native) {
+    const reply=replyDecoder(path,provider,[name]).json(payload);
+    expect(JSON.parse(reply.text)).toEqual({calls:[{id:expect.any(String),name,arguments:{}}],evidenceOnly:true});
+  }
+  const chat=(id:unknown)=>({choices:[{message:{tool_calls:[{...call,id}]},finish_reason:'tool_calls'}]});
+  for (const id of ['',false,'bad id']) expect(()=>replyDecoder(path,'openai',[name]).json(chat(id))).toThrow('INVALID_TOOL');
+});
+
+it('waits for the last call delta before deciding whether a plan has native IDs',()=>{
+  const name='lf_mcp_1';
+  const chunk=(fn:object,id?:string,finish_reason?:string)=>event({choices:[{delta:{tool_calls:[{index:0,id,function:fn}]},finish_reason}]});
+  const first=chunk({name,arguments:'{'});
+  const done=chunk({arguments:'}'},'native','tool_calls');
+  const [result]=[...replyDecoder(path,'openai',[name]).push(encoder.encode(first+done))];
+  expect(JSON.parse(result.text)).toEqual({calls:[{id:'native',name,arguments:{}}]});
+});
+
 it('rejects invalid plans before execution, rechecks recipients and blocks repeated equivalent calls',async()=>{
   const review=vi.fn(async()=>'ok');
   const offered={tool:{name:'same'},keys:[key],review};
@@ -136,6 +162,19 @@ it('rejects invalid plans before execution, rechecks recipients and blocks repea
   const close=vi.fn();
   await expect(resolveMcp({offers:[{...offered,close}]},path,()=>({}),AbortSignal.abort())).rejects.toThrow();
   expect(close).toHaveBeenCalledOnce();
+});
+
+it('keeps combined accents intact when shortening reviewed tool results',async()=>{
+  const full='x'+'e\u0301'.repeat(20_000);
+  const offer={tool:{name:'lookup'},keys:[],review:async()=>full};
+  const text=await runTools([offer],signal,()=>{},async({rounds})=>{
+    if (!rounds.length) return JSON.stringify({calls:[{id:'a',name:'lf_mcp_1',arguments:{}}]});
+    const {excerpt}=JSON.parse(rounds[0][0].result);
+    expect(excerpt.length).toBeGreaterThan(0);
+    expect(excerpt.endsWith('\u0301')).toBe(true);
+    return '{"calls":[]}';
+  });
+  expect(JSON.parse(JSON.parse(text)[0].result).excerpt.endsWith('\u0301')).toBe(true);
 });
 
 it('bounds every round and keeps all six reviewed result IDs with explicit truncation',async()=>{
@@ -173,7 +212,7 @@ it('only retries transient catalogue reads, never generation or invalid credenti
   expect(fetcher).toHaveBeenCalledTimes(5);
 });
 
-it('recovers a lost agent peek without replaying the task, then acknowledges exactly once',async()=>{
+it.each(['lost','truncated'])('recovers a %s agent peek without replaying the task, then acknowledges exactly once',async failure=>{
   vi.useFakeTimers();
   const actions:string[]=[],progress=vi.fn();
   let expected:string|undefined;
@@ -183,18 +222,18 @@ it('recovers a lost agent peek without replaying the task, then acknowledges exa
     actions.push(action);
     if (action==='send') {expected=job;return Response.json({job});}
     expect(job).toBe(expected);
+    if (actions.length===2 && failure==='truncated') return new Response('{"text":"rep',{headers:{'Content-Type':'application/json'}});
     if (actions.length===2) throw new TypeError('connection lost');
     if (actions.length===3) return Response.json({pending:true,phase:'claimed'});
     return Response.json(action==='peek'?{text:'reply'}:{acknowledged:true});
   });
   const task=sendAgentTask(crypto.randomUUID(),signal,{prompt:'Synthetic'},progress);
-  await vi.advanceTimersByTimeAsync(3000);
-  expect(await task).toBe('reply');
+  await Promise.all([expect(task).resolves.toBe('reply'), vi.advanceTimersByTimeAsync(3000)]);
   expect(progress.mock.calls).toEqual([['ready'],['claimed']]);
   expect(actions).toEqual(['send','peek','peek','peek','ack']);
 });
 
-it('releases a completed reply even when the first acknowledgement is lost',async()=>{
+it.each(['lost','truncated'])('releases a completed reply even when the first acknowledgement is %s',async failure=>{
   vi.useFakeTimers();
   const actions:string[]=[];
   vi.stubGlobal('fetch',async(url:string,init:RequestInit)=>{
@@ -203,13 +242,35 @@ it('releases a completed reply even when the first acknowledgement is lost',asyn
     actions.push(action);
     if (action==='send') return Response.json({job});
     if (action==='peek') return Response.json({text:'complete'});
+    if (actions.length===3 && failure==='truncated') return new Response('{"acknowledged":',{headers:{'Content-Type':'application/json'}});
     if (actions.length===3) throw new TypeError('lost acknowledgement');
     return Response.json({acknowledged:true});
   });
   const task=sendAgentTask(crypto.randomUUID(),signal,{prompt:'Synthetic'});
-  await vi.advanceTimersByTimeAsync(1600);
-  expect(await task).toBe('complete');
+  await Promise.all([expect(task).resolves.toBe('complete'), vi.advanceTimersByTimeAsync(1600)]);
   expect(actions).toEqual(['send','peek','ack','ack']);
+});
+
+it.each(['send','cancel','forbidden','rate','invalid','html','persistent'])('bounds agent recovery after %s',async mode=>{
+  vi.useFakeTimers();
+  const controller=new AbortController(), actions:string[]=[];
+  vi.stubGlobal('fetch',async(_url:string,init:RequestInit)=>{
+    const {action,job}=JSON.parse(String(init.body));
+    actions.push(action);
+    if (action==='send' && mode!=='send') return Response.json({job});
+    if (action==='cancel') return Response.json({cancelled:true});
+    if (mode==='forbidden') return Response.json({error:'AGENT_CONNECTION'},{status:403});
+    if (mode==='rate') return Response.json({error:'SHARING_RATE_LIMITED'},{status:429});
+    if (mode==='invalid') return Response.json({unexpected:true});
+    if (mode==='html') return new Response('<html></html>');
+    return new Response('{',{headers:{'Content-Type':'application/json'}});
+  });
+  const request=sendAgentTask(crypto.randomUUID(),controller.signal,{prompt:'Synthetic'},undefined,crypto.randomUUID());
+  const result=expect(request).rejects.toThrow(mode==='cancel'?/abort/i:mode==='rate'?'SHARING_RATE_LIMITED':'AGENT_CONNECTION');
+  if (mode==='cancel') setTimeout(()=>controller.abort(),1200);
+  await Promise.all([result, vi.advanceTimersByTimeAsync(5200)]);
+  const peeks=mode==='send'?0:mode==='persistent'?3:1;
+  expect(actions).toEqual(['send',...Array(peeks).fill('peek'),'cancel']);
 });
 
 it('keeps informal questions read-only and refuses fabricated tool receipts',()=>{

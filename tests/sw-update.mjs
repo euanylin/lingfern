@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import { assistantUpgradeRecovery, archivedActiveRecovery, captureUpdateWritingFixture, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
+import { assistantUpgradeRecovery, archivedActiveRecovery, captureUpdateWritingFixture, expectUpdateReload, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
 
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
@@ -255,9 +255,7 @@ try {
     await context.setOffline(true);
     await clearHttpAndStopWorkers(page);
     await page.locator('.settings-update-row[data-update-ready=true]').click();
-    const refreshed = page.waitForEvent('load');
-    await page.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
-    await refreshed;
+    await expectUpdateReload(page);
     await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
     await expect(library.locator('.offline-search textarea')).toHaveValue('retained tab');
     assert.equal(await library.evaluate(() => performance.timeOrigin), document);
@@ -395,7 +393,6 @@ try {
       await library.locator('.update-later').click();
       await expect(library.locator('.update-notice')).toHaveCount(0);
     }
-    const refreshed = page.waitForEvent('load');
     const top = (await section.locator('button').boundingBox()).y;
     await page.evaluate(() => {
       const confirm = document.querySelector('.update-confirm-dialog .primary');
@@ -405,12 +402,13 @@ try {
         if (confirm.disabled) busy = true;
       }).observe(confirm, { attributes: true, attributeFilter: ['disabled'] });
     });
-    await confirmation.getByRole('button', { name: '立即更新', exact: true }).click();
-    if (!previousBuild) {
-      await expect(page.locator('#update-confirm-title')).toHaveText('正在更新…');
-      await expect(page.locator('.update-confirm-actions .primary')).toBeDisabled();
-    }
-    await refreshed;
+    await expectUpdateReload(page, async () => {
+      await confirmation.getByRole('button', { name: '立即更新', exact: true }).click();
+      if (!previousBuild) {
+        await expect(page.locator('#update-confirm-title')).toHaveText('正在更新…');
+        await expect(page.locator('.update-confirm-actions .primary')).toBeDisabled();
+      }
+    });
     await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting);
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
     assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
@@ -434,9 +432,7 @@ try {
       await context.setOffline(true);
       await library.locator('nav a[href="/settings"]:visible').first().click();
       await library.locator('.settings-update-row[data-update-ready=true]').click();
-      const optedIn = library.waitForEvent('load');
-      await library.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
-      await optedIn;
+      await expectUpdateReload(library);
       await expect(library.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
       await expect(library.locator('#settings-update-value')).toContainText('更新完成');
       assert.notEqual(await library.evaluate(() => performance.timeOrigin), libraryDocument);
@@ -527,9 +523,7 @@ try {
         await (await caches.open(name)).put(path, new Response('/* stale */', { headers: { 'Content-Type': 'text/css' } }));
       }, currentStyle);
       staleStyle = undefined;
-      const repaired = page.waitForEvent('load');
-      await page.locator('.update-confirm-actions .primary').click();
-      await repaired;
+      await expectUpdateReload(page);
       await expect(section.getByRole('status')).toContainText('更新完成');
       assert((await page.content()).includes('<!-- next entry -->'));
       assert(!(await missingPrecache(page)).includes(currentStyle));
@@ -537,7 +531,7 @@ try {
         sha(await readFile(join(root, currentStyle))));
       console.log('PASS: runtime-only and manifest-only upgrades reused their unchanged script. The installed worker restarted offline after clearing the HTTP cache, and retry installed the repaired candidate.');
     }
-    console.log('PASS: preparation is distinct from checking; the real waiting worker activates after confirmation; failed next update preserves the active offline application; six widths/themes and200% text pass.');
+    console.log('PASS: preparation is distinct from checking; the real waiting worker activates after confirmation; failed next update preserves the active offline application; six widths and themes pass at 200% text.');
   } else {
   const savedWriting = installOffline ? await captureUpdateWritingFixture(context, origin) : undefined;
   await page.goto(`${origin}/today`);
@@ -717,9 +711,7 @@ try {
   await second.waitForURL(/\/today$/);
   await second.close();
   console.log('Update check: other learning tab released.');
-  const refreshed = page.waitForEvent('load');
-  await page.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
-  await refreshed;
+  await expectUpdateReload(page);
   await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 15000 });
   await page.getByRole('heading', { name: '今日' }).waitFor();
   assert.equal(await entryStyle.getAttribute('href'), currentStyle);

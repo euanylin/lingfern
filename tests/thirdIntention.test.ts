@@ -56,7 +56,7 @@ it('transfers the same intention operation to a genuinely different speaker with
   expect(corpusLesson(mixed, new Set(jean.passages.map(part => part.id)), 0, 160, 'A2', [], 'choice', operation)!.materials.every(material => material.rootId !== jean.rootId)).toBe(true);
 });
 
-it('retains the complete official source and an unchanged A2-only77word prefix with precise scoped evidence', () => {
+it('retains the complete official source and an unchanged 77-word prefix used only at A2 with precise scoped evidence', () => {
   expect(sha(source.originalText!)).toBe('47114abbfd115fff3430e7f689f620b5558f4f9d656e7ea0146f87a27fe00693');
   expect(source.sourceHash).toBe(sha(source.originalText!)); expect(source.originalText!.startsWith(passage.text)).toBe(true);
   expect(passage.id).toBe('4f5109de3a942b5ca813f757f8969ed524eecd007d2dd9d5eef14d2d15dd2534');

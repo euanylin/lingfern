@@ -6,7 +6,7 @@
   "destination": "Indirizzo di ritorno",
   "identity": "Account",
   "warning": "Il nome è fornito dal client. Continua solo se hai avviato questa connessione.",
-  "contexts": "Leggere i contenuti che condividi esplicitamente con questo client",
+  "contexts": "Leggere i contenuti che condividi esplicitamente con questo client, ricevere le attività che gli invii e rispondere",
   "materials": "Cercare materiali didattici pubblici",
   "refresh": "Mantenere la connessione (fino a 30 giorni)",
   "local": "Dopo l’autorizzazione tornerai a un’app su questo computer.",

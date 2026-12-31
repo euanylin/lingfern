@@ -1,9 +1,10 @@
 import retainedListening from '../../content/corpus/retained-listening-packs.json';
 import { withDeadline } from './workerLifecycle';
-import { readResourceBytes } from './resourceBytes';
-import { loadRuntimeResources, runtimeResources } from './runtimeResources';
+import type { PreparationProgress } from './workerReady';
+import { downloadCorpusBytes } from './corpusDownload';
+import { catalogueRevision, loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { communityPacks } from './db';
-import { readyPracticePacks } from './practicePacks';
+import { communityPackKeys } from './communityInventory';
 import { communityCacheName, communityPackageReady, installCommunityPack } from './communityInstall';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
@@ -17,27 +18,38 @@ function installedHashes(entry: typeof sourcePacks[number]) {
   const previous = previousHashes.get(entry.sha256);
   return previous ? [entry.sha256, previous] : [entry.sha256];
 }
-const pending = new Map<string, { hash: string; controller: AbortController; task: ReturnType<typeof installSourceBytes>; listeners: Set<(bytes: number) => void> }>();
+type Listener = { onProgress: (bytes: number) => void; onPrepare?: PreparationProgress };
+const pending = new Map<string, { hash: string; controller: AbortController; task: ReturnType<typeof installSourceBytes>; listeners: Set<Listener> }>();
 export function pendingListening(profileId: string) {
   return pending.get(profileId)?.task.then(() => {}, () => {});
 }
-export async function partialSourcePacks(profileId: string) {
-  const staged = await communityPacks.where('state').equals('staged').primaryKeys();
-  const hashes = new Set(staged.filter(([owner]) => owner === profileId).map(([, hash]) => hash));
-  return sourcePacks.filter(entry => installedHashes(entry).some(hash => hashes.has(hash))).map(entry => entry.id);
-}
 export function listeningSourcePack(hash?: string) {
-  return sourcePacks.find(pack => pack.skill === 'listening' && pack.sha256 === hash);
+  return hash ? sourcePacks.find(pack => pack.skill === 'listening' && (pack.sha256 === hash || previousHashes.get(pack.sha256) === hash)) : undefined;
 }
 export function isSourcePack(hash: string) {
   return sourcePacks.some(pack => pack.sha256 === hash || previousHashes.get(pack.sha256) === hash);
 }
 export async function installedSourcePacks(profileId: string, skill?: 'reading' | 'listening') {
+  return (await sourcePackInventory(profileId, skill)).installed;
+}
+export async function sourcePackInventory(profileId: string, skill?: 'reading' | 'listening') {
   await loadRuntimeResources();
-  const hashes = new Set(sourcePacks.filter(pack => !skill || pack.skill === skill).flatMap(installedHashes));
-  const packs = await readyPracticePacks(profileId, pack => hashes.has(pack.hash), skill);
-  const ready = new Set(await Promise.all(packs.map(async pack => await communityPackageReady(pack) ? pack.hash : undefined)));
-  return new Set(sourcePacks.filter(pack => installedHashes(pack).some(hash => ready.has(hash))).map(pack => pack.id));
+  const packs = sourcePacks.filter(pack => !skill || pack.skill === skill);
+  const known = new Set(packs.flatMap(installedHashes));
+  const keys = (await communityPackKeys(profileId)).filter(([, hash]) => known.has(hash));
+  const stored = new Set<string>(), ready = new Set<string>();
+  // Keep only one page of matching lesson banks in memory during media checks.
+  for (let start = 0; start < keys.length; start += 24) {
+    const rows = await communityPacks.bulkGet(keys.slice(start, start + 24));
+    await Promise.all(rows.map(async row => {
+      if (!row) return;
+      stored.add(row.hash);
+      if (row.state === 'ready' && await communityPackageReady(row)) ready.add(row.hash);
+    }));
+  }
+  const ids = (hashes: Set<string>) => new Set(packs.filter(pack => installedHashes(pack).some(hash => hashes.has(hash))).map(pack => pack.id));
+  // A staged or damaged copy must remain removable even if the marker disappeared.
+  return { installed: ids(ready), stored: ids(stored) };
 }
 
 // Compile the verifier during the download. Keep the bytes for browsers that cannot run module workers.
@@ -59,10 +71,12 @@ async function inspectDownload(read: () => Promise<Uint8Array>, size: number, si
       const result = await withDeadline(signal ?? new AbortController().signal, 60_000, () =>
         new Promise<CommunityPack | undefined>((resolve, reject) => {
           active.onerror = event => { event.preventDefault(); resolve(undefined); };
-          active.onmessageerror = () => resolve(undefined);
+          active.addEventListener('messageerror', () => resolve(undefined));
           active.onmessage = ({ data }: MessageEvent<{ kind: 'community'; pack: CommunityPack } | { error: string }>) => {
-            if ('error' in data) reject(new Error(data.error));
-            else if (data.kind === 'community') resolve(data.pack);
+            if ('error' in data) {
+              if (data.error === 'PACKAGE_MESSAGE') resolve(undefined);
+              else reject(new Error(data.error));
+            } else if (data.kind === 'community') resolve(data.pack);
             else reject(new Error('CORPUS_INTEGRITY'));
           };
           active.postMessage(bytes);
@@ -74,27 +88,36 @@ async function inspectDownload(read: () => Promise<Uint8Array>, size: number, si
   } finally { worker?.terminate(); }
 }
 
-export async function installSourcePack(id: string, profileId: string, signal?: AbortSignal, onProgress: (bytes: number) => void = () => {}) {
-  await loadRuntimeResources('await-refresh');
-  const entry = sourcePacks.find(pack => pack.id === id || pack.sha256 === id);
-  if (!entry) throw new Error('UNKNOWN_PACKAGE');
+export async function installSourcePack(target: string | typeof sourcePacks[number], profileId: string, signal?: AbortSignal, onProgress: (bytes: number) => void = () => {},
+  onPrepare?: PreparationProgress) {
+  await loadRuntimeResources('await-refresh', signal);
+  const entry = typeof target === 'string' ? sourcePacks.find(pack => pack.id === target || pack.sha256 === target)
+    : sourcePacks.find(pack => pack.id === target.id && pack.sha256 === target.sha256 && pack.bytes === target.bytes);
+  if (!entry) throw new Error(typeof target === 'string' ? 'UNKNOWN_PACKAGE' : 'RESOURCE_CATALOGUE_CHANGED');
   const active = pending.get(profileId);
+  let installed;
   if (active?.hash === entry.sha256) {
     signal?.throwIfAborted();
     const cancel = () => active.controller.abort();
     signal?.addEventListener('abort', cancel, { once: true });
-    active.listeners.add(onProgress);
-    try { return await active.task; }
-    finally { active.listeners.delete(onProgress); signal?.removeEventListener('abort', cancel); }
+    const listener = { onProgress, onPrepare };
+    active.listeners.add(listener);
+    try { installed = await active.task; }
+    finally { active.listeners.delete(listener); signal?.removeEventListener('abort', cancel); }
+  } else {
+    installed = await installSourceBytes(entry, profileId, () => downloadCorpusBytes(entry, signal, { onProgress }), signal, { onPrepare });
   }
-  const response = await fetch(entry.path, { cache: 'no-cache', redirect: 'error', credentials: 'omit', signal });
-  if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('MISSING_CORPUS'); }
-  return installSourceBytes(entry, profileId, () => readResourceBytes(response.body!, entry.bytes, 'CORPUS_INTEGRITY', onProgress, true), signal);
+  // Keep a valid download for recovery even if the catalogue changed while it was in flight.
+  if (typeof target !== 'string' && !sourcePacks.some(pack => pack.id === entry.id && installedHashes(pack).includes(entry.sha256))) {
+    throw new Error('RESOURCE_CATALOGUE_CHANGED');
+  }
+  return installed;
 }
 
 export function completeListeningPack(entry: typeof sourcePacks[number], profileId: string, token: string, controller: AbortController, finish: (report: (bytes: number) => void) => Promise<Uint8Array>) {
-  const listeners = new Set<(bytes: number) => void>();
-  const task = installSourceBytes(entry, profileId, () => finish(bytes => listeners.forEach(listener => listener(bytes))), controller.signal, token);
+  const listeners = new Set<Listener>();
+  const task = installSourceBytes(entry, profileId, () => finish(bytes => listeners.forEach(listener => listener.onProgress(bytes))),
+    controller.signal, { previewToken: token, onPrepare: fraction => listeners.forEach(listener => listener.onPrepare?.(fraction)) });
   pending.set(profileId, { hash: entry.sha256, controller, task, listeners });
   const done = () => {
     if (pending.get(profileId)?.task === task) pending.delete(profileId);
@@ -103,7 +126,8 @@ export function completeListeningPack(entry: typeof sourcePacks[number], profile
   void task.then(done, done);
 }
 
-async function installSourceBytes(entry: typeof sourcePacks[number], profileId: string, read: () => Promise<Uint8Array>, signal?: AbortSignal, previewToken?: string) {
+async function installSourceBytes(entry: typeof sourcePacks[number], profileId: string, read: () => Promise<Uint8Array>,
+  signal: AbortSignal | undefined, { previewToken, onPrepare }: { previewToken?: string; onPrepare?: PreparationProgress }) {
   const [pack, { reviewedExcerpts }] = await Promise.all([
     inspectDownload(read, entry.bytes, signal, !!previewToken),
     import('./corpusReview'),
@@ -115,15 +139,17 @@ async function installSourceBytes(entry: typeof sourcePacks[number], profileId: 
   if (!bank || bank.records.length !== entry.roots || excerpts !== (entry.passages ?? entry.clips) || Math.abs(audioSeconds - entry.audioSeconds) > .000001) throw new Error('CORPUS_INTEGRITY');
   if (pack.hash !== entry.sha256 || pack.id !== entry.id) throw new Error('CORPUS_INTEGRITY');
   if (previewToken && !sourcePacks.some(current => current.id === entry.id && current.sha256 === entry.sha256)) throw new Error('UNKNOWN_PACKAGE');
-  if (previewToken) await installCommunityPack(pack, profileId, signal, previewToken);
-  else await installCommunityPack(pack, profileId, signal);
+  await installCommunityPack(pack, profileId, signal, { previewToken, onPrepare });
+  // Preview downloads notify listeners when their pending task clears.
+  if (!previewToken) notifyResourceChange();
   return { ...pack,
     ...(pack.corpus ? { corpus: { ...pack.corpus, records: await (await import('./corpus')).reviewedReading(pack.corpus.records) } } : {}),
     ...(pack.spoken ? { spoken: { ...pack.spoken, records: (await Promise.all(pack.spoken.records.map(async record => ({ ...record,
       clips: await reviewedExcerpts(record, record.clips) })))).filter(record => record.clips.length) } } : {}) };
 }
-export async function removeSourcePack(ids: string | string[], profileId: string) {
+export async function removeSourcePack(ids: string | string[], profileId: string, revision?: number) {
   await loadRuntimeResources('await-refresh');
+  if (revision !== undefined && revision !== catalogueRevision) throw new Error('RESOURCE_CATALOGUE_CHANGED');
   const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)];
   const entries = selected.map(id => { const entry = sourcePacks.find(pack => pack.id === id); if (!entry) throw new Error('UNKNOWN_PACKAGE'); return entry; });
   await removeResources(entries.flatMap(installedHashes), hash => {

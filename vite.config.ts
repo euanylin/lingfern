@@ -2,6 +2,7 @@ import { wordEngineFile, wordEngineSource } from './scripts/word-layout.ts';
 import { historySourceModule } from './scripts/history-sources.ts';
 import { readingMaterialModule } from './scripts/reading-materials.ts';
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -11,7 +12,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { pageSeo, renderPageHtml } from './src/shared/seo.ts';
 import { lessonCatalogues, lessonFiles } from './scripts/lesson-credits.ts';
 import { generatorInputs } from './scripts/generator-inputs.ts';
-import { publicPrerender } from './scripts/prerender.ts';
+import { fixtureDist, fixtureRoot } from './scripts/fixture-paths.ts';
+import { preloadDependencies, publicPrerender } from './scripts/prerender.ts';
 import { quoteIndexModule } from './scripts/quote-index.ts';
 import { documentation } from './scripts/docs/build.ts';
 import { browserChunks, buildModules, featureChunks } from './scripts/build-chunks.ts';
@@ -73,8 +75,6 @@ function catalogueDigests() {
   if (isDeepStrictEqual(raw, checked)) { copies.add(text); copies.add(JSON.stringify(raw)); }
   return [...copies].map(copy => createHash('sha256').update(copy).digest('hex'));
 }
-
-const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfern-offline-fixtures-resources' : '/tmp/lingfern-test-fixtures-resources';
 
 const workerBuild = serviceWorkerBuild();
 const topics = sourceTopics();
@@ -166,9 +166,15 @@ export default defineConfig(({ mode, command }) => ({
     plugins: () => [buildModules()],
     rolldownOptions: { output: { codeSplitting: { groups: featureChunks } } },
   },
-  resolve: { alias: { 'elkjs/lib/elk.bundled.js': resolve('src/app/writing/elkStub.js') } },
+  resolve: { alias: {
+    'elkjs/lib/elk.bundled.js': resolve('src/app/writing/elkStub.js'),
+    // Search uses the editor's lexer before the editor itself is loaded.
+    'virtual:writing-marked': createRequire(import.meta.resolve('@tiptap/markdown')).resolve('marked'),
+  } },
   build: {
+    outDir: mode === 'test-fixtures' ? fixtureDist : 'dist',
     sourcemap: true,
+    modulePreload: { resolveDependencies: preloadDependencies },
     rolldownOptions: {
       input: ['index.html', '404.html', 'src/docs/reader.ts', 'src/app/prepareDailyQuote.ts'],
       output: { strictExecutionOrder: true, codeSplitting: { groups: browserChunks } },

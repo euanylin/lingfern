@@ -1,12 +1,12 @@
 ---
-title: "Forschungswerkzeuge für angewandte Linguistik"
-description: "Finde die Ausgangsversion der Forschungshilfen im Schreibbereich, die Anpassungen für den Browser, die Prüfschritte und die ursprünglichen Quellen."
+title: "Forschungswerkzeuge für die angewandte Linguistik"
+description: "Prüfe einen Beleg anhand des Originaltexts und erfahre, welche Vorgaben du vor der Einreichung bei der Zeitschrift nachlesen solltest."
 ---
 
-Diese Browser-Adaption verwendet den [obenliegenden Commit 03d44e3](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a). Der obere Material bleibt bei seinen ursprünglichen Bedingungen. Die Lingfern-Lizenz übernimmt keine Neulizenzierung.
+Die 13 Forschungsfunktionen des Schreibassistenten beruhen auf dem Paket [Applied Linguistics Research Skill Pack](https://github.com/euanylin/applied-linguistics-research-skill-pack/tree/03d44e3b5fc80066862146d348650270cdda707a) von Euan. Für das Originalmaterial gelten weiterhin die ursprünglichen Lizenzbedingungen.
 
-Um die Quelle zu reproduzieren, führen Sie `python3 scripts/build_skill_pack.py` in einem sauberen Checkout dieser Commit-Ausgabe aus, dann `python3 tests/verify_package.py --archive outputs/distribution/applied-linguistics-skills.pyz`. Die Installer-SHA-256 ist `680357273c093c854a245f291467c61a79dc4aec4e379a2b75385bc25f2b0076`.
+Wähle zur Belegprüfung `/citation-auditor` aus. Gib die Aussage aus deinem Artikel, den Quellenverweis und den zugehörigen Textauszug an. Frage, welche Teile der Aussage der Auszug stützt und wo weitere Belege fehlen.
 
-- Die 13 Einträge verwenden die Bezeichnungen und Beschreibungen der Fähigkeiten des Installers. Die Anweisungen im Browser ersetzen die lokale Shell-Befehle durch leichte Anweisungen sowie die Angaben aus `scripts/decisions.py` (`TASKS`). Es sollte die bestehende Reihenfolge der Registrierung von Lingfern beibehalten werden, um die gespeicherten FähigkeitsIDs zu bewahren.
-- Die Referenzen kombinieren Projektanleitungen mit `AXES`, `CONTRASTS` sowie den Abschnitt- und abgeleiteten Zusammenfassungsprüfungen aus `scripts/writing_rules.py`. Das Modell wendet sie auf den bereitgestellten Text an. Der Browser führt keine Python-Prüfungen durch.
-- Die Journal-Dateien stellen die fünf teilweise definierten Regeln in `payload/journals/*.json` dar. Bei der Aktualisierung werden Kategorie, Quelle, Datum, Anwendbarkeit und Prüfstatus jeder Regel beizubehalten. Ein Screenshot kann keine aktuelle Konformität nachweisen.
+Das ausgewählte Schreibmodell prüft das bereitgestellte Material. Im Browser laufen keine Python-Prüfungen. Die integrierten Leitfäden decken einen Teil der Vorgaben von fünf Zeitschriften ab. Lies vor der Einreichung auf der Website der Zeitschrift die aktuellen Hinweise für deinen Beitragstyp.
+
+Die SHA-256-Prüfsumme des ursprünglichen Installationsprogramms lautet `680357273c093c854a245f291467c61a79dc4aec4e379a2b75385bc25f2b0076`.

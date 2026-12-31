@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 import { treeDiagramSchema, type Analysis, type TreeDiagram } from './tree-diagram';
 import { readMorphologyBrackets } from './tree';
 import { resolveLanguage } from './tree-language';
@@ -113,13 +114,14 @@ export function analyzeMorphology(input: string, options: WordOptions, rules?: W
     const normalized = tokens.map(normalize);
     if (rules && (selected || choice === 'auto' && rules.accepts(rules.normalize?.(flat)??flat.toLowerCase()))) {
       const spellings=rules.segmentForms(normalized);
+      const match = (tree: TreeDiagram) => matchesSegments(rules.segmentView?.(tree) ?? tree,normalized,roles,rules);
+      const compounds = ['de','fi','hu'].includes(rules.language);
       for (const form of new Set(rules.preferSegmentForms?[...spellings,flat]:[flat,...spellings])) {
         if (form.length > 200 || !/^[\p{L}\p{M}]+$/u.test(form) &&
           !(rules.allowHyphenatedSegments && /^[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)+$/u.test(form)) &&
           !(rules.allowApostropheSegments && /^[\p{L}\p{M}]+['’][\p{L}\p{M}]+$/u.test(form)) &&
           !rules.extraInput?.(form)) continue;
-        const exact = analyzeMorphology(form,options,rules).filter(tree =>
-          matchesSegments(rules.segmentView?.(tree) ?? tree,normalized,roles,rules));
+        const exact = compounds ? readWord(form,match) : analyzeMorphology(form,options,rules).filter(match);
         if (exact.length) return exact;
       }
     }
@@ -129,32 +131,38 @@ export function analyzeMorphology(input: string, options: WordOptions, rules?: W
   }
   if (!text || text.length > 200 || !/^[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*(?:(?<=[sS])['’])?$/u.test(text) &&
     !rules?.extraInput?.(text)) throw Error('MORPH_INPUT');
-  const word = normalize(text);
-  // A supported derivation is stronger evidence than n-grams from one word.
-  const parts = rules && (selected || choice === 'auto' && rules.accepts(word))
-    ? rules.analyze(word, options.convention === 'zero') : [];
-  const analysis = metadata(text);
-  if (!rules || !parts.length) return [diagram(part(text,{form:text,pos:options.pos}),{...analysis,uncertain:true})];
-  analysis.language = selected ? choice : rules.language;
-  const ranked = rules.rank(word,parts,options).sort((a,b) => b.priority - a.priority || b.score - a.score);
-  // Identical roots can have distinct internal attachment. Disambiguate the
-  // picker and the editor's repeat-generation key, without changing node IDs.
-  const names = new Set<string>();
-  const results: TreeDiagram[] = [];
-  for (const {tree,reading,uncertain} of ranked) {
-    let name = reading;
-    if (ranked.some(item => item.tree !== tree && item.reading === reading)) {
-      name = structure(tree) + ' · ' + reading;
+  return readWord(text);
+
+  function readWord(text: string, match?: (tree: TreeDiagram) => boolean): TreeDiagram[] {
+    const word = normalize(text);
+    // A supported derivation is stronger evidence than n-grams from one word.
+    const parts = rules && (selected || choice === 'auto' && rules.accepts(word))
+      ? rules.analyze(word, options.convention === 'zero') : [];
+    const analysis = metadata(text);
+    if (!rules || !parts.length) return match ? [] : [diagram(part(text,{form:text,pos:options.pos}),{...analysis,uncertain:true})];
+    analysis.language = selected ? choice : rules.language;
+    const ranked = rules.rank(word,parts,options).sort((a,b) => b.priority - a.priority || b.score - a.score);
+    // Identical roots can have distinct internal attachment. Disambiguate the
+    // picker and the editor's repeat-generation key, without changing node IDs.
+    const names = new Set<string>();
+    const results: TreeDiagram[] = [];
+    for (const {tree,reading,uncertain} of ranked) {
+      let name = reading;
+      if (ranked.some(item => item.tree !== tree && item.reading === reading)) {
+        name = structure(tree) + ' · ' + reading;
+      }
+      name = graphemePrefix(name, 200);
+      if (names.has(name)) continue;
+      names.add(name);
+      const display = !tree.children.length && !tree.info.roles && !tree.info.operation
+        ? part(text,{...tree.info,form:text}) : tree;
+      const candidate = diagram(display,{ ...analysis,reading:name,uncertain:!!uncertain || ranked.length > 1 });
+      if (!match || match(candidate)) results.push(candidate);
+      // If the picker has no matching compound, keep looking for the written boundaries.
+      if (results.length && names.size >= 6) break;
     }
-    name = name.slice(0,200);
-    if (names.has(name)) continue;
-    names.add(name);
-    const display = !tree.children.length && !tree.info.roles && !tree.info.operation
-      ? part(text,{...tree.info,form:text}) : tree;
-    results.push(diagram(display,{ ...analysis,reading:name,uncertain:!!uncertain || ranked.length > 1 }));
-    if (results.length === 6) break;
+    return results;
   }
-  return results;
 }
 
 function structure(tree: Part): string {

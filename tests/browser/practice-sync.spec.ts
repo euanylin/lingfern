@@ -3,7 +3,7 @@ import { autoSyncFixture, connectSync, synced, syncNow } from './autoSyncFixture
 import { focusQuestion, openSnapshot, submitWorkspace } from './workspace';
 import { showLearningPane } from './learning-pane';
 
-test('continue a saved exercise on another device, then submit it and retire the first device’s resume action', async ({ page, context, browser }) => {
+test('continue a saved exercise on another device, then submit it and retire the first device’s resume action', async ({ page, context, browser, baseURL }) => {
   test.setTimeout(90000);
   const server = autoSyncFixture();
   await server.attach(context);
@@ -20,7 +20,7 @@ test('continue a saved exercise on another device, then submit it and retire the
   expect(server.uploads.some(batch => batch.formatVersion === 9)).toBe(true);
   expect(server.uploads.some(batch => batch.events.some(row => row.type === 'completion'))).toBe(false);
 
-  const peer = await browser.newContext({ locale: 'zh-CN', baseURL: 'http://127.0.0.1:5173', viewport: { width: 390, height: 844 } });
+  const peer = await browser.newContext({ locale: 'zh-CN', baseURL, viewport: { width: 390, height: 844 } });
   try {
     await server.attach(peer);
     const other = await peer.newPage();

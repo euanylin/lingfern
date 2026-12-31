@@ -9,6 +9,9 @@ export function createTextCounter(locale: string) {
   function count(line: string) {
     let words = 0;
     for (const item of word.segment(line)) if (item.isWordLike) words++;
+    // These Latin, Han and punctuation ranges cannot join adjacent graphemes.
+    // Keep combining marks, joiners and other scripts on the full segmenter.
+    if (/^[\x20-\u024f\u2010-\u2027\u3000-\u301f\u3400-\u9fff\uff01-\uff60]+$/u.test(line)) return { words, characters: line.length };
     const segments = grapheme.segment(line)[Symbol.iterator]();
     let characters = 0;
     while (!segments.next().done) characters++;

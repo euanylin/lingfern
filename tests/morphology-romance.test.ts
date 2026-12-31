@@ -167,6 +167,7 @@ it.each([
   ['es','hablábamos','','hablar','Mood=Ind Tense=Imp Person=1 Number=Plur'],
   ['pt','fui','Eu fui ao Brasil','ir','Mood=Ind Tense=Past Person=1 Number=Sing'],
   ['pt','fui','Eu fui feliz','ser','Mood=Ind Tense=Past Person=1 Number=Sing'],
+  ['pt','fui','A meu ver eu','ser','Mood=Ind Tense=Past Person=1 Number=Sing'],
   ['pt','falámos','','falar','Mood=Ind Tense=Past Person=1 Number=Plur'],
   ['pt','falarmos','para nós falarmos','falar','VerbForm=Inf Person=1 Number=Plur'],
   ['pt','falarmos','quando nós falarmos','falar','Mood=Sub Tense=Fut Person=1 Number=Plur'],

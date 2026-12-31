@@ -4,7 +4,7 @@ description: "在写作工作区新建文档，为标题和正文设置不同的
 ---
 
 1. 打开[写作](https://lingfern.com/writing)，选择**新建文档**，给文档起名。已有文件时可在**文件**中选**打开**。
-2. 第一行输入 `A walk by the river`，换行后输入 `The birds sing. A small boat moves under the bridge.`。
+2. 第一行输入 `A walk by the river`，另起一段输入 `The birds sing. A small boat moves under the bridge.`。
 3. 选中第一行，用段落样式设置标题。再点回正文，检查下面一段仍使用正文样式。
 4. 按 `Ctrl+S`，在 Mac 上按 `Command+S`。看到**已保存到本机**后，再从文档列表重新打开。
 
@@ -12,7 +12,7 @@ description: "在写作工作区新建文档，为标题和正文设置不同的
 
 ## 分页与段落样式的检查 {#check}
 
-查看标题与正文是否分成两个段落，检查页边距、换行和字体。工具栏在窄屏上可以横向滚动，命令行和格式行可以分别滑动。
+检查标题与正文是否分成两个段落，再看页边距、换行和字体是否合适。在窄屏上，可分别左右滑动操作工具栏和格式工具栏。
 
 向他人提交文稿前，可按用途[选择导出格式并检查转换结果](doc:files)。
 

@@ -71,6 +71,21 @@ it('keeps a full passage distinct from a different question excerpt with the sam
   expect(sourceFor(long.questions[0].id)).toMatch(/^\[Source excerpts\]/);
 });
 
+it('keeps grading excerpts inside the context budget without splitting graphemes', async () => {
+  const lesson = structuredClone(fixture);
+  const [long] = lesson.materials;
+  const excerpt = 'x'.repeat(499) + 'test' + 'z'.repeat(499);
+  long.blocks[0].text = '🌿' + excerpt + 'e\u0301' + ' more'.repeat(2000);
+  long.questions[0].evidence = { start: 501, end: 505 };
+  const session = await createSession(lesson, 'grade-excerpt-test');
+  await claimSession(session.id, 'writer');
+  for (const { question } of questions(session.lesson)) await saveWorkspaceDraft(session.id, 'writer', question.id, answer);
+  const saved = await submitWorkspace(session.id, 'writer');
+  const [batch] = gradeBatches(saved.session, saved.attempts, 'en');
+  const source = batch.sources.find(source => source.id.startsWith('excerpt-'))!.text;
+  expect(source.split('\n…\n')).toEqual(['[Source excerpts]\n' + excerpt, long.blocks[0].text.slice(0, 1151)]);
+});
+
 it('checks decoded feedback for stored credentials before committing a batch',async()=>{
   const created = await createSession(fixture,'ai-grade-private');
   const [first, ...rest] = questions(created.lesson);

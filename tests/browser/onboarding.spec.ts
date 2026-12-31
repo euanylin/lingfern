@@ -32,7 +32,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [900, 1100]]) test(`a tr
   await page.addInitScript(() => {
     // Deliver the first gesture before the stage's initial resize notification.
     window.ResizeObserver = class extends ResizeObserver {
-      observe(target: Element, options?: ResizeObserverOptions) {
+      override observe(target: Element, options?: ResizeObserverOptions) {
         if (!target.matches('.welcome-stage')) super.observe(target, options);
       }
     };
@@ -117,7 +117,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [900, 1100], [1920, 1080
     const NativeObserver = window.ResizeObserver;
     window.ResizeObserver = class extends NativeObserver {
       constructor(callback: ResizeObserverCallback) { super((entries, observer) => setTimeout(() => callback(entries, observer), 500)); }
-      observe(...args: Parameters<ResizeObserver['observe']>) {
+      override observe(...args: Parameters<ResizeObserver['observe']>) {
         if (args[0].matches('.welcome-stage')) (window as unknown as { introStageObserved: boolean }).introStageObserved = true;
         super.observe(...args);
       }
@@ -1477,8 +1477,11 @@ for (const [locale, theme, width] of [['zh-Hans','light',390],['en','dark',1440]
     const preview = page.locator('.welcome-card[data-current=true] .settings-page'); await expect(preview).toBeVisible();
     expect(await page.locator('.welcome-card[data-current=true] .welcome-window').evaluate(el => [...el.querySelectorAll('a,button,input,select,textarea,summary,[tabindex]')].filter(node => !node.closest('[inert]')).every(node => !!node.closest('.daily-quote,.desktop-nav,.welcome-mobile-nav')))).toBe(true);
     const normal = await context.newPage(); await normal.goto('/settings');
-    await expect(preview.locator('.github-status-line')).not.toHaveAttribute('data-status', 'loading');
-    await expect(normal.locator('.github-status-line')).not.toHaveAttribute('data-status', 'loading');
+    for (const settings of [preview, normal.locator('.settings-page')]) {
+      await expect(settings.locator('.github-status-line')).not.toHaveAttribute('data-status', 'loading');
+      await expect(settings.locator('.mcp-settings .sharing-endpoint')).toHaveText(/\/mcp$/);
+      await expect(settings.locator('.mcp-settings > [role=status]')).toHaveCount(0);
+    }
     for (const selector of ['.settings-language','.settings-appearance','.settings-dictionary-row','.settings-start-link','.github-identity','.mcp-settings','.profile-backup','.settings-update-row','.settings-about-link']) {
       await expect(preview.locator(selector)).toHaveCount(1);
       expect(await preview.locator(selector).innerText()).toBe(await normal.locator('.settings-page').locator(selector).innerText());

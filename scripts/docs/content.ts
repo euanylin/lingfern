@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { globSync, readFileSync } from 'node:fs';
-import { posix } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { parse } from 'yaml';
+import { allowed } from '../release-paths.ts';
 import { docsPath } from '../../src/shared/docs.ts';
 import { languages, type Language } from '../../src/shared/languages.ts';
 import ui from '../../docs/site/ui/en.json' with { type: 'json' };
@@ -38,8 +39,10 @@ export function catalogue(): Item[] {
       || Object.keys(item.translationsUpdated ?? {}).some(l => !languages.includes(l as Language))
       || item.related.some(s => !slugs.has(s) || item.slug === s)) throw Error('Invalid document metadata: ' + item.slug);
     if (item.source) {
+      const notice = /^public\/(?:resources|dictionary)\/[\w-]+\/README\.md$/.test(item.source);
       if (!/^(?:(?:docs|public|scripts|worker|content)\/[\w./-]+|[\w-]+)\.md$/.test(item.source)
-        || /(^|\/)(?:history|private|raw|\.\.)(\/|$)/.test(item.source) || !item.original || !item.title || !item.description) throw Error('Invalid source: ' + item.source);
+        || !allowed(item.source) || /(^|\/)history\//.test(item.source)
+        || (notice ? item.original !== undefined : !item.original || !item.title || !item.description)) throw Error('Invalid source: ' + item.source);
       if (digest(read(item.source)) !== item.digest) throw Error('Review the translations for the changed source: ' + item.source);
     }
   }
@@ -68,14 +71,26 @@ function localizedGuide(locale: Language) {
   return body.replace(/\n+\[[^\]]+\]\(#readme-top\)\s*$/, '').trim();
 }
 
-// Keep signed packs and pairing templates byte-identical. Put selection guidance and privacy
-// warnings in the reading editions.
 function reference(item: Item, raw: string) {
   let text = raw.replace(/^# [^\n]+\n+/, '');
-  if (item.slug === 'aj-bert') text = 'This model runs in a local CPU Worker. With automatic selection, the editor tries it first for English constituency trees on compatible phones, tablets and computers when both AJ-BERT and UDPipe are ready. Selecting another parser keeps your installed resources and existing diagrams. [Parser selection](../../tree-parser/README.md#aj-bert)\n\n' + text.slice(text.indexOf('\n\n') + 2);
   if (item.slug === 'structure-tree') text = text.slice(text.indexOf('\n\n') + 2);
   if (item.slug === 'agent-setup') text = '> Use the current setup prompt in [AI assistant settings](https://lingfern.com/settings/assistant) to pair a client. This reference contains no invitation. Keep the invitation private.\n\n' + text;
   return text.trim();
+}
+
+export function noticeSources(cwd = process.cwd()) {
+  const files: string[] = [];
+  function visit(directory: string) {
+    for (const entry of readdirSync(join(cwd, directory), { withFileTypes: true })) {
+      const file = directory + '/' + entry.name;
+      if (!allowed(file) || file === 'public/licenses') continue;
+      if (entry.isDirectory()) visit(file);
+      else if (entry.isFile() && file.endsWith('NOTICE.md')) files.push(file);
+    }
+  }
+  visit('public');
+  visit('content/corpus');
+  return files.sort();
 }
 
 function notices(t: Text) {
@@ -84,7 +99,7 @@ function notices(t: Text) {
   const ipa = projects.ipaClassification;
   const noticeUrl = (path: string) => path.split('/').map(encodeURIComponent).join('/');
   const files = ['LICENSE', 'NOTICE', 'LICENSES/CC-BY-4.0.txt', 'Dependency_Notices.md', 'public/THIRD_PARTY_NOTICES.md',
-    ...globSync(['public/**/*.md', 'content/corpus/**/*.md']).filter(f => !f.startsWith('public/licenses/') && /NOTICE\.md$/.test(f)).sort()];
+    ...noticeSources()];
   return [
     `## ${t.originals} {#notices}`,
     `[${t.recordings}](/settings/about) · [${ipa.name}](${ipa.url}) · [${ipa.license}](${ipa.licenseUrl})`,
@@ -141,8 +156,8 @@ export function links(articles: Article[], locale: Language) {
     const target = path.startsWith('doc:') ? bySlug.get(path.slice(4)) : files.get(file);
     if (target) return {
       url: docsPath(locale, target.slug) + (fragment ? '#' + fragment : ''),
-      // The repository guide names the source language. The reading edition points to a local translation.
-      title: from.slug === 'guide' && !fragment && ['growth', 'structure-tree', 'mcp-clients', 'writing'].includes(target.slug) ? target.title : undefined,
+      // Replace source-language labels when the reader opens a translation.
+      title: from.slug === 'guide' && !fragment && ['development', 'growth', 'mcp-clients', 'structure-tree', 'writing'].includes(target.slug) ? target.title : undefined,
     };
     if (/^[\w+.-]+:/.test(path) || /(^|\/)(?:\.\.|private|raw|\.env|backup)(?:\/|$)/.test(file)) throw Error(`Unsafe documentation link ${from.path} → ${href}`);
     return { url: sourceLink(file) + (fragment ? '#' + fragment : '') };

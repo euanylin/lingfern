@@ -4,9 +4,10 @@ description: "Hinterlege Zugangsdaten, wähle das Protokoll und teste den Modell
 ---
 
 1. Öffne [Einstellungen](https://lingfern.com/settings) → [KI-Assistent](https://lingfern.com/settings/assistant). Wähle unter **API-Schlüssel** den Eintrag **Schlüssel hinzufügen**. Prüfe Anbieter und Endpunkt und gib den Schlüssel nur im vorgesehenen Feld ein.
-2. Wähle für OpenAI und kompatible Dienste im Menü **API** je nach Anbieter Chat Completions oder Responses. Speichere und wähle **Verfügbare Modelle abrufen** oder trage die Modell-ID laut Anbieter ein.
-3. Weise unter **Modelle nach Funktion** der Seitenleiste ein Modell zu. Für die Bewertung von Lesen und Hören kannst du ein gemeinsames oder getrennte Modelle verwenden.
-4. Wenn du mit dem Verbrauch von Guthaben einverstanden bist, fordere mit **Generierung testen** eine kurze Antwort an.
+2. Wähle für OpenAI und kompatible Dienste im Menü **API** je nach Anbieter Chat Completions oder Responses. Speichere mit **Schlüssel hinzufügen**. Mit **Verfügbare Modelle abrufen** aktualisierst du die Liste.
+3. Markiere die gewünschten Modelle und wähle **Ausgewählte Modelle hinzufügen**. Für die manuelle Eingabe wähle **Modell-ID eingeben**, gib die ID ein und klicke auf **Modell hinzufügen**.
+4. Lege unter **Modelle nach Funktion** für **Schreiben** das Modell der Seitenleiste fest. Für die Bewertung von Lesen und Hören kannst du ein gemeinsames oder getrennte Modelle verwenden.
+5. Klappe **Generierung testen** auf, prüfe das Modell und wähle **Textantwort**. Wenn du dafür Guthaben verwenden möchtest, starte den Test mit **Generierung testen**.
 
 ## Wenn ein aufgeführtes Modell nicht antwortet {#check}
 

@@ -1,4 +1,5 @@
 import { english } from './corpusText';
+import { restorationSentence, timedGap } from './corpusSegments';
 import { corpusDisagreementSynthesis, disagreementSynthesisOperation, disagreementSynthesisPrompt, disagreementSynthesisSupport } from './corpusDisagreementSynthesis';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import { corpusFaithfulParaphrase, faithfulParaphraseOperation, faithfulParaphrasePrompt, faithfulParaphraseSupport } from './corpusFaithfulParaphrase';
@@ -19,7 +20,7 @@ import { corpusArgumentBoundaries, argumentBoundariesOperation, argumentBoundari
 import argumentBoundariesScopes from '../../content/corpus/c1-argument-boundaries-scopes.json';
 import { corpusRegisterAudience, registerAudienceOperation, registerAudiencePrompt, registerAudienceSupport } from './corpusRegisterAudience';
 import registerAudienceScopes from '../../content/corpus/c1-register-audience-scopes.json';
-import { corpusDiscourseOrganization, discourseOrganizationOperation, discourseOrganizationSupport } from './corpusDiscourseOrganization';
+import { corpusDiscourseOrganization, discourseOrganizationOperation, discourseOrganizationPrompt, discourseOrganizationSupport } from './corpusDiscourseOrganization';
 import discourseOrganizationScopes from '../../content/corpus/c1-discourse-organization-scopes.json';
 import { corpusImplicitIntention, implicitIntentionPrompt, implicitIntentionOperation, implicitIntentionSupport } from './corpusImplicitIntention';
 import implicitIntentionScopes from '../../content/corpus/c1-implicit-intention-scopes.json';
@@ -41,7 +42,7 @@ import { listeningWork, admittedLongClip, admittedLongText, maxQualifiedSpokenSe
 import { maxInstalledSpokenBanks, type SpokenCorpus } from './spokenSchema';
 export { maxInstalledSpokenBanks, spokenCorpusSchema, type SpokenCorpus } from './spokenSchema';
 import { z } from 'zod';
-import { bestCandidates, corpusPreferencePool, corpusPreferenceScore, corpusOperation, qualificationPrompt } from './corpusPractice';
+import { allowsCorpusFocus, bestCandidates, corpusPreferencePool, corpusPreferenceScore, corpusOperation, qualificationPrompt, yearTablePrompts } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
 import { attributionPrompt, hasRestoration, corpusRestoration, corpusSequence, corpusStartingPoint, corpusQualification, corpusAttribution, corpusDates, corpusOutcome } from './corpus';
 import { lessonSchema, levelSchema, type CorpusQuestionKind, type Lesson } from '../shared/content';
@@ -222,14 +223,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   if (!bank.communityPackageId || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isFinite(maxSeconds) || maxSeconds < 8 || maxSeconds > maxQualifiedSpokenSeconds) throw new Error('INVALID_SPOKEN_GENERATION');
   if (applicationBanks.length > maxInstalledSpokenBanks || applicationBanks.some(other => !other.communityPackageId)) throw new Error('INVALID_SPOKEN_APPLICATION');
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
-  if (focusOperation === rhetoricalFunctionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === disagreementSynthesisOperation && startingPoint !== 'C2') return;
-  if (focusOperation === faithfulParaphraseOperation && startingPoint !== 'C2') return;
-  if (focusOperation === complexPragmaticsOperation && startingPoint !== 'C2') return;
-  if (focusOperation === layeredPositionOperation && startingPoint !== 'C2') return;
-  if (focusOperation === nuancedMeaningOperation && startingPoint !== 'C2') return;
-  if ((focusOperation === informationDensityOperation || focusOperation === indirectStanceOperation || focusOperation === argumentBoundariesOperation || focusOperation === registerAudienceOperation || focusOperation === implicitIntentionOperation || focusOperation === discourseOrganizationOperation) && startingPoint !== 'C1') return;
-  if ((focusOperation === viewAttributionOperation || focusOperation === informationSynthesisOperation || focusOperation === speakerAttitudeOperation || focusOperation === qualifiedConcessionOperation || focusOperation === claimExampleOperation || focusOperation === comparisonOperation) && startingPoint !== 'B2') return;
+  if (!allowsCorpusFocus(focusOperation, startingPoint)) return;
   const permittedDuration = (clip: SpokenCorpus['records'][number]['clips'][number]) => clip.audio.duration <= maxSeconds && (clip.audio.duration <= 91 && clip.wordCount <= 180 || !!startingPoint && !!admittedLongClip(clip)?.runtimeTargets.includes(startingPoint));
   if (beginner && focusOperation === 'choice:stated-outcome') return;
   const { canRestore, restore, sequenceFor, reference, outcome, dates, semantic, matching, rhetoric, disagreement, paraphrase, pragmatics, layers, nuance, density, implicit, views, synthesis, attitude, limited, comparison, supports } = spokenRules(startingPoint, focusOperation);
@@ -255,7 +249,8 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     const first = choices.find(matches);
     if (!first) return;
     const work = listeningWork(first);
-    const partner = all.find(item => listeningWork(item) !== work && ('operations' in item ? item.operations.includes(operation) : matches(item)));
+    const partner = all.find(item => item.clip.id !== first.clip.id && listeningWork(item) !== work
+      && ('operations' in item ? item.operations.includes(operation) : matches(item)));
     if (partner) paired.set(operation, matches);
     if (reservePhase || partner && primaryRoots.has(partner.source.rootId)) primaryChoicePhase = true;
   };
@@ -332,11 +327,9 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     };
     const word = restore(clip.text, seed + index, clip.language);
     const segment = word ? clip.segments.find(segment => segment.start <= word.evidence.start && segment.end >= word.evidence.end) : undefined;
-    // Ignore printed line wraps during segmentation without shifting offsets or paragraphs.
-    const sentence = word ? [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(clip.text.replace(/(?<![\r\n])\r?\n(?!\r?\n)/g, wrap => ' '.repeat(wrap.length)))]
-      .find(part => part.index <= word.evidence.start && part.index + part.segment.length >= word.evidence.end) : undefined;
-    const offset = word && sentence ? word.evidence.start - sentence.index : 0;
-    const gap = word && sentence ? (clip.text.slice(sentence.index, sentence.index + offset) + '________' + clip.text.slice(sentence.index + offset + word.answer.length, sentence.index + sentence.segment.length)).trim() : '';
+    const sentence = word && restorationSentence(clip.text, word.evidence, true);
+    const gap = sentence?.gap ?? '';
+    const cue = timedGap(sentence?.cue ?? '', segment?.audioStart);
     const sequence = (preferred === 'sequence' || preferred !== 'completion' && (!word || operationKinds[Math.floor((seed + index) / operationCycle) % operationPhases] === 'sequence') || !word) ? sequenceFor(clip.text, seed + index) : undefined;
     const sequenceSegments = sequence ? clip.segments.filter(part => part.end > sequence.evidence.start && part.start < sequence.evidence.end) : [];
     const id = `corpus-${clip.id}`;
@@ -351,7 +344,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
         evidence: audioSpan(pairs.evidence), additionalEvidence: pairs.otherEvidence.map(span => ({ ...audioSpan(span), blockId: id })),
         hints: pairs.prompt === indirectStancePrompt ? indirectStanceSupport.hints : pairs.prompt === argumentBoundariesPrompt ? argumentBoundariesSupport.hints : pairs.prompt === registerAudiencePrompt ? registerAudienceSupport.hints : pairs.discourse ? discourseOrganizationSupport.hints : pairs.claimExamples ? claimExampleSupport.hints : [english('Listen for each named source.'), english('Keep the reporting verb with the complete claim.'), english('Replay the statements and match each claim to its source.')],
         explanation: pairs.explanation,
-      } : table ? { kind: 'table', id: `${id}-years`, blockId: id, prompt: 'Listen and complete the years in the table. Write each year in digits.', rows: table.rows,
+      } : table ? { kind: 'table', id: `${id}-years`, blockId: id, prompt: yearTablePrompts.listening, rows: table.rows,
         evidence: audioSpan(table.evidence), additionalEvidence: table.otherEvidence.map(span => ({ ...audioSpan(span), blockId: id })),
         hints: [english('Listen for the event described by each row.'), english('Replay the statement and keep words such as “before”, “around” and “until”.'), english('Write the year in digits and check that it belongs to the correct event.')],
         explanation: english('Match each heard year to its complete statement. Preserve timing limits: “before” or “around” a year does not mean exactly in that year.'),
@@ -363,7 +356,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
         evidence: { ...sequence.evidence, audioStart: sequenceSegments[0].audioStart, audioEnd: sequenceSegments.at(-1)!.audioEnd },
         hints: [english('Listen for the three sentences.'), english('Use names, pronouns and connecting words to follow their order.'), english('Replay the recording and compare the first and last sentences.')],
         explanation: english('The recording presents these sentences in this order.')
-      } : { kind: 'completion', id: `${id}-restore`, blockId: id, prompt: `${word!.lemma ? 'Listen and complete with the form of “' + word!.lemma + '” used by the speaker:' : 'Listen and complete the sentence:'}\n${gap}`, answer: word!.answer, accepted: [word!.answer],
+      } : { kind: 'completion', id: `${id}-restore`, blockId: id, prompt: `${cue}${word!.lemma ? 'Listen and complete with the form of “' + word!.lemma + '” used by the speaker:' : 'Listen and complete the sentence:'}\n${gap}`, answer: word!.answer, accepted: [word!.answer],
         evidence: { start: segment!.start, end: segment!.end, audioStart: segment!.audioStart, audioEnd: segment!.audioEnd },
         hints: [english('Listen for the missing word in the quoted phrase.'), english('Use the words before and after the gap to locate it.'), english('Replay the phrase and check the spelling of the word you heard.')],
         explanation: english(word!.lemma ? `The speaker uses “${word!.answer}”, a form of “${word!.lemma}”.` : `The speaker uses “${word!.answer}”.`) },
@@ -392,7 +385,9 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const targetOperation = corpusOperation(taught.questions[0]);
   if (focus && target !== focus || focusOperation && targetOperation !== focusOperation) return;
   const firstWork = listeningWork(first);
-  const other = [...new Map(all.filter(item => listeningWork(item) !== firstWork).map(item => [item.clip.id, item])).values()];
+  // Clip IDs are unique within one package, but can recur in a second one.
+  const other = [...new Map(all.filter(item => item.clip.id !== first.clip.id && listeningWork(item) !== firstWork)
+    .map(item => [item.clip.id, item])).values()];
   const operationKey = target + '/' + targetOperation;
   const matches = scan.matches.get(operationKey) ?? new Map<Recording, boolean>();
   scan.matches.set(operationKey, matches);
@@ -437,4 +432,23 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     teaching: english((target === 'choice' ? 'Listen to the complete sentence. “Leading to” and “resulting in” state a development followed by its outcome; “led to” and “resulted in” use the past tense. “Resulting from” reverses that relationship; “not resulting in” denies it. Keep the whole event chain, time and quantities.' : target === 'matching' ? 'Match each complete claim to its named source, then compare their wording and limits.' : conditional ? 'Find the condition and outcome. Keep nearby requirements; a conditional outcome is not an unconditional fact.' : target === 'table' ? 'Match each event to its heard year and enter the digits. Keep timing words such as “before”, “around” and “until”.' : target === 'evidence' ? attributed ? 'Keep each claim with its named source, dates, quantities and limits. Attribution does not establish truth or the narrator’s opinion.' : 'Find the qualifying words and keep the claim’s time and context. A past belief or possible cause is not an established present fact.' : target === 'sequence' ? 'Listen for the three sentences and put them in spoken order. Use names, pronouns and connecting words to check.' : 'Use the words around the gap to find the phrase. Replay it, write the missing word and check its spelling and ending.') + (materials.some(material => material.rootId === 'wikipedia-article-244511' && material.blocks[0].text.includes('the bank vole in the 1950s')) ? ' A vole is a small rodent. Here, a species’ range is the area where it lives; the claim is limited to overlapping ranges.' : '') + (materials.some(material => material.id === 'corpus-97824a7503cd2d43a1590e85c2fb6f4afac59bd31ea24eb12d0ce63210c6bd11') ? ' Zeal means strong enthusiasm; a messenger carries messages. This excerpt does not name the person referred to by “he”; retain the pronouns without inventing an identity.' : '') + (materials.some(material => material.id === 'corpus-6ca99d38a5c90f61376e5895fb7ebc621f9adb39556008bf1a8200dea457cac2') ? ' This is a fairy-tale naming claim about the king and queen’s daughter. “Caused her to be named” can be restated as “resulted in her being named”; retain all three stated qualities. The story does not independently establish a real-world cause.' : '') + (materials.some(material => material.id === 'corpus-76f5439a53548b5b3b33b1fa1b007bba2c4ed7c1ea9e4a1cb334c21ae53c552c') ? ' These characters discuss going home after a family disappointment. A stated plan does not establish that they have left.' : '') + (materials.some(material => material.id === 'corpus-947c953b6370f2683f0272bc633e4f96df9a2aec8eb7b48b6df1b1763126e9d6') ? ' This novel describes a battle. Grant is the person discussed, not the source of these predictions. “Likely” means probable, not certain; animosity means hostility.' : '') + (narratedAttribution ? ' In narrated dialogue, a name after “said” identifies the character making the claim. Keep that character separate from the person mentioned in the claim and from the recording’s narrator.' : '')),
     workedExample: english(narratedAttribution ? 'Example: “Leo has arrived,” said Mira. → Mira makes a claim about Leo. Leo is the person mentioned, not the source of this claim. Narrating it does not make it the reader’s personal claim.' : target === 'choice' ? 'Example: “News of the discovery spread, leading to 200 people coming to Riverton from the rest of the United States and abroad.” → Replace “leading to” with “resulting in” to keep the stated result. “Resulting from” reverses the direction; “not resulting in” denies it. Retain 200, both places and the complete event; the example does not independently verify the claim.' : target === 'matching' ? 'Example: “Maya said the service might open next month. Noah argued the opening depended on further funding.” → “said the service might open next month.”: Maya; “argued the opening depended on further funding.”: Noah. Keep “might” and the funding condition. The claims need not disagree; reporting does not prove truth or the narrator’s endorsement.' : conditional ? 'Example: “If the light is green, the gate opens.” The gate opens if the light is green; this does not say it is open now.' : target === 'table' ? 'Example: “The museum opened before 2005. The tram service began around 2010.” → Rows: “The museum opened before ________.”: 2005; “The tram service began around ________.”: 2010. Enter only the digits. “Before” and “around” do not give exact event years; dates do not establish a cause.' : target === 'evidence' ? taught.questions[0].prompt.includes('attributes') ? 'Example: “According to the report, sales rose” names a source; “Sales rose” does not. Naming a source does not prove accuracy.' : 'Example: “It may have been a reason” leaves a possibility open; “It was a reason” states it directly. Keep the uncertainty.' : target === 'sequence' ? 'Example: “Mina opens a window.” → “She looks at the garden.” → “She closes the window.” Keep sentence order.' : target === 'completion' ? 'Example: “Nora puts the blue cup on the shelf.” → Gap: “Nora puts the ________ cup on the shelf.” → Answer: “blue”. Check the words around the gap and the spelling.' : 'Distinguish heard words from interpretation: “The speaker says …”, then “This suggests … because …”.'),
     nextStep: english('On the next unfamiliar recording, listen for a detail that supports or limits your first interpretation.'), ...(targetOperation === 'choice:reference' ? { goal: referenceSupport.goal, workedExample: referenceSupport.workedExample, nextStep: referenceSupport.nextStep, goalId: 'source-context-reference', teaching: Object.fromEntries(Object.entries(referenceSupport.teaching).map(([locale, text]) => [locale, text + (materials.some(material => material.rootId === 'wikipedia-article-10772350') ? ' Civilization: a society with cities and institutions. BCE/CE label historical years; dates and regions remain qualified.' : '') + (materials.some(material => material.rootId === 'wikipedia-article-187946') ? ' A search engine finds web pages; ranking orders results. This is a 2008 historical account, not current SEO advice.' : '')])) } : {}), materials }), startingPoint);
+}
+
+// Odd seeds select two answers while retaining the full supporting evidence.
+function contextualListeningPair(material: Lesson['materials'][number], seed: number) {
+  const [question, ...rest] = material.questions;
+  if (!('pairs' in question) || question.pairs.length !== 3 || material.blocks.length !== 1) return material;
+  const generate = question.prompt === indirectStancePrompt ? corpusIndirectStance
+    : question.prompt === argumentBoundariesPrompt ? corpusArgumentBoundaries
+    : question.prompt === registerAudiencePrompt ? corpusRegisterAudience
+    : question.prompt === discourseOrganizationPrompt ? corpusDiscourseOrganization : undefined;
+  const variant = generate?.(material.blocks[0].text, (seed | 1) >>> 0);
+  if (variant?.pairs.length !== 2) return material;
+  const { pairs, choices, explanation } = variant;
+  return { ...material, questions: [{ ...question, pairs, choices, explanation }, ...rest] };
+}
+
+export function listeningComparisons(lesson: Lesson, seed: number): Lesson {
+  if (lesson.targetLevel !== 'C1' || !lesson.materials.some(({ questions: [q] }) => 'pairs' in q && q.pairs.length === 3)) return lesson;
+  return { ...lesson, materials: lesson.materials.map((item, i) => contextualListeningPair(item, seed + i)) };
 }

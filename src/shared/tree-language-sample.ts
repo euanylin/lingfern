@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 // The same sampling rules serve the synchronous tools and the worker-backed editor.
 // Single characters separated by tree boundaries often have no usable n-grams.
 const scripts: [RegExp,string][] = [
@@ -7,11 +8,11 @@ const scripts: [RegExp,string][] = [
 ];
 
 export function languageSample(input:string) {
-  const sample = input.slice(0,1000).normalize('NFC');
+  const sample = graphemePrefix(input, 1000).normalize('NFC');
   const letters = sample.replace(/[^\p{L}]/gu,'');
   if (!letters) return 'en';
   const latin = letters.match(/\p{Script=Latin}/gu)?.length ?? 0;
-  const nonLatin = latin * 2 <= letters.length;
+  const nonLatin = latin * 2 <= [...letters].length;
   if (nonLatin) {
     if (/\p{Script=Arabic}/u.test(letters)) {
       if (/[ٹڈڑںھہے]/u.test(letters)) return 'ur';

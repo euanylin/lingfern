@@ -5,7 +5,7 @@ const aiVaultProvider = z.enum(writingProviderOptions);
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const label = z.string().trim().min(1).max(80);
-const endpoint = z.string().url().max(300).refine(value => value.startsWith('https://') && !value.includes('@') && !value.includes('?') && !value.includes('#'), 'HTTPS_ONLY');
+const endpoint = z.url().max(300).refine(value => value.startsWith('https://') && !value.includes('@') && !value.includes('?') && !value.includes('#'), 'HTTPS_ONLY');
 const model = z.string().regex(/^[a-zA-Z0-9._:/-]{1,120}$/);
 
 // Metadata stays readable so the list can render without decrypting every secret.
@@ -15,8 +15,9 @@ export const aiVaultRecord = z.object({
 }).strict().superRefine(modelRefinement);
 export type AiVaultRecord = z.infer<typeof aiVaultRecord>;
 
+export const vaultKeyLimit = 100;
 const aiVaultContent = z.object({
-  ids: z.array(id).max(100),
+  ids: z.array(id).max(vaultKeyLimit),
   secrets: z.record(id, providerKey),
 }).strict();
 
@@ -32,7 +33,7 @@ export const aiVaultBlob = z.object({
 }).strict();
 export type AiVaultBlob = z.infer<typeof aiVaultBlob>;
 
-export const aiVaultPayload = z.object({ records: z.array(aiVaultRecord).max(100), content: aiVaultContent }).strict().refine(({ records, content }) => {
+export const aiVaultPayload = z.object({ records: z.array(aiVaultRecord).max(vaultKeyLimit), content: aiVaultContent }).strict().refine(({ records, content }) => {
   const ids = new Set(records.map(row => row.id));
   return ids.size === records.length && ids.size === content.ids.length && ids.size === Object.keys(content.secrets).length
     && content.ids.every(id => ids.delete(id) && Object.hasOwn(content.secrets, id));

@@ -4,9 +4,10 @@ description: "Añade las credenciales, elige el protocolo y prueba por separado 
 ---
 
 1. En [Ajustes](https://lingfern.com/settings) → [Asistente de IA](https://lingfern.com/settings/assistant), elige **Añadir clave** en **Claves de API**. Comprueba el proveedor y la dirección del servicio. Introduce la clave solo en el campo específico.
-2. Para OpenAI y servicios compatibles, elige Chat Completions o Responses en el menú **API** según indique el proveedor. Guarda y pulsa **Obtener modelos disponibles** o escribe el identificador indicado por el proveedor.
-3. En **Modelos por función**, asigna un modelo al panel lateral. La corrección de lectura y escucha puede usar un modelo común o modelos distintos.
-4. Si aceptas consumir crédito del servicio, pulsa **Probar generación** para probar una respuesta corta.
+2. Para OpenAI y servicios compatibles, elige Chat Completions o Responses en el menú **API** según indique el proveedor. Pulsa **Añadir clave** para guardarla. Para actualizar la lista, pulsa **Obtener modelos disponibles**.
+3. Marca los modelos que quieras y pulsa **Añadir modelos seleccionados**. También puedes usar **Introducir un ID de modelo**, escribir el ID del modelo facilitado por el proveedor y pulsar **Añadir modelo**.
+4. En **Modelos por función**, elige el modelo del panel lateral en **Escritura**. La corrección de lectura y escucha puede usar un modelo común o modelos distintos.
+5. Despliega **Probar generación**, comprueba el modelo y elige **Respuesta de texto**. Si aceptas consumir crédito del servicio, pulsa **Probar generación** para iniciar la prueba.
 
 ## Modelos disponibles que no responden {#check}
 

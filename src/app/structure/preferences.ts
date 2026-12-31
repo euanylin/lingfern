@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import { emptyPreferences, readPreferences, type TreePreferences } from '../../data/treePreferences';
 import { presetOf, type Mode, type TreeTheory } from '../../shared/tree-theory';
 
-export const syntaxNames = {traditional:'PSG',xbar:'X-bar',gb:'GB',minimalist:'MP'};
+const syntaxNames = {traditional:'PSG',xbar:'X-bar',gb:'GB',minimalist:'MP'};
 export const frameworkLabels: Record<TreeTheory['framework'],string> = {
   traditional:'Phrase Structure Grammar',xbar:'X-bar',gb:'Government and Binding',minimalist:'Minimalist Program',
   morpheme:'Morpheme-based',lexeme:'Lexeme-based',arrangement:'Item and Arrangement',process:'Item and Process',
@@ -20,6 +20,13 @@ export function useTreePreferences(profileId:string,mode:Mode) {
     return () => sub.unsubscribe();
   },[profileId,mode,key]);
   return {prefs:loaded?.key === key ? loaded.value : emptyPreferences,ready:loaded?.key === key,failed:loaded?.key === key && loaded.failed};
+}
+export function presetLabel(preset:TreeTheory) {
+  if (preset.mode === 'morphology') return frameworkLabels[preset.framework];
+  if (preset.lexical) return 'BPS';
+  return [(preset.framework === 'gb' || preset.framework === 'minimalist') && syntaxNames[preset.framework],
+    preset.dp ? 'DP' : 'NP',preset.littleV && 'vP',preset.clause,
+    preset.cp === 'root' ? 'CP' : preset.cp === 'embedded' && '(CP)'].filter(Boolean).join(' ');
 }
 export function theoryLabel(theory:TreeTheory) {
   const preset = presetOf(theory);

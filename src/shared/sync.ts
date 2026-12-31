@@ -1,3 +1,5 @@
+import { compareTimestamps } from './timestamps';
+import { sha256Hex as contentHash } from './digest';
 import { appearanceSchema, identifier } from '../growth/appearance';
 import { isBuiltin, restoredId } from '../growth/catalogue';
 import { writingSyncVersion } from './writing';
@@ -8,11 +10,12 @@ import { localeSchema } from './locale';
 import { profileIdSchema } from './repository';
 import { preferencesSchema } from './preferences';
 import { levelSchema } from './content';
-import { readPracticeSelection } from './practiceSelection';
-import { lookupBaseSchema, lookupHistoryLimit, lookupKey, lookupRecordSchema } from './lookupHistory';
+import { practiceSettingLimit, readPracticeSelection } from './practiceSelection';
+import { lookupBaseSchema, lookupHistoryLimit, storedLookupKey, lookupRecordSchema } from './lookupHistory';
 import { treePresetChange } from './treePreset';
 import { aiKeySetting, aiVaultBlob, vaultIterations } from './aiVault';
 
+export const syncRecordLimit = 5000;
 export const syncByteLimit = 250 * 1024;
 export const syncReferenceLimit = 160;
 export const syncPlaybackLimit = 10_000;
@@ -26,13 +29,18 @@ const settingPayload = z.discriminatedUnion('key', [
   z.object({ key: z.literal('theme'), value: z.enum(['system', 'light', 'dark']) }).strict(),
   z.object({ key: z.enum(['desktopNavDisplay', 'mobileNavDisplay']), value: z.enum(['text', 'icon', 'both']) }).strict(),
   z.object({ key: z.literal('onlineDictionary'), value: z.enum(['cambridge', 'oxford', 'wiktionary', 'merriam-webster']) }).strict(),
-  z.object({ key: z.enum(['readingPractice', 'listeningPractice']), value: z.string().max(6000).refine(value => { try { readPracticeSelection(value); return true; } catch { return false; } }) }).strict(),
+  z.object({ key: z.enum(['readingPractice', 'listeningPractice']), value: z.string().max(practiceSettingLimit).refine(value => { try { readPracticeSelection(value); return true; } catch { return false; } }) }).strict(),
   // Sealed provider keys: the synced value is ciphertext opened only with the writer's passphrase.
   aiKeySetting,
 ]);
 export { settingPayload as syncSettingSchema };
 const base = z.object({ id, deviceId: id, counter: syncEventCounterSchema, occurredAt: z.iso.datetime() });
-const lookupContext = z.record(id, syncEventCounterSchema).refine(value => Object.keys(value).length <= 256);
+export const lookupObservationLimit = 256;
+// A record parser can drop a valid device ID such as "__proto__".
+const lookupContext = z.custom<Record<string, unknown>>(z.util.isPlainObject)
+  .transform(value => Object.entries(value))
+  .pipe(z.array(z.tuple([id, syncEventCounterSchema])).max(lookupObservationLimit))
+  .transform(entries => Object.fromEntries(entries));
 // Small immutable chunks can arrive before or after the manifest. Check the
 // digest and decode all referenced art before projecting any visible change.
 const chunks = z.array(hash).min(1).max(20);
@@ -73,14 +81,20 @@ const chatPart = z.strictObject({
   changes: z.string().max(chatFragmentLength).optional(), proposalCount: z.int().nonnegative().optional(),
 }).refine(p => (p.scope.area === 'tree' || p.changes === undefined)
   && (p.scope.area === 'writing' || p.proposalCount === undefined));
-// Unfinished exercises travel separately from summaries and submitted answers.
+// Lesson and progress snapshots travel separately from answer summaries.
 export const practicePartSize = 32000;
+export const practicePartLimit = 128;
+export const skipPageSize = 256;
 export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('tree_preset'), payload: treePresetChange }).strict(),
+  base.extend({ type: z.literal('practice_skip'), payload: z.union([
+    z.strictObject({ sourceId: id, sourceHash: hash }),
+    z.strictObject({ contentHash: hash, questionHashes: z.array(hash).min(1).max(skipPageSize) }),
+  ]) }).strict(),
   base.extend({ type: z.literal('practice_part'), payload: z.strictObject({
     sessionId: z.string().min(1).max(80), contentHash: hash,
     kind: z.enum(['lesson', 'progress']), revision: z.uuid(), digest: hash,
-    index: z.int().min(0).max(127), count: z.int().min(1).max(128), text: z.string().min(1).max(practicePartSize),
+    index: z.int().min(0).max(practicePartLimit - 1), count: z.int().min(1).max(practicePartLimit), text: z.string().min(1).max(practicePartSize),
   }).refine(part => part.index < part.count && (part.index === part.count - 1 || part.text.length === practicePartSize)) }).strict(),
   base.extend({ type: z.literal('submitted_answer'), payload: z.strictObject({
     recordId: reference, sessionId: reference, questionId: reference, rootId: reference, contentHash: hash,
@@ -127,26 +141,38 @@ export const isGrowthEvent = (e: {type:string}) => e.type==='growth_change' || e
 export const isChatEvent = (e: { type: string }) => e.type === 'assistant_chat' || e.type === 'assistant_part';
 // New batches have recognizable file names so older clients can page through
 // the same repository without downloading data they cannot parse.
-export const batchExtension = (batchId: string) => /^lf(?:[6789]|10)-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId.split('-')[0].slice(2)) : 0;
-// Practice snapshots require view 10, named tree presets require view 11.
-export const syncDownloadFormat = 11;
+export const batchExtension = (batchId: string) => /^lf(?:[6789]|1[01])-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId.split('-')[0].slice(2)) : 0;
+export const syncDownloadFormat = 12;
+export const syncViews = [6, 7, 8, 9, 10, 11, syncDownloadFormat] as const;
+
+export function isolatedFormat(event: Pick<SyncEvent, 'type'>) {
+  if (event.type === 'writing_version') return 4;
+  if (isGrowthEvent(event)) return 5;
+  if (event.type === 'growth_activity') return 6;
+  if (isChatEvent(event)) return 7;
+  if (event.type === 'submitted_answer') return 8;
+  if (event.type === 'practice_part') return 9;
+  if (event.type === 'tree_preset') return 10;
+  if (event.type === 'practice_skip') return 11;
+}
+
+// A skip reference can travel even when the repository is full for media.
+export const isMediaBatch = (format?: number) => format === 5 || format === 7 || format === 8 || format === 9 || format === 10;
+
 export function visibleSyncBatch(batchId: string, view: number) {
   const format = batchExtension(batchId);
-  if (format === 10) return view >= 11;
-  if (format === 9) return view >= 10;
+  if (format >= 9) return view > format;
   if (format === 7 || format === 8) return view === format || view >= 9;
   return format <= view;
 }
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const syncBatchSchema = z.strictObject({
+  product: z.literal('Lingfern'), formatVersion: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+  profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500),
+}).superRefine((batch, ctx) => {
+  const isolated = batch.formatVersion >= 4 ? batch.formatVersion : undefined;
   if (batchExtension(batch.batchId) !== (batch.formatVersion >= 6 ? batch.formatVersion : 0)
-    || batch.events.some(event => isChatEvent(event) !== (batch.formatVersion === 7)
-      || (event.type === 'tree_preset') !== (batch.formatVersion === 10)
-      || (event.type === 'practice_part') !== (batch.formatVersion === 9)
-      || (event.type === 'submitted_answer') !== (batch.formatVersion === 8)
-      || (event.type === 'growth_activity') !== (batch.formatVersion === 6)))
-    ctx.addIssue({ code: 'custom', message: 'Preset, practice, activity, answer and chat batches must be isolated' });
-  if (batch.events.some(event => isGrowthEvent(event)!==(batch.formatVersion===5))) ctx.addIssue({ code:'custom',message:'Growth requires isolated format 5 batches' });
-  if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
+    || batch.events.some(event => isolatedFormat(event) !== isolated))
+    ctx.addIssue({ code: 'custom', message: 'Batch name or event type does not match its format' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });
   if (batch.formatVersion === 1 && batch.events.some(hasExtendedSyncCounter)) ctx.addIssue({ code: 'custom', message: 'Extended counters require batch format 2' });
   const ids = new Set<string>();
@@ -171,14 +197,14 @@ export const syncUploadSchema = z.object({ scope: syncDownloadScopeSchema, batch
 const blobSha = z.string().regex(/^[a-f0-9]{40}$/);
 export const syncAcknowledgementSchema = z.object({
   scope: syncDownloadScopeSchema, batchId: id, hash, previouslyWritten: z.boolean(), blobSha: blobSha.optional(),
-  append: z.strictObject({ parent: blobSha, commit: blobSha, total: z.number().int().min(1).max(5000) }).optional(),
+  append: z.strictObject({ parent: blobSha, commit: blobSha, total: z.number().int().min(1).max(syncRecordLimit) }).optional(),
 }).strict();
 const syncFileSchema = z.object({ deviceId: id, batchId: id, blobSha, bytes: z.number().int().min(0).max(syncByteLimit) }).strict();
 export const syncDefaultPageSize = 10;
 export const syncCompactPageSize = 20;
 export const syncKnownFilesSchema = z.array(syncFileSchema.pick({ deviceId: true, batchId: true, blobSha: true })).max(syncCompactPageSize);
 export type SyncDownloadScope = z.infer<typeof syncDownloadScopeSchema>;
-export const syncChangesSchema = z.object({ scope: syncDownloadScopeSchema.optional(), commit: blobSha, cursor: z.string().min(1).max(4096), nextCursor: z.string().min(1).max(4096).optional(), total: z.number().int().min(0).max(5000), files: z.array(syncFileSchema).max(syncCompactPageSize), batches: z.array(z.object({ batch: syncBatchSchema, hash, blobSha }).strict()).max(syncCompactPageSize) }).strict();
+export const syncChangesSchema = z.object({ scope: syncDownloadScopeSchema.optional(), commit: blobSha, cursor: z.string().min(1).max(4096), nextCursor: z.string().min(1).max(4096).optional(), total: z.number().int().min(0).max(syncRecordLimit), files: z.array(syncFileSchema).max(syncCompactPageSize), batches: z.array(z.object({ batch: syncBatchSchema, hash, blobSha }).strict()).max(syncCompactPageSize) }).strict();
 export const syncMetadataPages = 6;
 // On subsequent visits most pages need only their file identities.
 export const syncRescanPages = 24;
@@ -202,13 +228,10 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function eventHash(event: SyncEvent) {
-  return contentHash(new TextEncoder().encode(canonicalJson(event)));
+  return contentHash(canonicalJson(event));
 }
 
-export async function contentHash(bytes: Uint8Array<ArrayBuffer>) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
+export { contentHash };
 
 export async function validateSyncBatch(raw: unknown) {
   const batch = syncBatchSchema.parse(raw);
@@ -235,20 +258,30 @@ export function mergeSyncEvents(existing: readonly SyncEvent[], incoming: readon
   return [...events.values()].sort(compareSyncEvents);
 }
 
-function latestLookups(events: readonly SyncEvent[], limit = Infinity) {
+type LookupEvent = Extract<SyncEvent, { type: 'lookup' }>;
+type TreeCopies = Map<string, Map<string, LookupEvent>>;
+
+function latestLookups(events: readonly SyncEvent[], limit = Infinity, trees?: TreeCopies) {
   // Clear observed versions without erasing concurrent or later lookups.
   const cleared = new Map<string, SyncCounter>(), removed = new Map<string, Map<string, SyncCounter>>();
   for (const event of events) {
     if (event.type !== 'lookup_clear' && event.type !== 'lookup_remove') continue;
-    const key = event.type === 'lookup_remove' ? lookupKey(event.payload) : undefined;
+    const key = event.type === 'lookup_remove' ? storedLookupKey(event.payload) : undefined;
     const context = key === undefined ? cleared : removed.get(key) ?? new Map<string, SyncCounter>();
     if (key !== undefined) removed.set(key, context);
     for (const [device, counter] of Object.entries(event.payload.seen)) context.set(device, maxSyncCounter(context.get(device) ?? 0, counter));
   }
-  const latest = new Map<string, Extract<SyncEvent, { type: 'lookup' }>>();
+  const latest = new Map<string, LookupEvent>();
   for (const event of events) if (event.type === 'lookup') {
-    const key = lookupKey(event.payload);
-    if (compareSyncCounters(event.counter, maxSyncCounter(cleared.get(event.deviceId) ?? 0, removed.get(key)?.get(event.deviceId) ?? 0)) > 0) latest.set(key, event);
+    const key = storedLookupKey(event.payload);
+    const deleted = maxSyncCounter(cleared.get(event.deviceId) ?? 0, removed.get(key)?.get(event.deviceId) ?? 0);
+    if (compareSyncCounters(event.counter, deleted) <= 0) continue;
+    latest.set(key, event);
+    if (trees && event.payload.kind === 'tree') {
+      const devices = trees.get(key) ?? new Map<string, LookupEvent>();
+      devices.set(event.deviceId, event);
+      trees.set(key, devices);
+    }
     if (latest.size === limit) break;
   }
   return latest;
@@ -263,10 +296,30 @@ export function projectLookupHistory(raw: readonly SyncEvent[]) {
   return mergedLookupHistory(mergeSyncEvents([], raw));
 }
 
-export function mergedLookupHistory(events: readonly SyncEvent[]) {
-  const latest = latestLookups(events);
-  return [...latest.values()].sort((a, b) => b.payload.lookedUpAt.localeCompare(a.payload.lookedUpAt) || compareSyncEvents(b, a))
-    .slice(0, lookupHistoryLimit).map(event => ({ ...event.payload, id: event.id }));
+const recentLookup = (a: LookupEvent, b: LookupEvent) =>
+  compareTimestamps(b.payload.lookedUpAt, a.payload.lookedUpAt) || compareSyncEvents(b, a);
+
+// A shared title does not prove that one device edited the other device's tree.
+function distinctTrees(current: LookupEvent, devices?: Map<string, LookupEvent>) {
+  if (!devices || devices.size < 2) return;
+  const seen = new Set([canonicalJson(current.payload.diagram)]);
+  const copies = [...devices.values()].sort(recentLookup).flatMap(({ id, payload }) => {
+    if (id === current.id || !payload.diagram) return [];
+    const key = canonicalJson(payload.diagram);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ id, diagram: payload.diagram, lookedUpAt: payload.lookedUpAt }];
+  });
+  return copies.length ? copies : undefined;
+}
+
+export function mergedLookupHistory(events: readonly SyncEvent[], includeTreeCopies = false) {
+  const trees: TreeCopies | undefined = includeTreeCopies ? new Map() : undefined;
+  const latest = latestLookups(events, Infinity, trees);
+  return [...latest.values()].sort(recentLookup).slice(0, lookupHistoryLimit).map(event => {
+    const copies = distinctTrees(event, trees?.get(storedLookupKey(event.payload)));
+    return { ...event.payload, id: event.id, ...(copies && { copies }) };
+  });
 }
 
 export const exposureContactKey = (value: { rootId: string; sessionId: string; questionId: string }) => canonicalJson([value.rootId, value.sessionId, value.questionId]);

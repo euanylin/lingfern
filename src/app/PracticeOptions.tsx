@@ -1,15 +1,16 @@
 import { SingleLineField } from './SingleLineField';
+import { preventRepeatedEnter } from './ime';
 import { DisclosurePanel } from './DisclosurePanel';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Attempt, Session } from '../data/db';
 import { liveQuery } from 'dexie';
-import { watchResourceChanges } from '../data/resourceChanges';
-import { loadRuntimeResources } from '../data/runtimeResources';
+import { loadRuntimeResources, watchResourceChanges } from '../data/runtimeResources';
+import { usePracticePreviews } from './PracticeCard';
 import { useTaskDialog } from './useTaskDialog';
 import { createPortal } from 'react-dom';
 import { messages } from '../locales';
 import { corpusQuestionKindSchema, topicSchema, type Locale } from '../shared/content';
-import { materialPageSize, practiceSelectionSchema, type PracticeSelection } from '../shared/practiceSelection';
+import { materialPageSize, materialSelectionLimit, practiceSelectionFits, type PracticeSelection } from '../shared/practiceSelection';
 import type { Preferences } from '../shared/preferences';
 import { firstRunCopy } from './FirstRun';
 import { SettingsPicker } from './SettingsPicker';
@@ -22,6 +23,7 @@ type Check = NonNullable<Material['verify']>;
 const resourceEvents = ['focus', 'online', 'offline'];
 
 export function PracticeOptions(props: Props) {
+  const previews = usePracticePreviews();
   const { locale, profileId, skill, preferences, history, records, value, disabled } = props, t = messages('practiceOptions')[locale];
   const [open, setOpen] = useState(false), invoker = useRef<HTMLButtonElement>(null);
   const [materials, setMaterials] = useState<Material[]>(), [loadError, setLoadError] = useState('');
@@ -49,10 +51,11 @@ export function PracticeOptions(props: Props) {
   useEffect(() => {
     if (!open) return;
     const refresh = () => setResources(value => value + 1);
+    const visibility = () => { if (!document.hidden) refresh(); };
     const stop = watchResourceChanges(refresh);
     for (const event of resourceEvents) window.addEventListener(event, refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { stop(); for (const event of resourceEvents) window.removeEventListener(event, refresh); document.removeEventListener('visibilitychange', refresh); };
+    document.addEventListener('visibilitychange', visibility);
+    return () => { stop(); for (const event of resourceEvents) window.removeEventListener(event, refresh); document.removeEventListener('visibilitychange', visibility); };
   }, [open]);
   useLayoutEffect(() => {
     if (!open) return;
@@ -73,7 +76,7 @@ export function PracticeOptions(props: Props) {
     return () => { current = false; subscription?.unsubscribe(); };
   }, [open, profileId, skill, preferences, history, records, t.failed, resources]);
   return <>
-    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
+    <div className="setting topic-picker" onKeyDownCapture={preventRepeatedEnter}><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
       aria-busy={opening || undefined} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled}
       onBlur={() => { if (opening) setOpen(false); }}
       onPointerDown={event => { if (event.isPrimary && event.button === 0) prepare(); }}
@@ -83,6 +86,7 @@ export function PracticeOptions(props: Props) {
       }}
       onClick={event => {
         if (opening) { setOpen(false); return; }
+        previews?.cancel();
         event.currentTarget.focus({ preventScroll: true });
         initialSelection.current = value.materials;
         if (skill === 'reading' || !navigator.onLine) void loadRuntimeResources().catch(() => {});
@@ -98,11 +102,13 @@ export function PracticeOptions(props: Props) {
 function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loadError: string; onRefresh: () => void }) {
   const t = messages('practiceOptions')[locale], automatic = messages('corpusPractice_automatic')[locale];
   const id = useId(), motion = useTaskDialog(id, onClose, 'practiceSettings', close);
-  const [draft, setDraft] = useState(value), [query, setQuery] = useState('');
+  const [pendingEdit, setPendingEdit] = useState<PracticeSelection>(), [query, setQuery] = useState('');
+  const draft = pendingEdit ?? value;
   const initialMaterials = useRef(value.materials);
   const automaticButton = useRef<HTMLButtonElement>(null);
   const saveQueue = useRef(Promise.resolve(true)), revision = useRef(0);
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
+  const [tooLarge, setTooLarge] = useState(false);
   const [collapsedMatches, setCollapsedMatches] = useState(new Set<string>());
   const searching = !!query.trim();
   const [expanded, setExpanded] = useState(() => {
@@ -114,12 +120,20 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
     return groups;
   });
   const change = useCallback((next: PracticeSelection) => {
-    setDraft(next);
+    // Escaping imported root IDs can make a short list exceed the saved setting limit.
+    const fits = practiceSelectionFits(next);
+    setTooLarge(!fits);
+    if (!fits) return;
+    setPendingEdit(next);
     const request = ++revision.current;
     setSaving(true); setError('');
     // Save edits in order.
     saveQueue.current = saveQueue.current.then(async () => {
-      try { await onChange(practiceSelectionSchema.parse(next)); return true; }
+      try {
+        await onChange(next);
+        if (request === revision.current) setPendingEdit(undefined);
+        return true;
+      }
       catch { if (request === revision.current) setError(t.failed); return false; }
       finally { if (request === revision.current) setSaving(false); }
     });
@@ -183,10 +197,13 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
       <fieldset><legend className="sr-only">{t.materials}</legend><div className="practice-material-heading"><span aria-hidden="true">{t.materials}</span>{selected > 0 && <small role="status">{t.selected.replace('{count}', String(selected))}</small>}</div>
         <div className="practice-material-search"><button ref={automaticButton} className="button" type="button" aria-pressed={!selected} onClick={() => { if (selected) change({ ...draft, materials: [] }); }}>{automatic}{!selected ? ' ✓' : ''}</button><label className="task-search"><span className="sr-only">{t.search}</span><SingleLineField enterKeyHint="search" placeholder={t.search} value={query} onChange={event => searchMaterials(event.target.value)}/></label></div>
         {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={event => removeSelected(value, event.currentTarget)}><bdi className="practice-selected-label" lang="en">{known?.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
-        {selected === 1 && <p className="muted" role="status">{t.materialHint}</p>}
+        {draft.materials.some(root => root.startsWith('community:'))
+          ? <p className="muted" role="status">{t.communityHint}</p>
+          : selected === 1 && <p className="muted" role="status">{t.materialHint}</p>}
         <PracticeMaterialList source={materials} groups={groups} selected={draft.materials} isOpen={groupOpen} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup} onInvalid={onRefresh}/>
         {!loadError && !groups.length && <p>{t.empty}</p>}
       </fieldset>
+      {tooLarge && <p className="error" role="alert">{t.selectionLimit}</p>}
       {(error || loadError) && <p className="error" role="alert">{error || loadError} <button className="button" type="button" disabled={saving} onClick={() => error ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
       {saving && <span className="sr-only" role="status">{t.saving}</span>}
     </div>
@@ -231,7 +248,7 @@ const PracticeMaterialList = memo(function PracticeMaterialList({ source, groups
     const title = group === 'community' ? messages('communityImport')[locale].installed : group === 'general' ? ui.general : group === 'unavailable' ? t.unavailable : firstRunCopy[locale].themes[topicSchema.options.indexOf(topicSchema.parse(group))];
     return <div className="offline-source-group" key={group}>
       <div className="offline-source-group-heading"><button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-busy={waiting || undefined} aria-controls={`${id}-${group}`} onClick={() => onExpand(group)}><span>{title}</span><small>{ui.count.replace('{count}', String(count))}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button></div>
-      <DisclosurePanel id={`${id}-${group}`} open={open}>{() => <div className="package-list offline-group-items">{rows.map(item => <label key={item.value} className="option"><input type="checkbox" checked={checked.has(item.value)} disabled={!checked.has(item.value) && selected.length >= 32} onChange={event => onToggle(item.value, event.target.checked)}/><span lang="en" dir="ltr">{item.label}</span></label>)}{!waiting && count > materialPageSize && <p className="muted">{t.refine}</p>}</div>}</DisclosurePanel>
+      <DisclosurePanel id={`${id}-${group}`} open={open}>{() => <div className="package-list offline-group-items">{rows.map(item => <label key={item.value} className="option"><input type="checkbox" checked={checked.has(item.value)} disabled={!checked.has(item.value) && selected.length >= materialSelectionLimit} onChange={event => onToggle(item.value, event.target.checked)}/><span lang="en" dir="ltr">{item.label}</span></label>)}{!waiting && count > materialPageSize && <p className="muted">{t.refine}</p>}</div>}</DisclosurePanel>
     </div>;
   })}</div>;
 });

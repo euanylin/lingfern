@@ -1,5 +1,9 @@
 @import './panel.css';
 
+.writing-zip-choice { overflow-wrap: anywhere; }
+.writing-zip-choice > button { display: grid; gap: 4px; width: 100%; margin-top: 8px; min-height: 44px; white-space: normal; }
+.writing-zip-choice bdi { min-width: 0; font-size: .8125rem; font-weight: 400; color: var(--muted); }
+
 .writing-page {
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   /* Word redefines these tokens as HSL components. */
@@ -135,11 +139,14 @@
   transition: background-color 140ms ease;
 }
 .writing-documents-search:focus-within { background: var(--button-hover); }
+.writing-documents-search > label { display: flex; align-items: center; align-self: stretch; cursor: text; }
 .writing-documents-search svg { flex: none; width: 16px; height: 16px; }
-.writing-documents-search > input, .writing-documents-search > input:focus {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink);
+.writing-documents-search > textarea, .writing-documents-search > textarea:focus {
+  flex: 1; min-width: 0; min-height: 44px; padding: calc(22px - .75em) 0; line-height: 1.5;
+  border: 0; border-radius: 0; background: transparent; color: var(--ink); resize: none; scrollbar-width: none;
 }
-.writing-documents-search > input::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
+.writing-documents-search > textarea::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
+.writing-documents-search > button { flex: none; margin-inline-end: -8px; color: var(--muted); }
 .writing-documents-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 12px 10px; }
 .writing-batch, .writing-trash-confirm {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 12px 8px; padding: 10px 12px;
@@ -321,7 +328,7 @@
 @container (width < 200px) {
   .writing-documents-header, .writing-documents-tools { padding-inline: 8px; }
   .writing-documents-search { gap: 6px; padding-inline: 8px; }
-  .writing-documents-search > input { font-size: .875rem; }
+  .writing-documents-search > textarea { font-size: .875rem; }
 }
 .writing-new svg, .writing-empty-create svg { flex: none; width: 16px; height: 16px; }
 .writing-empty { flex: 1; min-block-size: 0; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 16px; text-align: center; padding-inline: 20px; }

@@ -4,13 +4,13 @@ description: "Scegli tra consigli, modifiche dirette, spiegazioni e valutazione 
 ---
 
 1. Controlla l’origine del modello in [Assistente IA](https://lingfern.com/settings/assistant). Apri [Scrittura](https://lingfern.com/writing) e seleziona un brano di esempio che puoi condividere.
-2. Nella barra laterale scrivi «Proponi due formulazioni più naturali e lascia intatto l’originale». Confrontale e indica quale applicare. Una richiesta esplicita di modifica può cambiare direttamente il testo. Verifica il risultato.
-3. Per le domande aperte di lettura o ascolto invia prima l’esercizio. Apri **Correzione con IA**, seleziona le risposte ed esamina i commenti per criterio.
+2. Nella barra laterale scrivi «Proponi due formulazioni più naturali e lascia intatto l’originale». Confronta le proposte e indica quale vuoi applicare. Se chiedi esplicitamente una modifica, l’assistente può intervenire direttamente sul testo. Controlla il risultato.
+3. Invia l’esercizio di lettura o ascolto. In **Correzione con IA**, scegli **Correggi le risposte rimanenti** per tutte le risposte aperte ancora da valutare oppure **Correggi questa risposta** accanto a una singola risposta.
 4. Se vuoi una spiegazione, scegli **Chiedi all’IA**. Controlla il materiale, la domanda e la risposta nell’anteprima prima di inviare. Puoi salvare il commento come nota.
 
 ## Differenza tra spiegazione e voto {#check}
 
-La spiegazione aggiunge un commento e lascia invariati risposta e punteggio iniziali. Per un voto usa la valutazione e confrontala con i criteri. L’IA non è disponibile durante i test.
+La spiegazione lascia invariati la risposta e il punteggio. Se chiedi una valutazione, verifica il punteggio per ciascun criterio. Nei test non sono disponibili spiegazioni o correzioni con IA, nemmeno dopo la consegna.
 
 Verifica [gli aiuti disponibili in modalità Pratica e Test](doc:practice-or-test) prima di cominciare.
 

@@ -103,6 +103,9 @@ header>a:active{transform:scale(.98)}
 .lookup-history-list{display:grid;grid-template-columns:minmax(0,1fr) auto fit-content(35%)}
 .lookup-history-list .history{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;margin:0;border:0;padding:0}.lookup-history-list .history+.history{border-top:1px solid var(--line)}
 .lookup-history-list a{min-width:0}.lookup-history-list .history-delete{margin-inline-end:8px}
+.lookup-tree-copies{grid-column:1/-1;min-width:0;margin:0 18px 8px;font-size:.875rem;overflow-wrap:anywhere}
+.lookup-tree-copies>summary{display:flex;align-items:center;min-height:44px;color:var(--muted)}
+.lookup-tree-copies>.button{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;min-height:44px;margin:4px 0;white-space:normal}
 .history-entry-heading{display:flex;align-items:center;gap:0}.history-entry-heading>a{min-width:0;overflow-wrap:anywhere;text-decoration:none}
 .history-delete{flex:none;min-width:44px;padding:9px 12px;font-size:.875rem}
 .history-entry-heading>.history-delete{margin-inline-end:8px}

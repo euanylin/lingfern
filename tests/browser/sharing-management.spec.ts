@@ -3,6 +3,60 @@ import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
 
 const clientId = '7c57514e-a61f-4f0b-9e97-12d33535cb89', shareId = 'c1bbacdd-0775-44a4-a744-74943d92349c';
+
+test('same-name permissions and repeated share titles identify the exact revocation target', async ({ page }) => {
+  const connections = [clientId, '8c57514e-a61f-4f0b-9e97-12d33535cb89'].map((id, index) => ({
+    id, name: 'Synthetic assistant', createdAt: Date.UTC(2025 + index, 1, 1) / 1000, expiresAt: 2147483647,
+    contextsRead: 1, materialsRead: 1,
+  }));
+  const shares = [shareId, 'd1bbacdd-0775-44a4-a744-74943d92349c'].map((id, index) => ({
+    id, title: 'Practice', profileId: 'demo', connectionId: connections[index].id,
+    createdAt: Date.UTC(2026, 2, 1) / 1000, expiresAt: 2147483647,
+  }));
+  const deleted: string[] = [], prompts: string[] = [];
+  await page.route('**/api/session', route => route.fulfill({ json: {
+    account: { id: 1234, login: 'synthetic' }, csrfToken: 'c'.repeat(43), syncAvailable: false,
+  } }));
+  await page.route('**/api/ai/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'DELETE') {
+      deleted.push(path);
+      return route.fulfill({ json: { revoked: true } });
+    }
+    return route.fulfill({ json: path.endsWith('connections')
+      ? { connections: connections.filter(row => !deleted.includes(`/api/ai/connections/${row.id}`)) }
+      : { shares: shares.filter(row => !deleted.includes(`/api/ai/shares/${row.id}`)) } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/settings');
+  const panel = page.locator('.sharing-management');
+  await panel.locator('summary').click();
+  const rows = panel.locator('article').filter({ has: page.getByRole('heading', { name: /^Practice/ }) });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText(/Synthetic assistant.*2025/);
+  await expect(rows.last()).toContainText(/Synthetic assistant.*2026/);
+  const revoke = rows.getByRole('button');
+  const names = await revoke.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  expect(new Set(names).size).toBe(2);
+  await expect(panel).not.toContainText(clientId);
+  await expect(panel).not.toContainText(shareId);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  page.on('dialog', dialog => {
+    prompts.push(dialog.message());
+    return prompts.length === 1 ? dialog.dismiss() : dialog.accept();
+  });
+  await revoke.first().click();
+  expect(deleted).toEqual([]);
+  await revoke.last().click();
+  await expect(rows).toHaveCount(1);
+  expect(prompts[0]).not.toBe(prompts[1]);
+  expect(deleted).toEqual([`/api/ai/shares/${shares[1].id}`]);
+  await panel.getByRole('button', { name: /撤销客户端权限.*Synthetic assistant.*2026/ }).click();
+  await expect(panel.getByRole('status')).toHaveCount(0);
+  await expect.poll(() => deleted).toEqual([`/api/ai/shares/${shares[1].id}`, `/api/ai/connections/${connections[1].id}`]);
+  expect(prompts[2]).toMatch(/Synthetic assistant.*2026/);
+});
+
 test('a late permissions response expands from the summary without an intermediate loading card', async ({ page }) => {
   const gate = Promise.withResolvers<void>();
   let reads = 0;

@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 import type { TreeDiagram } from './tree-diagram';
 
 type Candidate = { title?: string; source?: string; diagram: TreeDiagram };
@@ -27,11 +28,15 @@ export function readingContrast(current?: string, alternate?: string): Contrast 
 
 // Compare attachments across readings of the same source. Ignore saved titles.
 export function candidateChoices(items: Candidate[]): { label: string; detail?: string }[] {
-  const labels = items.map(item=>(item.title || item.diagram.analysis?.original || item.source || item.diagram.nodes[0].label).slice(0,80));
+  const labels = items.map(item=>graphemePrefix(item.title || item.diagram.analysis?.original || item.source || item.diagram.nodes[0].label, 80));
   const contrast = items.length === 2 ? readingContrast(items[0].diagram.analysis?.reading,items[1].diagram.analysis?.reading) : undefined;
-  const notes = items.map((item, index) => candidateDetail(item,contrast) ?? (items.length>1
-    ? attachment(item.diagram, items.filter((_, other) => other !== index).map(other => other.diagram))
-    : undefined));
+  let comparisons: ReturnType<typeof spans>[] | undefined;
+  const notes = items.map((item, index) => {
+    const detail = candidateDetail(item, contrast);
+    if (detail !== undefined || items.length < 2) return detail;
+    comparisons ??= items.map(other => spans(other.diagram));
+    return attachment(item.diagram, comparisons, index);
+  });
   const keys = notes.map(note=>note ?? '');
   const counts = new Map<string, number>();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -72,7 +77,7 @@ function candidateDetail({diagram}: Candidate, contrast?: Contrast) {
   return note.length <= 60 ? note : undefined;
 }
 
-function spans(diagram: TreeDiagram): Span[] {
+function spans(diagram: TreeDiagram) {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const parent = new Map<string, string>();
   for (const node of diagram.nodes) for (const id of node.children) parent.set(id, node.id);
@@ -90,22 +95,23 @@ function spans(diagram: TreeDiagram): Span[] {
     pending.set(up, left);
     if (left === 0) queue.push(up);
   }
-  const result: Span[] = [];
+  const byText = new Map<string, Span[]>();
   for (const node of diagram.nodes) {
     if (node.id === diagram.root || !node.children.length) continue;
     const host = byId.get(parent.get(node.id) ?? '');
     const text = yieldText.get(node.id)?.replace(/\s+/g, ' ').trim();
     if (!host || !text) continue;
-    result.push({ text, words: text.split(' ').length, label: node.label, parent: host.label });
+    const matches = byText.get(text) ?? [];
+    matches.push({ text, words: text.split(' ').length, label: node.label, parent: host.label });
+    byText.set(text, matches);
   }
-  return result;
+  return byText;
 }
 
-function attachment(diagram: TreeDiagram, others: TreeDiagram[]) {
-  const mine = spans(diagram);
-  const rest = others.map(spans);
-  const ranked = mine.map(span => {
-    const matches = rest.flatMap(list => list.filter(other => other.text === span.text));
+function attachment(diagram: TreeDiagram, comparisons: Map<string, Span[]>[], index: number) {
+  const others = comparisons.filter((_, i) => i !== index);
+  const ranked = [...comparisons[index].values()].flat().map(span => {
+    const matches = others.flatMap(list => list.get(span.text) ?? []);
     const rank = matches.some(other => other.label === span.label && other.parent !== span.parent) ? 0
       : matches.some(other => other.label !== span.label || other.parent !== span.parent) ? 1
       : matches.length ? 3 : 2;
@@ -115,8 +121,8 @@ function attachment(diagram: TreeDiagram, others: TreeDiagram[]) {
     || a.span.words - b.span.words || a.span.text.length - b.span.text.length || a.span.text.localeCompare(b.span.text));
   const pick = ranked[0]?.span;
   if (!pick) return;
-  const text = pick.text.length > 32 ? pick.text.slice(0, 31) + '…' : pick.text;
-  const clip = (value: string) => value.length > 16 ? value.slice(0, 15) + '…' : value;
+  const text = pick.text.length > 32 ? graphemePrefix(pick.text, 31) + '…' : pick.text;
+  const clip = (value: string) => value.length > 16 ? graphemePrefix(value, 15) + '…' : value;
   const relation = `${clip(pick.label)}←${clip(pick.parent)}`;
   return pick.text===diagram.analysis?.original.trim() ? relation : `${text} · ${relation}`;
 }

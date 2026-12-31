@@ -1,3 +1,5 @@
+import { splitSentences } from './corpusSegments';
+
 export const spokenAttributionMatchingPrompt = 'Match each claim to the source named in the recording.';
 
 /** Preserve explicit reports without inferring truth, agreement, or narrator opinion. */
@@ -8,7 +10,7 @@ export function spokenAttributionPairs(text: string, seed: number) {
     { text: "I'm going home today,\" said Beth, angrily drying her eyes.\r\n\r\n\"We'll all go home,\" said Patsy, cheerfully.\r\n\r\n\"For my part,\" remarked Uncle John, in a grave voice, \"I have no\r\nhome.\"", statements: [{ name: "Beth", label: "I'm going home today.", statement: "I'm going home today,\" said Beth, angrily drying her eyes." }, { name: "Patsy", label: "We'll all go home.", statement: "\"We'll all go home,\" said Patsy, cheerfully." }] },
     { text: "The attack has failed and the South has won a victory!” “But Grant will come again,” said Dick, speaking his opinion for the first time. “No doubt of it,” said Colonel Woodville, “but likely he will come to the same fate.” He spoke wholly without animosity.", statements: [{ name: "Dick", label: "But Grant will come again.", statement: "“But Grant will come again,” said Dick, speaking his opinion for the first time." }, { name: "Colonel Woodville", label: "No doubt of it, but likely he will come to the same fate.", statement: "“No doubt of it,” said Colonel Woodville, “but likely he will come to the same fate.”" }] },
   ].find(scope => scope.text === text);
-  const statements = dialogue ? dialogue.statements.map(({ name, label, statement }) => ({ name, label, claim: label, evidence: { start: text.indexOf(statement), end: text.indexOf(statement) + statement.length } })) : [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].flatMap(part => {
+  const statements = dialogue ? dialogue.statements.map(({ name, label, statement }) => ({ name, label, claim: label, evidence: { start: text.indexOf(statement), end: text.indexOf(statement) + statement.length } })) : splitSentences(text).flatMap(part => {
     const sentence = part.segment.trim();
     const match = /^([A-Z][a-z]+(?: [A-Z][a-z]+){0,3}) (said|says|wrote|writes|stated|states|claimed|claims|argued|argues|reported|reports|noted|notes|suggested|suggests|asserted|asserts|explained|explains|observed|observes|warned|warns|insisted|insists|defined|defines|described|describes) (.+)/.exec(sentence);
     if (!match || sentence.length > 240 || !/[.!][”"]?$/.test(sentence)

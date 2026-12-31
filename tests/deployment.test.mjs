@@ -54,6 +54,20 @@ test('build manifest seals every file including listening ZIPs, excludes headers
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('builds and supplied manifests reject files outside the public source set', async () => {
+  for (const name of ['private/example.html', 'assets/guide.tmp', 'logo/mark.svg', '.env.local', 'static/site.js.bak']) {
+    const dir = await mkdtemp(path.join(tmpdir(), 'lingfern-excluded-'));
+    try {
+      await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+      for (const file of ['index.html', 'sw.js', name]) await writeFile(path.join(dir, file), 'fixture');
+      await assert.rejects(buildManifest(dir), /ASSET_EXCLUDED/);
+      const { fetcher, requests } = fetchFixture();
+      await assert.rejects(verify([...files, { ...files[0], path: name }], { version: next, fetcher }), /ASSET_EXCLUDED/);
+      assert.equal(requests.length, 0);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
 test('pinned and ordinary full checks read exact bytes without credentials or writes', async () => {
   for (const pin of [true, false]) {
     const fixture = fetchFixture();
@@ -77,7 +91,7 @@ test('page proofs require the sealed HTML template and reject changed metadata',
   await assert.rejects(verify(files, { version: next, fetcher: changed.fetcher }), /\/library\/ipa/);
 });
 
-test('recovery checkpoint preserves a real-sized SW over64KiB and rejects an unhealthy old version', async () => {
+test('recovery checkpoint preserves a service worker over 64 KiB and rejects an unhealthy old version', async () => {
   const captured = await capturePublicEntry(fetchFixture().fetcher);
   assert.equal(captured[1].bytes, 120142); assert.equal(captured[1].sha256, hash(contents['sw.js']));
   await assert.rejects(capturePublicEntry(async () => new Response(null, { status: 500 })), /PUBLIC_STATUS/);
@@ -93,6 +107,18 @@ test('header failures release unread bodies without replacing the verification e
     const fixture = fetchFixture({ change: path => path === pathname ? new Response(new ReadableStream({ cancel() { cancelled++; throw Error('CANCEL_FAILED'); } }), { status, headers }) : undefined });
     await assert.rejects(capturePublicEntry(fixture.fetcher), error);
     assert.equal(cancelled, 1);
+  }
+});
+
+test('asset verification rejects a failed stream even without an error object', async () => {
+  for (const reason of [false, undefined]) {
+    const reports = [];
+    const fixture = fetchFixture({ change: path => path === '/' + candidateChunk
+      ? new Response(new ReadableStream({ start(controller) { controller.error(reason); } }))
+      : undefined });
+    await assert.rejects(verify(files, { version: next, fetcher: fixture.fetcher, report: row => reports.push(row) }),
+      error => error instanceof Error && error.message.includes(candidateChunk) && error.cause === reason);
+    assert(reports.some(row => row.path === '/' + candidateChunk && row.failed));
   }
 });
 
@@ -125,7 +151,7 @@ test('pinned asset failures and ordinary page 404 or asset 500 fail immediately'
   await assert.rejects(verify(files, { version: next, fetcher, pause: async () => assert.fail('Unexpected retry') }), /PUBLIC_STATUS.*release-missing.*200/);
 });
 
-test('a ZIP500 fails immediately with ray evidence; no retry or HTML fallback can pass', async () => {
+test('a ZIP request returning HTTP 500 fails immediately and records the request identifier', async () => {
   const reported = [];
   const fixture = fetchFixture({ change: pathname => pathname.endsWith('.zip') ? new Response(null, { status: 500, headers: { 'cf-ray': 'synthetic-failure-TPE' } }) : undefined });
   await assert.rejects(verify(files, { version: next, pin: true, fetcher: fixture.fetcher, report: row => reported.push(row) }), /PUBLIC_STATUS.*500/);
@@ -169,7 +195,7 @@ function publicationFixture() {
   return { deps, calls, events, state: () => state, replace: value => { state = value; } };
 }
 
-test('publication uploads without traffic, validates0% before100%, then validates ordinary traffic', async () => {
+test('publication uploads without traffic, validates 0% before 100%, then validates ordinary traffic', async () => {
   const f = publicationFixture(); assert.equal(await publishVerified(f.deps), next);
   assert.deepEqual(f.calls, ['capture', 'upload', `${old}@100,${next}@0`, 'verify candidate', `${next}@100`, 'verify ordinary']);
   assert.equal(f.events.at(-1).phase, 'accepted');
@@ -244,6 +270,18 @@ test('metadata failure or concurrent publication cannot be mistaken for empty or
   assert.equal(during.calls.filter(c => c.includes('@')).length, 1);
 });
 
+test('a concurrent deployment during a journal write blocks the pending traffic change', async () => {
+  for (const phase of ['stage', 'promote', 'recover']) {
+    const f = publicationFixture();
+    const other = { id: randomUUID(), versions: [{ version_id: randomUUID(), percentage: 100 }] };
+    f.deps.record = async event => { if (event.phase === phase) f.replace(other); };
+    if (phase === 'recover') f.deps.verify = async () => { throw Error('VERIFICATION_FAILED'); };
+    await assert.rejects(publishVerified(f.deps), /CONCURRENT_DEPLOYMENT/);
+    assert.deepEqual(f.state(), other);
+    assert.equal(f.calls.filter(call => call.includes('@')).length, phase === 'stage' ? 0 : 1);
+  }
+});
+
 test('ambiguous command failure recovers only its own marked deployment; logging cannot prevent recovery', async t => {
   const f = publicationFixture(); const deploy = f.deps.deploy; let first = true;
   f.deps.deploy = async (...args) => { await deploy(...args); if (first) { first = false; throw Error('COMMAND_RESULT_LOST'); } };
@@ -251,6 +289,24 @@ test('ambiguous command failure recovers only its own marked deployment; logging
   t.mock.method(console, 'error', () => {});
   await assert.rejects(publishVerified(f.deps), /COMMAND_RESULT_LOST/);
   assert.deepEqual(f.state().versions, [{ version_id: old, percentage: 100 }]); assert.equal(f.calls.at(-1), 'verify recovery');
+});
+
+test('recovery evidence belongs to the same deployment before and after the public probes', async () => {
+  for (const duringProbe of [false, true]) {
+    const f = publicationFixture();
+    const other = { id: randomUUID(), versions: [{ version_id: old, percentage: 100 }], annotations: { 'workers/message': 'another operator' } };
+    f.deps.verify = async () => { throw Error('ZIP500'); };
+    const deploy = f.deps.deploy;
+    f.deps.deploy = async (versions, message) => {
+      await deploy(versions, message);
+      if (!duringProbe && message.endsWith(':recover')) f.replace(other);
+    };
+    f.deps.verifyRecovery = async () => { if (duringProbe) f.replace(other); };
+    await assert.rejects(publishVerified(f.deps), duringProbe ? /CONCURRENT_DEPLOYMENT/ : /RECOVERY_NOT_OBSERVED/);
+    assert.deepEqual(f.state(), other);
+    assert.equal(f.calls.filter(call => call.includes('@')).length, 2);
+    assert(!f.events.some(event => ['accepted', 'recovered'].includes(event.phase)));
+  }
 });
 
 test('failed recovery stays failed and never records acceptance', async () => {

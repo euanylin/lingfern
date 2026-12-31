@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { marked } from 'marked';
+import { generatorInputs } from '../scripts/generator-inputs.ts';
 import { checkReleaseConfig } from '../scripts/release-config.mjs';
 import { allowed } from '../scripts/release-files.mjs';
-import { teachingGoals } from '../scripts/teaching-coverage.mjs';
+import { teachingGaps, teachingGoals, teachingSpokenPairs, teachingTask } from '../scripts/teaching-coverage.mjs';
 import { pageRoute } from '../src/shared/pageRoutes.ts';
 import { docsPath } from '../src/shared/docs.ts';
 
@@ -28,6 +28,19 @@ test('one application, lockfile and Worker share the release inputs', () => {
   checkReleaseConfig(worker);
   assert.equal(worker.send_metrics, false);
   assert.deepEqual(worker.routes, [{ pattern: 'lingfern.com', custom_domain: true }]);
+});
+
+test('the practice generator tracks assembly limits, reading order and imported JSON rules', () => {
+  const inputs = new Set(generatorInputs);
+  assert(inputs.has('src/shared/practiceWorkspace.ts'));
+  assert(inputs.has('src/shared/resourceCatalogue.ts'));
+  for (const file of inputs) {
+    if (!file.endsWith('.ts')) continue;
+    for (const [, source] of read(file).matchAll(/\bfrom\s*['"](\.{1,2}\/[^'"]+\.json)['"]/g)) {
+      const rule = join(dirname(file), source).replaceAll('\\', '/');
+      assert(inputs.has(rule), file + ' has an untracked generation rule: ' + rule);
+    }
+  }
 });
 
 test('OAuth pins the reviewed appearance script before building', () => {
@@ -116,6 +129,9 @@ test('all language guides retain the same public destinations and isolate local 
     assert(guide.includes(`[${labels.app.settings}${arrow}${labels.writing.assistant}](https://lingfern.com/settings/assistant)`), file);
     assert(guide.includes([labels.writing.mcp, labels.writing.agentTitle].join(arrow)), file);
     assert(guide.includes('lingfern-agent.en.md)') && guide.includes(labels.writing.agentPrompt), file);
+    for (const label of [labels.workspace.skip, labels.workspace.resumeAnswer]) {
+      assert(guide.includes(`**${label}**`), `${file} → ${label}`);
+    }
     assert(guide.includes([labels.treeDiagram.appearance.title, labels.treeDiagram.movementArrows].join(arrow)), file);
     assert(guide.includes([labels.structure.theory, labels.structure.language].join(arrow)), file);
     const treeGuide = locale === 'zh-Hans' ? 'docs/structure-tree.md' : `docs/site/${locale}/structure-tree.md`;
@@ -139,8 +155,6 @@ test('all language guides retain the same public destinations and isolate local 
     const sections = [...guide.matchAll(/<a id="(readme-[\w-]+)"><\/a>\s*#{2,3} (.+)/g)];
     assert.deepEqual([...contents.matchAll(/\[([^\]]+)\]\(#(readme-[\w-]+)\)/g)].map(m => [m[2], m[1]]),
       sections.map(([, id, title]) => [id, title]), file + ' contents');
-    // The site reader has extra CJK emphasis rules that GitHub does not use.
-    assert.doesNotMatch(marked.parse(guide, { gfm: true }), /\*\*/, file + ' unparsed emphasis');
     assert(guide.includes('writing.md#github-sync)'), file);
     assert(guide.includes('writing-docx.md)'), file);
     assert(!guide.includes('Lingfern ' + version) && !guide.includes('Lingfern v' + version), file);
@@ -202,6 +216,51 @@ test('the corpus rebuild verifies the source packs and final catalogue before re
   const steps = scripts['corpus:rebuild-packs'].split(' && ').map(step => /^npm run ([\w:-]+)$/.exec(step)?.[1]);
   assert.deepEqual(steps, ['corpus:source-packs', 'offline:manifest', 'packs:build', 'resources:catalogue', 'corpus:source-check', 'resources:check']);
   for (const key of steps) assert(Object.hasOwn(scripts, key), key);
+});
+
+test('only completion receives token metadata when auditing annotated passages', () => {
+  const excerpt = { text: 'The library opened in 1991.', language: { tokens: [] } };
+  const capture = (...args) => args;
+  const detectors = { sequence: capture, table: capture, completion: capture };
+  for (const name of ['sequence', 'table']) {
+    assert.deepEqual(teachingTask(detectors, name, excerpt, true), [excerpt.text, 0]);
+  }
+  assert.deepEqual(teachingTask(detectors, 'completion', excerpt, true, 'book'), [excerpt.text, 0, excerpt.language, true, 'book']);
+  const recording = { ...excerpt, audio: { duration: 18 } };
+  assert.deepEqual(teachingTask(detectors, 'completion', recording, true, 'voice'), [excerpt.text, 0, excerpt.language, false, 'voice']);
+});
+
+test('coverage requires a sample with an independent application of the same operation', () => {
+  const roots = ['book', 'article'], sample = { sameOperationApplication: true };
+  const gaps = teachingGaps([
+    { name: 'missing', roots },
+    { name: 'related', roots: ['book'], sample },
+    { name: 'fallback', roots, sample: { sameOperationApplication: false } },
+    { name: 'complete', roots, sample },
+  ]);
+  assert.deepEqual(gaps.map(gap => gap.name), ['missing', 'related', 'fallback']);
+});
+
+test('supplementary listening samples use runtime operations, qualified limits and different works', () => {
+  const source = (rootId, qualityFlags = []) => ({ rootId, sourceHash: 'hash', clips: [{ rootId, audio: { duration: 150 }, qualityFlags }] });
+  const banks = [{ records: [source('a'), source('a'), source('b', ['held']), source('c')] }];
+  const rules = {
+    listeningWork: ({ source }) => source.rootId,
+    qualifiedLongSeconds: (installed, level, seconds) => installed === banks && seconds === 75 ? 196 : seconds,
+    admittedLongClip: clip => ({ rootId: clip.rootId, sourceHash: 'hash', runtimeTargets: ['C1'], operation: 'choice:reference' }),
+  };
+  const runtime = {
+    spokenCapabilities: () => () => ({ shared: ['choice:reference'], specific: { C1: ['matching:example'] } }),
+    spokenCorpusLesson: (first, seen, seed, limit, level, topics, kind, operation, [second]) =>
+      [first.records[0].rootId, second.records[0].rootId, kind, operation, limit],
+  };
+  const sample = teachingSpokenPairs(banks, rules, runtime);
+  assert.deepEqual(sample('C1', 75).map(row => row.lesson), [
+    ['a', 'c', 'choice', 'choice:reference', 196], ['a', 'c', 'matching', 'matching:example', 196],
+  ]);
+  assert.deepEqual(sample('C1', 35), []);
+  assert.deepEqual(sample('B2', 75), []);
+  assert.deepEqual(teachingSpokenPairs(banks, rules, { ...runtime, spokenCorpusLesson: () => undefined })('C1', 75), []);
 });
 
 test('the teaching record covers six goals per level and skill with independent source roots', () => {

@@ -1,7 +1,7 @@
 import { toolPlan } from './writingMcp';
 
 type Data=Record<string,unknown>;
-type PartialCall={id:string;name:string;args:string;source:'chat'|'block'|'call'};
+type PartialCall={id?:string;name:string;args:string;source:'chat'|'block'|'call'};
 
 // Only the separate planning pass accepts multiple calls. The editor still
 // requires one atomic, locally validated action.
@@ -16,7 +16,7 @@ export function plannerCalls(aliases:readonly string[]) {
       return existing;
     }
     if (slots.size>=6) return invalid();
-    const current={source,name:'',args:'',id:''};
+    const current:PartialCall={source,name:'',args:''};
     slots.set(index,current);
     return current;
   }
@@ -32,7 +32,7 @@ export function plannerCalls(aliases:readonly string[]) {
       if (call.id!=null && call.id!=='') {
         if (typeof call.id!=='string' || current.id && current.id!==call.id) invalid();
         current.id=call.id;
-      }
+      } else if (call.id!==undefined) current.id??='';
       if (fn.name!=null) {
         if (typeof fn.name!=='string') invalid();
         if (fn.name!==current.name || !aliases.includes(current.name)) current.name+=fn.name;
@@ -42,7 +42,8 @@ export function plannerCalls(aliases:readonly string[]) {
     start(index:unknown,name:unknown,input:unknown,whole=false,id?:unknown) {
       if (typeof name!=='string' || input!=null && (typeof input!=='object' || Array.isArray(input))) invalid();
       const current=slot(index,whole?'call':'block');
-      current.id=typeof id==='string'?id:'';
+      if (id!==undefined && typeof id!=='string') invalid();
+      current.id=id;
       current.name=name;
       if (input && (whole || Object.keys(input).length)) append(current,JSON.stringify(input));
     },
@@ -53,13 +54,16 @@ export function plannerCalls(aliases:readonly string[]) {
     },
     result(expected:boolean) {
       if (!slots.size) return expected?invalid():undefined;
+      // A later delta may supply the ID. Local IDs can only carry reviewed evidence.
+      let evidenceOnly:true|undefined;
       const calls=[...slots].sort(([a],[b])=>a-b).map(([,row])=>{
         if (!aliases.includes(row.name)) return invalid();
         try {
-          return {id:row.id,name:row.name,arguments:JSON.parse(row.args || (row.source==='block'?'{}':''))};
+          if (row.id===undefined) evidenceOnly=true;
+          return {id:row.id??crypto.randomUUID(),name:row.name,arguments:JSON.parse(row.args || (row.source==='block'?'{}':''))};
         } catch { return invalid(); }
       });
-      const parsed=toolPlan.safeParse({calls});
+      const parsed=toolPlan.safeParse({calls,evidenceOnly});
       if (!parsed.success || new Set(calls.map(c=>c.id)).size!==calls.length) return invalid();
       return JSON.stringify(parsed.data);
     },

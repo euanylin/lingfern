@@ -1,18 +1,44 @@
+import { sha256Hex } from '../shared/digest';
 import Dexie from 'dexie';
-import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
-import { db } from './db';
-import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncSnapshot, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { compareSyncCounters, incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
+import { db, type Attempt } from './db';
+import { batchExtension, visibleSyncBatch, isolatedFormat, isMediaBatch, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncSnapshot, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
+export const receivedPurgeKey = (profile: string) => `profile:${profile}:receivedPurge`;
+export const resealedPartKey = (profile: string, id: string) => `profile:${profile}:resealedPart:${id}`;
+export const practiceGuardKey = (profile: string, session: string) => `profile:${profile}:practiceGuard:${session}`;
+type ChatChange = Extract<SyncEvent, { type: 'assistant_chat' }>['payload'];
+export const chatKey = ({ scope, id }: Pick<ChatChange, 'scope' | 'id'>) => JSON.stringify([scope.area, scope.target, id]);
 export type StoredBatch = { profileId: string; deviceId: string; batchId: string; hash: string; batch: SyncBatch; state: 'pending' | 'confirmed' | 'received' | 'conflict' };
 export type Clock = { profileId: string; deviceId: string; counter: SyncCounter; logicalProfileId?: string; localRevision?: number; deleted?: true };
 export type NewEvent = SyncEvent extends infer Event ? Event extends Exclude<SyncEvent, { type: 'installation' }> ? Pick<Event, 'type' | 'payload'> : never : never;
 
 export async function syncReference(reference: string) {
   if (reference.length <= syncReferenceLimit) return reference;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(reference));
-  return `sha256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  return 'sha256:' + await sha256Hex(reference);
+}
+
+// Match immutable completion and deletion IDs, including 80 + 1 + 80 character pairs.
+export function practiceRecordIds(sessionId: string, questionIds: readonly string[]) {
+  const prefix = sessionId + ':';
+  const long = questionIds.filter(id => prefix.length + id.length > syncReferenceLimit);
+  // Keep long scans in the same transaction even when no hashing is needed.
+  if (!long.length) return Dexie.Promise.resolve((id: string) => prefix + id);
+  return Dexie.waitFor(Promise.all(long.map(id => syncReference(prefix + id)))).then(refs => {
+    const aliases = new Map(long.map((id, index) => [id, refs[index]]));
+    return (id: string) => aliases.get(id) ?? prefix + id;
+  });
+}
+
+// Older restored sessions kept the raw composite in IndexedDB. Keep local keys intact.
+export async function boundedAttempts(rows: Attempt[]) {
+  const long = rows.filter(row => (row.syncRecordId ?? row.id).length > syncReferenceLimit);
+  if (!long.length) return rows;
+  const refs = await Dexie.waitFor(Promise.all(long.map(row => syncReference(row.syncRecordId ?? row.id))));
+  const aliases = new Map(long.map((row, index) => [row, refs[index]]));
+  return rows.map(row => aliases.has(row) ? { ...row, syncRecordId: aliases.get(row)! } : row);
 }
 
 export async function boundedReferences(value: NewEvent): Promise<NewEvent> {
@@ -57,7 +83,7 @@ type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; writingBefore
 
 function eligibleBatch({ batch }: StoredBatch, options: UploadOptions) {
   return (!options.skipWriting || batch.formatVersion !== 4)
-    && (!options.skipMedia || ![5, 7, 8, 9, 10].includes(batch.formatVersion))
+    && (!options.skipMedia || !isMediaBatch(batch.formatVersion))
     && !batch.events.some(legacyKeyEvent);
 }
 
@@ -66,6 +92,88 @@ export async function nextWritingCheckpoint(profileId: string, database: Dexie =
     .filter((row: StoredEvent) => !row.batchId).toArray() as StoredEvent[];
   const now = Date.now();
   return rows.reduce((earliest, row) => Math.min(earliest, Math.min(now, Date.parse(row.occurredAt)) + writingCheckpointInterval), Infinity);
+}
+
+type ChatIndexEvent = Extract<StoredEvent, { type: 'assistant_chat' }>;
+type ArtworkEvent = Extract<StoredEvent, { type: 'growth_change' }>;
+type GrowthBoundary = { deletion: string; restored?: ArtworkEvent; indexed: Set<string> };
+
+// The existing v7 event ID is opaque to older readers. Tag new indexes
+// with the last observed work deletion, never with message content.
+const growthChatId = /^gc1-(0|[a-f0-9]{24})-[a-f0-9]{32}$/;
+export const growthChatEventId = (deletion?: string) => `gc1-${deletion ?? '0'}-${crypto.randomUUID().replaceAll('-', '')}`;
+
+// Artwork and conversation batches arrive independently. The work may have
+// been deleted before another device knew which thread IDs to clear.
+export async function growthChatBoundaries(database: Dexie, profileId: string, changes: ChatIndexEvent[], only?: string) {
+  const events = database.table<StoredEvent>('syncEvents');
+  const boundaries = new Map<string, GrowthBoundary>();
+  const removed = new Map<string, ChatChange>();
+  const artwork = (await events.where('[profileId+type]').equals([profileId, 'growth_change']).toArray())
+    .filter((row): row is ArtworkEvent => row.type === 'growth_change' && !!row.payload && typeof row.payload === 'object'
+      && (!only || row.payload.id === only)).sort(compareSyncEvents);
+  for (const row of artwork) {
+    const { id } = row.payload;
+    if ('remove' in row.payload) boundaries.set(id, { deletion: row.id, indexed: new Set() });
+    else {
+      const boundary = boundaries.get(id);
+      if (boundary) boundary.restored ??= row;
+    }
+  }
+  if (boundaries.size) await Dexie.waitFor(Promise.all([...boundaries.values()].map(async boundary => {
+    boundary.deletion = (await sha256Hex(boundary.deletion)).slice(0, 24);
+  })));
+  // Legacy indexes have no work marker. A late index can sort after both
+  // deletion and recreation. Check its first fragment and the author's work.
+  const first = new Map<string, { row: ChatIndexEvent; restored: ArtworkEvent; part: string }>();
+  for (const row of changes) {
+    const { scope, id } = row.payload;
+    if (scope.area !== 'growth' || only && scope.target !== only || 'remove' in row.payload) continue;
+    const boundary = boundaries.get(scope.target);
+    const marker = growthChatId.exec(row.id)?.[1], key = chatKey(row.payload);
+    boundary?.indexed.add(id);
+    if ((marker && marker !== (boundary?.deletion ?? '0')) || (boundary && !boundary.restored)) removed.set(key, row.payload);
+    if (!boundary?.restored || removed.has(key)) continue;
+    const previous = first.get(key);
+    if (!previous || compareSyncEvents(row, previous.row) < 0) first.set(key, { row, restored: boundary.restored, part: row.payload.parts[0] });
+  }
+  const check = [...first.values()].filter(({ row }) => !growthChatId.test(row.id) && !removed.has(chatKey(row.payload)));
+  if (check.length) {
+    const fragments = await events.bulkGet(check.map(({ part }) => [profileId, part]));
+    const byWork = new Map<string, ArtworkEvent[]>();
+    for (const save of artwork) if (!('remove' in save.payload)) {
+      const key = save.deviceId + ':' + save.payload.id;
+      if (!byWork.has(key)) byWork.set(key, []);
+      byWork.get(key)!.push(save);
+    }
+    for (const [i, { row, restored }] of check.entries()) {
+      const part = fragments[i];
+      const prior = byWork.get(row.deviceId + ':' + row.payload.scope.target)?.findLast(save => compareSyncEvents(save, row) < 0);
+      if ((prior && compareSyncEvents(prior, restored) < 0) ||
+          compareSyncCounters(part?.counter ?? row.counter, restored.counter) <= 0) removed.set(chatKey(row.payload), row.payload);
+    }
+  }
+  return { boundaries, removed };
+}
+
+// A peer may clear a conversation after local edits were queued. Check inside
+// the sealing transaction and leave immutable batches and deletion markers alone.
+async function discardClearedText(database: Dexie, profileId: string, rows: StoredEvent[]) {
+  const events = database.table<StoredEvent>('syncEvents');
+  const cleared = new Set<string>();
+  const changes = await events.where('[profileId+type]').equals([profileId, 'assistant_chat']).toArray() as ChatIndexEvent[];
+  for (const { payload } of changes) if ('remove' in payload) cleared.add(chatKey(payload));
+  if (rows.some(row => (row.type === 'assistant_part' || row.type === 'assistant_chat') && row.payload.scope.area === 'growth')) {
+    const { removed } = await growthChatBoundaries(database, profileId, changes);
+    for (const key of removed.keys()) cleared.add(key);
+  }
+  const stale = (row: StoredEvent) => !row.batchId &&
+    (row.type === 'assistant_part' || row.type === 'assistant_chat' && !('remove' in row.payload)) &&
+    cleared.has(chatKey(row.payload));
+  if (!rows.some(stale)) return false;
+  await events.where('[profileId+type]').anyOf([[profileId, 'assistant_chat'], [profileId, 'assistant_part']])
+    .filter(stale).delete();
+  return true;
 }
 
 export async function pendingSyncBatch(profileId: string, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
@@ -86,7 +194,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   };
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
-    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer' && row.type !== 'practice_part' && row.type !== 'tree_preset')
+    && (!options.skipMedia || !isMediaBatch(isolatedFormat(row)))
     && (row.type !== 'writing_version' || writingReady(row.occurredAt));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
@@ -114,8 +222,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const nextFamily = event.type === 'tree_preset' ? 10 : event.type === 'practice_part' ? 9 : event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
-      : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
+    const nextFamily = isolatedFormat(event) ?? (hasTreeLookup(event) ? 3 : 1);
     // Interleaved learning and activity records share a logical clock, but
     // travel in distinct formats. Keep the order within each device/format.
     if (family !== undefined && nextFamily !== family) continue;
@@ -134,7 +241,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   }
   if (!batch.events.length) throw new Error('SYNC_CAPACITY');
   const validated = await validateSyncBatch(batch);
-  return database.transaction('rw', database.table('syncEvents'), database.table('syncBatches'), async () => {
+  const sealed = await database.transaction('rw', database.table('syncEvents'), database.table('syncBatches'), async () => {
     const concurrent = await eligiblePending();
     if (concurrent) return concurrent;
     const events = database.table('syncEvents');
@@ -143,11 +250,13 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
       const current = rows[index];
       if (!current || !queueable(current) || canonicalJson(unstored(current)) !== canonicalJson(event)) throw new Error('SYNC_LOCAL_CHANGED');
     }
+    if (batch.formatVersion === 7 && await discardClearedText(database, profileId, rows)) return;
     const stored: StoredBatch = { profileId, deviceId: batch.deviceId, batchId: batch.batchId, batch, hash: validated.hash, state: 'pending' };
     await database.table('syncBatches').add(stored);
     await events.bulkPut(rows.map(row => ({ ...row, batchId: batch.batchId })));
     return stored;
   });
+  return sealed ?? pendingSyncBatch(profileId, database, options);
 }
 
 export async function confirmSyncBatch(profileId: string, deviceId: string, batchId: string, hash: string, database: Dexie = db) {
@@ -200,20 +309,31 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
   const outstanding = await database.transaction('r', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), database.table('syncConflicts'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
     if (clock?.deleted || (clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
-    const batches = database.table('syncBatches');
+    const batches = database.table<StoredBatch, [string, string, string]>('syncBatches');
     // Quarantine applies to the whole profile, regardless of batch sort order.
     if (await database.table('syncConflicts').where('profileId').equals(profileId).count()
       || await batches.where('[profileId+state]').equals([profileId, 'conflict']).count()) throw new Error('SYNC_BATCH_CONFLICT');
-    const candidates = await batches.where('profileId').equals(profileId)
-      .filter((row: StoredBatch) => eligibleBatch(row, options)).toArray() as StoredBatch[];
-    const keys = candidates.map(row => [...scopeKey(profileId, scope), row.deviceId, row.batchId]);
-    const [downloads, uploads] = await Promise.all([database.table('syncReceipts').bulkGet(keys), database.table('syncUploads').bulkGet(keys)]);
-    for (const [i, stored] of candidates.entries()) {
-      if (stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
-      if (downloads[i]?.hash === stored.hash || uploads[i]?.hash === stored.hash) continue;
-      const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
-      if (validated.hash !== stored.hash) throw new Error('SYNC_INTEGRITY');
-      return stored;
+    // Keep large writing and practice snapshots out of memory until their turn.
+    const ids = await batches.where('profileId').equals(profileId).primaryKeys();
+    const pageSize = 16;
+    const identity = (row: Pick<StoredBatch, 'deviceId' | 'batchId' | 'hash'>) => JSON.stringify([row.deviceId, row.batchId, row.hash]);
+    const receiptKey = ([, device, batch]: typeof ids[number]) => [...scopeKey(profileId, scope), device, batch];
+    for (let start = 0; start < ids.length; start += pageSize) {
+      const first = ids[start], last = ids[Math.min(start + pageSize, ids.length) - 1];
+      const receipts = (table: string) => database.table(table).where(':id')
+        .between(receiptKey(first), receiptKey(last), true, true).toArray();
+      const [rows, downloads, uploads] = await Promise.all([
+        batches.where(':id').between(first, last, true, true).toArray(), receipts('syncReceipts'), receipts('syncUploads'),
+      ]);
+      const acknowledged = new Set([...downloads, ...uploads].map(identity));
+      for (const stored of rows) {
+        if (!eligibleBatch(stored, options)) continue;
+        if (stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
+        if (acknowledged.has(identity(stored))) continue;
+        const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
+        if (validated.hash !== stored.hash) throw new Error('SYNC_INTEGRITY');
+        return stored;
+      }
     }
   });
   const next = outstanding ?? await pendingSyncBatch(profileId, database, options);
@@ -247,8 +367,9 @@ async function receiveValidatedBatch(profileId: string, batch: SyncBatch, hash: 
     const stored: StoredBatch = { profileId, deviceId: batch.deviceId, batchId: batch.batchId, batch, hash, state: conflict ? 'conflict' : 'received' };
     await database.table('syncBatches').add(stored);
     if (conflict) return 'conflict'; // Retain conflicting input without applying any part of its batch.
-    const existingIds = new Set(old.filter(Boolean).map(row => row.id));
-    await database.table('syncEvents').bulkAdd(batch.events.filter(event => !existingIds.has(event.id)).map(event => ({ ...event, profileId, batchId: batch.batchId })));
+    // A backup can predate the original device sealing these same events.
+    const unsealed = batch.events.filter((_, i) => !old[i]?.batchId);
+    await database.table('syncEvents').bulkPut(unsealed.map(event => ({ ...event, profileId, batchId: batch.batchId })));
     const clock: Clock = currentClock ?? { profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId };
     await database.table('syncClocks').put({ ...clock, counter: batch.events.reduce((counter, event) => maxSyncCounter(counter, event.counter), clock.counter) });
     return 'received';
@@ -265,13 +386,51 @@ async function readLocalEvents(profileId: string, database: Dexie, types?: SyncE
   return rows.map(eventFields);
 }
 
-// Both public readers validate and merge before returning any local events.
+export async function readSyncEvent(profileId: string, id: string, database: Dexie = db) {
+  const row = await database.table<StoredEvent>('syncEvents').get([profileId, id]);
+  return row && unstored(row);
+}
+
 export async function readSyncEvents(profileId: string, database: Dexie = db, types?: SyncEvent['type'][]) {
   return mergeSyncEvents([], await readLocalEvents(profileId, database, types));
 }
 
 export async function readSyncSnapshot(profileId: string, database: Dexie = db, types?: SyncEvent['type'][]) {
   return syncSnapshot(await readLocalEvents(profileId, database, types));
+}
+
+export const learningEventTypes: SyncEvent['type'][] = [
+  'completion', 'completion_timing', 'deletion', 'growth_activity', 'submitted_answer', 'practice_skip',
+];
+
+export function readLearningSnapshot(profileId: string) {
+  return readSyncSnapshot(profileId, db, learningEventTypes);
+}
+
+// References can contain free text. Only expose selected fields with constrained values.
+function conflictPayload(event: SyncEvent) {
+  switch (event.type) {
+    case 'saved_item': return { saved: event.payload.saved, ...(event.payload.reviewEnabled !== undefined ? { reviewEnabled: event.payload.reviewEnabled } : {}) };
+    case 'setting': return { key: event.payload.key };
+    case 'lookup':
+    case 'lookup_remove': return { kind: event.payload.kind };
+    case 'tree_preset': return { id: event.payload.id, mode: event.payload.mode, remove: 'remove' in event.payload };
+    case 'writing_version': return { id: event.payload.id, revision: event.payload.revision, deleted: event.payload.deleted };
+    case 'growth_change': return { remove: 'remove' in event.payload };
+    case 'growth_piece': return { hash: event.payload.hash };
+    case 'assistant_chat': return { id: event.payload.id, remove: 'remove' in event.payload };
+    case 'assistant_part': return { id: event.payload.id };
+    case 'practice_skip': return 'sourceHash' in event.payload ? { sourceHash: event.payload.sourceHash } : { contentHash: event.payload.contentHash };
+    case 'practice_part': return { revision: event.payload.revision, kind: event.payload.kind, digest: event.payload.digest, index: event.payload.index, count: event.payload.count };
+    case 'submitted_answer': return { contentHash: event.payload.contentHash };
+    case 'completion':
+    case 'growth_activity': return { contentHash: event.payload.contentHash, skill: event.payload.skill, mode: event.payload.mode };
+    case 'deletion': return { target: event.payload.target };
+    case 'installation': return { contentHash: event.payload.contentHash, wanted: event.payload.wanted };
+    case 'completion_timing':
+    case 'review_timing': return { sourceHash: event.payload.sourceHash };
+    default: return {};
+  }
 }
 
 // Diagnose without overwriting immutable batches or original events.
@@ -287,15 +446,22 @@ export async function syncConflictReport(profileId: string, hash: string, databa
     const stored: StoredBatch | undefined = await database.table('syncBatches').get([profileId, validated.batch.deviceId, validated.batch.batchId]);
     const prior = stored && stored.hash !== hash ? await Dexie.waitFor(validateSyncBatch(stored.batch)) : undefined;
     if (prior && (prior.hash !== stored!.hash || prior.batch.profileId !== validated.batch.profileId || prior.batch.deviceId !== validated.batch.deviceId || prior.batch.batchId !== validated.batch.batchId)) throw new Error('SYNC_INTEGRITY');
-    const originals: StoredEvent[] = await database.table('syncEvents').bulkGet(validated.batch.events.map(event => [profileId, event.id]));
-    // Diagnostic exports must not disclose submitted answers or chat text, even for a colliding event ID.
-    const diagnostic = (event: SyncEvent) => event.type === 'submitted_answer'
-      ? { ...event, payload: { recordId: event.payload.recordId, contentHash: event.payload.contentHash } }
-      : event.type === 'practice_part' ? { ...event, payload: { sessionId: event.payload.sessionId, digest: event.payload.digest } }
-      : event.type === 'assistant_part' ? { ...event, payload: { id: event.payload.id } } : event;
-    const describe = (batch: SyncBatch) => ({ ...batch, events: batch.events.map(diagnostic) });
+    const rows = await database.table<StoredEvent>('syncEvents').bulkGet(validated.batch.events.map(event => [profileId, event.id]));
+    const originals = rows.flatMap(row => row ? [unstored(row)] : []);
+    const received = new Map(validated.batch.events.map(event => [event.id, event]));
+    const conflicts = new Set<string>();
+    // Compare before redaction, including collisions where only private content differs.
+    for (const previous of [...(prior?.batch.events ?? []), ...originals]) {
+      const next = received.get(previous.id);
+      if (next && canonicalJson(previous) !== canonicalJson(next)) conflicts.add(previous.id);
+    }
+    const diagnostic = (event: SyncEvent) => ({ id: event.id, deviceId: event.deviceId, counter: event.counter,
+      occurredAt: event.occurredAt, type: event.type, payload: conflictPayload(event) });
+    const describe = ({ product, formatVersion, profileId, deviceId, batchId, events }: SyncBatch) =>
+      ({ product, formatVersion, profileId, deviceId, batchId, events: events.map(diagnostic) });
     return { product: 'Lingfern', formatVersion: 1, kind: 'sync-conflict-diagnosis', incoming: { batch: describe(validated.batch), hash },
-      ...(prior ? { originalBatch: { batch: describe(prior.batch), hash: prior.hash } } : {}), originalEvents: originals.filter(Boolean).map(unstored).map(diagnostic) };
+      ...(prior ? { originalBatch: { batch: describe(prior.batch), hash: prior.hash } } : {}),
+      originalEvents: originals.map(diagnostic), conflictingEventIds: [...conflicts] };
   });
 }
 
@@ -324,12 +490,13 @@ async function verifiedFiles(profileId: string, scope: SyncDownloadScope, files:
   });
   if (!matching.length) return [];
   const stored = await database.table<StoredBatch>('syncBatches').bulkGet(matching.map(({ file }) => [profileId, file.deviceId, file.batchId]));
-  const checks = await Promise.all(matching.map(async ({ file, receipt }, i) => {
+  // Keep one transaction wait alive until every check finishes, in any order.
+  const checks = await Dexie.waitFor(Promise.all(matching.map(async ({ file, receipt }, i) => {
     if (receipt.answersPurged && [8, 9].includes(batchExtension(file.batchId))) return true;
     const row = stored[i]?.hash === receipt.hash ? stored[i] : await database.table('syncConflicts').get([profileId, receipt.hash]);
     if (!row || row.batch.profileId !== scope.profileId || row.batch.deviceId !== file.deviceId || row.batch.batchId !== file.batchId) return false;
-    return (await Dexie.waitFor(validateSyncBatch(row.batch))).hash === receipt.hash;
-  }));
+    return (await validateSyncBatch(row.batch)).hash === receipt.hash;
+  })));
   return matching.filter((_, index) => checks[index]).map(({ file }) => file);
 }
 

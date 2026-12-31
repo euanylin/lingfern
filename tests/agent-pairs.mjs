@@ -32,7 +32,11 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
   outboundService:async()=>{errors.push('Unexpected remote fetch');return new Asset(null,{status:403});},
 }));
 const [guide,runner]=await Promise.all([readFile('docs/lingfern-agent.en.md','utf8'),readFile('scripts/lingfern-agent.py')]);
-const connector=guide.slice(guide.indexOf('async function connectLingfern'),guide.indexOf('\n```\n\n1. Run'));
+const source=guide.match(/^```js\r?\n([\s\S]*?)\r?\n```\r?$/m)?.[1];
+assert.ok(source, 'Missing JavaScript example in the agent guide');
+const start=source.indexOf('async function connectLingfern(');
+assert.notEqual(start, -1, 'Missing connector in the agent example');
+const connector=source.slice(start);
 const fixture=(url,init={})=>{
   assert.equal(new URL(url).origin,site);
   return runtime.dispatchFetch(url,{...init,redirect:'manual'});
@@ -129,9 +133,7 @@ try {
   for (const origin of [site,'https://other.invalid','null'])
     assert.equal((await fixture(site+pairPath,post(claim,{Origin:origin}))).status,403);
   assert.equal((await fixture(site+pairPath,post({action:'invite',ticket:randomUUID()}))).status,403);
-  // Execute the exact JS function from the authenticated repository guide.
-  // Never evaluate clipboard, client or model data as source code.
-  const source=guide.split('```js\n')[1].split('\n```')[0];
+  // Run only the local example, never clipboard, client or model data.
   let bearer;
   const calls=[];
   const {connect,modelEntry}=runInNewContext(source+'\n({connect:connectLingfern,modelEntry:lingfernModel})',{
@@ -277,6 +279,8 @@ try {
   const t3=await job(input,'Please wait.');
   assert.equal(t3.model,'learn-a');
   assert.ok(!t3.fast && !t3.effort);
+  await db.prepare('UPDATE mcp_agent_pairs SET available_until=unixepoch()-1 WHERE job=?').bind(t3.job).run();
+  assert.equal((await link.next({check:t3.job})).active,true);
   await panel.getByRole('button',{name:'停止',exact:true}).click();
   await expect.poll(async()=>(await link.next({check:t3.job})).active).toBe(false);
   assert.equal(await link.deliver(t3,'too late'),false);

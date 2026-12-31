@@ -1,6 +1,11 @@
 const encoder = new TextEncoder();
 const limit = 32;
 
+// Windows reserves device names even before an extension.
+export function portableFileName(name: string) {
+  return /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(name) ? '_' + name : name;
+}
+
 // Both byte limits and the editor's length limits must stop between graphemes.
 export function fileNamePrefix(value: string, maxBytes: number, maxUnits = Infinity) {
   if (value.length <= maxUnits && encoder.encode(value).length <= maxBytes) return value;

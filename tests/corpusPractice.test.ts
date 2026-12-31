@@ -75,6 +75,39 @@ it('uses the current qualification operation without rewriting a saved lesson', 
   expect(material.questions[0].prompt).toBe(oldPrompt);
 });
 
+it.each([false, true])('preserves tied review choices across local ID changes (bounded=%s)', async bounded => {
+  const { syncReference } = await import('../src/data/sync');
+  const content = structuredClone(transferLesson);
+  if (bounded) {
+    let n = 0;
+    for (const material of content.materials) for (const item of material.questions) item.id = String(++n).padStart(80, 'q');
+  }
+  const previous = ['a', 'z'].map(id => ({ ...session('old-' + id, 'reading', content),
+    syncSessionId: bounded ? id.repeat(80) : undefined }));
+  const rows = previous.flatMap((entry, index) => answers(entry).map(row => ({
+    ...row, id: entry.id + ':' + row.questionId, correct: index === 0,
+    syncRecordId: entry.syncSessionId && entry.syncSessionId + ':' + row.questionId,
+  })));
+  const original = route(previous, rows);
+  const restored = previous.map((entry, i) => ({ ...entry, syncSessionId: entry.syncSessionId ?? entry.id, id: i ? 'new-a' : 'new-z' }));
+  const saved = await Promise.all(rows.map(async row => {
+    const id = restored[previous.findIndex(entry => entry.id === row.sessionId)].id;
+    const syncRecordId = await syncReference(row.syncRecordId ?? row.id);
+    expect(syncRecordId.startsWith('sha256:')).toBe(bounded);
+    return { ...row, id: id + ':' + row.questionId, sessionId: id, syncRecordId };
+  }));
+  const replay = route(restored, saved.toReversed());
+  expect(original.recent).toBe(previous[1]);
+  expect(original.focus).toBeUndefined();
+  expect(replay.recent).toBe(restored[1]);
+  expect(replay.focus).toEqual(original.focus);
+  expect(replay.maxWords).toBe(original.maxWords);
+  expect(replay.needsSupport).toBe(original.needsSupport);
+  const later = route(restored, saved.map(row => row.correct ? { ...row, submittedAt: '2026-09-02T00:00:00.001Z' } : row));
+  expect(later.recent).toBe(restored[0]);
+  expect(later.needsSupport).toBe(false);
+});
+
 it('keeps distinct root and question pairs when their IDs contain colons', () => {
   const first = session('first', 'reading', structuredClone(transferLesson));
   const second = session('second', 'reading', structuredClone(transferLesson));
@@ -85,6 +118,88 @@ it('keeps distinct root and question pairs when their IDs contain colons', () =>
   const correct = answers(first)[0];
   const wrong = { ...answers(second)[0], correct: false, submittedAt: '2026-09-03T00:00:00.000Z' };
   expect(route([first, second], [correct, wrong]).focus).toMatchObject({ kind: 'completion', reason: 'retry' });
+});
+
+it('compares actual save times for support and tied retries across UTC precisions', () => {
+  const first = session('earlier', 'reading', transferLesson);
+  const second = session('later', 'reading', structuredClone(transferLesson));
+  for (const material of second.lesson.materials) material.rootId += '-new';
+  const early = answers(first).map(row => ({ ...row, submittedAt: '2026-09-02T00:00:00Z' }));
+  const late = answers(second);
+  late[0].correct = false;
+  late[0].submittedAt = '2026-09-02T00:00:00.000001Z';
+  late[1].submittedAt = '2026-09-02T00:00:00Z';
+  for (const records of [[...early, ...late], [...early, ...late].reverse()]) {
+    const result = route([second, first], records);
+    expect(result.recent).toBe(second);
+    expect(result.recentSavedAt).toBe(late[0].submittedAt);
+    expect(result.needsSupport).toBe(true);
+    expect(result.focus?.reason).toBe('retry');
+  }
+  late[1].submittedAt = '2026-09-02T00:00:00.0000010Z';
+  expect(route([second], late).focus?.reason).toBe('retry');
+  late[1].submittedAt = '2026-09-02T00:00:00.0000011Z';
+  expect(route([second], late).focus).toBeUndefined();
+});
+
+it('retains an error in a simultaneous submission regardless of question ID or record order', () => {
+  const owner = session('batch', 'reading', structuredClone(transferLesson));
+  const saved = answers(owner);
+  expect(saved).toHaveLength(2);
+  for (const index of [0, 1]) {
+    const mixed = saved.map((record, i) => ({ ...record, correct: i !== index }));
+    for (const records of [mixed, mixed.toReversed()]) {
+      expect(route([owner], records).focus).toMatchObject({ kind: 'completion', reason: 'retry' });
+    }
+    mixed[1 - index].submittedAt = '2026-09-02T00:00:01.000Z';
+    expect(route([owner], mixed).focus).toBeUndefined();
+  }
+  const material = owner.lesson.materials[0];
+  material.questions.push({ ...material.questions[0], id: 'z-supplement' });
+  const sameRoot = answers(owner);
+  sameRoot[0].correct = false;
+  expect(route([owner], sameRoot).focus).toMatchObject({ kind: 'completion', reason: 'retry' });
+});
+
+it('keeps help visible within a submission and clears it only on later fresh success', () => {
+  for (const skill of ['reading', 'listening'] as const) for (const sameRoot of [true, false]) {
+    const owner = session('help', skill, structuredClone(transferLesson));
+    const first = owner.lesson.materials[0];
+    if (sameRoot) first.questions.push({ ...first.questions[0], id: 'z-supplement' });
+    for (const help of [{ hintLevel: 1 }, { dictionaryUsed: true }, { playbackRequests: 2 }]) {
+      for (const index of [0, 1]) {
+        const saved = answers(owner);
+        Object.assign(saved[index].assistance, help);
+        const expected = skill === 'reading' && 'playbackRequests' in help ? undefined : 'retry';
+        for (const rows of [saved, saved.toReversed()]) expect(route([owner], rows, skill).focus?.reason).toBe(expected);
+        const repeated = { ...owner, id: 'repeat' };
+        const later = answers(repeated).map(a => ({ ...a, submittedAt: '2026-09-03T00:00:00.000Z' }));
+        expect(route([owner, repeated], [...saved, ...later], skill).focus?.reason).toBe(expected);
+        const fresh = session('new', skill, structuredClone(transferLesson));
+        for (const m of fresh.lesson.materials) m.rootId += '-new';
+        const clean = answers(fresh).map(a => ({ ...a, submittedAt: '2026-09-04T00:00:00.000Z' }));
+        expect(route([owner, fresh], [...saved, ...clean], skill).focus).toBeUndefined();
+      }
+    }
+  }
+});
+
+it('keeps guided numeric practice moving after a clean application in either ID order', async () => {
+  const { sentenceNumericLesson } = await import('../src/core/beginnerListening');
+  const { default: sources } = await import('../public/audio/a1-sentences/NUMERIC.json');
+  for (const seed of [6, 7]) {
+    const s = session('guided', 'listening', sentenceNumericLesson(sources.count, new Set(), seed, 'count')!);
+    const saved = answers(s);
+    saved[0].assistance.hintLevel = 3;
+    const select = () => corpusPracticeHistory([s], saved, profile, 'listening', 'all', 'A1');
+    expect(select().needsSupport).toBe(true);
+    expect(select().focus).toBeUndefined();
+    saved[1].assistance.playbackRequests = 2;
+    expect(select().focus?.reason).toBe('retry');
+    saved[1].assistance.playbackRequests = 1;
+    saved[0].correct = false;
+    expect(select().focus?.reason).toBe('retry');
+  }
 });
 
 it('keeps unrelated matching errors separate and does not let another operation mask a retry', () => {
@@ -330,6 +445,17 @@ it('requires two fresh complete application roots and never counts taught or pre
     expect(route([first], firstAnswers, skill).independent).toBe(false);
     expect(route([first, second], all, skill).independent).toBe(true);
     expect(route([first, second], all, skill)[skill === 'reading' ? 'maxWords' : 'maxSeconds']).toBe(skill === 'reading' ? 500 : 91);
+    // A different excerpt from a previously successful work is still a repeat.
+    const repeat = session('repeat', skill, structuredClone(transferLesson));
+    repeat.startedAt = '2026-09-05T00:00:00.000Z';
+    repeat.lesson.materials[0].rootId += '-new';
+    for (const material of repeat.lesson.materials) material.id += '-other';
+    const repeated = answers(repeat).map(answer => ({ ...answer, submittedAt: '2026-09-06T00:00:00.000Z' }));
+    expect(route([repeat, first, second], [...all, ...repeated], skill))
+      .toMatchObject({ independent: false, maxWords: 300, maxSeconds: 60 });
+    repeat.lesson.materials[1].rootId += '-new';
+    const fresh = answers(repeat).map(answer => ({ ...answer, submittedAt: '2026-09-06T00:00:00.000Z' }));
+    expect(route([repeat, first, second], [...all, ...fresh], skill).independent).toBe(true);
     const application = secondAnswers.find(answer => answer.rootId === second.lesson.materials[1].rootId)!;
     for (const assistance of [{ hintLevel: 1 }, { hintLevel: 0, teachingProvided: true }, { hintLevel: 0, dictionaryUsed: true }]) {
       expect(route([first, second], all.map(answer => answer === application ? { ...answer, assistance } : answer), skill).independent).toBe(false);
@@ -344,6 +470,9 @@ it('requires two fresh complete application roots and never counts taught or pre
     const prior = { ...session('reserved', skill === 'reading' ? 'listening' : 'reading'), status: 'ended' as const,
       startedAt: '2026-08-01T00:00:00.000Z', lesson: { ...first.lesson, materials: [{ ...first.lesson.materials[0], rootId: first.lesson.materials[1].rootId }] } };
     expect(route([prior, first, second], all, skill).independent).toBe(false);
+    for (const [startedAt, independent] of [['2026-09-01T00:00:00Z', false], ['2026-09-01T00:00:00.000001Z', true]] as const) {
+      expect(route([{ ...prior, startedAt }, first, second], all, skill).independent).toBe(independent);
+    }
     for (const startedAt of ['invalid-date', '2050-01-01T00:00:00.000Z']) {
       expect(route([{ ...prior, startedAt }, first, second], all, skill).independent).toBe(false);
       expect(route([first, { ...second, startedAt }], all, skill).independent).toBe(false);

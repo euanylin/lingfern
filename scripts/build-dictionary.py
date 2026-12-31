@@ -6,7 +6,6 @@ Usage: python3 scripts/build-dictionary.py release.zip LICENSE.md WNDB_License.t
 
 import hashlib
 import json
-import shutil
 import sys
 import unicodedata
 import zipfile
@@ -148,6 +147,13 @@ def tree_inflections(path, check=False):
 
 
 def main(path, license_path, wndb_path):
+    licences = {}
+    for source, expected, name in [(license_path, LICENSE_SHA256, 'LICENSE.md'), (wndb_path, WNDB_SHA256, 'WNDB_License.txt')]:
+        data = Path(source).read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f'Licence checksum mismatch: {source}')
+        licences[OUTPUT / name] = data
+
     entries, synsets = read_source(path)
     buckets = {letter: {} for letter in 'abcdefghijklmnopqrstuvwxyz0'}
     forms = {}
@@ -187,10 +193,9 @@ def main(path, license_path, wndb_path):
         write_json(OUTPUT / f'{letter}.json', words)
     write_json(OUTPUT / 'forms.json', {key: sorted(value) for key, value in forms.items()})
     write_json(OUTPUT / 'manifest.json', {'release': '2025-edition', 'source': 'https://en-word.net/static/english-wordnet-2025-json.zip', 'sourceSha256': SOURCE_SHA256, 'headwords': len(entries), 'senses': sense_count, 'format': 'word -> [{id,pos,definition,example?}]', 'adaptation': 'Grouped by normalised headword and first character; retained sense IDs, definitions and first plain-text examples; omitted quoted examples and lexical relations.'})
-    for path, expected, target in [(license_path, LICENSE_SHA256, 'LICENSE.md'), (wndb_path, WNDB_SHA256, 'WNDB_License.txt')]:
-        if hashlib.sha256(Path(path).read_bytes()).hexdigest() != expected:
-            raise ValueError(f'Licence checksum mismatch: {path}')
-        shutil.copyfile(path, OUTPUT / target)
+    for target, data in licences.items():
+        if not target.exists() or target.read_bytes() != data:
+            target.write_bytes(data)
     print(f'Built {len(entries)} headwords and {sense_count} senses in {len(buckets)} buckets; run npm run dictionary:index and npm run offline:manifest')
 
 

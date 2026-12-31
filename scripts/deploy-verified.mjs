@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ciDeploymentConfig } from './release-config.mjs';
+import { allowed } from './release-paths.ts';
 import { prerenderPath, publicPages, renderPageHtml } from '../src/shared/seo.ts';
 
 const origin = 'https://lingfern.com';
@@ -20,10 +21,14 @@ export function redactCommandOutput(output, token) {
   return { stdout: (output.stdout ?? '').replaceAll(token, '[REDACTED]'), stderr: (output.stderr ?? '').replaceAll(token, '[REDACTED]') };
 }
 
+function checkAssetPath(name) {
+  assert(typeof name === 'string' && !/[\u0000-\u001f\u007f\\?#%]/.test(name));
+  assert(allowed('public/' + name), 'ASSET_EXCLUDED');
+  assert(!/^(api|oauth|mcp|\.well-known)(\/|$)/.test(name));
+}
+
 function validFile(file) {
-  assert(file && typeof file.path === 'string' && !/[\u0000-\u001f\u007f\\?#%]/.test(file.path));
-  assert(file.path.split('/').every(part => part && part !== '.' && part !== '..'));
-  assert(!/^(api|oauth|mcp|\.well-known)(\/|$)/.test(file.path));
+  checkAssetPath(file?.path);
   assert(Number.isSafeInteger(file.bytes) && file.bytes >= 0 && file.bytes <= 20 * 1024 * 1024);
   assert(/^[a-f0-9]{64}$/.test(file.sha256));
 }
@@ -31,9 +36,10 @@ function validFile(file) {
 export async function buildManifest(directory) {
   const files = [];
   async function visit(relative) {
-    for (const entry of (await readdir(path.join(directory, relative), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of (await readdir(path.join(directory, relative), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
       const name = relative ? `${relative}/${entry.name}` : entry.name;
       assert(!entry.isSymbolicLink(), 'ASSET_SYMLINK');
+      checkAssetPath(name);
       if (entry.isDirectory()) await visit(name);
       else {
         assert(entry.isFile(), 'ASSET_NOT_FILE');
@@ -77,7 +83,8 @@ async function publicGet(pathname, { version, pin, fetcher, expected, status = 2
     if (expected) { assert.equal(length, expected.bytes, pathname); assert.equal(row.sha256, expected.sha256, pathname); }
     row.elapsedMs = performance.now() - started;
     report(row); return row;
-  } catch (error) {
+  } catch (reason) {
+    const error = reason instanceof Error ? reason : new Error(`PUBLIC_REQUEST_FAILED ${pathname}`, { cause: reason });
     if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
     report({ ...row, elapsedMs: performance.now() - started, expected, failed: true, error: error.message });
     throw error;
@@ -119,7 +126,7 @@ export async function verifyPublicBuild(files, { version, htmlTemplate, pageTemp
         if (failure || (!wrongVersion && !missingAsset) || attempt >= propagationWindowMs / propagationPollMs ||
             performance.now() + propagationPollMs >= propagationDeadline) throw error;
         await pause(propagationPollMs);
-        if (failure) throw failure;
+        if (failure) throw failure.reason;
         if (performance.now() >= propagationDeadline) throw error;
         propagationRetries++;
       }
@@ -136,10 +143,10 @@ export async function verifyPublicBuild(files, { version, htmlTemplate, pageTemp
         const pathname = file.path === 'index.html' ? '/' : file.path === '404.html' ? '/404' : '/' + file.path.split('/').map(encodeURIComponent).join('/');
         await get(pathname, { expected: file });
       }
-    } catch (error) { failure ??= error; }
+    } catch (reason) { failure ??= { reason }; }
   }
   await Promise.all([worker(), worker()]);
-  if (failure) throw failure;
+  if (failure) throw failure.reason;
   return { version, pin, files: files.length, pages: pages.length, missingPaths: 5, propagationRetries };
 }
 
@@ -164,22 +171,25 @@ export async function publishVerified({ readDeployment, upload, deploy, verify, 
   const next = await upload(); assert(uuid.test(next) && next !== old, 'INVALID_UPLOADED_VERSION');
   const staged = [{ version_id: old, percentage: 100 }, { version_id: next, percentage: 0 }];
   const promoted = [{ version_id: next, percentage: 100 }];
-  const current = await readDeployment();
-  assert.equal(current.id, before.id, 'CONCURRENT_DEPLOYMENT');
+  // Journal writes can overlap another deployment. Recheck immediately before each traffic change.
+  async function requireCurrent(id, message = 'CONCURRENT_DEPLOYMENT') {
+    assert(uuid.test(id) && (await readDeployment()).id === id, message);
+  }
+  await record({ phase: 'stage', old, next });
+  await requireCurrent(before.id);
   try {
-    await record({ phase: 'stage', old, next });
     await deploy(staged, marker + ':stage');
     const stagedState = await readDeployment();
     assert(sameVersions(stagedState.versions, staged) && stagedState.annotations?.['workers/message'] === marker + ':stage', 'STAGE_NOT_OBSERVED');
     const candidateProof = await verify(next, true);
     await record({ phase: 'candidate-verified', old, next, proof: candidateProof });
-    assert.equal((await readDeployment()).id, stagedState.id, 'CONCURRENT_DEPLOYMENT');
     await record({ phase: 'promote', old, next });
+    await requireCurrent(stagedState.id);
     await deploy(promoted, marker + ':promote');
     const promotedState = await readDeployment();
     assert(sameVersions(promotedState.versions, promoted) && promotedState.annotations?.['workers/message'] === marker + ':promote', 'PROMOTION_NOT_OBSERVED');
     const ordinaryProof = await verify(next, false);
-    assert.equal((await readDeployment()).id, promotedState.id, 'CONCURRENT_DEPLOYMENT');
+    await requireCurrent(promotedState.id);
     await record({ phase: 'accepted', old, next, proof: ordinaryProof });
     return next;
   } catch (error) {
@@ -188,9 +198,12 @@ export async function publishVerified({ readDeployment, upload, deploy, verify, 
     if ([marker + ':stage', marker + ':promote'].includes(actual.annotations?.['workers/message']) && (sameVersions(actual.versions, staged) || sameVersions(actual.versions, promoted))) {
       try { await record({ phase: 'recover', old, next, error: error.message }); }
       catch { console.error('RECOVERY_JOURNAL_WRITE_FAILED'); }
+      await requireCurrent(actual.id, 'CONCURRENT_DEPLOYMENT_MANUAL_RECOVERY_REQUIRED');
       await deploy(before.versions, marker + ':recover');
-      assert(sameVersions((await readDeployment()).versions, before.versions), 'RECOVERY_NOT_OBSERVED');
+      const restored = await readDeployment();
+      assert(sameVersions(restored.versions, before.versions) && restored.annotations?.['workers/message'] === marker + ':recover', 'RECOVERY_NOT_OBSERVED');
       await verifyRecovery(recovery);
+      await requireCurrent(restored.id, 'CONCURRENT_DEPLOYMENT_MANUAL_RECOVERY_REQUIRED');
       await record({ phase: 'recovered', old, next });
     } else assert(actual.id === before.id, 'CONCURRENT_DEPLOYMENT_MANUAL_RECOVERY_REQUIRED');
     throw error;

@@ -15,6 +15,6 @@ Kebijakan ini tidak menghapus hak yang diberikan oleh Apache-2.0, CC BY 4.0 atau
 
 ## Menampilkan materi yang diizinkan {#displaying-authorised-assets}
 
-Ketika Anda diberi izin untuk memampatkan karya seni tersebut, gunakan file SVG yang disediakan, dan ikuti petunjuk yang terdapat dalam [asset guide](https://github.com/euanylin/lingfern/blob/main/docs/brand-assets.md). Pertahankan proporsi dan bentuk asli dari karya seni tersebut. Jangan menggambar ulang, memanjangkan, atau memotong bagian-bagiannya.
+Jika Anda diizinkan menampilkan gambar, gunakan SVG lengkap yang disediakan dan ikuti [panduan aset](https://github.com/euanylin/lingfern/blob/main/docs/brand-assets.md). Pertahankan proporsi dan bentuk aslinya. Jangan menggambar ulang, meregangkan, atau memotong gambar.
 
-Kebijakan ini tidak membuat klaim terhadap pendaftaran merek dagang, keunikan secara global, hak di luar yang telah ditetapkan, atau izin untuk merelease karya pihak ketiga. Lihat [LICENSING](https://github.com/euanylin/lingfern/blob/main/LICENSING.md) untuk kode, dokumentasi, dan cakupan pihak ketiga.
+Kebijakan ini tidak menyatakan bahwa merek dagang telah terdaftar, bahwa lambang ini unik di seluruh dunia, bahwa ada hak di luar yang telah ditetapkan, atau bahwa izin untuk melisensikan ulang karya seni pihak ketiga telah diberikan. Lihat [LICENSING](https://github.com/euanylin/lingfern/blob/main/LICENSING.md) untuk ketentuan yang berlaku bagi kode, dokumentasi, dan materi pihak ketiga.

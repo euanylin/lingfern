@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
 import { appendSyncEvent, nextSyncUpload } from '../src/data/sync';
-import { allowSyncUpload, downloadSyncPage, pauseSyncConfiguration, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
+import { allowSyncUpload, downloadSyncPage, pauseSyncConfiguration, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, syncRetryUntil, uploadSyncBatch } from '../src/data/syncClient';
 import { validateSyncBatch } from '../src/shared/sync';
 import { type SessionSummary } from '../src/shared/auth';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
@@ -39,12 +39,12 @@ it('upgrades older bindings without a new prompt, rescanning the same commit for
   await db.table('syncDownloads').put({ ...scope, profileId: 'p', format: 7, commit, cursor: 'legacy', nextCursor: 'legacy-page' });
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path === '/api/session') return Response.json(summary);
-    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('11');
+    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('12');
     expect(path).not.toMatch(/cursor=|sinceCommit=/);
     return Response.json({ scope, commit, cursor: 'current', total: 0, files: [], batches: [] });
   });
   await downloadSyncPage('p', scope);
-  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 11, cursor: 'current' }]);
+  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 12, cursor: 'current' }]);
 });
 
 it('a stale tab cannot rotate the consent of a newer binding back to its old session', async () => {
@@ -335,6 +335,7 @@ it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'
     await appendSyncEvent('p', { type: kind, payload: { id: crypto.randomUUID(), scope: { area: 'writing', target: 'empty' }, role: 'user', content: 'Synthetic' } });
   }
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } });
+  await appendSyncEvent('p', { type: 'practice_skip', payload: { sourceId: 'source', sourceHash: 'b'.repeat(64) } });
   const sent: { type: string; batchId: string }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
     if (path === '/api/session') return Response.json(summary);
@@ -350,13 +351,13 @@ it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'
   }));
   const consent = (await prepareAutoSync('p', summary))!;
   await synchronize('p', consent, async () => {}, new AbortController().signal);
-  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item']);
+  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'practice_skip']);
   expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'second', saved: true } });
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
   await synchronize('p', consent, async () => {}, new AbortController().signal);
-  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'saved_item']);
+  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'practice_skip', 'saved_item']);
   expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
   const page = await remotePage();
   const merge = vi.fn(async () => {});
@@ -755,6 +756,39 @@ it('honours provider retry timing across calls without confirming batches or blo
   const next = await allowSyncUpload('p', other, otherSummary);
   await expect(uploadSyncBatch('p', next)).rejects.toThrow('RATE_LIMITED');
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([120_000, 90 * 86_400_000])('recovers a rate-limited sync after a clock rollback of %i ms', async rollback => {
+  const consent = await allowSyncUpload('p', scope, summary);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  const fetch = vi.fn(async () => Response.json({ error: 'AUTH_UNAVAILABLE' }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ error: 'RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '60' } }));
+  vi.stubGlobal('fetch', fetch);
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await expect(run()).rejects.toThrow('RATE_LIMITED');
+  db.close(); await db.open();
+  clock.mockReturnValue(now + 59_999);
+  expect(await syncRetryUntil('p', scope)).toBe(now + 60_000);
+  await expect(run()).rejects.toThrow('SYNC_RETRY_LATER');
+  expect(fetch).toHaveBeenCalledOnce();
+  clock.mockReturnValue(now - rollback);
+  expect(await syncRetryUntil('p', scope)).toBe(0);
+  await expect(run()).rejects.toThrow('AUTH_UNAVAILABLE');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  clock.mockReturnValue(now);
+  expect(await syncRetryUntil('p', scope)).toBe(0);
+  expect(await nextSyncUpload('p', scope)).toBeDefined();
+});
+
+it('keeps legacy provider deadlines within the one-day response limit', async () => {
+  const key = 'profile:p:syncRetry:1:' + scope.bindingVersion;
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  await settings.put({ key, value: String(now + 86_400_000) });
+  expect(await syncRetryUntil('p', scope)).toBe(now + 86_400_000);
+  await settings.put({ key, value: String(now + 86_400_001) });
+  expect(await syncRetryUntil('p', scope)).toBe(0);
 });
 
 

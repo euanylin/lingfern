@@ -5,6 +5,93 @@ import { questionSlots } from '../../src/shared/practiceWorkspace';
 import type { Lesson } from '../../src/shared/content';
 import { focusQuestion, openSnapshot } from './workspace';
 
+test('rapid edits save the latest complete answer once per queued question', async ({ page }) => {
+  const { id, lesson } = await openSnapshot(page, 'a2-reading');
+  const questionId = lesson.materials[0].questions[0].id;
+  const cells = page.locator('.answer-table textarea');
+  await cells.first().focus();
+  await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const update = sessions.update.bind(sessions);
+    let writes = 0;
+    sessions.update = (id: string, changes: { workspace?: unknown }) => {
+      if (changes.workspace) document.documentElement.dataset.draftWrites = String(++writes);
+      return update(id, changes);
+    };
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    const [first, second] = document.querySelectorAll('.answer-table textarea');
+    for (const [field, value] of [[first, '1'], [first, '11:00'], [second, '9'], [second, '9:00']] as const) {
+      set.call(field, value);
+      field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+  });
+  await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+  await expect(page.locator('html')).toHaveAttribute('data-draft-writes', '1');
+  const draft = await page.evaluate(async ({ id, questionId }) =>
+    (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace.drafts[questionId], { id, questionId });
+  expect(draft).toEqual(['11:00', '9:00']);
+});
+
+for (const width of [1440, 375]) test(`large lessons keep grouped answers and feedback across ranges at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 820 });
+  const lesson = JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')) as Lesson;
+  const table = (JSON.parse(readFileSync('tests/fixtures/content/a2-reading.json', 'utf8')) as Lesson).materials[0];
+  const [material] = lesson.materials;
+  material.blocks.push(...table.blocks);
+  const choices = Array.from({ length: 99 }, (_, index) => ({ ...material.questions[0], id: `choice-${index}` }));
+  material.questions = [...choices, table.questions[0]];
+  await page.goto('/today');
+  const id = await page.evaluate(async lesson => {
+    const { sessions, createSession } = await import('/src/data/db.ts' as string);
+    const { id } = await createSession(lesson);
+    const drafts = Object.fromEntries(lesson.materials.flatMap(material => material.questions).slice(1)
+      .filter(question => 'options' in question).map(question => [question.id, 0]));
+    await sessions.update(id, { workspace: { drafts, assistance: {} } });
+    return id;
+  }, lesson);
+  await page.goto(`/learn/${id}`);
+  if (width < 1200) await page.locator('.question-sheet-toggle').click();
+  const nav = page.locator('#workspace-question-nav button');
+  const range = page.locator('.question-sheet-content > .setting .setting-trigger');
+  await expect(nav).toHaveCount(99);
+  await expect(range).toContainText('1–99');
+  const choice = page.locator('.workspace-question label').first();
+  await choice.click();
+  await page.locator('.workspace-questions form > button').click();
+  await expect(nav).toHaveText(['100', '101', '102', '103']);
+  await expect(page.locator('.workspace-question h2')).toBeFocused();
+  await expect(range).toContainText('100–103');
+  const cells = page.locator('.answer-table textarea');
+  await cells.first().fill('11:00');
+  await range.click();
+  await page.getByRole('option', { name: '1–99' }).click();
+  await expect(choice.locator('input')).toBeChecked();
+  await page.locator('.workspace-questions form > button').click();
+  await expect(cells.first()).toHaveValue('11:00');
+  await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+  await page.reload();
+  if (width < 1200) await page.locator('.question-sheet-toggle').click();
+  await expect(cells.first()).toHaveValue('11:00');
+  await cells.last().fill('9:00');
+  await page.locator('.workspace-questions form > button').click();
+  await page.locator('.workspace-questions form > button[type=submit]').click();
+  await expect(page.locator('#workspace-result')).toBeVisible();
+  const reviews = page.locator('.workspace-review:visible');
+  await expect(reviews).toHaveCount(99);
+  const feedback = reviews.first().locator('.ai-handoff');
+  await feedback.locator('summary').first().click();
+  const note = feedback.getByLabel('粘贴纯文本反馈');
+  await note.fill('Synthetic unsent note');
+  const reviewRange = page.locator('.feedback > .setting .setting-trigger');
+  await reviewRange.click();
+  await page.getByRole('option', { name: '100–103' }).click();
+  await expect(reviews).toHaveCount(3);
+  await expect(reviews.first().locator('.slot-result')).toHaveCount(2);
+  await reviewRange.click();
+  await page.getByRole('option', { name: '1–99' }).click();
+  await expect(note).toHaveValue('Synthetic unsent note');
+});
+
 for (const [fixture, width, height] of [['a2-reading', 1440, 480], ['a2-listening', 844, 390]] as const) {
   test(`numbered navigation reveals the prompt in short ${fixture} sessions`, async ({ page }) => {
     await page.setViewportSize({ width, height });

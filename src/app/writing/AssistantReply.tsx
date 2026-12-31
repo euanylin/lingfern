@@ -12,7 +12,12 @@ export default function AssistantReply({ text }: { text: string }) {
     const controller = new AbortController();
     mountChatFigures(node, rendered.figures, controller.signal);
     const blocks = [...node.querySelectorAll<HTMLElement>('pre.chat-diagram')];
-    drawDiagrams(blocks, controller.signal);
+    const draw = () => {
+      void drawDiagrams(blocks.filter(block => block.isConnected), controller.signal).catch(() => {
+        window.addEventListener('online', draw, { once: true, signal: controller.signal });
+      });
+    };
+    if (blocks.length) draw();
     return () => controller.abort();
   }, [rendered]);
   return rendered ? <div ref={root} className="writing-chat-markdown" dangerouslySetInnerHTML={{ __html: rendered.html }}/> : text;

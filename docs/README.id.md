@@ -86,11 +86,13 @@ Jalankan `npm run check:repo` untuk memeriksa tautan dan perintah. Setelah [buil
 
 ## Mulai menggunakan
 
-1. Buka [Lingfern](https://lingfern.com), lihat pengantar, lalu pilih tingkat awal dan minat.
-2. Di [Hari Ini](https://lingfern.com/today), pilih **Membaca**, **Menyimak**, atau **Gabungan**, lalu **Latihan** atau **Tes** pada pratinjau. Mode gabungan menyimpan dua sesi yang saling terhubung.
+1. Buka [Lingfern](https://lingfern.com) dan ikuti pengantar. Pilih bahasa, tujuan belajar, dan minat. Atur tingkat awal membaca dan menyimak secara terpisah. Pilihan opsional boleh dilewati. Terakhir, pilih **Simpan dan buka Hari Ini**.
+2. Di [Hari Ini](https://lingfern.com/today), pilih **Membaca**, **Menyimak**, atau **Latihan gabungan**. Di pratinjau, pilih **Latihan** atau **Tes**. Latihan gabungan dimulai dengan membaca, lalu dilanjutkan dengan menyimak. Kedua sesi disimpan dan saling tertaut.
 3. Gunakan [Pustaka](https://lingfern.com/library) untuk referensi/unduhan dan [Pengaturan](https://lingfern.com/settings) untuk preferensi, profil, serta koneksi opsional.
 
-Pilihan bawaan untuk [Dokumentasi](https://lingfern.com/docs) adalah **Gunakan bahasa peramban**. Saat Anda mengganti bahasa lewat menu, artikel dan bagian yang sama tetap terbuka. Salinan luring mencakup artikel dan gambar dalam bahasa yang dipilih. Unduh bahan latihan secara terpisah di Pustaka.
+Pilihan bawaan untuk [Dokumentasi](https://lingfern.com/docs) adalah **Gunakan bahasa peramban**. Saat Anda mengganti bahasa lewat menu, artikel dan bagian yang sama tetap terbuka.
+
+Pilih **Simpan bahasa ini untuk dibaca luring** agar Anda bisa membaca artikel, melihat gambar, dan menelusuri dokumentasi tanpa internet. Unduh bahan latihan secara terpisah di Pustaka.
 
 <a id="readme-practice"></a>
 
@@ -100,10 +102,14 @@ Di Hari Ini, pilih topik, bahan, dan jenis soal secara terpisah untuk membaca da
 
 Topik dan jenis soal bisa dipilih lebih dari satu. Jika baru memilih satu bahan, tambahkan bahan dari karya lain atau biarkan Lingfern memilihnya.
 
+Untuk pelajaran yang diimpor, pilih semua materinya, maksimal 32. Biarkan **Jenis soal** pada **Otomatis** atau pilih semua jenis soal dalam pelajaran asli. Jika melebihi batas atau pilihan tidak bisa disimpan, gunakan **Cari tugas** di Hari Ini untuk mencari judul pelajaran. Daftar tugas memungkinkan Anda memulai atau melanjutkan latihan tanpa opsi **Tes**.
+
+Pratinjau dapat menjelaskan alasan pemilihan otomatis. **Kunjungi lagi** menunjukkan kesalahan berturut-turut pada keterampilan yang sama. **Latihan lagi** muncul setelah jawaban salah atau setelah Anda menggunakan petunjuk, membuka kamus, atau memutar ulang rekaman. **Tinjau** menandakan sudah waktunya mengulang materi.
+
 - **Latihan** · Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia.
 - **Tes** · Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia.
 
-Soal objektif disertai nilai dan penjelasan. Untuk jawaban terbuka, lihat umpan balik bawaan atau lakukan penilaian mandiri. Setelah mengirim latihan, Anda juga bisa meminta **Penilaian AI** secara daring. **Lewati soal / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
+Soal objektif memiliki skor dan penjelasan sesuai jenis soal. Untuk jawaban terbuka, lihat umpan balik bawaan atau lakukan penilaian mandiri. Setelah mengirim latihan, Anda juga bisa meminta **Penilaian AI** secara daring. Pada soal terbuka, **Lewati soal** mempertahankan draf. Pilih **Lanjutkan menjawab** sebelum mengirim latihan untuk meneruskan draf tersebut.
 
 <a id="readme-workspace"></a>
 
@@ -111,8 +117,9 @@ Soal objektif disertai nilai dan penjelasan. Untuk jawaban terbuka, lihat umpan 
 
 - Pilih teks untuk membuka kamus atau menyorotnya, lalu simpan catatan bahan.
 - Kartu jawaban hanya menuju soal tanpa mengaktifkan pengetikan. Panel jawaban membaca pada ponsel dapat dibuka dan diubah ukurannya; di desktop, teks bergulir bersama halaman dan panel jawaban bergulir sendiri.
-- Semua kelompok dan soal untuk rekaman saat ini ditampilkan berurutan. Jeda, putar ulang, pencarian posisi audio, dan perpindahan soal mempertahankan pemutaran serta draf.
-- Draf disimpan saat menjawab. Kirim setelah soal terakhir, lanjutkan sesi yang belum selesai, atau konfirmasi **Mulai ulang** untuk menggantinya. Jika penyimpanan gagal, gunakan coba lagi, pemulihan, atau ekspor draf sebelum meninggalkan halaman.
+- Kelompok dan soal untuk setiap rekaman ditampilkan berurutan. Anda dapat menjeda, memutar ulang, atau melompat ke bagian tertentu. Saat berpindah soal dalam rekaman yang sama, audio tetap diputar dan draf tersimpan.
+- Draf disimpan saat menjawab. Kirim jawaban setelah soal terakhir. Untuk sesi yang belum selesai, Anda bisa melanjutkannya atau mengonfirmasi **Mulai ulang** untuk mengganti sesi tersebut. Jika penyimpanan gagal, gunakan coba lagi, pemulihan, atau ekspor draf sebelum meninggalkan halaman.
+- Kerjakan satu tugas di satu tab saja. Jika jawaban yang berbeda tersimpan di tab lain, salin dulu teks yang belum tersimpan, lalu pilih **Coba lagi** untuk memuat jawaban yang tersimpan.
 
 <a id="readme-history"></a>
 
@@ -120,7 +127,13 @@ Soal objektif disertai nilai dan penjelasan. Untuk jawaban terbuka, lihat umpan 
 
 Buka [Riwayat](https://lingfern.com/progress) dari Hari Ini untuk meninjau sesi dan jawaban atau melanjutkan sesi. Setelah konfirmasi, sesi atau catatan sinkron mandiri dapat dihapus. Menghapus sesi gabungan juga menghapus kedua bagian terkait. Konfirmasikan waktu selesai jika opsi koreksi waktu muncul.
 
-Di **Pengaturan → [Teman hari ini](https://lingfern.com/settings/growth)**, pilih dan sesuaikan salah satu dari 40 desain atau impor karya sendiri. Pertumbuhan mengikuti latihan dan pencarian yang tersimpan. Cadangan profil dan sinkronisasi GitHub yang diaktifkan menyertakan karya beserta gambarnya. Mengetuk teman hanya memutar animasi tanpa menambah kemajuan. [Panduan dan contoh dalam bahasa Mandarin](growth.md)
+Di Riwayat, tekan panah di samping judul untuk melihat jawaban yang tersimpan. Judul catatan lengkap membuka soal asli, umpan balik, dan skor. Jika hanya ada ringkasan yang disinkronkan, menekan judulnya bisa langsung memulai latihan ulang.
+
+Untuk mengulang, buka rincian catatan dan pilih **Latihan** jika tersedia. Anda akan melanjutkan draf yang sesuai untuk soal yang sama di luar latihan gabungan. Jika tidak ada, percobaan baru dimulai. Hasil awal tetap tersimpan. Aturan tes tetap berlaku saat Anda mengulang seluruh rangkaian soal dari tes yang sudah dikumpulkan.
+
+Buka juga ringkasan lain untuk latihan yang sama. Ikuti petunjuk untuk mengunduh materi yang belum tersedia sebelum beralih ke mode luring. Jika teks soal asli tidak tersedia, letak bagian yang harus diisi bisa berubah saat latihan dibuat ulang.
+
+Di **Pengaturan → [Teman hari ini](https://lingfern.com/settings/growth)**, pilih dan sesuaikan salah satu dari 40 desain atau impor karya sendiri. Jawaban latihan yang sudah dikirim dan pencarian yang tersimpan ikut menentukan pertumbuhan teman. Jawaban yang masih berupa draf tidak dihitung. Cadangan profil dan sinkronisasi GitHub yang diaktifkan menyertakan karya beserta gambarnya. Mengetuk teman hanya memutar animasi tanpa menambah kemajuan. [Panduan dan contoh dalam bahasa Mandarin](growth.md)
 
 Kutipan harian menyertakan tautan ke sumbernya. Buka teks panjang untuk membaca selengkapnya atau muat ulang halaman untuk melihat kutipan lain.
 
@@ -130,7 +143,7 @@ Kutipan harian menyertakan tautan ke sumbernya. Buka teks panjang untuk membaca 
 
 Di [Pustaka](https://lingfern.com/library), buka **Referensi** untuk mengakses alat berikut.
 
-- **[Kamus](https://lingfern.com/library/dictionary)** · Cari kata dengan definisi bahasa Inggris, termasuk dari teks bacaan yang dipilih.
+- **[Kamus](https://lingfern.com/library/dictionary)** · Ketik kata lalu tekan Enter atau pilih saran untuk melihat definisi dalam bahasa Inggris. Dalam latihan membaca, Anda dapat melihat arti kata yang dipilih. Simpan makna yang Anda inginkan di halaman kamus.
 - **[Kamus penggunaan bahasa Inggris](https://lingfern.com/library/grammar)** · Pencarian kata kunci, penelusuran alfabet, dan penjelasan yang dapat dibuka.
 - **[Bagan bunyi IPA](https://lingfern.com/library/ipa)** · Pilih satu dari 13 bahasa dalam tampilan sederhana. Pada tampilan terperinci, tandai bunyi satu bahasa atau bandingkan dua bahasa. Kosongkan pilihan untuk mendengarkan bunyi pada bagan acuan IPA tanpa membuka panel detail.
 - **[Pohon struktur](https://lingfern.com/library/trees)** · Analisis sintaksis bahasa Inggris dalam tujuh jenis pohon dan pembentukan kata dalam 26 bahasa di perangkat Anda.
@@ -139,19 +152,19 @@ Kamus penggunaan menampilkan penjelasan dalam bahasa antarmuka atau dalam bahasa
 
 Pilih Cambridge, Oxford Learner’s Dictionaries, Wiktionary, atau Merriam-Webster untuk pencarian eksternal. Tautan membuka situs penyedia; tautan penggunaan memakai Cambridge Grammar.
 
-Buka [Markah](https://lingfern.com/library/saved) dari kamus. Gunakan ★/☆ di samping definisi untuk menyimpan atau menghapusnya. Gunakan [Riwayat](https://lingfern.com/library/history) di bagian atas pustaka untuk membuka kembali pencarian kamus, penggunaan, dan IPA, serta pohon struktur yang disimpan dengan nama.
+Buka [Markah](https://lingfern.com/library/saved) dari kamus. Gunakan ★/☆ di samping definisi untuk menyimpan atau menghapusnya. Gunakan [Riwayat](https://lingfern.com/library/history) di bagian atas pustaka untuk membuka kembali pencarian kamus, penggunaan, dan IPA, serta pohon struktur yang disimpan dengan nama. Jika beberapa perangkat menyimpan pohon yang berbeda dengan nama yang sama, buka entri tersebut untuk mengunduh salinan lain dalam format JSON.
 
 <a id="readme-syntax-tree"></a>
 
 ### Pohon struktur
 
-**Pohon sintaksis** · Masukkan kalimat, pohon berkurung, kerangka berindentasi, atau notasi dependensi. Tekan **Enter** untuk menggambar atau **Shift+Enter** untuk baris baru. Anda juga dapat menempel satu derivasi CCGbank AUTO dan mempertahankan kategori serta cabang aslinya. Pohon dalam tanda kurung dan kerangka berindentasi diproses secara lokal.
+**Pohon sintaksis** · Masukkan kalimat, pohon dengan tanda kurung siku atau kurung biasa, kerangka berindentasi, atau notasi dependensi. Tekan **Enter** untuk menggambar atau **Shift+Enter** untuk baris baru. Anda juga dapat menempel satu derivasi CCGbank AUTO dan mempertahankan kategori serta cabang aslinya. Pohon dalam tanda kurung dan kerangka berindentasi diproses secara lokal.
 
 Bahasa dikenali di perangkat Anda. Jika tidak ada pengurai lokal untuk bahasa dan jenis pohon tersebut, menekan **Enter** akan mengirim teks ke asisten yang telah Anda atur. Mengetik atau mengganti tampilan tidak mengirim apa pun. **Tinjau otomatis setelah dibuat** awalnya nonaktif. Aktifkan untuk mengirim pohon yang dihasilkan ke AI agar ditinjau.
 
-Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langkah meninggalkan jejak dengan indeks yang sama. Pada pohon dependensi, induk berubah dan urutan kata tetap. Tekan Escape untuk keluar. Klik kanan atau tekan lama untuk membuka menu simpul. Saat kedua simpul terlihat, aktifkan **Gaya → Panah pemindahan** untuk mengikuti perpindahan dari jejak atau salinan ke posisi berikutnya. Jika perlu, panah melewati bagian bawah baris terakhir.
+Jika **Pemindahan** tersedia, aktifkan lalu seret konstituen ke simpul induk baru. Setiap pemindahan konstituen yang sama meninggalkan jejak dengan indeks yang sama. Pada pohon dependensi, induk berubah dan urutan kata tetap. Tekan Escape untuk keluar. Klik kanan atau tekan lama untuk membuka menu simpul. Saat kedua simpul terlihat, aktifkan **Gaya → Panah pemindahan** untuk mengikuti perpindahan dari jejak atau salinan ke posisi berikutnya. Jika perlu, panah melewati bagian bawah baris terakhir.
 
-**Pohon morfologi** · Masukkan kata dalam salah satu dari 26 bahasa yang didukung, seperti `menulis` atau `máy bay`, pemenggalan morfem, atau tahapan seperti `happy → happiness`. Tekan **Enter**, pilih tafsiran dan edit label simpul. Ikon gelembung percakapan membuka asisten dengan keterampilan khusus tiap mode. Analisis lokal tidak memerlukan API.
+**Pohon morfologi** · Masukkan kata dalam salah satu dari 26 bahasa yang didukung, seperti `menulis` atau `máy bay`, pemenggalan morfem, atau tahapan seperti `happy → happiness`. Tekan **Enter**, pilih tafsiran dan edit label simpul. Ikon gelembung percakapan membuka asisten dengan keterampilan khusus tiap mode. Analisis lokal tidak memerlukan kunci API.
 
 Untuk kata pendek atau kata yang ejaannya sama dalam beberapa bahasa, pilih **Teori → Bahasa analisis**. Kata dapat tetap utuh jika kamus dan aturan tidak memberi cukup bukti untuk memisahkannya.
 
@@ -174,7 +187,7 @@ Di **Konten luring**, cari atau jelajahi **Membaca**, **Menyimak**, dan **Refere
 
 Saat latihan menyimak dibuat otomatis, rekaman yang diperlukan diunduh lebih dahulu. Jika statusnya **Tersimpan sebagian**, Anda sudah bisa memulai latihan. Tunggu hingga statusnya **Terpasang** untuk memakai seluruh paket secara luring. Jika unduhan terhenti, pilih paket lalu tekan **Unduh** atau **Hapus**.
 
-Model bahasa Inggris tersedia di **Konten luring → Referensi → Pohon sintaksis**. Untuk pohon konstituen, pemilihan otomatis memeriksa model terpasang yang kompatibel mulai dari **AJ-BERT · Akurasi tinggi** (di ponsel, tablet, dan komputer yang kompatibel), lalu Stanza dan Charniak. Untuk dependensi, Stanza didahulukan dari UDPipe. AJ-BERT dan kedua paket Stanza memerlukan UDPipe. CCG menggunakan Hol-CCG. Jika model gagal, aturan bawaan tetap tersedia secara luring. Periksa hasilnya.
+Model bahasa Inggris tersedia di **Konten luring → Referensi → Pohon sintaksis**. Untuk pohon konstituen, pemilihan otomatis memeriksa model terpasang yang kompatibel mulai dari **AJ-BERT · Akurasi tinggi** (di ponsel, tablet, dan komputer yang kompatibel), lalu Stanza dan Charniak. Jika AJ-BERT sudah mulai menganalisis kalimat tetapi gagal, editor melewati Stanza untuk kalimat itu dan mencoba Charniak jika tersedia. Untuk dependensi, Stanza didahulukan dari UDPipe. AJ-BERT dan kedua paket Stanza memerlukan UDPipe. CCG menggunakan Hol-CCG. Jika model gagal, aturan bawaan tetap tersedia secara luring. Periksa hasilnya.
 
 Pilihan manual di **Pengurai** disimpan per jenis pohon dan profil di perangkat ini hingga Anda mengaktifkan kembali pemilihan otomatis. Pilih **Aturan bawaan** untuk melewati model. Memasang atau mengganti model tidak mengubah pohon. Pilih **Urai ulang** jika pohon yang dibuat otomatis belum Anda edit. **Pohon saat ini** menunjukkan pengurai yang digunakan.
 
@@ -186,31 +199,41 @@ Jika didukung browser, gunakan pemasangan aplikasi atau tambahkan ke layar utama
 
 ## Profil dan cadangan
 
-Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfern-YYYY-MM-DD` atau nama sendiri; nama itu juga disimpan di dalamnya untuk profil yang dipulihkan. Mengganti nama berkas ZIP tidak mengubah nama internal.
+Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfern-YYYY-MM-DD` atau nama sendiri; nama itu juga disimpan di dalamnya untuk profil yang dipulihkan. Mengganti nama berkas ZIP tidak mengubah nama internal. Jika beberapa profil bernama sama, periksa waktu pembuatan atau nomornya sebelum beralih atau menghapus profil.
 
-Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil hasil impor menjadi profil aktif yang terpisah. Menghapus profil lokal memerlukan konfirmasi. Profil lain dan salinan di repositori jarak jauh tetap ada. Jika profil terakhir dihapus, profil lokal baru akan dibuat.
+Simpan ZIP asli. Mengemas ulang berkas dapat menghapus informasi yang digunakan Lingfern untuk mencocokkan draf dengan catatan yang disinkronkan dan mengenali soal yang dilewati.
 
-ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah, riwayat pencarian, umpan balik, preferensi, serta dokumen tulisan, termasuk isi tempat sampah dan versi tersimpan. Simpan dengan aman. Pasang ulang paket dan audio secara terpisah. Kunci API memiliki ekspor terenkripsi tersendiri.
+Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil hasil impor menjadi profil aktif yang terpisah. Menghapus profil lokal memerlukan konfirmasi. Profil lain dan salinan di repositori jarak jauh tetap ada. Jika profil terakhir dihapus, profil lokal baru akan dibuat. Jika dokumen tersimpan berubah saat dialog konfirmasi terbuka, termasuk dokumen di tempat sampah, baca kembali peringatan dan konfirmasikan penghapusan lagi.
+
+ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah, riwayat pencarian, umpan balik, preferensi, desain dan gambar Teman hari ini, serta dokumen tulisan, termasuk isi tempat sampah dan versi tersimpan. Simpan dengan aman. Pasang ulang paket dan audio secara terpisah. Kunci API memiliki ekspor terenkripsi tersendiri.
 
 Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang dapat dipindahkan. Kedua cadangan tidak menyertakan percakapan atau draf pohon tanpa nama. Simpan frasa sandi terpisah dari file kunci terenkripsi.
 
-Sebelum berganti perangkat, beri nama dan simpan pohon yang ingin dipertahankan atau ekspor sebagai JSON. Ekspor juga dokumen besar sebagai DOCX. Percakapan tersimpan dapat disinkronkan. Gunakan cadangan untuk memindahkan seluruh riwayat versi dokumen.
+Sebelum berganti perangkat, ekspor pohon penting secara terpisah dalam format JSON. Ekspor juga dokumen besar sebagai DOCX. Percakapan tersimpan dapat disinkronkan. Gunakan cadangan untuk memindahkan seluruh riwayat versi dokumen.
 
 <a id="readme-sync"></a>
 
 ## Sinkronisasi GitHub otomatis
 
-1. Hubungkan GitHub di Pengaturan, lalu pilih profil akun atau salin profil lokal ke akun tersebut.
-2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
-3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
+1. Di Pengaturan, pilih **Hubungkan GitHub**. Jika diminta memilih profil, pilih **Salin profil saat ini untuk akun** untuk menyinkronkan salinan data saat ini atau data yang baru dipulihkan. **Beralih ke profil akun** membuka profil akun tanpa menggabungkan data lokal.
+2. Jika repositori sudah ditautkan, periksa nama repositori dan status sinkronisasi. Untuk penautan pertama, buat repositori **privat** khusus dengan berkas README. Izinkan GitHub App mengakses repositori itu saja. Kembali ke Pengaturan, pilih **Cari repositori yang diotorisasi**, pilih repositori, lalu tekan **Periksa repositori**. Periksa detailnya sebelum menekan **Konfirmasi tautan**. Sinkronisasi otomatis dapat dimulai segera setelah Anda memilih profil atau mengonfirmasi tautan.
+3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, desain dan gambar Teman hari ini, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
 
-Riwayat belajar disinkronkan bersama judul materi, soal, jawaban yang dikirim, dan obrolan AI yang disimpan, termasuk data lama yang masih ada di perangkat. Obrolan mencakup tulisan, pohon bernama, dan desain teman. Dokumen terkait juga dapat diunggah bersama obrolan. Sinkronkan latihan yang belum selesai dan draf di perangkat pertama, lalu lanjutkan dari Hari Ini atau Riwayat di perangkat lain. Riwayat Git dapat menyimpan salinan yang dihapus.
+Untuk latihan yang dapat disinkronkan, baik yang masih dikerjakan maupun yang sudah selesai, teks lengkap materi, soal, dan kunci jawaban yang tersedia dapat diunggah bersama draf dan jawaban yang Anda kirim. Ini termasuk catatan lama yang masih ada di perangkat. Batas sinkronisasi untuk pelajaran dan catatan jawaban masing-masing adalah 4.096.000 unit kode UTF-16 dalam format JSON. Jika salah satunya melebihi batas, gunakan ZIP profil untuk memindahkan latihan lengkap.
 
-Jika satu revisi melebihi 220.000 byte dalam UTF-8, teksnya hanya tersimpan di perangkat ini. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah tersimpan gagal masuk ke antrean sinkronisasi, coba lagi di Menulis.
+Obrolan AI yang disimpan untuk tulisan, pohon bernama, dan desain teman juga disinkronkan bersama riwayat belajar. Dokumen terkait juga dapat diunggah bersama obrolan. Sinkronkan latihan yang belum selesai dan draf di perangkat pertama, lalu lanjutkan dari Hari Ini atau Riwayat di perangkat lain. Riwayat Git dapat menyimpan salinan yang dihapus.
 
-Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Tes yang terikat pada perangkat dan audio yang terpasang tetap di perangkat asal. Gunakan cadangan untuk catatan lengkap.
+Perubahan pada isian yang berbeda dalam satu soal dapat digabungkan secara terpisah. Jika dua perangkat mengubah isian yang sama dan kedua perubahan dapat diverifikasi, buka **Jawaban lain yang disinkronkan** untuk memilih jawaban yang ingin disimpan.
 
-**Putuskan identitas GitHub** mengakhiri sesi situs pada semua perangkat, menonaktifkan ikatan sinkronisasi, menghapus berbagi aktif, dan mencabut koneksi MCP. Catatan lokal dan berkas repositori tetap ada. Ikuti petunjuk jika pencabutan di GitHub tidak terkonfirmasi. Anda juga dapat mencabut satu berbagi atau koneksi MCP tanpa memutuskan identitas.
+Jika draf yang dipulihkan tidak dapat digabungkan dengan aman, draf tetap di perangkat ini dan salinan yang disinkronkan tidak berubah. Bandingkan keduanya sebelum mengirim jawaban.
+
+Percakapan hanya tersimpan di perangkat ini jika memerlukan lebih dari 6.000 fragmen pesan atau jika dokumen terkait atau rekaman pohon terlalu besar untuk sinkronisasi pertama. Revisi yang melebihi 220.000 bita dalam UTF-8 juga tetap di perangkat. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah disimpan gagal masuk ke antrean sinkronisasi, pilih **Coba lagi** di Menulis.
+
+Setelah tes khusus perangkat selesai, ringkasan hasil, teks soal, dan jawaban yang dikirim dapat disinkronkan. Tes lengkap dan audio yang terpasang tetap di perangkat asal. Gunakan ZIP profil untuk memindahkan catatan latihan secara lengkap.
+
+Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Jika **Konflik sinkronisasi** muncul, pilih **Ekspor diagnosis konflik** untuk mengunduh ringkasan. Jawaban dan umpan balik asli tidak disertakan.
+
+**Putuskan identitas GitHub** mengakhiri sesi situs pada semua perangkat, menonaktifkan ikatan sinkronisasi, menghapus berbagi aktif, dan mencabut izin OAuth untuk klien MCP akun ini. Putuskan koneksi agen yang dipasangkan di peramban secara terpisah. Catatan lokal dan berkas repositori tetap ada. Ikuti petunjuk jika pencabutan di GitHub tidak terkonfirmasi. Anda juga dapat mencabut satu berbagi atau koneksi MCP tanpa memutuskan identitas.
 
 <a id="readme-ai"></a>
 
@@ -218,7 +241,7 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 Edit dan ekspor dokumen lokal di [Menulis](https://lingfern.com/writing). Di asisten, gunakan `+` untuk melihat daftar, `/` untuk memilih keterampilan, dan `@` untuk memilih paket.
 
-Buka berkas DOCX dan Markdown di editor berhalaman yang sama. Pulihkan draf lama dari riwayat versi.
+Buka berkas DOCX dan Markdown di editor berhalaman yang sama. Pulihkan draf lama dari riwayat versi. Di daftar dokumen dan Sampah, Anda dapat menempelkan teks atau rumus beberapa baris ke kolom pencarian.
 
 Saat Anda mengimpor PDF atau melampirkannya ke asisten, Lingfern membaca lapisan teks halaman demi halaman. Tidak ada batas tetap untuk ukuran berkas, jumlah halaman, atau total teks yang diekstrak. Jalankan OCR terlebih dahulu pada halaman hasil pemindaian. PDF berukuran besar memerlukan memori dan ruang penyimpanan lokal yang cukup. Jika teks melebihi batas ukuran permintaan atau kapasitas konteks model, buka PDF di editor dan pilih bagian yang ingin Anda kirim.
 
@@ -232,27 +255,31 @@ Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Wo
 
 Di **[Pengaturan → Asisten AI](https://lingfern.com/settings/assistant)**, tambahkan kunci API atau pilih **Server MCP → Agen eksternal**.
 
-Kartu **Asisten AI** menampilkan model bilah samping, koneksi agen, dan pemberitahuan bila penilaian menggunakan model lain. Buka kartu untuk mengelola model, kunci, dan alat eksternal. Kartu dan petunjuk koneksi menggunakan alamat MCP yang sama. Untuk agen cloud, salin petunjuk di situs publik.
+Kartu **Asisten AI** menampilkan model bilah samping, status koneksi agen, dan pemberitahuan bila penilaian menggunakan model lain. Buka kartu untuk memeriksa penetapan model serta mengelola kunci API dan alat eksternal. Salin instruksi penyiapan di situs yang ingin Anda gunakan. Alamat MCP dalam instruksi sama dengan yang tertera di kartu. Pratinjau lokal hanya dapat digunakan oleh klien yang bisa menjangkau alamat tersebut.
 
-Untuk OpenAI dan layanan yang kompatibel, pilih Chat Completions atau Responses di **API**. Daftar model hanya memastikan akses ke katalog. **Uji pembuatan teks** mengirim permintaan singkat tanpa dokumen dan dapat memakai kuota.
+Untuk OpenAI dan layanan yang kompatibel, pilih Chat Completions atau Responses di **API**. Anthropic dan Gemini menggunakan protokol masing-masing.
+
+Untuk [penyedia khusus](writing.md#choose-a-model-source), masukkan URL dasar HTTPS publik beserta jalur yang diwajibkan. Jangan sertakan parameter kueri atau akhiran `/models`, `/chat/completions`, atau `/responses`. Pilih Bearer, `api-key`, atau `x-api-key` sesuai petunjuk penyedia. Periksa alamat sebelum menggunakan kembali kunci.
+
+Daftar model hanya memastikan akses ke katalog. Gunakan **Uji pembuatan teks** untuk memeriksa jawaban singkat, argumen pemanggilan alat, atau penilaian contoh jawaban. Pengujian memakai data simulasi dan dapat menghabiskan sebagian kuota. Alat eksternal tidak dijalankan dan nilai tidak disimpan.
 
 Untuk menonaktifkan kunci sementara tanpa mengubah pilihan model, buka **Edit kunci**, hapus centang **Aktifkan**, lalu simpan. Centang kembali untuk menggunakan kunci tersebut.
 
-Masukkan frasa sandi, pilih **Cadangkan ke GitHub**, lalu konfirmasikan repositori privat yang tertaut ke profil. Sinkronisasi otomatis tidak menyertakan kunci. Untuk memulihkannya, unduh `lingfern-api-keys.json` dari direktori utama repositori dan impor dengan frasa sandi asli.
+Di **Cadangan kunci terenkripsi**, masukkan frasa sandi, pilih **Cadangkan ke GitHub**, lalu konfirmasikan repositori privat yang tertaut ke profil ini. Sinkronisasi otomatis tidak menyertakan kunci. Untuk memulihkannya, unduh `lingfern-api-keys.json` dari direktori akar repositori. Masukkan frasa sandi asli, pilih **Impor kunci terenkripsi**, lalu pilih berkas tersebut. Impor mengganti kunci dengan ID yang sama dan dibatalkan seluruhnya jika ID baru membuat jumlah kunci dalam profil melebihi 100.
 
 <a id="readme-agents"></a>
 
 ### Agen eksternal dan penilaian
 
-Di situs, pilih **Salin instruksi penyiapan** lalu kirim instruksi yang disalin secara pribadi kepada agen dalam lima menit. Tidak perlu instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dan terus menerima tugas. Setelah terhubung, Lingfern otomatis memilih agen tersebut dan model yang tersedia. Cocokkan kode koneksi di tab semula sebelum mengirim permintaan. Salin lagi jika kode kedaluwarsa. Membaca latihan yang dibagikan memerlukan izin OAuth terpisah.
+Di situs, pilih **Salin instruksi penyiapan**, lalu kirim instruksi tersebut secara pribadi kepada agen dalam lima menit. Tidak diperlukan instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dari sisi server dan terus menerima tugas. Setelah terhubung, Lingfern otomatis memilih agen tersebut dan salah satu model yang tersedia. Cocokkan kode koneksi di tab semula sebelum mengirim permintaan. Jika undangan kedaluwarsa, salin ulang instruksi penyiapan. Membaca salinan latihan yang dibagikan memerlukan izin OAuth terpisah.
 
 Jika Anda memulai pemasangan dari bilah samping asisten, Anda akan kembali ke draf setelah klien mendaftarkan modelnya. Anda menentukan kapan draf dikirim. Jika penerima belum jelas, pilih agen berdasarkan kode koneksi.
 
-[Templat](lingfern-agent.en.md) ini tidak memuat undangan. Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth.
+[Templat](lingfern-agent.en.md) ini tidak memuat undangan. Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth. Dengan OAuth, agen tidak menerima kode pemasangan. Periksa klien yang diizinkan dan model di Lingfern sebelum mengirim permintaan.
 
-Satu koneksi mencakup bilah samping dan penilaian latihan membaca dan menyimak. Lingfern tetap menggunakan model pilihan Anda jika tersedia. Jika tidak, Lingfern menggunakan model bawaan agen atau model pertama dalam daftar jika tidak ada model bawaan. Untuk mengganti pilihan terpisah, pilih **Gunakan di bilah samping dan untuk menilai latihan membaca dan menyimak**. Setelah mengumpulkan jawaban, Anda juga dapat mengirim hanya bagian yang dipilih dan menyimpan masukan sebagai catatan tanpa mengubah nilai.
+Satu koneksi mencakup bilah samping dan penilaian latihan membaca dan menyimak. Lingfern tetap menggunakan model pilihan Anda jika tersedia. Jika tidak, Lingfern menggunakan model bawaan agen atau model pertama dalam daftar jika tidak ada model bawaan. Untuk mengganti pilihan terpisah, pilih **Gunakan di bilah samping dan untuk menilai latihan membaca dan menyimak**. Setelah jawaban dikumpulkan, **Penilaian AI** memberi skor pada jawaban terbuka. **Tanya AI** hanya mengirim bagian yang Anda pilih di pratinjau. Anda dapat menyimpan masukan sebagai catatan tanpa mengubah skor.
 
-Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. Keduanya menggunakan pemilih model yang sama. Penggeser **Tingkat penalaran** dan tombol petir untuk **Mode cepat** hanya muncul jika model mendukung fitur tersebut. Mode cepat mungkin dikenai biaya tambahan. [Panduan menulis dan AI dalam bahasa Inggris](writing.md)
+Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. Model API dan agen eksternal menggunakan pemilih model yang sama. Penggeser **Tingkat penalaran** dan tombol petir untuk **Mode cepat** hanya muncul jika model mendukung fitur tersebut. Mode cepat mungkin dikenai biaya tambahan. [Panduan menulis dan AI dalam bahasa Inggris](writing.md)
 
 <a id="readme-tools"></a>
 
@@ -260,7 +287,7 @@ Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat 
 
 - Untuk menggunakan [alat MCP](writing.md#imported-extensions), tambahkan alamat HTTPS yang disetujui di **Server MCP → Alat eksternal**. Periksa argumen sebelum menjalankannya, lalu tentukan apakah hasilnya perlu dilampirkan ke permintaan berikutnya. Dengan **Tawarkan untuk permintaan berikutnya**, model dapat mengusulkan beberapa panggilan. Setujui setiap panggilan dan hasil secara terpisah.
 - Untuk jawaban tersimpan yang didukung, pilih tujuan, bahan/kutipan, soal, jawaban, dan umpan balik. Pratinjau, salin, ekspor Markdown/JSON, atau gunakan berbagi sistem bila tersedia. Tempel/impor umpan balik yang diterima, tinjau, dan simpan terpisah; jawaban serta nilai asli tidak berubah.
-- Hubungkan klien **Streamable HTTP + OAuth** ke `https://lingfern.com/mcp`, lalu bagikan snapshot secara eksplisit ke koneksi itu. Masa berlaku **24 jam**, atau lebih singkat jika koneksi kedaluwarsa. Kelola/cabut berbagi dan klien di Pengaturan. Klien berizin dapat mencari/membaca snapshot miliknya serta mencari ringkasan bahan publik dengan izin terpisah. [Pengaturan klien dan alat (Inggris)](mcp-clients.md).
+- Hubungkan klien **Streamable HTTP + OAuth** ke `https://lingfern.com/mcp`, lalu bagikan snapshot secara eksplisit ke koneksi itu. Masa berlaku **24 jam**, atau lebih singkat jika koneksi kedaluwarsa. Kelola/cabut berbagi dan klien di Pengaturan. Klien berizin dapat mencari/membaca snapshot miliknya serta mencari ringkasan bahan publik dengan izin terpisah. Izin membaca konten yang dibagikan juga memungkinkan klien menerima dan menjawab tugas yang Anda kirim kepadanya. [Pengaturan klien dan alat (Inggris)](mcp-clients.md).
 
 <a id="readme-preferences"></a>
 

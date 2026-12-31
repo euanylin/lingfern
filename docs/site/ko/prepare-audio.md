@@ -3,89 +3,97 @@ title: "Colab에서 영어 듣기 자료 준비하기"
 description: "녹음 출처에 따라 처리 방법을 고르고 전용 런타임에서 음성을 준비합니다. FLEURS 등 데이터의 이용 범위와 수록 조건을 확인합니다."
 ---
 
-구성된 Colab CLI 및 권한을 가진 작업 소유 러닝을 사용합니다. 공개 입력, 개인정보, 하드웨어 및 수용 기준에 따라 [corpus constraints](../../../content/corpus/README.md#review-scope)을 준수합니다. [Community content](../../../community-content.md)은 로컬 패키징을 소유합니다. 준비 기록을 해석할 때 매파스트와 코드 해시를 확인합니다.
+설정된 Colab CLI와 해당 작업에 배정되어 사용이 승인된 런타임을 사용하세요. 공개 입력, 개인정보, 하드웨어, 검수에 관한 [말뭉치 사용 조건](../../../content/corpus/README.md#review-scope)을 따르세요. 로컬 패키지 구성은 [커뮤니티 콘텐츠](../../../community-content.md)를 참조하세요. 준비 기록을 해석할 때는 명세 파일과 코드의 해시를 확인하세요.
 
 ## 출처별 처리 절차 선택 {#choose-a-source-specific-pipeline}
 
-입력 맨ifes와 소스 홀드를 읽고, 요구되는 바이트와 스코프와 일치하는 획득을 재사용합니다.
+입력 파일 목록과 사용이 보류된 출처를 확인하세요. 이미 수집한 파일의 바이트와 수집 범위가 요구 사항에 맞으면 다시 사용합니다.
 
-| 범위 | 존재하는 단계, 의존성 순서에 따라 |
+| 자료 출처 | 처리 순서 |
 |---|---|
-| LibriSpeech 테스트-클린 | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-candidates-colab.mjs` |
-| 공식 기관 프로그램/오디오 쌍 수정 | `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs` |
-| FLEURS 영어 | `fleurs-listening-allowlist.json` → `listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. 획득은 보유된 모든 후보를 유지합니다 |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`. 적용 가능한 스케일 단계에는 `--partition train-clean-360`을 사용하세요 |
-| LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
+| LibriSpeech test-clean과 NOAA 및 NASA의 프로그램 5편과 해당 녹음 | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`. 같은 작업 디렉터리에서 순서대로 실행합니다. 마지막 단계에는 두 자료의 처리 결과가 모두 필요합니다. 정렬 스크립트는 `/content/spoken-align.py`에 두고 `spoken-listening-clips.mjs`는 `listening-candidates-colab.mjs`와 같은 디렉터리에 둡니다. |
+| FLEURS 영어 | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. 수집이 끝나도 모든 후보는 사용 보류 상태입니다. |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`. 후보 생성, 내보내기, 로컬 검증 단계마다 `--partition train-clean-360` 옵션을 지정하세요. |
+| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
 
-원본 FLAC, 텍스트, 메타데이터, 편집 정보 및 권리 증거를 완전히 보존합니다. 원본을 완전히 복호화하고 스크립트의 공식 호스트, 추출, 정체성 및 소스 사전 요구 사항 보호를 유지합니다.
+원본 FLAC 파일, 전사문, 메타데이터, 판본 정보와 권리 증빙을 모두 보관하세요. 원본을 끝까지 디코딩하고 지정된 공식 호스트, 압축 해제, 파일 일치 여부, 출처별 선행 조건을 확인하는 스크립트의 검사를 유지하세요.
 
 별도의 자동 음성 인식은 진단용입니다. 모델 리비전과 파일 해시, 의존성, 설정, 기기를 기록하세요. 검토를 거친 변경안이 새 비교 근거를 제시하지 않는 한 기존 대규모 처리 모델에서 `word_timestamps=True`을 유지하고 VAD를 끈 채 빔 크기를 1로 두세요. 모델, 옵션 및 소스 해시가 일치할 경우 캐시된 진단을 재사용합니다. 성능을 측정하여 하드웨어를 선택합니다.
 
 ## 처리한 오디오의 적합성 검증 {#qualify-prepared-audio}
 
-후보자들을 비공개 및 입소문 처리하고 원본 작업 및 정확한 텍스트를 기록하며, 지역별 텍스트와 녹음 권한을 분리하고, 지속적인 전문 텍스트/증거 일치, 완전한 디코드, 샘플 및 시간 경계, 기술적 마진 및 원본 맥락을 보관합니다. 전체적으로 강한 종교적 작품과 해결되지 않은 맥락을 유지합니다. 애그레시브 음악 및 제3자 목소리에 대해 별도로 확인합니다. 대문자 원본 전문을 유지하고 표시되는 텍스트를 정확한 원본 스피언과 연결합니다. 조각이나 패딩을 피합니다.
+출처 심사를 통과할 때까지 후보를 비공개로 두고 사용을 보류하세요. 원작과 정확한 원문을 기록하고 지역별로 텍스트와 녹음의 이용 권리를 별도로 확인하세요. 전사문과 근거 자료가 끊김 없이 대응하는지, 전체 디코딩 결과, 샘플과 시간 경계, 기술적 여유 범위, 원래 맥락을 기록하세요. 종교색이 강한 작품은 전체를 보류하고 맥락이 불분명한 자료도 보류하세요. 기관 프로그램의 음악과 제삼자의 음성은 따로 확인하세요. 원래의 대문자 전사문을 보존하고 표시할 텍스트를 정확한 원문 구간과 연결하세요. 오디오를 이어 붙이거나 빈 구간을 채우지 마세요.
 
-가능한 수업 및 점수 처리, 동일한 작업에 대한 구별된 원본 루트, 오프라인 플레이백 설치 여부, 검색 및 정답 저장/복구 기능 확인. 실제 기기 및 테스트 환경 기록. ASR 계약, 디코딩, 데이터셋 라이센스 및 플레이백은 각각 자체 범위를 포함합니다. 오디션 메타데이터 및 원본 보유를 유지합니다. 입학은 여기에 나열된 원본, 권리, 정렬, 미디어 및 교육 검토를 사용합니다.
+수업과 채점에 적합한지, 같은 훈련에 사용하는 자료의 원작이 서로 다른지 확인하세요. 설치 후 오프라인에서 재생, 재생 위치 이동, 답안 저장과 복구를 시험하고 실제 기기와 시험 환경을 기록하세요. ASR 결과의 일치, 디코딩, 데이터 세트 라이선스, 재생 여부는 각각 해당 항목만 입증합니다. 청취 검토 메타데이터와 출처별 보류 기록을 보존하세요. 자료를 채택하려면 출처, 권리, 정렬, 미디어, 교육 적합성을 모두 확인해야 합니다.
 
 ## FLEURS 영어 공개 데이터 범위 {#fleurs-english-public-input-scope}
 
-[공개 허용 목록](../../../scripts/fleurs-listening-allowlist.json)은 획득을 관리합니다. 각 기초 문서는 독립된 권리와 출처 증거를 요구합니다. 작품의 근본을 식별한 후에만 중복되지 않는 작품을 세웁니다. 모든 대기 중인 행은 일시적으로 보관합니다. [출처 카드](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
+[공개 허용 목록](../../../scripts/fleurs-listening-allowlist.json)에 있는 자료만 수집하세요. 원문 기사마다 권리와 출처를 별도로 입증해야 합니다. 원작을 확인한 뒤 중복을 제외하고 작품 수를 세세요. 심사 대기 중인 항목은 모두 보류하세요. [데이터 세트 설명](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
-고정된 공개 허용 목록과 처리 스크립트만 작업 소유 러닝에 업로드하고, 드라이브나 개인 학습자 입력 없이 구성된 Colab CLI를 통해 실행합니다.
+새 FLEURS 작업을 시작할 때 허용 목록과 수집 스크립트, `listening-scale-colab.py` 파일을 `/content/lingfern-listening-diverse-20261011/processing-code/fleurs/` 디렉터리에 두세요. 이곳에서 FLEURS 명령을 실행하고 파일은 원본 그대로 보관하세요. 음성 인식에는 `listening-asr-colab.py` 파일과 A100 GPU가, 내보내기에는 `listening-scale-export.py` 파일이 추가로 필요합니다.
+
+지정된 공개 허용 목록과 처리 스크립트만 작업 전용 런타임에 업로드하세요. 설정된 Colab CLI로 실행하고 Drive나 학습자의 비공개 입력은 사용하지 마세요.
 
 ```sh
 python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-모든 세 개의 파티션과 정확한 바이트 및 해시 보존을 요구합니다. 원본 압축 파일, 메타데이터, 완전한 디코드 결과, 파일 및 기록 해시, 제외 항목, 코드 해시 및 작업 로그를 보존합니다. 개별적으로 허용된 `listening-fleurs-asr-colab.py --stage run --workers 4`은 원본 파일 및 메타데이터를 확인한 후 고정 버전 진단을 수행합니다. 그의 `--stage self-test`은 로컬 경계를 검사합니다. 모델, 옵션, 의존성, 소스 바인딩, 예열된 CPU/GPU 샘플, 실패 사례 및 실행 기록과 함께 타임링을 유지합니다.
+세 분할의 데이터를 모두 확보하고 원본과 바이트 및 해시가 정확히 일치하는지 확인하세요. 원본 아카이브, 메타데이터, 전체 디코딩 결과, 파일 및 레코드 해시, 제외 항목, 코드 해시, 작업 로그를 보존하세요. 별도 승인을 받아 `python3 listening-fleurs-asr-colab.py --stage run --workers 4` 명령을 실행하면 원본 파일과 메타데이터를 확인한 뒤 지정된 모델로 진단합니다. `--stage self-test` 옵션으로 로컬 처리 범위를 점검합니다. 모델, 옵션, 의존성, 원본과의 연결 정보, CPU/GPU 예열 후의 표본, 실패 내역, 소요 시간을 실행 기록과 함께 보관하세요.
 
-GPU 다이어그나이스를 위해 러닝 타임에 접근 가능한 CUDA 및 cuDNN 라이브러리를 확인하고, 정확한 모델을 사용하여 워밍업을 기록하세요. [공개된 GPU 요구 사항](https://github.com/SYSTRAN/faster-whisper#gpu)
+GPU를 진단할 때는 런타임에서 CUDA와 cuDNN 라이브러리에 접근할 수 있는지 확인하고 실제 사용할 모델로 예열한 결과를 기록하세요. [GPU 요구 사항](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## 자체 점검과 클라우드 실행 기록 {#self-check-and-cloud-evidence}
 
-클라우드에서 `listening-scale-colab.py --stage self-test`을 실행하여 실제 PyAV/풀프레임 테스트 의존성을 제공하는 환경에서 수행합니다. 데이터 획득, 텍스트/소스, ASR, 인코딩/디코딩 및 의미/미디어 유지 단계를 각각 분리하여 실제 처리 코드 경로/SHA와 타임링을 기록합니다. 출판 전에 빌드 단계 코드를 고정합니다. 각각에 적용된 제외 조건을 기반으로 중단된 작업과 변경되지 않는 단계 출력을 유지합니다.
+PyAV와 전체 프레임 테스트에 필요한 의존성을 갖춘 클라우드 환경에서 `python3 listening-scale-colab.py --stage self-test` 명령을 실행하세요. 수집, 텍스트와 출처 확인, ASR, 인코딩과 디코딩, 의미나 미디어 문제로 인한 보류 판정을 구분하세요. 단계별로 실제 처리 코드 경로, SHA, 소요 시간을 기록하고 내보내기 전에 코드를 고정하세요. 중단된 작업과 변경할 수 없는 단계별 출력 및 각 단계의 제외 항목을 보관하세요.
 
-필요할 경우 제한된 배경/전송 도우미를 사용하고, 프라이버트 CLI 상태를 출력하지 않습니다. 원본 아카이브 또는 해시 기반 소스 부분을 완전히 xuất하고, 처리된 출력, 매크로, 제외 항목, 소스/권리 페이지 및 진단 증거를 함께 제공합니다. `--data-only`은 원본 소스 데이터의 완전한 수신이 아니라, 불완전한 원본 소스 회수입니다.
+LibriSpeech를 내보내기 전에 작업 디렉터리에 `processing-code/phase-code-manifest.json` 파일을 만드세요. `train-clean-100`의 작업 디렉터리는 `/content/lingfern-listening-scale-20261009`이고 `train-clean-360`은 `/content/lingfern-listening-diverse-20261011/librispeech-360`입니다. 각 단계(`acquire`, `text`, `asr`, `candidates`)의 JSON 객체에서 `path`에는 실제 사용한 스크립트의 `processing-code/`로 시작하는 상대 경로를, `sha256`에는 해당 파일의 해시값을 소문자로 입력하세요. `train-clean-360` 실행 스크립트에는 A100 GPU가 필요합니다.
+
+필요한 경우 실행 범위가 제한된 백그라운드 작업과 전송 도구를 사용하고 비공개 CLI 상태는 출력하지 마세요. 전체 원본 아카이브 또는 해시가 있는 원본 분할 파일을 처리 결과, 명세 파일, 제외 항목, 출처와 권리 설명 페이지, 진단 증빙과 함께 내보내세요.
+
+FLEURS의 세 분할 데이터에 대한 진단 결과가 모두 준비되면 Colab에서 `python3 listening-fleurs-export.py --stage export` 명령을 실행하세요.
 
 ## 로컬로 가져온 파일 검증 {#local-retrieval-verification}
 
-고정 테스트-클린 아카이브를 사용할 경우 Python 3.12+와 맞는 테스트-클린 레더를 사용하세요:
+예시 경로를 비공개 경로로 바꾸고 출력에는 새 이름을 사용하세요. 내보낼 때마다 Colab에서 별도로 기록한 매니페스트 해시를 각각 `FLEURS_MANIFEST_SHA256` 및 `SCALE_MANIFEST_SHA256` 변수에 설정하세요.
+
+test-clean 검증에는 NOAA와 NASA의 프로그램 총 5편의 기록이 포함된 통합 아카이브가 필요합니다. Python 3.12+와 해당 test-clean 검증 목록을 사용하세요.
 
 ```sh
 python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py <downloaded-zip> <manifest-json> <new-private-destination> <verification-json>
+python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
-기관이 내보내는 데이터는 자체적으로 매크로/멤버/소스/오디오/라이트 확인이 필요하며, 일반적인 아카이브 무결성만으로 소스 수용을 판단하지 말고, 고정 테스트-클린 검증기를 실행하지 말라.
+NOAA 또는 NASA 자료만 따로 내보낼 경우 기관별 스크립트의 출력과 명세 파일, 아카이브 안의 각 파일, 출처, 오디오, 권리를 대조하세요. 이 경우 test-clean 검증기를 사용하지 마세요. 아카이브의 무결성만으로 출처를 승인할 수 없습니다.
 
-FLEURS 완전 원본 및 증거:
+다음 명령으로 FLEURS 원본 전체와 증빙을 확인하세요.
 
 ```sh
 python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage export
-python3 scripts/listening-fleurs-export.py --stage check --parts <downloaded-parts> --destination <new-private-directory> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
-CLI 대용량 전송이 실패할 경우, 확인된 부분을 유지합니다. 동일한 여섯 공식 아카이브/TSV 바이트를 고정된 허용 목록에서 가져오고, 클라우드/공식 크기와 SHA를 정확히 확인한 후 `--original-sources <verified-original-directory>`을 검증용으로 전달합니다. 이것은 로컬 대체 코퍼스 전처리가 아닌 바이트-아이디언티 원본 검색입니다. 검증은 모든 증거 멤버, 각 완전한 원본 파일 및 각 원본 오디오 멤버가 메타데이터/디버이너스에 대해 정확히 일치하는지 확인하며, 해결되지 않은 루트와 허용된 상태를 유지합니다. 개인 원본과 클라우드 증거는 별도로 복구되어야 하며, 프로젝트 스토리보드는 이를 제외합니다.
+CLI에서 대용량 분할 파일 전송이 실패하면 검증한 파일은 보관하세요. 지정된 허용 목록에서 동일한 공식 파일 6개(아카이브와 TSV)를 가져오세요. 크기와 SHA가 클라우드 사본과 정확히 일치하는지 확인하고 검증 명령에 `--original-sources private/fleurs-originals` 옵션을 지정하세요. 바이트가 동일한 원본을 복구하고 로컬에서 대체 말뭉치를 전처리하지 마세요. 모든 증빙 파일과 원본 파일 전체, 원본 오디오 각각을 원래 메타데이터 및 진단 기록과 대조합니다. 원작 미확인 기록과 사용 보류 상태를 유지하세요. 비공개 원본과 클라우드 증빙은 프로젝트 스냅샷에 포함되지 않으므로 별도 복구 수단이 필요합니다.
 
-스케일 익스포트의 경우:
+다음 명령으로 일괄 내보내기 결과를 검증하세요.
 
 ```sh
 python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
-train-clean-360, 파라미터 `--partition train-clean-360`을 캡턴으로 전달하고, 출력 및 로컬 검토. 실제 수집, 텍스트, ASR 및 캡턴 코드와 모든 도우미 코드를 출력 전에 동결하고, 복구된 단계를 포함하여 모두 동결. 새로운 목적지로 설정하고 각 부분을 확인하세요. 재구성된 ZIP 파일, 각 구성 요소 및 공식 원본 디지스트를 확인합니다. 바이트 수준으로 일치하는 공식 아카이브를 로컬에서 획득함으로써 원본 소스 증거를 제공합니다. 최종 준비 및 주제 그룹에서 원본 및 유지된 클립의 결과를 기록합니다.
+`--stage check`에서 원본 아카이브를 지정하지 않았고 명세 파일에도 내보낸 원본 분할 파일이 없으면 `--data-only`로 검증을 계속할 수 있습니다. `--source-parts`로 내보낸 원본 분할 파일을 검증하려면 `--original-archive`와 그 경로를 생략하세요. 원본 아카이브를 지정하면 해당 분할 파일의 검증을 건너뜁니다. `scale-local-verification.json`에서 `completeSourceArchivePending`이 `true`이면 검수 전에 원본 아카이브와 내부 파일을 검증하세요.
 
-필요한 출력을 가져오고 검증한 후, 작업 소유의 비활동 실행 환경만을 방출하고, 실제 작업 및 방출 상태를 기록한다. 승인된 패키징 및 방출 절차를 통해만 인정된 소스를 공개한다.
+train-clean-360은 후보 생성, 내보내기, 로컬 검증 단계마다 `--partition train-clean-360` 옵션을 지정하세요. 재개한 단계를 포함해 수집, 텍스트 처리, ASR, 후보 생성에 사용한 코드와 보조 스크립트를 내보내기 전에 모두 고정하세요. 새 대상 폴더를 사용하고 각 분할 파일, 복원된 ZIP, 내부 파일 하나하나와 공식 원본의 해시를 확인하세요. 로컬에서 받은 공식 아카이브가 원본과 바이트 단위로 일치하면 원본 증빙이 됩니다. 원본별 처리 결과를 기록하고 보류 중인 클립은 최종 처리와 주제 그룹에서 제외하세요.
+
+필요한 결과를 가져와 검증한 뒤 이 작업 전용 런타임이 유휴 상태일 때만 해당 런타임을 해제하세요. 실제 작업 상태와 해제 여부를 기록하세요. 승인된 출처에 한해 승인된 패키지 제작 및 배포 절차로 공개하세요.
 
 ## 다운로드 복구 및 FLORES 출처 확인 재개 {#download-recovery-and-flores-provenance-continuation}
 
-틀린 해시 부분과 기존 원본을 유지합니다. 드라이버 및 디코더 해시를 그들의 실행 맨ifest와 비교하여 확인합니다.
+해시가 맞지 않는 부분 파일과 기존 원본을 그대로 보관하세요. 드라이버와 디코더의 해시를 해당 실행의 파일 목록과 대조합니다.
 
-`listening-fleurs-provenance-colab.py --stage inspect`는 공식 FLORES 원본 아카이브 및 수정된 커밋 권한 문서를 가져오고, 모든 tar 구성 요소를 검사하며 아카이브를 보존합니다. `--stage map` 전에 메타데이터 헤더를 검사하고, `rawTranscription`을 문자열로 결합하여 일치하지 않는 및 모호한 행을 유지합니다.
+`python3 listening-fleurs-provenance-colab.py --stage inspect` 명령은 공식 FLORES 원본 아카이브와 지정된 커밋의 권리 문서를 가져온 뒤 tar 내부 파일을 모두 확인하고 아카이브를 보관합니다. `--stage map` 실행 전에 메타데이터 헤더를 확인하세요. `rawTranscription` 원문이 일치하는 레코드를 연결하고 일치하는 항목이 없거나 여러 개인 행은 그대로 보관합니다.
 
 ## 원본 도서 및 전송 검증 {#original-book-and-transfer-checks}
 
-중단된 책 준비를 계속하기 전에 `python3 scripts/listening-original-text-colab.py --self-test`을 실행하세요. 실패한 소스는 보류됩니다. 부분 복구를 위해 유효한 체크섬을 제공하고, 로컬 스케일 검사에 사용할 수 있는 독립적으로 기록된 맨테이프 SHA를 제공하세요. `--data-only`은 원본 멤버 검증을 보류합니다.
+중단된 원서 처리를 재개하기 전에 `python3 scripts/listening-original-text-colab.py --self-test` 명령을 실행하세요. 처리에 실패한 출처는 계속 보류하세요. 부분 복구에는 검증된 체크섬을 제공하고 로컬 일괄 검증에는 독립적으로 기록한 명세 파일의 SHA를 제공하세요.

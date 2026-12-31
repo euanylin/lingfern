@@ -12,7 +12,7 @@ const same = (a?: Element, b?: Element) => a ? a.isEqualNode(b ?? null) : !b;
 const paragraph = (html: Element) => /^(?:P|H[1-6])$/.test(html.tagName);
 const list = (html: Element) => html.tagName === 'UL' || html.tagName === 'OL';
 const rowCount = (html: Element) => html.tagName === 'BLOCKQUOTE' ? html.childElementCount
-  : list(html) ? html.querySelectorAll('li').length : 1;
+  : list(html) ? html.querySelectorAll('li, li > :is(p,h1,h2,h3,h4,h5,h6):not(:first-child)').length : 1;
 
 // Mammoth skips empty paragraphs. A drawing, field or revision with no
 // projected text must never be mistaken for the empty editor placeholder.
@@ -50,7 +50,7 @@ function mapBody(body: Element, blocks: Element[]) {
 
 // Keep direct formatting that Markdown cannot express. A single run style
 // can be continued through a split, but two distinct fonts cannot be guessed.
-function template(p: Element) {
+function template(p: Element, hadCode: boolean) {
   if (!is(p,'p') || ['pPrChange','rPrChange','sectPr','numPr','vanish','webHidden','del','ins'].some(name => elements(p,name).length)) {
     throw new WordEditUnsupported('protected paragraph');
   }
@@ -66,6 +66,7 @@ function template(p: Element) {
     // The new Markdown supplies these marks explicitly.
     for (const mark of [...props?.children ?? []]) {
       if (mark.namespaceURI === word && /^(?:b|bCs|i|iCs|u|strike)$/.test(mark.localName)) mark.remove();
+      if (hadCode && is(mark,'rStyle') && mark.getAttributeNS(word,'val') === 'LingfernInlineCode') mark.remove();
     }
     const next = props?.childElementCount ? props : undefined;
     if (!first && !same(style,next)) throw new WordEditUnsupported('ambiguous run style');
@@ -196,7 +197,7 @@ function addParagraphStyles(files: Parts, generated: Parts, source: Element) {
   const key = 'word/styles.xml';
   if (!files[key] || !generated[key]) return;
   const needed = new Set<string | null>(elements(source,'pStyle').map(p=>p.getAttributeNS(word,'val'))
-    .filter(id => id === 'LingfernSceneBreak' || id === 'LingfernQuote'));
+    .filter(id => id === 'LingfernSceneBreak' || id === 'LingfernQuote' || /^LingfernList[0-8](?:P|H[1-6])$/.test(id ?? '')));
   if (!needed.size) return;
   const dest = parseXml(files[key]);
   for (const style of elements(dest.documentElement,'style')) needed.delete(style.getAttributeNS(word,'styleId'));
@@ -244,7 +245,7 @@ export async function writeWordBlocks(files: Parts, body: Element, before: Docum
         spacer.remove();
       }
     }
-    const originals = removed.map(template);
+    const originals = removed.map((p,i) => template(p, !!old[start+i].querySelector('code')));
     const paragraphs = originals.filter((_,i) => old[start+i].tagName === 'P');
     const headings = originals.filter((_,i) => old[start+i].tagName !== 'P');
     if (added.length && added.filter(block => block.tagName === 'P').length < paragraphs.length && paragraphs.some(p =>

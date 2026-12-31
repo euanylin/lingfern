@@ -903,6 +903,79 @@ test('capacity and private-field validation stop uploads without changing reposi
   expect(fixture.batchWrites).toBe(0);
 });
 
+test('competing uploads and key backups cannot share the last record slot', async () => {
+  const { invoke, fixture, upstream, scope } = await boundEnvironment();
+  const first = await uploadValue();
+  const second = await validateSyncBatch({ ...first.batch, batchId: 'other-batch' });
+  const other = { batch: second.batch, hash: second.hash };
+  fixture.extraFiles = Array.from({ length: 4999 }, (_, i) => ({
+    path: 'records/source/batch-' + i + '.json', mode:'100644', type:'blob', sha:'c'.repeat(40), size: 10,
+  }));
+  const waiting = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
+  const normal = upstream.getMockImplementation()!;
+  upstream.mockImplementation(async (url, init) => {
+    if (init.method === 'PUT' && decodeURIComponent(url).endsWith('/fixed-batch.json')) {
+      waiting.resolve();
+      await resume.promise;
+    }
+    return normal(url, init);
+  });
+  const upload = invoke('/api/sync/batches', first);
+  await Promise.race([waiting.promise, upload.then(() => { throw Error('Expected a write'); })]);
+  try {
+    const busy = await invoke('/api/sync/batches', other);
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toEqual({ error:'SYNC_PENDING' });
+    const vault = { v:1, kdf:'PBKDF2-SHA256', iterations:210000, salt:'a'.repeat(22), iv:'b'.repeat(16), data:'c'.repeat(300) };
+    expect(await (await invoke('/api/sync/key-backup', { scope, vault })).json()).toEqual({ error:'SYNC_PENDING' });
+    expect(fixture.batchWrites).toBe(0);
+  } finally { resume.resolve(); await upload; }
+  expect((await upload).status).toBe(200);
+  expect((await invoke('/api/sync/batches', other)).status).toBe(413);
+  expect(fixture.batchWrites).toBe(1);
+  const page = await invoke('/api/sync/changes?profileId=local-guest&metadata=1');
+  expect(page.status).toBe(200);
+  expect(await page.json()).toMatchObject({ total:5000 });
+});
+
+test('a slow repository inspection cannot start a write after its reservation expires', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment();
+  const value = await uploadValue(), now = Date.now();
+  const clock = vi.spyOn(Date, 'now');
+  const normal = upstream.getMockImplementation()!;
+  upstream.mockImplementation(async (url, init) => {
+    const response = await normal(url, init);
+    if (url.includes('/git/trees/')) clock.mockReturnValue(now + 121_000);
+    return response;
+  });
+  try {
+    const response = await invoke('/api/sync/batches', value);
+    expect(await response.json()).toEqual({ error:'SYNC_PENDING' });
+    expect(fixture.batchWrites).toBe(0);
+  } finally {
+    clock.mockRestore();
+    upstream.mockImplementation(normal);
+  }
+  expect((await invoke('/api/sync/batches', value)).status).toBe(200);
+  expect(fixture.batchWrites).toBe(1);
+});
+
+test('a full record tree with a directory per device still fits the metadata reader', async () => {
+  const { invoke, fixture } = await boundEnvironment();
+  const sha = 'a'.repeat(40);
+  const meta = { sha, url:'https://api.github.com/repos/user/lingfern-data/git/trees/' + sha };
+  fixture.extraFiles = [{ ...meta, path:'records', mode:'040000', type:'tree' },
+    ...Array.from({ length:5000 }, (_, i) => {
+      const folder = 'records/device-' + i;
+      return [{ ...meta, path:folder, mode:'040000', type:'tree' },
+        { ...meta, path:folder + '/batch.json', mode:'100644', type:'blob', size:120 }];
+    }).flat()];
+  expect(JSON.stringify(fixture.extraFiles).length).toBeGreaterThan(2 * 1024 * 1024);
+  const page = await invoke('/api/sync/changes?profileId=local-guest&metadata=1');
+  expect(page.status).toBe(200);
+  expect(await page.json()).toMatchObject({ total:5000 });
+});
+
 
 async function seedDownload(fixture: Awaited<ReturnType<typeof repositoryEnvironment>>['fixture'], count: number) {
   for (let i = 0; i < count; i++) {
@@ -937,21 +1010,24 @@ test('download pages stay on a fixed commit after the branch advances, with encr
 test('current sync includes answers and chats while older clients retain their pinned views', async () => {
   const { invoke, fixture } = await boundEnvironment();
   await seedDownload(fixture, 1);
-  fixture.extraFiles = [7, 8, 9, 10].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
+  fixture.extraFiles = [7, 8, 9, 10, 11].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
     type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }));
   const path = '/api/sync/changes?profileId=local-guest&metadata=1';
-  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']], ['10', ['lf7', 'lf8', 'lf9']], ['11', ['lf10', 'lf7', 'lf8', 'lf9']]] as const) {
+  for (const [view, visible] of [
+    ['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']], ['10', ['lf7', 'lf8', 'lf9']],
+    ['11', ['lf10', 'lf7', 'lf8', 'lf9']], ['12', ['lf10', 'lf11', 'lf7', 'lf8', 'lf9']],
+  ] as const) {
     const page = syncChangesSchema.parse(await (await invoke(path, undefined, { 'X-Lingfern-Sync': view })).json());
     expect(page.files.filter(file => file.batchId.startsWith('lf')).map(file => file.batchId.split('-')[0]).sort()).toEqual(visible);
     if (view === '8') expect((await invoke(path + '&cursor=' + page.cursor, undefined, { 'X-Lingfern-Sync': '9' })).status).toBe(400);
   }
 });
 
-test('an opt-in initial listing includes only the first page of data and expanded rescans include only metadata', async () => {
+test.each(['10', '11', '12'])('an opt-in initial listing in view %s includes only the first data page and expanded rescans only metadata', async view => {
   const { invoke, fixture, upstream } = await boundEnvironment();
   await seedDownload(fixture, 130);
   const path = '/api/sync/changes?profileId=local-guest&metadata=1';
-  const headers = { 'X-Lingfern-Sync': '10', 'X-Lingfern-Sync-Size': '20' };
+  const headers = { 'X-Lingfern-Sync': view, 'X-Lingfern-Sync-Size': '20' };
   const initial = syncMetadataSchema.parse(await (await invoke(path, undefined, { ...headers,
     'X-Lingfern-Sync-Inline': '1', 'X-Lingfern-Sync-Pages': '6' })).json());
   if ('unchanged' in initial) throw new Error('Missing listing');

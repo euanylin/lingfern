@@ -58,7 +58,16 @@ it('saves whole matching vectors atomically in reading/listening Practice/Test a
    const profileId=`cx-${lesson.skill}-${lesson.mode??'practice'}`;
    if(lesson.skill==='listening'){
     const files=new Map<string,Map<string,Response>>();
-    for(const name of['history','seo']){const pack=await inspectCommunityPack(new Uint8Array(readFileSync(`tests/fixtures/long-reference-${name}.zip`)));await communityPacks.put({...pack,profileId,state:'ready',installedAt:new Date().toISOString()});const media=new Map<string,Response>([[`/audio/community-${pack.hash}/ready`,new Response('ready')]]);for(const[path,bytes]of Object.entries(pack.media))media.set(`/audio/community-${pack.hash}/${path}`,new Response(new Uint8Array(bytes),{headers:{'Content-Type':'audio/mpeg'}}));files.set(`lingfern-community-${pack.hash}`,media);}
+    for (const name of ['history', 'seo']) {
+      const { media, ...pack } = await inspectCommunityPack(readFileSync(`tests/fixtures/long-reference-${name}.zip`));
+      await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: new Date().toISOString() });
+      const base = `/audio/community-${pack.hash}`;
+      const cache = new Map([[`${base}/ready`, new Response('ready')]]);
+      for (const [path, bytes] of Object.entries(media)) {
+        cache.set(`${base}/${path}`, new Response(new Uint8Array(bytes), { headers: { 'Content-Type': 'audio/mpeg' } }));
+      }
+      files.set(`lingfern-community-${pack.hash}`, cache);
+    }
     const caches={has:async(name:string)=>files.has(name),open:async(name:string)=>({match:async(path:string)=>files.get(name)?.get(path)?.clone()})};vi.stubGlobal('window',{caches});vi.stubGlobal('caches',caches);
    }
    const session=await createSession(lesson,profileId);let current:import('../src/data/db').Session=await claimSession(session.id,'cx-owner');

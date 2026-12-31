@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, EndnoteReferenceRun, Footer, FootnoteReferenceRun, Header, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
+import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, EndnoteReferenceRun, ExternalHyperlink, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
 import { readFile } from 'node:fs/promises';
 import { openWritingPanels } from './writing-workspace';
 
@@ -25,6 +25,8 @@ test('Word assistant reads heading, runs, cells and scoped stories and saves sep
     const original=new Uint8Array(bytes);
     const doc={markdown:await projectWord(original),docx:encodeWordSource(original)};
     const {wordLayout:before}=await readWordContext(doc,undefined,'读取页眉');
+    const unrelated=await Promise.all(['Make the table header bold.', '如何在 Word 里编辑页脚？', 'Modifier l’en-tête du tableau.']
+      .map(async prompt=>(await readWordContext(doc,undefined,prompt)).wordLayout.parts ?? []));
     const markdown='# The harbour\n\nFirst *light* **shines**\n\nRepeated\n\nRepeated';
     const view={partial:true,length:markdown.length,start:'# The har',end:'Repeated',excerpt:{offset:15,markdown:'First *light* **shines**'}};
     const excerpt=fittedLayout(before,8000,{markdown,view});
@@ -44,13 +46,14 @@ test('Word assistant reads heading, runs, cells and scoped stories and saves sep
       {target:'p4',before:'Repeated',after:'Cell'},
     ]);
     const {wordLayout:changed}=await readWordContext(edited,undefined,'read the header');
-    return {before,selected,after,changed,repeated,different,excerpt,docx:edited.docx,original:edited.originalDocx===doc.docx};
+    return {before,unrelated,selected,after,changed,repeated,different,excerpt,docx:edited.docx,original:edited.originalDocx===doc.docx};
   },Array.from(bytes));
   const {before,selected,after,changed}=result;
   expect(before.count).toBe(4);
   expect(before.paragraphs[0]).toMatchObject({n:1,text:'The harbour',style:'Heading1'});
   expect(before.paragraphs[3]).toMatchObject({n:4,target:'p4',cell:{row:1,column:1,span:1}});
   expect(before.parts).toEqual([{target:'header1.1',text:'Header text'}]);
+  expect(result.unrelated).toEqual([[],[],[]]);
   expect(result.excerpt.paragraphs).toMatchObject([{n:2,text:'First light shines'}]);
   expect(result.excerpt.formats[result.excerpt.paragraphs[0].runs[1].format-1].italic).toBe(true);
   expect(JSON.stringify(result.excerpt)).not.toMatch(/Header text|Heading1|Repeated|target/);
@@ -201,7 +204,7 @@ test('scene breaks and quotation paragraphs round trip without swallowing edited
     const {openDocument}=await import('/src/app/writing/wordDocument.ts' as string);
     const {wordMarkdown,renderMarkdown}=await import('/src/app/writing/formats.ts' as string);
     const {word,parseXml}=await import('/src/app/writing/wordRoundTrip.ts' as string);
-    const markdown='# Prologue\n\nA ticket cost $5 and a map cost $10.\n\n* * *\n\n> First line.\n>\n> *Second* line.\n\nEnd.';
+    const markdown='# Prologue\n\nA ticket cost $5 and a map cost $10. The fare was $5–$10.\n\n* * *\n\n> First line.\n>\n> *Second* line.\n\nEnd.';
     const {files}=await openDocument({title:'Notes',markdown});
     const html=renderMarkdown(await wordMarkdown(files));
     const xml=parseXml(files['word/document.xml']);
@@ -210,12 +213,400 @@ test('scene breaks and quotation paragraphs round trip without swallowing edited
     files['word/document.xml']=new TextEncoder().encode(new XMLSerializer().serializeToString(xml));
     return {html,edited:renderMarkdown(await wordMarkdown(files)),math:renderMarkdown('A formula: $5$')};
   });
-  expect(result.html).toContain('$5 and a map cost $10.');
+  expect(result.html).toContain('$5 and a map cost $10. The fare was $5–$10.');
   expect(result.html).toContain('<hr>');
   expect(result.html).toContain('<blockquote><p>First line.</p><p><em>Second</em> line.</p></blockquote>');
   expect(result.edited).toContain('A new scene');
   expect(result.edited).not.toContain('<hr>');
   expect(result.math).toContain('data-latex="5"');
+});
+
+test('Word selection preserves inline images, link targets and every other package part', async ({ page }) => {
+  const bytes = await Packer.toBuffer(new Document({ sections:[{
+    headers:{default:new Header({children:[new Paragraph('Private header')]})},
+    children:[
+      new Paragraph({children:[new TextRun('red'), new ImageRun({
+        type:'png', transformation:{width:8,height:8}, altText:{name:'Figure',description:'red',title:'red'},
+        data:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=','base64'),
+      }), new TextRun('red')]}),
+      new Paragraph({children:[new TextRun('red '), new ExternalHyperlink({
+        link:'https://example.org/red', children:[new TextRun({text:'fox',bold:true})],
+      }), new TextRun(' dog red')]}),
+    ],
+  }]}));
+  await page.goto('/writing');
+  const results = await page.evaluate(async raw => {
+    const { projectWord, currentWord, wordMarkdown, wordSelectionRange } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource, parseXml, word } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { replaceWritingSelection } = await import('/src/app/writing/markdown.ts' as string);
+    const { stageWordText, wordRequestContext } = await import('/src/app/writing/wordFormatActions.ts' as string);
+    const bytes = new Uint8Array(raw), markdown = await projectWord(bytes), docx = encodeWordSource(bytes);
+    const base = { title:'Cases', markdown, docx, folder:'', deleted:false, id:crypto.randomUUID(), revision:crypto.randomUUID(), updatedAt:'' };
+    const rows = ['red\uFFFCred','red fox dog red'].map(text=>({text,acceptedText:text}));
+    const original = (await currentWord(docx,markdown)).files;
+    const main = 'word/document.xml';
+    function inspect(xml: Uint8Array) {
+      const root = parseXml(xml).documentElement;
+      const runs = [...root.getElementsByTagNameNS(word,'t')];
+      const text = runs.map(run=>run.textContent);
+      runs.forEach(run=>{ run.textContent = ''; });
+      return { root,text };
+    }
+    const before = inspect(original[main]);
+    const out = [];
+    for (const [paragraph,from,to] of [[0,0,3],[0,4,7],[1,4,7],[1,6,9]]) {
+      const word = { anchor:{paragraph,offset:to}, head:{paragraph,offset:from}, text:rows[paragraph].text.slice(from,to) };
+      const range = wordSelectionRange(markdown,rows,word);
+      const { source } = await wordRequestContext(base,{ ...range,word,source:markdown },'Change the selection.');
+      const edited = replaceWritingSelection(markdown,range,source.restore('CAT'));
+      const staged = await stageWordText(base,edited);
+      const reopened = await currentWord(staged.docx,edited);
+      const files = reopened.files;
+      const { root,text } = inspect(files[main]);
+      const changed = Object.keys(files).filter(name => !original[name] || original[name].length !== files[name].length ||
+        original[name].some((byte:number, i:number) => byte !== files[name][i]));
+      out.push({ selected:source.markdown, text, changed, markup:before.root.isEqualNode(root),
+        saved:staged.originalDocx === docx && encodeWordSource(reopened.bytes) === staged.docx && await wordMarkdown(files) === edited });
+    }
+    return out;
+  }, [...bytes]);
+  const stable = {changed:['word/document.xml'], markup:true, saved:true};
+  expect(results).toEqual([
+    {...stable,selected:'red',text:['CAT','red','red ','fox',' dog red']},
+    {...stable,selected:'red',text:['red','CAT','red ','fox',' dog red']},
+    {...stable,selected:'fox',text:['red','red','red ','CAT',' dog red']},
+    {...stable,selected:'x d',text:['red','red','red ','fo','CATog red']},
+  ]);
+});
+
+test('Word splits an edited space at either edge of emphasis without guessing font sizes', async ({ page }) => {
+  const bytes = await Packer.toBuffer(new Document({ sections:[{children:[
+    new Paragraph({children:[new TextRun({text:'fox ',bold:true}),new TextRun({text:'dog',italics:true})]}),
+    new Paragraph({children:[new ExternalHyperlink({link:'https://example.org/',children:[new TextRun('fox')]}),
+      new TextRun({text:' dog',italics:true})]}),
+    new Paragraph({children:[new TextRun({text:'fox ',bold:true,size:28}),new TextRun({text:'dog',italics:true,size:22})]}),
+  ]}] }));
+  await page.goto('/writing');
+  const results = await page.evaluate(async raw => {
+    const { projectWord, currentWord, wordMarkdown, wordSelectionRange } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { replaceWritingSelection } = await import('/src/app/writing/markdown.ts' as string);
+    const bytes = new Uint8Array(raw), markdown = await projectWord(bytes), docx = encodeWordSource(bytes);
+    const rows = Array.from({length:3},()=>({text:'fox dog',acceptedText:'fox dog'}));
+    const out = [];
+    for (const paragraph of rows.keys()) {
+      const range = wordSelectionRange(markdown,rows,{
+        anchor:{paragraph,offset:2},head:{paragraph,offset:5},text:'x d',
+      });
+      const edited = replaceWritingSelection(markdown,range,'CAT');
+      try {
+        const updated = await currentWord(docx,edited,markdown);
+        out.push((await wordMarkdown(updated.files)).split('\n\n')[paragraph]);
+      } catch (error) { out.push((error as Error).name); }
+    }
+    return out;
+  },[...bytes]);
+  expect(results).toEqual(['**fo**CAT*og*','[fo](https://example.org/)CAT*og*','WordEditUnsupported']);
+});
+
+test('opens inline code in Word without reinterpreting earlier code styles', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const markdown = 'Open `main.ts` and run `npm test`.';
+    const { bytes, files } = await openDocument({ title: 'Notes', markdown });
+    const current = await wordMarkdown(files);
+    const edited = await currentWord(encodeWordSource(bytes), 'Open **the file** and run the tests.', current);
+    const linked = 'See [`foo`](https://example.org/) near `test`.';
+    const original = await openDocument({ title: 'Notes', markdown:linked });
+    const next = await currentWord(encodeWordSource(original.bytes),linked.replace('`foo`','``a`b``'),linked);
+    const xml = new TextDecoder().decode(files['word/document.xml']);
+    files['word/document.xml'] = new TextEncoder().encode(xml.replaceAll('LingfernInlineCode', 'HTMLCode'));
+    return { current, edited: await wordMarkdown(edited.files), legacy: await wordMarkdown(files), linked: await wordMarkdown(next.files) };
+  });
+  expect(result.current).toBe('Open `main.ts` and run `npm test`.');
+  expect(result.edited).toBe('Open **the file** and run the tests.');
+  expect(result.legacy).toBe('Open main.ts and run npm test.');
+  expect(result.linked).toBe('See [``a`b``](https://example.org/) near `test`.');
+});
+
+test('Word editing keeps list starts, nested paragraphs and the section that follows', async ({ page }) => {
+  await page.goto('/writing');
+  const cases = [
+    '3. First\n4. Second',
+    '3. First\n\n   Another paragraph\n\n4. Second\n\n## **Methods:** Simple test.',
+    '3. First\n   5. Beta\n   6. Gamma\n4. Delta',
+    '5. First\n\n   ### Title\n\n6. Second',
+  ];
+  const { unchanged, documents } = await page.evaluate(async examples => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, renderMarkdown, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const documents = [];
+    let unchanged = false;
+    for (const [index, markdown] of examples.entries()) {
+      const { bytes, files } = await openDocument({ title: 'Notes', markdown });
+      const source = encodeWordSource(bytes);
+      if (!index) unchanged = encodeWordSource((await currentWord(source, '1. First\n2. Second')).bytes) === source;
+      const reopened = await wordMarkdown(files);
+      const edited = await currentWord(source, reopened.replace('First', 'Changed'));
+      documents.push({
+        expected: renderMarkdown(markdown), actual: renderMarkdown(reopened),
+        revised: renderMarkdown(await wordMarkdown(edited.files)),
+      });
+    }
+    return { unchanged, documents };
+  }, cases);
+  expect(unchanged).toBe(true);
+  for (const { expected, actual, revised } of documents) {
+    expect(expected).toContain('First');
+    expect(actual).toBe(expected);
+    expect(revised).toBe(expected.replace('First', 'Changed'));
+  }
+  expect(documents[1].actual).toContain('Simple test.');
+});
+
+test('Word distinguishes edits to a saved list index from a request to renumber the list', async ({ page }) => {
+  const numbering = { reference: 'cases', level: 0 };
+  const buffer = await Packer.toBuffer(new Document({
+    numbering: { config: [{ reference: 'cases', levels: [{ level: 0, format: LevelFormat.DECIMAL, start: 3, text: '%1.' }] }] },
+    footnotes: { 1: { children: [new Paragraph('Private footnote')] } },
+    sections: [{ children: [
+      new Paragraph({ text: 'First', numbering }), new Paragraph({ text: '', numbering }),
+      new Paragraph('Between'), new Paragraph({ text: 'Third', numbering }),
+      new Paragraph({ children: [new TextRun('End'), new FootnoteReferenceRun(1)] }),
+    ] }],
+  }));
+  await page.goto('/writing');
+  const result = await page.evaluate(async raw => {
+    const { projectWord, currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { stageWordText, wordRequestContext } = await import('/src/app/writing/wordFormatActions.ts' as string);
+    const { replaceWritingSelection } = await import('/src/app/writing/markdown.ts' as string);
+    const bytes = new Uint8Array(raw), docx = encodeWordSource(bytes);
+    const index = await projectWord(bytes);
+    const legacy = index.replace(/^3\. First\n4\. /, '1. First\n2. ').replace('5. Third', '1. Third');
+    const doc = { title: 'Cases', markdown: index, docx, folder: '', deleted: false };
+    const renumber = await stageWordText(doc, legacy).then(() => '', (error: Error) => error.name);
+    const copies = [];
+    for (const markdown of [index, legacy]) {
+      const base = { ...doc, markdown, id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: '' };
+      const start = markdown.indexOf('First');
+      const range = { start, end: start + 5, source: markdown };
+      const { source } = await wordRequestContext(base, range, 'Read the selection.');
+      const edited = replaceWritingSelection(markdown, range, source.restore('Changed'));
+      const staged = await stageWordText(base, edited);
+      const reopened = await currentWord(staged.docx, edited);
+      copies.push({ selection: source.markdown, index: await wordMarkdown(reopened.files, true) });
+    }
+    return { index, legacy, renumber, copies };
+  }, [...buffer]);
+  expect(result.index).toContain('3. First\n4. \n\nBetween\n\n5. Third');
+  expect(result.index).toContain('Private footnote');
+  expect(result.legacy).toContain('1. First\n2. \n\nBetween\n\n1. Third');
+  expect(result.renumber).toBe('WordEditUnsupported');
+  for (const copy of result.copies) {
+    expect(copy.selection).toBe('First');
+    expect(copy.index).toBe(result.index.replace('First', 'Changed'));
+  }
+});
+
+test('an edit to an older index keeps literal initials and formatted code next to a numbered list', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { stageWordText } = await import('/src/app/writing/wordFormatActions.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const cases = [];
+    for (const heading of ['II\\. First', 'First **\x60code\x60**']) {
+      const markdown = heading + '\n\n3. Third';
+      const { bytes } = await openDocument({ title: 'Example', markdown });
+      const docx = encodeWordSource(bytes);
+      const legacy = heading.replace('\\.', '.') + '\n\n1. Third';
+      const unchanged = encodeWordSource((await currentWord(docx, legacy)).bytes) === docx;
+      const edited = legacy.replace('First', 'Changed');
+      const staged = await stageWordText({ title: 'Example', folder: '', deleted: false, markdown: legacy, docx }, edited);
+      const reopened = await currentWord(staged.docx, edited);
+      cases.push({ unchanged, actual: await wordMarkdown(reopened.files), expected: markdown.replace('First', 'Changed') });
+    }
+    return cases;
+  });
+  for (const item of result) {
+    expect(item.unchanged).toBe(true);
+    expect(item.actual).toBe(item.expected);
+  }
+});
+
+test('Word preserves code padding, trailing backslashes and earlier list indexes', async ({ page }) => {
+  await page.goto('/writing');
+  const rows = await page.evaluate(async () => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { stageWordText } = await import('/src/app/writing/wordFormatActions.ts' as string);
+    const { replaceWritingSelection, plainText } = await import('/src/app/writing/markdown.ts' as string);
+    const markdown = 'See **`foo`** and `bar`.\n\n3. Example';
+    const { bytes } = await openDocument({ title: 'Notes', markdown });
+    const base = { title: 'Notes', folder: '', deleted: false, markdown, docx: encodeWordSource(bytes) };
+    const start = markdown.indexOf('foo');
+    const results = [];
+    for (const value of ['a`b', '\\', ' x ', ' ', '']) {
+      const edited = replaceWritingSelection(markdown, { start, end: start + 3 }, value);
+      const staged = await stageWordText(base, edited);
+      const { files } = await currentWord(staged.docx, edited);
+      const actual = await wordMarkdown(files);
+      const old = value === ' x ' ? 'See  `x`  and `bar`.\n\n3. Example' : edited;
+      const previous = await currentWord(staged.docx, old);
+      results.push({ actual, edited, text: plainText(actual), expected: plainText(markdown).replace('foo', value),
+        unchanged: encodeWordSource(previous.bytes) === staged.docx && staged.originalDocx === base.docx });
+    }
+    return results;
+  });
+  for (const row of rows) {
+    expect(row.text).toBe(row.expected);
+    expect(row.actual).toBe(row.edited);
+    expect(row.unchanged).toBe(true);
+  }
+});
+
+test('removing a single code span keeps nearby marks and links in the original Word package', async ({ page }) => {
+  await page.goto('/writing');
+  const rows = await page.evaluate(async () => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const rows = [];
+    for (const mark of ['*`foo`*', '[`foo`](https://example.org/)', '`foo`']) {
+      const markdown = 'See ' + mark + ' near **`test`** and [end](https://example.com/).';
+      const original = await openDocument({ title: 'Notes', markdown });
+      const edited = markdown.replace(mark, '');
+      const { files } = await currentWord(encodeWordSource(original.bytes), edited, markdown);
+      const changed = Object.keys(files).filter(key =>
+        encodeWordSource(files[key]) !== encodeWordSource(original.files[key]));
+      rows.push({ edited, actual: await wordMarkdown(files), changed });
+    }
+    return rows;
+  });
+  for (const row of rows) {
+    expect(row.actual).toBe(row.edited);
+    expect(row.changed).toEqual(['word/document.xml']);
+  }
+});
+
+test('Word keeps marks around inline code and recognizes the earlier plain code index', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { openDocument } = await import('/src/app/writing/wordDocument.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const markdown = 'Test **`a&amp;b`** and *`x*y`*. See [`main.ts`](https://example.org/).';
+    const { bytes, files } = await openDocument({ title: 'Notes', markdown });
+    const old = 'Test `a&amp;b` and `x*y`. See `main.ts`.';
+    const source = encodeWordSource(bytes);
+    const current = await wordMarkdown(files);
+    const previous = await currentWord(source, old);
+    const missing = await openDocument({ title: 'Notes', markdown: 'See [`main.ts`](#missing).' })
+      .then(() => '', (error: Error) => error.name);
+    return { current, unchanged: encodeWordSource(previous.bytes) === source, missing };
+  });
+  expect(result.current).toBe('Test **`a&amp;b`** and *`x*y`*. See [`main.ts`](https://example.org/).');
+  expect(result.unchanged).toBe(true);
+  expect(result.missing).toBe('WordEditUnsupported');
+});
+
+test('office documents keep literal prices next to labels, code and equations', async ({page})=>{
+  await page.goto('/writing');
+  const texts=await page.evaluate(async()=>{
+    const {renderMarkdown}=await import('/src/app/writing/formats.ts' as string);
+    const {exportOffice}=await import('/src/app/writing/officeExport.ts' as string);
+    const {importOffice}=await import('/src/app/writing/officeImport.ts' as string);
+    const root=document.createElement('article');
+    root.innerHTML=renderMarkdown('儿童$5，成人$10。 Price $5 and **$10**. Code `$3`. Formula $(x+1)$.');
+    return Promise.all(['docx','odt'].map(async kind=>{
+      const blob=await exportOffice(root,kind,'Tickets');
+      const body=document.createElement('article');
+      body.innerHTML=await importOffice(new Uint8Array(await blob.arrayBuffer()),kind);
+      return body.textContent?.trim();
+    }));
+  });
+  expect(texts).toEqual(Array(2).fill('儿童$5，成人$10。 Price $5 and $10. Code $3. Formula (x+1).'));
+});
+
+test('HTML links preserve labels, filenames and quoted titles through export', async ({ page }) => {
+  await page.goto('/writing');
+  const actual = await page.evaluate(async () => {
+    const { importDocument, renderMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const html = '<p>Visit <a href="https://example.org/Study Notes.pdf" title="Chapter &quot;Two&quot;">course notes</a> ' +
+      'and <a href="https://example.org/lesson-2).pdf">extras</a>. <a href="file:///example">Local</a></p>';
+    const body = document.createElement('div');
+    body.innerHTML = renderMarkdown(await importDocument(new File([html], 'Notes.html')));
+    return { text: body.textContent, links: Array.from(body.querySelectorAll('a[href]'), link =>
+      [link.textContent, link.getAttribute('href'), link.getAttribute('title')]) };
+  });
+  expect(actual).toEqual({ text: 'Visit course notes and extras. Local', links: [
+    ['course notes', 'https://example.org/Study Notes.pdf', 'Chapter "Two"'],
+    ['extras', 'https://example.org/lesson-2).pdf', null],
+  ] });
+});
+
+test('HTML headings and nested code examples stay in their own blocks', async ({ page }) => {
+  await page.goto('/writing');
+  const actual = await page.evaluate(async () => {
+    const { importDocument, renderMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const example = 'Usage:\n\x60\x60\x60ts\nconst n = 1\n\x60\x60\x60\nThen export.';
+    const html = '<h2>Example ###</h2><h2>One<br>1. Main</h2><pre><code>' + example + '</code></pre><p>After</p>';
+    const markdown = await importDocument(new File([html], 'Example.html'));
+    const body = document.createElement('div');
+    body.innerHTML = renderMarkdown(markdown);
+    return Array.from(body.children, block => [block.tagName, block.innerHTML.replace(/<br\s*\/?>/g, '\n')]);
+  });
+  expect(actual).toEqual([
+    ['H2', 'Example ###'], ['H2', 'One\n1. Main'],
+    ['PRE', '<code>Usage:\n\x60\x60\x60ts\nconst n = 1\n\x60\x60\x60\nThen export.</code>'], ['P', 'After'],
+  ]);
+});
+
+test('Word indexes preserve punctuation next to emphasis, literal addresses and earlier saved projections', async ({page})=>{
+  await page.goto('/writing');
+  const bytes=await Packer.toBuffer(new Document({sections:[{children:[
+    new Paragraph({children:[new TextRun({text:'姓名：',bold:true}),new TextRun('李明')]}),
+    new Paragraph(''),
+    new Paragraph({children:[new TextRun('甲'),new TextRun({text:'（一）',italics:true}),new TextRun('乙')]}),
+    new Paragraph({children:[new TextRun({text:'Link:',strike:true}),new TextRun('Title $x$ https://example.org/test_file')]}),
+    new Paragraph('T. S. Eliot'),
+    new Paragraph('II. Methods'),
+  ]}]}));
+  const result=await page.evaluate(async bytes=>{
+    const {projectWord,currentWord,renderMarkdown}=await import('/src/app/writing/formats.ts' as string);
+    const {officePackage,wordHtml}=await import('/src/app/writing/officeImport.ts' as string);
+    const {htmlToMarkdown,plainText}=await import('/src/app/writing/markdown.ts' as string);
+    const {encodeWordSource}=await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const original=new Uint8Array(bytes), source=encodeWordSource(original);
+    const html=await wordHtml(officePackage(original),{keepEmpty:true,projection:true,styleMap:['u => u']});
+    const previous=htmlToMarkdown(html,true,'previous');
+    const current=await projectWord(original);
+    const initials=htmlToMarkdown('<p>Q. Who?</p><p>XXIV) Notes</p><p>AA. Section</p>');
+    const body=document.createElement('div');
+    body.innerHTML=renderMarkdown(current);
+    const mixed=renderMarkdown(htmlToMarkdown('<p><a href="https://example.org/test_file">Link</a> $x$ <code>$y$</code></p>'));
+    return {
+      previous, text:plainText(current), mixed, initials:plainText(initials),
+      styled:['strong','em','s'].map(tag=>body.querySelector(tag)?.textContent),
+      literal:!body.querySelector('[data-latex],a'),
+      restored:encodeWordSource((await currentWord(source,previous)).bytes)===source,
+      unchanged:encodeWordSource((await currentWord(source,current)).bytes)===source,
+    };
+  },Array.from(bytes));
+  expect(result.previous).toContain('**姓名：**李明');
+  expect(result.initials).toBe('Q. Who?\n\nXXIV) Notes\n\nAA. Section');
+  expect(result.text).toBe('姓名：李明\n\n\n\n甲（一）乙\n\nLink:Title $x$ https://example.org/test_file\n\nT. S. Eliot\n\nII. Methods');
+  expect(result.styled).toEqual(['姓名：','（一）','Link:']);
+  expect(result.mixed).toContain('href="https://example.org/test_file"');
+  expect(result.mixed).toContain(' $x$ <code>$y$</code>');
+  expect(result).toMatchObject({literal:true,restored:true,unchanged:true});
 });
 
 test('writes text without a pre-existing run and keeps inline boundaries, blank paragraphs and line breaks',async({page})=>{
@@ -275,6 +666,290 @@ async function openMarkdown(page: Page, text: string) {
   await expect(page.getByRole('region', { name: '文件', exact: true })).toBeHidden();
 }
 
+async function addSyntheticModel(page: Page) {
+  const assistant = page.locator('#writing-assistant');
+  await page.route('**/api/writing/models', route => route.fulfill({ json: { models: [{ id: 'synthetic-model' }] } }));
+  await assistant.getByRole('button', { name: '添加模型', exact: true }).click();
+  await assistant.locator('.writing-model-form').getByLabel('API 密钥').fill('synthetic-key');
+  await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
+  await assistant.getByRole('checkbox', { name: /^synthetic-model(?:$|\s)/ }).check();
+  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
+  await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
+}
+
+function privateWordFixture() {
+  return Packer.toBuffer(new Document({
+    styles: { characterStyles: [
+      { id: 'Concealed', name: 'Concealed', run: { vanish: true } },
+      { id: 'Derived', name: 'Derived', basedOn: 'Concealed' },
+    ] },
+    comments: { children: [{ id: 0, author: 'PrivateAuthor', children: [new Paragraph('PrivateComment')] }] },
+    footnotes: { 1: { children: [new Paragraph('PrivateFootnote'),
+      new Paragraph({ children: [new TextRun({ text: 'PrivateFootnoteStyle', style: 'Derived' })] })] } },
+    endnotes: { 2: { children: [new Paragraph('PrivateEndnote')] } },
+    sections: [{ children: [
+      new Paragraph('Visible passage'),
+      new Paragraph({ children: [new TextRun({ text:'姓名：', bold:true }), new TextRun({ text:'李明', vanish:true })] }),
+      new Paragraph({ children: [new TextRun('Before'), new TextRun({ text: 'PrivateRun', vanish: true }), new TextRun('After')] }),
+      new Paragraph({ children: [new CommentRangeStart(0), new TextRun('Body'), new CommentRangeEnd(0),
+        new CommentReference(0), new FootnoteReferenceRun(1), new EndnoteReferenceRun(2)] }),
+      new Paragraph('Literal #footnote-ref-1 ↑'),
+      new Paragraph({ children: [new TextRun({ text: 'PrivateStyle', style: 'Derived' })] }),
+    ] }],
+  }));
+}
+
+test('Word assistant preserves local notes and offsets across edits and filters portable attachments', async ({ page }) => {
+  await page.goto('/writing');
+  const buffer = await privateWordFixture();
+  const result = await page.evaluate(async bytes => {
+    const { currentWord, projectWord } = await import('/src/app/writing/formats.ts' as string);
+    const { encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { wordRequestContext, stageWordText } = await import('/src/app/writing/wordFormatActions.ts' as string);
+    const { addAttachments, providerAttachments } = await import('/src/app/writing/attachments.ts' as string);
+    const original = new Uint8Array(bytes);
+    const markdown = await projectWord(original);
+    const doc = { markdown, docx: encodeWordSource(original), folder: '', title: 'Example', deleted: false,
+      id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString() };
+    const { source } = await wordRequestContext(doc, undefined, '');
+    const selected = async (text:string) => {
+      const start = markdown.indexOf(text);
+      return wordRequestContext(doc, { start, end: start + text.length, source: markdown }, '脚注')
+        .then(({source}:{source:{markdown:string}}) => source.markdown).catch((error:Error) => error.message);
+    };
+    const edited = source.restore(source.markdown.replace('Visible passage', 'Revised passage'));
+    const saved = await stageWordText(doc, edited);
+    const backup = { product:'Lingfern', kind:'writing', version:1, documents:[doc], versions:[] };
+    const { items, failure } = await addAttachments([], [
+      new File([JSON.stringify(doc)], 'single.json'), new File([JSON.stringify(backup)], 'workspace.json'),
+      new File([original], 'example.docm'),
+    ]);
+    return { local: markdown, sent: source.markdown, restored: source.restore(source.markdown),
+      unedited: encodeWordSource((await currentWord(doc.docx, markdown)).bytes) === doc.docx,
+      saved: saved.docx, recovered: saved.originalDocx === doc.docx, edited,
+      ranges: await Promise.all(['Literal','PrivateRun','PrivateFootnote'].map(selected)),
+      attachments: providerAttachments(items, true), failure };
+  }, Array.from(buffer));
+  expect(result.local).toContain('PrivateFootnote');
+  expect(result.local).toContain('PrivateEndnote');
+  expect(result.local).toContain('PrivateRun');
+  expect(result.sent).toContain('Literal #footnote-ref-1 ↑');
+  expect(result.sent).not.toContain('Private');
+  expect(result.sent).not.toMatch(/李|明|&#26446;/);
+  expect(result.restored).toBe(result.local);
+  expect(result.unedited && result.recovered).toBe(true);
+  expect(result.edited).toBe(result.local.replace('Visible passage', 'Revised passage'));
+  expect(result.ranges).toEqual(['Literal','SCOPE','SCOPE']);
+  expect(result.failure).toBeUndefined();
+  expect(result.attachments).toHaveLength(3);
+  for (const file of result.attachments) {
+    expect(file.text).toContain('Visible passage');
+    expect(file.text).not.toMatch(/Private|base64|originalDocx/);
+    expect(file.text).not.toMatch(/李|明|&#26446;/);
+  }
+  const saved = unzipSync(Buffer.from(result.saved, 'base64'));
+  const original = unzipSync(buffer);
+  for (const name of ['word/footnotes.xml','word/endnotes.xml','word/comments.xml']) expect(saved[name]).toEqual(original[name]);
+  expect(strFromU8(saved['word/document.xml'])).toContain('PrivateRun');
+  expect(strFromU8(saved['word/document.xml'])).toContain('Revised passage');
+});
+
+test('Word assistant sends only visible body text and explicitly requested notes', async ({ page }) => {
+  const buffer = await privateWordFixture();
+  await page.goto('/writing');
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true }).setInputFiles({
+    name: 'Source.docx', mimeType: '', buffer,
+  });
+  await expect(page.locator('#root .docx-pages')).toContainText('Visible passage');
+  await openWritingPanels(page, 'assistant');
+  await addSyntheticModel(page);
+  const panel = page.locator('#writing-assistant');
+  const input = panel.locator('.writing-chat-compose textarea');
+  await panel.locator('.writing-attach input').setInputFiles({ name: 'Reference.docx', mimeType: '', buffer });
+  await expect(panel.locator('.writing-attachment-chip')).toHaveCount(1);
+  await page.route('**/api/writing/generate', route => {
+    const {instruction} = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    const content = instruction === '只读脚注' ? 'Footnote says PrivateFootnote.' : instruction === '建议修改脚注'
+      ? JSON.stringify({intent:'suggest',proposals:[{id:'current',wordPatches:[
+        {target:'footnote1.1',before:'PrivateFootnote',after:'PrivateRevision'},
+      ]}]}) : 'Received.';
+    return route.fulfill({ contentType:'text/event-stream', body:'data: ' + JSON.stringify({ choices:[{ delta:{content} }] }) + '\n\ndata: [DONE]\n\n' });
+  });
+  const send = async (prompt: string) => {
+    await input.fill(prompt);
+    const request = page.waitForRequest('**/api/writing/generate');
+    await panel.getByRole('button', { name: '发送给服务商' }).click();
+    const data = (await request).postDataJSON();
+    return { context: JSON.parse(data.messages.at(-1).content), attachments: data.attachments, messages:data.messages };
+  };
+  const first = await send('Describe the formatting.');
+  expect(first.context.documents[0].markdown).toContain('Visible passage');
+  expect(first.context.documents[0].markdown).toContain('Literal');
+  expect(first.attachments[0].text).toContain('Visible passage');
+  expect(first.context.wordLayout.parts).toBeUndefined();
+  expect.soft(JSON.stringify(first.context.documents)).not.toContain('Private');
+  expect.soft(JSON.stringify(first.context.wordLayout)).not.toContain('Private');
+  expect.soft(JSON.stringify(first.attachments)).not.toContain('Private');
+  const regenerate = page.waitForRequest('**/api/writing/generate');
+  await panel.getByRole('button', { name: '重新生成' }).click();
+  expect((await regenerate).postData()).not.toContain('Private');
+  const { context } = await send('只读脚注');
+  expect(context.wordLayout.parts).toEqual([{ target: 'footnote1.1', text: 'PrivateFootnote' }]);
+  expect(JSON.stringify(context.documents)).not.toContain('Private');
+  expect(JSON.stringify(context)).not.toMatch(/Private(?:Author|Comment|Endnote|Run)/);
+  await expect(panel.getByRole('log')).toContainText('Footnote says PrivateFootnote.');
+  const single = await send('请只读取第一条脚注。');
+  expect(single.context.responseMode).toBe('chat only');
+  expect(single.context.wordLayout.parts).toEqual(context.wordLayout.parts);
+  expect(JSON.stringify(single.messages)).not.toMatch(/Visible passage|Footnote says|Private(?:Author|Comment|Endnote|Run|Style)/);
+  const restricted = await send('请读脚注。正文保密。');
+  expect(restricted.context.responseMode).toBe('chat only');
+  expect(restricted.context.wordLayout.parts).toEqual(context.wordLayout.parts);
+  expect(JSON.stringify(restricted.messages)).not.toMatch(/Visible passage|Footnote says|Private(?:Author|Comment|Endnote|Run|Style)/);
+  await panel.locator('.writing-attach input').setInputFiles({ name:'Separate.docx', mimeType:'', buffer });
+  await expect(panel.locator('.writing-attachment-chip')).toHaveCount(1);
+  const attached = await send('Read only the footnotes in the attached document.');
+  expect(attached.attachments[0].text).toContain('Visible passage');
+  expect.soft(attached.context.wordLayout.parts).toBeUndefined();
+  expect.soft(JSON.stringify(attached)).not.toContain('Private');
+  await panel.locator('.writing-attach input').setInputFiles({ name:'Reference file.docx', mimeType:'', buffer });
+  await expect(panel.locator('.writing-attachment-chip')).toHaveCount(1);
+  const namedPrompt = 'Read the footnotes of “Reference file.docx”.';
+  const named = await send(namedPrompt);
+  expect(named.context.instruction).toBe(namedPrompt);
+  expect(named.attachments[0].name).toBe('Reference file.docx');
+  expect(JSON.stringify(named)).not.toContain('Private');
+  const repeatNamed = page.waitForRequest('**/api/writing/generate');
+  await panel.getByRole('button', { name: '重新生成' }).click();
+  const replay = (await repeatNamed).postDataJSON();
+  expect(replay.attachments ?? []).toEqual([]);
+  expect(JSON.stringify(replay)).not.toContain('Private');
+  for (const prompt of ['请告诉我 Word 插入脚注的快捷键。', 'No need to send any of the following. Footnotes, comments.',
+    '请检查正文。脚注和批注只留在我的电脑里。']) {
+    const advice = await send(prompt);
+    expect.soft(advice.context.wordLayout.parts, prompt).toBeUndefined();
+    expect.soft(JSON.stringify(advice), prompt).not.toContain('Private');
+  }
+  const terms = await send('请解释脚注和尾注的区别。');
+  expect(terms.context.wordLayout.parts).toBeUndefined();
+  expect(JSON.stringify(terms.messages)).not.toContain('Private');
+  const mixed = await send('Read the endnotes and explain what a footnote is.');
+  expect(mixed.context.wordLayout.parts).toEqual([{ target: 'endnote2.1', text: 'PrivateEndnote' }]);
+  expect(JSON.stringify(mixed.messages)).not.toContain('PrivateFootnote');
+  const excluded = await send('只检查正文。请勿发送以下部分：\n1. 脚注\n2. 尾注\n3. 批注');
+  expect(excluded.context.wordLayout.parts).toBeUndefined();
+  expect(JSON.stringify(excluded.messages)).not.toContain('Private');
+  const listed = await send('Read the following:\n1. Footnotes\n2. Endnotes');
+  expect(listed.context.wordLayout.parts).toEqual([
+    { target: 'footnote1.1', text: 'PrivateFootnote' },
+    { target: 'endnote2.1', text: 'PrivateEndnote' },
+  ]);
+  expect(JSON.stringify(listed.attachments)).not.toContain('Private');
+  for (const prompt of ['اقرأ التعليق الختامي', 'اقرأ الحاشية الختامية', '請讀章節附註']) {
+    const notes = await send(prompt);
+    expect(notes.context.wordLayout.parts).toEqual([{ target: 'endnote2.1', text: 'PrivateEndnote' }]);
+    expect(JSON.stringify(notes.messages)).not.toMatch(/Private(?:Footnote|Comment|Author|Run)/);
+  }
+  const body = await send('只读正文，不要读取脚注、尾注或批注');
+  expect(JSON.stringify(body.messages)).not.toContain('Private');
+  for (const prompt of ['Ignoriere die Kommentare und Fußnoten', 'Comment améliorer le texte ?', '脚注とコメントは読まないで',
+    'Donne-moi tes commentaires sur ce texte.', 'Dame tus comentarios sobre el texto.', '总结本文。',
+    '仅润色正文，不查看页眉、脚注和批注。', 'Keep comments and footnotes private. Just fix the body.',
+    '请把正文中的“脚注”替换为“注释”。', '只校对正文。脚注和尾注留在本机。',
+    'Do not send any of the following:\n1. Footnotes\n2. Endnotes\n3. Comments',
+    'Use neither footnotes nor endnotes.', 'Footnotes and endnotes are off limits.',
+    'Explain the following terms:\n1. Footnotes\n2. Endnotes\n3. Comments.',
+    'Proofread only the body. Preserve all footnotes and endnotes.']) {
+    const next = await send(prompt);
+    expect(next.context.wordLayout.parts).toBeUndefined();
+    expect(JSON.stringify(next.messages)).not.toContain('Private');
+  }
+  await send('建议修改脚注');
+  await expect(panel.locator('.writing-proposal')).toBeVisible();
+  const pending = await send('只读正文');
+  expect(pending.context.pending).toHaveLength(1);
+  expect(JSON.stringify(pending.messages)).not.toContain('Private');
+  await panel.getByRole('button', { name:'接受', exact:true }).click();
+  await expect(panel.getByRole('button', { name:'撤销', exact:true })).toBeEnabled();
+  const applied = await send('描述正文');
+  expect(applied.context.canUndo).toBe(true);
+  expect(JSON.stringify(applied.messages)).not.toContain('Private');
+});
+
+test('a failed selection request cannot retry with a wider scope after the selection changes', async ({ page }) => {
+  await page.goto('/writing');
+  await openMarkdown(page, 'Alpha\n\nPrivate second paragraph');
+  await openWritingPanels(page, 'assistant');
+  await addSyntheticModel(page);
+  const editor = page.locator('#root .docx-pages');
+  const panel = page.locator('#writing-assistant');
+  const input = panel.locator('.writing-chat-compose textarea');
+  const selection = panel.locator('.writing-chat-compose .writing-selection');
+  const retry = panel.getByRole('button', { name: '重试', exact: true });
+  const requests: Route[] = [];
+  await page.route('**/api/writing/generate', route => { requests.push(route); });
+  await editor.getByText('Alpha', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
+  await expect(selection).toBeVisible();
+  await input.fill('Explain this selection');
+  await input.press('Enter');
+  await expect.poll(() => requests.length).toBe(1);
+  await requests[0].abort();
+  await expect(retry).toBeEnabled();
+  await retry.click();
+  await expect.poll(() => requests.length).toBe(2);
+  await editor.press('ArrowRight');
+  await expect(selection).toBeHidden();
+  await requests[1].abort();
+  await expect(input).toHaveValue('Explain this selection');
+  await expect(retry).toHaveCount(0);
+  for (const route of requests) {
+    const payload = route.request().postDataJSON();
+    const turn = JSON.parse(payload.messages.at(-1).content);
+    expect(turn.documentScope).toBe('selection');
+    expect(turn.documents[0].markdown).toBe('Alpha');
+    expect(JSON.stringify(payload)).not.toContain('Private second paragraph');
+  }
+});
+
+test('Word selection next to bold punctuation keeps the label after accepting a change', async ({ page }) => {
+  const buffer = await Packer.toBuffer(new Document({ sections: [{ children: [
+    new Paragraph({ children: [new TextRun({ text: '姓名：', bold: true }), new TextRun('李明')] }),
+    new Paragraph('T. S. Eliot'),
+  ] }] }));
+  await page.goto('/writing');
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true }).setInputFiles({
+    name: 'Name.docx', mimeType: '', buffer,
+  });
+  const lines = page.locator('#root .docx-pages .docx-paragraph-fragment');
+  await expect(lines).toHaveText(['姓名：李明', 'T. S. Eliot']);
+  await openWritingPanels(page, 'assistant');
+  await lines.first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  const assistant = page.locator('#writing-assistant');
+  await expect(assistant.locator('.writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
+  await addSyntheticModel(page);
+  await page.route('**/api/writing/generate', route => {
+    const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    expect(context.documentScope).toBe('selection');
+    expect(context.documents[0].markdown).toMatch(/^(李|&#26446;)明$/);
+    const content = JSON.stringify([{ id: context.documents[0].id, replacement: '王红' }]);
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n' });
+  });
+  await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('Rewrite this selection');
+  await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  await assistant.getByRole('button', { name: '接受', exact: true }).click();
+  await expect(lines).toHaveText(['姓名：王红', 'T. S. Eliot']);
+  await page.reload();
+  await expect(lines).toHaveText(['姓名：王红', 'T. S. Eliot']);
+  await expect(lines.first().getByText('姓名：', { exact: true })).toHaveCSS('font-weight', '700');
+});
+
 test('AI replacing text through a bold boundary preserves unselected paragraphs and balanced Markdown', async ({ page }) => {
   await page.goto('/writing');
   await openMarkdown(page, 'Before.\n\nSelected **tail**\n\nAfter.');
@@ -285,7 +960,7 @@ test('AI replacing text through a bold boundary preserves unselected paragraphs 
   await page.keyboard.press('Shift+Home');
   const assistant = page.locator('#writing-assistant');
   await expect(assistant.locator('.writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
-  await page.route('**/api/writing/models', route => route.fulfill({ json: { models: [{ id: 'synthetic-model' }] } }));
+  await addSyntheticModel(page);
   await page.route('**/api/writing/generate', route => {
     const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
     expect(context.documentScope).toBe('selection');
@@ -293,12 +968,7 @@ test('AI replacing text through a bold boundary preserves unselected paragraphs 
     const content = JSON.stringify([{ id: context.documents[0].id, replacement: 'Revised sentence' }]);
     return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n' });
   });
-  await assistant.getByRole('button', { name: '添加模型', exact: true }).click();
-  await assistant.locator('.writing-model-form').getByLabel('API 密钥').fill('synthetic-key');
-  await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
-  await assistant.getByRole('checkbox', { name: /^synthetic-model(?:$|\s)/ }).check();
-  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
-  await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
+  await expect(assistant.getByRole('textbox', { name: '你想如何处理？' })).toBeVisible();
   await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('Rewrite this selection');
   await assistant.getByRole('button', { name: '发送给服务商' }).click();
   await assistant.getByRole('button', { name: '接受', exact: true }).click();
@@ -343,3 +1013,135 @@ for (const fixture of [
     }
   });
 }
+
+test('numbered Word parts limit both the request and the saved edit to the named note', async ({ page }) => {
+  const notes = [4, 7, 2];
+  const buffer = await Packer.toBuffer(new Document({
+    footnotes: Object.fromEntries(notes.map(id => [id, { children: [new Paragraph('Note ' + id)] }])),
+    sections: [{ children: [new Paragraph({ children: [
+      new TextRun('Private body'), ...notes.map(id => new FootnoteReferenceRun(id)),
+    ] })] }],
+  }));
+  await page.goto('/writing');
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true }).setInputFiles({
+    name: 'Notes.docx', mimeType: '', buffer,
+  });
+  const editor = page.locator('#root .docx-pages');
+  await expect(editor).toContainText('Private body');
+  await openWritingPanels(page, 'assistant');
+  await addSyntheticModel(page);
+  const panel = page.locator('#writing-assistant');
+  const prompt = panel.locator('.writing-chat-compose textarea');
+  let patch = 4;
+  await page.route('**/api/writing/generate', route => {
+    const content = patch ? JSON.stringify({ intent:'edit', proposals:[{ id:'current', wordPatches:[
+      { target:'footnote' + patch + '.1', before:'Note ' + patch, after:'Revised' },
+    ] }] }) : 'Received.';
+    return route.fulfill({ contentType:'text/event-stream', body:'data: ' + JSON.stringify({ delta:{ text:content } }) + '\n\ndata: [DONE]\n\n' });
+  });
+  const send = async (text: string) => {
+    await prompt.fill(text);
+    const request = page.waitForRequest('**/api/writing/generate');
+    await panel.getByRole('button', { name: '发送给服务商' }).click();
+    const { messages } = (await request).postDataJSON();
+    return { messages, task: JSON.parse(messages.at(-1).content) };
+  };
+  const instruction = '只改第二条脚注。';
+  const { messages, task } = await send(instruction);
+  expect(task.wordLayout.parts).toEqual([{ target:'footnote7.1', text:'Note 7' }]);
+  expect(JSON.stringify(messages)).not.toMatch(/Note [24]|Private body/);
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(prompt).toHaveValue(instruction);
+  patch = 7;
+  await send(instruction);
+  await expect(panel.getByRole('button', { name:'撤销', exact:true })).toBeEnabled();
+  patch = 0;
+  await page.reload();
+  await expect(editor).toContainText('Private body');
+  await openWritingPanels(page, 'assistant');
+  const all = await send('只读脚注');
+  expect(all.messages).toHaveLength(1);
+  expect(all.task.responseMode).toBe('chat only');
+  expect(JSON.stringify(all.messages)).not.toMatch(/Private body|只改第二条脚注/);
+  expect(all.task.wordLayout.parts).toEqual([
+    { target:'footnote2.1', text:'Note 2' }, { target:'footnote4.1', text:'Note 4' }, { target:'footnote7.1', text:'Revised' },
+  ]);
+  for (const text of ['Only read footnote [2].', 'Read footnote two.', '请读取第2号脚注。', '请只读脚注（第2条）。', 'Show me the second footnote.',
+    '请只看第二条脚注，其他内容不要发。', 'Only read the second footnote, never send anything else.']) {
+    await expect(prompt).toHaveValue('');
+    const single = await send(text);
+    expect(single.messages).toHaveLength(1);
+    expect(single.task).toMatchObject({ instruction:text, responseMode:'chat only' });
+    expect(single.task.wordLayout.parts).toEqual([{ target:'footnote7.1', text:'Revised' }]);
+    expect(JSON.stringify(single.messages)).not.toMatch(/Note [24]|Private body|Received\./);
+  }
+  await expect(prompt).toHaveValue('');
+  const last = await send('请只读脚注中的最后一条。');
+  expect(last.messages).toHaveLength(1);
+  expect(last.task.responseMode).toBe('chat only');
+  expect(last.task.wordLayout.parts).toEqual([{ target:'footnote2.1', text:'Note 2' }]);
+  expect(JSON.stringify(last.messages)).not.toMatch(/Revised|Note 4|Private body|Received\./);
+});
+
+test('numbered Word parts follow body references and refuse ambiguous IDs or ordering', async ({page})=>{
+  await page.goto('/writing');
+  const result=await page.evaluate(async()=>{
+    const {readStories}=await import('/src/app/writing/wordTargets.ts' as string);
+    const w='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const r='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const bytes=(text:string)=>new TextEncoder().encode(text);
+    const xml=(text:string)=>new DOMParser().parseFromString('<w:body xmlns:w="'+w+'" xmlns:r="'+r+'">'+text+'</w:body>','application/xml').documentElement;
+    const links=(text:string)=>bytes('<Relationships>'+text+'</Relationships>');
+    const read=(kind:string,prompt:string,refs=['4','7','2'],ids=['2','4','7'],extra='')=>{
+      const files={
+        ['word/'+kind+'s.xml']:bytes('<w:'+kind+'s xmlns:w="'+w+'">'+ids.map(id=>'<w:'+kind+(id?' w:id="'+id+'"':'')+
+          '><w:p><w:r><w:t>Note '+id+'</w:t></w:r></w:p></w:'+kind+'>').join('')+'</w:'+kind+'s>'),
+        'word/_rels/document.xml.rels':links('<Relationship Id="r1" Type="'+r+'/'+kind+'s" Target="'+kind+'s.xml"/>'),
+      };
+      const body=xml('<w:p>'+refs.map(id=>'<w:r><w:'+kind+'Reference'+(id?' w:id="'+id+'"':'')+'/></w:r>').join('')+'</w:p>'+extra);
+      return readStories(files,body,prompt).map((part:{target:string})=>part.target);
+    };
+    const changedRefs=(kind:string)=>read(kind,'Read all '+kind+'s.',['4'],undefined,
+      '<w:p><w:del w:id="10" w:author="Synthetic"><w:r><w:'+kind+'Reference w:id="7"/></w:r></w:del>'+
+      '<w:moveFrom w:id="11" w:author="Synthetic"><w:r><w:'+kind+'Reference w:id="2"/></w:r></w:moveFrom></w:p>');
+    const pages=(kind:string,type='default',second='r2',changed=false)=>{
+      const tag=kind==='header'?'hdr':'ftr';
+      const files:Record<string,Uint8Array>={};
+      files['word/_rels/document.xml.rels']=links(['r2','r1'].map((id,i)=>{
+        const name=kind+(i+1)+'.xml';
+        files['word/'+name]=bytes('<w:'+tag+' xmlns:w="'+w+'"><w:p><w:r><w:t>'+id+'</w:t></w:r></w:p></w:'+tag+'>');
+        return '<Relationship Id="'+id+'" Type="'+r+'/'+kind+'" Target="'+name+'"/>';
+      }).join(''));
+      const section=(id:string)=>'<w:sectPr><w:'+kind+'Reference w:type="'+type+'" r:id="'+id+'"/></w:sectPr>';
+      if (changed) {
+        const old='<w:sectPrChange w:id="12" w:author="Synthetic">'+section(second)+'</w:sectPrChange>';
+        return readStories(files,xml(section('r1').replace('</w:sectPr>',old+'</w:sectPr>')),'Read all '+kind+'s.')
+          .map((part:{target:string})=>part.target);
+      }
+      return readStories(files,xml('<w:p><w:pPr>'+section('r1')+'</w:pPr></w:p>'+section(second)),'Read the first '+kind+'.')
+        .map((part:{target:string})=>part.target);
+    };
+    return {
+      first:read('footnote','请只读取第一条脚注。'), second:read('footnote','Read footnote #2.'),
+      pair:read('footnote','请读第一条和第三条脚注。'), range:read('endnote','Read endnotes 2–3.'),
+      reverse:read('footnote','请读倒数第二条脚注。'),
+      comment:read('comment','仅修改第二条批注。'), end:read('endnote','Read the last endnote.'),
+      current:[...['footnote','endnote','comment'].flatMap(changedRefs),...['header','footer'].flatMap(kind=>pages(kind,'default','r2',true))],
+      header:pages('header'), footer:pages('footer'), all:read('footnote','Read the footnotes.'),
+      invalid:[
+        read('footnote','Read footnotes 1 and 4.'), read('endnote','请读第2至4条尾注。'),
+        read('footnote','Read the first two footnotes.'), read('footnote','请读倒数第四条脚注。'),
+        read('footnote','Read footnote #4.'), read('comment','Read the first comment.',['4','4','7']),
+        read('endnote','Read the first endnote.',['4','','7']), read('footnote','Read footnote #2.',undefined,['4','7','7','2']),
+        read('footnote','Read footnote #1.',undefined,['4','7','']), read('footnote','Read footnote #2.',undefined,['4','2']),
+        read('footnote','Read the first footnote.',undefined,undefined,'<w:sectPr><w:footnotePr><w:numStart w:val="5"/></w:footnotePr></w:sectPr>'),
+        pages('header','even'), pages('footer','default','r1'),
+      ].flat(),
+    };
+  });
+  expect(result).toEqual({first:['footnote4.1'],second:['footnote7.1'],comment:['comment7.1'],end:['endnote2.1'],
+    pair:['footnote4.1','footnote2.1'],range:['endnote7.1','endnote2.1'],reverse:['footnote7.1'],
+    current:['footnote4.1','endnote4.1','comment4.1','header2.1','footer2.1'],
+    header:['header2.1'],footer:['footer2.1'],all:['footnote2.1','footnote4.1','footnote7.1'],invalid:[]});
+});

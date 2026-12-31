@@ -1,5 +1,6 @@
+import { isImeKey } from '../ime';
 import { followMotionPreference } from '../motion';
-import { frameworkLabels, syntaxNames } from './preferences';
+import { frameworkLabels, presetLabel } from './preferences';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { matchingPreset, presetConfigKey, writePreferences, type TreePreferences } from '../../data/treePreferences';
@@ -30,13 +31,6 @@ import { WritingIcon } from '../writing/WritingIcon';
 import { treeSkillPack } from './skills';
 import { TreeResetButton } from './TreeResetButton';
 
-function presetLabel(preset:TreeTheory) {
-  if (preset.mode === 'morphology') return frameworkLabels[preset.framework];
-  if (preset.lexical) return 'BPS';
-  return [(preset.framework === 'gb' || preset.framework === 'minimalist') && syntaxNames[preset.framework],
-    preset.dp ? 'DP' : 'NP',preset.littleV && 'vP',preset.clause,
-    preset.cp === 'root' ? 'CP' : preset.cp === 'embedded' && '(CP)'].filter(Boolean).join(' ');
-}
 function TreePreview({tree,stage,locale,generated}:{tree:TreeDiagram;stage:'before'|'after';locale:Locale;generated:boolean}) {
   const view = useMemo(()=>tree.nodes.length <= 240 ? layoutTree(morphologyView(tree,false),undefined,{compact:true,generated}) : undefined,[tree,generated]);
   const t = messages('structure')[locale];
@@ -117,7 +111,7 @@ function PresetActions({preset,presets,locale,saving,change}:{
   const rename=w.rename+' '+preset.name, remove=deletion.remove+' '+preset.name;
   return <div ref={actions} className="preset-actions" data-edit={edit}
     onKeyDown={event=>{
-      if (edit && event.key==='Escape' && !event.nativeEvent.isComposing) {
+      if (edit && event.key==='Escape' && !isImeKey(event.nativeEvent)) {
         event.preventDefault();event.stopPropagation();
         if (!saving) finish();
       }

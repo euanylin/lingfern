@@ -15,7 +15,6 @@ export function listeningRuns(text, segments, duration, limits = {}) {
       || !Number.isInteger(maxWords) || maxWords < 30 || maxWords > 1200 || (limits.maxCharacters !== undefined && (!Number.isInteger(maxCharacters) || maxCharacters < 1 || maxCharacters > 12000))) throw new Error('INVALID_CLIP_LIMITS');
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('ALIGNMENT_INTEGRITY');
   const runs = [];
-  // Sentence boundaries suggest clips. Grammar and audio still need separate review.
   const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
     .filter(part => /[.!?]["'’”)\]]*\s*$/.test(part.segment))
     .map(part => ({ start: part.index + (part.segment.match(/^[^\p{L}\p{N}]*/u)?.[0].length ?? 0),
@@ -26,16 +25,15 @@ export function listeningRuns(text, segments, duration, limits = {}) {
   let group = [];
   const finish = () => {
     if (!group.length) return;
-    // Keep complete sentences with exact existing alignment boundaries.
-    // Never invent segment times to rescue incomplete utterances.
+    // Trim to complete sentences without inventing timestamps.
     const first = group.findIndex(segment => sentenceStarts.has(segment.start));
     const last = group.findLastIndex(segment => sentenceEnds.has(segment.end));
     if (first >= 0 && last >= first) {
       const aligned = group.slice(first, last + 1), start = aligned[0].start;
       const end = sentenceEnds.get(aligned.at(-1).end);
       const excerpt = text.slice(start, end), words = excerpt.trim().split(/\s+/).length;
-      if (words >= 30 && words <= maxWords && excerpt.length <= maxCharacters && aligned.at(-1).audioEnd - aligned[0].audioStart >= minSeconds
-          && (!Object.keys(limits).length || aligned.at(-1).audioEnd - aligned[0].audioStart <= maxSeconds))
+      const seconds = aligned.at(-1).audioEnd - aligned[0].audioStart;
+      if (words >= 30 && words <= maxWords && excerpt.length <= maxCharacters && seconds >= minSeconds && seconds <= maxSeconds)
         runs.push({ start, end, text: excerpt, wordCount: words, segments: aligned });
     }
     group = [];
@@ -78,27 +76,53 @@ export async function recording(file, maxSeconds = 91) {
   return duration;
 }
 
-
-/** Keep long candidates private and require explicit original-root scope. */
+/** Keep scoped drafts separate from the shared clip bank. */
 export function clipPreparationOptions(args, previous) {
   const long = args.includes('--long'), short = args.includes('--short-window'), scoped = long || short;
   if (long && short) throw new Error('CLIP_OUTPUT_MODE_MISMATCH');
   const mode = long ? 'long' : short ? 'short-window' : 'short';
   const roots = args.filter(arg => arg.startsWith('--root=')).map(arg => arg.slice(7));
-  if (!scoped && roots.length) throw new Error('LONG_ROOT_REQUIRED');
-  if (roots.some(root => !/^[a-zA-Z0-9-]+$/.test(root)) || new Set(roots).size !== roots.length || (scoped && !roots.length)) throw new Error('LONG_ROOT_REQUIRED');
-  const spanArg = args.find(arg => arg.startsWith('--span='))?.slice(7);
-  const span = spanArg?.match(/^(\d+):(\d+)$/)?.slice(1).map(Number);
-  if (scoped && (roots.length !== 1 || !span || !span.every(Number.isSafeInteger) || span[0] >= span[1])) throw new Error('LONG_SPAN_REQUIRED');
+  const spans = args.filter(arg => arg.startsWith('--span='));
+  if (!scoped && (roots.length || spans.length)) throw new Error('LONG_ROOT_REQUIRED');
+  if (scoped && (roots.length !== 1 || !/^[a-zA-Z0-9-]+$/.test(roots[0]))) throw new Error('LONG_ROOT_REQUIRED');
+  const span = spans[0]?.match(/^--span=(\d+):(\d+)$/)?.slice(1).map(Number);
+  if (scoped && (spans.length !== 1 || !span || !span.every(Number.isSafeInteger) || span[0] >= span[1])) throw new Error('LONG_SPAN_REQUIRED');
   const scope = scoped ? { rootId: roots[0], start: span[0], end: span[1] } : undefined;
-  if (previous?.scope && JSON.stringify(previous.scope) !== JSON.stringify(scope)) throw new Error('CLIP_OUTPUT_SCOPE_MISMATCH');
+  if (previous?.scope && !isDeepStrictEqual(previous.scope, scope)) throw new Error('CLIP_OUTPUT_SCOPE_MISMATCH');
   const directory = 'private/corpus/spoken';
-  const target = args.find(arg => arg.startsWith('--output='))?.slice(9) ?? `${directory}/${long ? `listening-long-clips/${roots[0]}` : short ? `listening-short-clips/${roots[0]}` : 'listening-clips'}`;
-  if (!target || (scoped && basename(resolve(target)) === 'listening-clips') || (long && basename(resolve(target)) === 'listening-clips') || (!long && basename(resolve(target)) === 'listening-long-clips')
+  const outputs = args.filter(arg => arg.startsWith('--output='));
+  const target = outputs[0]?.slice(9) ?? `${directory}/${long ? `listening-long-clips/${roots[0]}` : short ? `listening-short-clips/${roots[0]}` : 'listening-clips'}`;
+  const name = basename(resolve(target));
+  if (outputs.length > 1 || !target || (scoped && name === 'listening-clips') || (!long && name === 'listening-long-clips')
       || (previous && (previous.mode ?? 'short') !== mode)) throw new Error('CLIP_OUTPUT_MODE_MISMATCH');
-  // Preserve edge margins, MP3 padding, and all evidence.
+  // Leave room for edge margins and MP3 padding.
   const limits = long ? { minSeconds: 120, maxSeconds: 479.5, maxWords: 1200, maxCharacters: 12000 } : short ? { minSeconds: 8, maxSeconds: 34.5, maxWords: 180, maxCharacters: 12000 } : undefined;
   return { long, short, scoped, mode, roots, target, limits, scope, recordingLimit: long ? 480 : short ? 35 : 91 };
+}
+
+async function prepareAudio(filename, saved, audio, start, end, { recordingLimit, long }) {
+  const candidate = saved ? filename : `${filename}.tmp.mp3`;
+  if (!saved) {
+    try { await stat(filename); throw new Error('UNINDEXED_CLIP_REQUIRES_REVIEW'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    await run('ffmpeg', ['-v', 'error', '-xerror', '-ss', String(start), '-i', audio, '-t', String(end - start), '-map_metadata', '-1', '-vn', '-ac', '1', '-ar', '22050', '-af', 'asetpts=PTS-STARTPTS', '-codec:a', 'libmp3lame', '-b:a', '64k', '-n', candidate], { maxBuffer: 1024 * 1024 });
+  }
+  const sha256 = sha(await readFile(candidate));
+  if (saved && sha256 !== saved.sha256) throw new Error('CLIP_INTEGRITY');
+  const duration = await recording(candidate, recordingLimit);
+  if (long && duration < 120) throw new Error('CLIP_DURATION');
+  if (!saved) await rename(candidate, filename);
+  return { duration, sha256 };
+}
+
+export function clipRecord(row, clips, retained) {
+  const record = {};
+  for (const key of ['rootId', 'fileId', 'textSha256', 'audioSha256', 'provenance', 'model', 'modelRevision', 'qualityFlags']) {
+    if (row[key] !== undefined) record[key] = row[key];
+  }
+  record.clips = clips;
+  if (retained && !isDeepStrictEqual(record, retained)) throw new Error('CLIP_INTEGRITY');
+  return record;
 }
 
 async function main() {
@@ -107,8 +131,7 @@ async function main() {
   const aligned = JSON.parse(await readFile(`${directory}/alignment-candidates.json`, 'utf8'));
   const byRoot = new Map(sources.records.map(source => [source.rootId, source]));
   const options = clipPreparationOptions(process.argv.slice(2));
-  const { target, long, short, scoped, mode, roots, limits, scope, recordingLimit } = options;
-  if (!scoped && roots.length) throw new Error('LONG_ROOT_REQUIRED');
+  const { target, long, short, scoped, mode, roots, limits, scope } = options;
   if (roots.some(root => !byRoot.has(root) || !aligned.records.some(row => row.rootId === root))) throw new Error('CLIP_ROOT_NOT_FOUND');
   let previous;
   try { previous = JSON.parse(await readFile(`${target}/index.json`, 'utf8')); }
@@ -137,12 +160,13 @@ async function main() {
     if (roots.length && !roots.includes(row.rootId)) continue;
     const source = byRoot.get(row.rootId);
     if (!source || sha(source.text) !== row.textSha256 || source.audioSha256 !== row.audioSha256 || row.offsetUnit !== 'utf16-code-units') throw new Error('SOURCE_INTEGRITY');
-    // Draft clips need content and mobile timing checks before release.
     const segments = scoped ? row.segments.filter(segment => segment.start >= scope.start && segment.end <= scope.end) : row.segments;
     const retained = pinned.get(row.rootId);
     const selected = retained ? retained.clips.map(({ start, end, text, wordCount }) => {
       if (source.text.slice(start, end) !== text || text.trim().split(/\s+/).length !== wordCount) throw new Error('CLIP_INTEGRITY');
-      return { start, end, text, wordCount, segments: segments.filter(segment => segment.start >= start && segment.end <= end) };
+      const aligned = segments.filter(segment => segment.start >= start && segment.end <= end);
+      if (!aligned.length) throw new Error('CLIP_INTEGRITY');
+      return { start, end, text, wordCount, segments: aligned };
     }) : listeningRuns(source.text, segments, source.decodedDuration, limits).slice(0, 2);
     if (scoped && (selected.length !== 1 || selected[0].start !== scope.start || selected[0].end !== scope.end)) throw new Error('LONG_SPAN_ALIGNMENT');
     if (!selected.length) continue;
@@ -168,25 +192,12 @@ async function main() {
       const filename = `${target}/audio/${id}.mp3`;
       const saved = existing.get(id);
       if (retained && !saved) throw new Error('CLIP_INTEGRITY');
-      if (saved) {
-        if (sha(await readFile(filename)) !== saved.sha256) throw new Error('CLIP_INTEGRITY');
-      } else {
-        try { await stat(filename); throw new Error('UNINDEXED_CLIP_REQUIRES_REVIEW'); }
-        catch (error) { if (error.code !== 'ENOENT') throw error; }
-        const temporary = `${filename}.tmp.mp3`;
-        await run('ffmpeg', ['-v', 'error', '-xerror', '-ss', String(start), '-i', audio, '-t', String(end - start), '-map_metadata', '-1', '-vn', '-ac', '1', '-ar', '22050', '-af', 'asetpts=PTS-STARTPTS', '-codec:a', 'libmp3lame', '-b:a', '64k', '-n', temporary], { maxBuffer: 1024 * 1024 });
-        await recording(temporary, recordingLimit);
-        await rename(temporary, filename);
-      }
-      const duration = await recording(filename, recordingLimit);
-      if (long && duration < 120) throw new Error('CLIP_DURATION');
+      const { duration, sha256 } = await prepareAudio(filename, saved, audio, start, end, options);
       clips.push({ id, ...excerpt, segments: excerpt.segments.map(segment => ({ ...segment, start: segment.start - excerpt.start, end: segment.end - excerpt.start, audioStart: segment.audioStart - start, audioEnd: segment.audioEnd - start })),
-        originalAudioStart: start, originalAudioEnd: end, ...(short ? { transcriptSha256 } : {}), duration, sha256: sha(await readFile(filename)), file: `audio/${id}.mp3`,
+        originalAudioStart: start, originalAudioEnd: end, ...(short ? { transcriptSha256 } : {}), duration, sha256, file: `audio/${id}.mp3`,
         reviewStatus: 'pending', alignmentStatus: 'automatic exact-token candidate', processing: `Original human recording excerpt; ${short ? 'edge margins capped to half the available neighbouring full-ASR speech gap' : '0.15s leading/0.2s trailing margin'}, mono 22050Hz 64kbps MP3. No synthesized speech.` });
     }
-    records.push({ rootId: row.rootId, fileId: row.fileId, textSha256: row.textSha256, audioSha256: row.audioSha256,
-      provenance: row.provenance, model: row.model, modelRevision: row.modelRevision, qualityFlags: row.qualityFlags, clips });
-    if (retained && !isDeepStrictEqual(records.at(-1), retained)) throw new Error('CLIP_INTEGRITY');
+    records.push(clipRecord(row, clips, retained));
     pinned.delete(row.rootId);
     if (records.length % 10 === 0) await checkpoint(false);
   }

@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { closeParsers, preferParser } from './tree-engine-helpers';
 import { localeSchema } from '../../src/shared/locale';
 
 const origin = 'http://127.0.0.1:8787';
@@ -11,18 +12,6 @@ async function openResources(page: Page) {
   const dialog = page.locator('.tree-resources-dialog');
   await expect(dialog.locator('.tree-resources-list')).toBeVisible();
   return dialog;
-}
-
-async function closeResources(page: Page) {
-  await page.locator('.tree-resources-dialog .tree-shortcuts-heading button').click();
-  await expect(page.locator('.tree-resources-dialog')).toBeHidden();
-}
-
-async function choose(page: Page, mode: 'aj' | 'standard' | 'light') {
-  const engine = page.locator('.tree-engine-choice');
-  await engine.locator('.setting-trigger').click();
-  await engine.locator('[role=option][data-value=' + mode + ']').press('Enter');
-  await expect(engine.locator('.setting-trigger')).toHaveAttribute('data-value', mode);
 }
 
 test('automatic selection follows verified packs and recovers offline without input leaving the device', async ({
@@ -129,7 +118,7 @@ test('automatic selection follows verified packs and recovers offline without in
   await expect(dialog.getByRole('switch')).toBeChecked();
   expect((await marked()).length).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem('lingfern:tree-engine:local-guest'))).toBeNull();
-  await closeResources(page);
+  await closeParsers(page);
   await context.setOffline(true);
   await page.reload();
   const source = page.locator('#tree-source');
@@ -172,13 +161,13 @@ test('automatic selection follows verified packs and recovers offline without in
   await expect(dialog.locator('.offline-download-progress')).toBeVisible();
   await expect(dialog.locator('.offline-download-progress')).toBeHidden({ timeout: 80000 });
   await expect(dialog.locator('.error')).toHaveCount(0);
-  await closeResources(page);
+  await closeParsers(page);
   await context.setOffline(true);
   await submitText('The birds have left.');
   await expect.poll(() => result(ajWorker), { timeout: 18000 }).toEqual(['repair', expect.stringContaining('(S1 ')]);
   await openResources(page);
-  await choose(page, 'light');
-  await closeResources(page);
+  await preferParser(page, 'light');
+  await closeParsers(page);
   await expect(source).toHaveValue('The birds have left.');
   await submitText('The young artist painted a wall.');
   await expect.poll(async () => (await result(fallback)).length, { timeout: 18000 }).toBe(2);
@@ -197,10 +186,10 @@ test('automatic selection follows verified packs and recovers offline without in
   await library.goto(origin + '/library');
   const group = library.getByRole('group', { name: '句法树', exact: true });
   await group.locator('.offline-source-group-toggle').click();
-  await choose(library, 'standard');
+  await preferParser(library, 'standard');
   await openResources(page);
   await expect(page.locator('.tree-engine-choice .setting-trigger')).toHaveAttribute('data-value', 'standard');
-  await closeResources(page);
+  await closeParsers(page);
   await copy.click();
   expect(await page.evaluate(() => Reflect.get(window, 'copiedTree'))).toBe(manual);
   await page.reload();
@@ -391,7 +380,7 @@ test('engine names and keyboard selection fit both panels in every language at 3
       expect(order, locale + ' ' + path).toEqual(['aj', 'standard', 'light', 'rules']);
       await current.press('Escape');
       await expect(trigger).toBeFocused();
-      if (path === trees) await closeResources(page);
+      if (path === trees) await closeParsers(page);
     }
   }
 });
@@ -437,8 +426,8 @@ test('a Library install resolves an open editor warning without rewriting its pr
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   const panel = await openResources(page);
-  await choose(page, 'aj');
-  await closeResources(page);
+  await preferParser(page, 'aj');
+  await closeParsers(page);
   const source = page.locator('#tree-source');
   const result = page.locator('.tree-parser-result');
   await source.fill('A little bird crossed the garden.');

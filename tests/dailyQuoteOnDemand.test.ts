@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import pages from 'virtual:daily-quote-pages';
-import ids from 'virtual:daily-quote-ids';
+import ids, { overlaps } from 'virtual:daily-quote-ids';
+import readingOverlaps from 'virtual:reading-quote-overlaps';
+import { overlappingQuotes } from '../scripts/quote-index';
 import catalogue from '../content/daily-quotes-runtime.json';
 import index from '../content/daily-quote-index.json';
 import calendar from '../content/quote-calendar.json';
@@ -66,4 +68,42 @@ describe('on-demand selection preserves current calendar, random draws, previous
       for (const prior of [undefined, previous, 'unknown-old-quote', previous?.slice(-16), previous?.replace('wikiquote-', 'unknown-')]) expect(await dailyQuoteOnDemand(now, prior, () => draw)).toEqual(dailyQuote(now, prior, () => draw));
     }
   }, 30000);
+});
+
+it('groups outer punctuation at the same source span only', () => {
+  const source = { workId: 'work-1', sourceHash: 'edition-1', matchedStart: 10, matchedEnd: 28 };
+  const row = (text: string, override: Partial<typeof source> = {}) =>
+    ({ id: text, text, rightsEvidence: { ...source, ...override } });
+  const records = [
+    row("I can't stay here."), row('“I can’t stay here”', { matchedStart: 9 }), row("I can't stay here;"),
+    row("I can't stay here?"), row("I can't stay here!"), row("I can't stay here.", { workId: 'work-2' }),
+    row("I can't stay here.", { sourceHash: 'edition-2' }), row("I can't stay here.", { matchedStart: 12, matchedEnd: 30 }),
+    row("I can't, stay here."), row('I cant stay here.'),
+  ];
+  expect(overlappingQuotes(records)).toEqual([[0,1,2]]);
+});
+
+it('excludes either spelling of the previous quote without changing the passage hashes', async () => {
+  const { quotes } = catalogue;
+  const wording = (text: string) => text.replace(/\s+/g,' ').trim().replaceAll('’', "'")
+    .replace(/^["“]|["”]$/g,'').replace(/[.;]$/,'');
+  const expected = new Map<string, number[]>();
+  quotes.forEach(({ text }, index) => {
+    const key = wording(text);
+    expected.set(key,[...expected.get(key) ?? [],index]);
+  });
+  expect(overlaps).toEqual([...expected.values()].filter(group => group.length > 1));
+  expect(overlaps.length).toBeGreaterThan(0);
+  expect(readingOverlaps).toEqual(overlaps.map(group => group.map(i =>
+    createHash('sha256').update(quotes[i].text).digest('hex'))));
+  for (const group of overlaps) for (const first of group) for (const other of group) {
+    if (first === other) continue;
+    const remaining = quotes.filter((_, i) => i !== first && index[i].eligible);
+    const pages = [...new Set(remaining.map(q => q.pageTitle))];
+    const title = quotes[other].pageTitle, page = remaining.filter(q => q.pageTitle === title);
+    const draws = [(pages.indexOf(title) + .5) / pages.length, (page.indexOf(quotes[other]) + .5) / page.length];
+    const next = await dailyQuoteOnDemand(new Date(2026,6,2,12), quotes[first].id, () => draws.shift()!);
+    expect(next).toBeDefined();
+    expect(wording(next!.quote.text)).not.toBe(wording(quotes[first].text));
+  }
 });

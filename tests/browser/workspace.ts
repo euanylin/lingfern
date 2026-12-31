@@ -1,8 +1,21 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Lesson, Question } from '../../src/shared/content';
 import { questionSlots } from '../../src/shared/practiceWorkspace';
 import { showLearningPane } from './learning-pane';
+
+export async function blockExternalRequests(context: BrowserContext, baseURL: string | undefined) {
+  expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/?$/);
+  const local = new URL('/', baseURL).href;
+  const external: string[] = [];
+  await context.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(local)) return route.continue();
+    external.push(url);
+    return route.abort();
+  });
+  return external;
+}
 
 export async function openSnapshot(page: Page, name: string, onePerMaterial = false) {
   const lesson = JSON.parse(readFileSync(`tests/fixtures/content/${name}.json`, 'utf8')) as Lesson;

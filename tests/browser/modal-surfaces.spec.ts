@@ -171,6 +171,7 @@ for (const [locale, width, colorScheme] of [['zh-Hans', 375, 'dark'], ['en', 144
     await trigger.click();
     const dialog = page.locator('.practice-restart-dialog');
     await expectFrozenBackground(page, dialog, before);
+    await expect(dialog).not.toContainText(languagePacks[locale].practiceCard.clearCombined);
     await page.screenshot({ path: test.info().outputPath(`restart-${locale}-${width}-${colorScheme}.png`) });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);

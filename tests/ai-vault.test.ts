@@ -7,6 +7,78 @@ import { syncSettingSchema, syncBatchSchema } from '../src/shared/sync';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
+function keyBatch(start: number, count: number, prefix = 'fixture') {
+  const ids = Array.from({ length: count }, (_, i) => String(start + i));
+  const now = new Date().toISOString();
+  return {
+    records: ids.map(id => ({ id, provider: 'openai' as const, label: prefix, createdAt: now, updatedAt: now })),
+    content: { ids, secrets: Object.fromEntries(ids.map(id => [id, `${prefix}-key-${id}`])) },
+  };
+}
+
+it('allows 100 keys per profile, including disabled keys, and still accepts replacements at capacity', async () => {
+  await mergeAiKeys('p', keyBatch(0, 99));
+  const last = { id: '99', provider: 'openai' as const, label: 'Last', key: 'last-key', disabled: true as const };
+  await saveAiKey('p', last);
+  await expect(saveAiKey('p', { ...last, id: 'extra' })).rejects.toThrow('AI_KEY_LIMIT');
+  expect(await db.table('aiVaultSecrets').get(['p', 'extra'])).toBeUndefined();
+  await saveAiKey('p', { ...last, key: 'updated-key' });
+  await saveAiKey('q', { ...last, id: 'extra' });
+  const backup = await openAiKeys('fixture', await sealAiKeys('p', 'fixture'));
+  expect(backup.records).toHaveLength(100);
+  expect(backup.content.secrets['99']).toBe('updated-key');
+  expect(await listAiKeys('q')).toHaveLength(1);
+});
+
+it('counts only new IDs when merging and rejects the whole restore if one key would overflow', async () => {
+  await mergeAiKeys('p', keyBatch(0, 60));
+  const before = await readAiCredentials('p');
+  await expect(mergeAiKeys('p', keyBatch(41, 60, 'replacement'))).rejects.toThrow('AI_KEY_LIMIT');
+  expect(await readAiCredentials('p')).toEqual(before);
+  expect(await db.table('aiVaultSecrets').count()).toBe(60);
+  await mergeAiKeys('p', keyBatch(40, 60, 'replacement'));
+  const after = await readAiCredentials('p');
+  expect(after).toHaveLength(100);
+  expect(after.find(row => row.id === '40')?.key).toBe('replacement-key-40');
+});
+
+it('serializes a concurrent add and restore competing for the final key slot', async () => {
+  await mergeAiKeys('p', keyBatch(0, 99));
+  const [add, restore] = await Promise.allSettled([
+    saveAiKey('p', { id: 'other', provider: 'google', label: 'Other', key: 'other-key' }),
+    mergeAiKeys('p', keyBatch(98, 2, 'replacement')),
+  ]);
+  expect([add, restore].filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  const failed = add.status === 'rejected' ? add : restore;
+  expect(failed).toMatchObject({ status: 'rejected', reason: { message: 'AI_KEY_LIMIT' } });
+  const rows = await readAiCredentials('p');
+  expect(rows).toHaveLength(100);
+  expect(await db.table('aiVaultSecrets').count()).toBe(100);
+  expect(rows.some(row => row.id === 'other')).toBe(add.status === 'fulfilled');
+  expect(rows.find(row => row.id === '98')?.key).toBe(restore.status === 'fulfilled' ? 'replacement-key-98' : 'fixture-key-98');
+});
+
+it('keeps older over-limit profiles readable and editable without silently truncating their backups', async () => {
+  const old = { id: 'previous', provider: 'google' as const, label: 'Previous', key: 'old-key' };
+  await saveAiKey('p', old);
+  const tables = [db.table('aiVaultRecords'), db.table('aiVaultSecrets')];
+  const previous = await Promise.all(tables.map(table => table.get(['p', old.id])));
+  await removeAiKey('p', old.id);
+  await mergeAiKeys('p', keyBatch(0, 100));
+  // Reinsert the original encrypted pair as stored by a previous release.
+  await Promise.all(tables.map((table, index) => table.put(previous[index])));
+  await expect(sealAiKeys('p', 'fixture')).rejects.toThrow('AI_KEY_LIMIT');
+  await expect(mergeAiKeys('p', keyBatch(100, 1))).rejects.toThrow('AI_KEY_LIMIT');
+  await saveAiKey('p', { ...old, key: 'renewed-key' });
+  await mergeAiKeys('p', keyBatch(0, 1, 'replacement'));
+  const rows = await readAiCredentials('p');
+  expect(rows).toHaveLength(101);
+  expect(rows.find(row => row.id === old.id)?.key).toBe('renewed-key');
+  expect(rows.find(row => row.id === '0')?.key).toBe('replacement-key-0');
+  await removeAiKey('p', old.id);
+  expect((await openAiKeys('fixture', await sealAiKeys('p', 'fixture'))).records).toHaveLength(100);
+});
+
 it('refuses to replace a portable backup with an empty key set', async () => {
   await expect(sealAiKeys('empty', 'test passphrase')).rejects.toThrow('AI_KEY_MISSING');
 });

@@ -1,9 +1,11 @@
 import { strToU8 } from 'fflate';
-import { assertWordPackage, officePackage, wordHtml } from './officeImport';
+import { decodeBase64 } from '../../shared/base64';
+import { assertWordPackage, officePackage, parseXml, word, wordHtml } from './officeImport';
 
-export const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export { encodeBase64 as encodeWordSource } from '../../shared/base64';
+
 const main = 'word/document.xml';
-export const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+export { parseXml, word };
 const xmlSpace = 'http://www.w3.org/XML/1998/namespace';
 const paragraphs = 'p,h1,h2,h3,h4,h5,h6';
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -12,31 +14,8 @@ export class WordEditUnsupported extends Error {
   override name = 'WordEditUnsupported';
 }
 
-export function parseXml(bytes: Uint8Array) {
-  const source = decoder.decode(bytes);
-  if (/<!DOCTYPE/i.test(source)) throw new Error('WRITING_FORMAT');
-  const xml = new DOMParser().parseFromString(source, 'application/xml');
-  if (xml.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('WRITING_FORMAT');
-  return xml;
-}
-
-export function encodeWordSource(bytes: Uint8Array) {
-  const chunks: string[] = [];
-  for (let offset = 0; offset < bytes.length; offset += 8190) {
-    chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + 8190))));
-  }
-  return chunks.join('');
-}
-
-export function decodeWordSource(source: string) {
-  const binary = atob(source);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 export function openWordSource(source: string) {
-  const bytes = decodeWordSource(source);
+  const bytes = decodeBase64(source);
   const files = officePackage(bytes);
   assertWordPackage(files);
   return { bytes, files };
@@ -77,7 +56,7 @@ export async function formattedWordBody(files: Record<string, Uint8Array>, print
   const map = entries.map(({ id }) => `r.${id} => span[data-type='${id}']`);
   const copy = { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };
   const root = document.createElement('div');
-  root.innerHTML = cleanWritingHtml(await wordHtml(copy, { styleMap: ['u => u', ...map], printing }), false, printing);
+  root.innerHTML = cleanWritingHtml(await wordHtml(copy, { styleMap: ['u => u', ...map], printing, exporting: true }), false, printing);
   if (printing) {
     const drawings = [...xml.getElementsByTagNameNS(word, 'drawing')].filter(node => node.getElementsByTagNameNS('*', 'blip').length);
     const images = root.querySelectorAll<HTMLImageElement>('img[src]');
@@ -110,36 +89,116 @@ export function wordProjectionKey(root: HTMLTemplateElement) {
   return root.innerHTML.replaceAll('<br>', '\n');
 }
 
+type RunGroup<T> = { link: Element | null; parts: T[] };
+
+// Keep each link separate, even if it shares its neighbours' formatting.
+function addRun<T>(groups: RunGroup<T>[], link: Element | null, part: T) {
+  if (groups.at(-1)?.link !== link) groups.push({ link, parts: [] });
+  groups.at(-1)!.parts.push(part);
+}
+
 function projection(template: HTMLTemplateElement) {
   const root = template.cloneNode(true) as HTMLTemplateElement;
-  const blocks = [...root.content.querySelectorAll(paragraphs)];
+  const blocks = [...root.content.querySelectorAll(paragraphs + ',img')];
   const spans = blocks.map(block => {
-    const parts: string[] = [];
+    const groups: RunGroup<string>[] = [];
+    const linked = block.querySelector('a');
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      parts.push(node.nodeValue ?? '');
+      addRun(groups, linked ? node.parentElement?.closest('a') ?? null : null, node.nodeValue ?? '');
       // Preserve the position of text on each side of an inline mark.
       node.nodeValue = '#';
     }
-    return parts;
+    return groups;
   });
-  return { structure:root.innerHTML, spans, texts:spans.map(parts=>parts.join('')), blocks };
+  return { structure:root.innerHTML, spans, texts:spans.map(groups=>groups.map(group=>group.parts.join('')).join('')), blocks };
 }
 
-function patchParagraph(paragraph: Element, previous: string[], replacement: string[]) {
-  const before = previous.join(''), after = replacement.join('');
-  const runs = [...paragraph.children].filter(child => child.namespaceURI !== word || child.localName !== 'pPr');
-  const texts: Element[] = [];
-  if (paragraph.getElementsByTagNameNS(word, 'pPrChange').length) throw new WordEditUnsupported('unsupported document markup');
-  for (const run of runs) {
-    const content = [...run.children].filter(child => child.namespaceURI !== word || child.localName !== 'rPr');
-    if (run.namespaceURI !== word || run.localName !== 'r' || content.length !== 1
-      || content[0].namespaceURI !== word || content[0].localName !== 't'
-      || run.getElementsByTagNameNS(word, 'rPrChange').length) throw new WordEditUnsupported('unsupported document markup');
-    texts.push(content[0]);
+// Keep the empty Word run when removing one code span would rebuild its neighbours.
+function clearedCodeSpan(source: HTMLTemplateElement, target: HTMLTemplateElement) {
+  const remaining = target.content.querySelectorAll('code');
+  const codes = source.content.querySelectorAll('code');
+  if (!remaining.length || codes.length !== remaining.length + 1) return;
+  const index = [...codes].findIndex((code, i) => !code.isEqualNode(remaining.item(i)));
+  if (index < 0 || codes[index - 1]?.isEqualNode(codes[index])) return;
+  const copy = source.cloneNode(true) as HTMLTemplateElement;
+  const code = copy.content.querySelectorAll('code')[index];
+  const paragraph = code.closest(paragraphs);
+  if (!paragraph || paragraph.querySelectorAll('code').length < 2) return;
+  let leaf: Element = code;
+  while (leaf.childNodes.length === 1 && leaf.firstElementChild?.matches('strong,em,del')) leaf = leaf.firstElementChild;
+  const text = leaf.firstChild;
+  if (leaf.childNodes.length !== 1 || text?.nodeType !== Node.TEXT_NODE) return;
+  let wrapper = code;
+  while (wrapper.parentElement?.matches('strong,em,del,a') && wrapper.parentElement.childNodes.length === 1) {
+    wrapper = wrapper.parentElement;
   }
+  const parent = wrapper.parentNode!, next = wrapper.nextSibling;
+  wrapper.remove();
+  if (copy.innerHTML !== target.innerHTML) return;
+  parent.insertBefore(wrapper, next);
+  text.nodeValue = '';
+  return projection(copy);
+}
+
+function paragraphSlices(paragraph: Element) {
+  const slices: RunGroup<Element>[][] = [[]];
+  if (paragraph.getElementsByTagNameNS(word, 'pPrChange').length) return;
+  for (const child of paragraph.children) {
+    if (child.namespaceURI !== word) return;
+    if (child.localName === 'pPr') continue;
+    const link = child.localName === 'hyperlink' ? child : null;
+    for (const run of link?.children ?? [child]) {
+      const content = [...run.children].filter(item => item.namespaceURI !== word || item.localName !== 'rPr');
+      if (run.namespaceURI !== word || run.localName !== 'r' || content.length !== 1
+        || content[0].namespaceURI !== word || run.getElementsByTagNameNS(word, 'rPrChange').length) return;
+      const [part] = content;
+      if (part.localName === 't') addRun(slices.at(-1)!, link, part);
+      else if (part.localName === 'drawing' && !link && part.getElementsByTagNameNS('*', 'blip').length === 1
+        && !part.getElementsByTagNameNS(word, 't').length) slices.push([]);
+      else return;
+    }
+  }
+  return slices;
+}
+
+// Markdown moves an edge space outside emphasis. If that space becomes
+// plain text, split it off only when the run has no other formatting.
+function splitChangedSpaces(texts: Element[], previous: string[], replacement: string[]) {
+  if (texts.length >= previous.length || previous.length !== replacement.length) return texts;
+  const parts: { text: Element; value: string; edge?: 'left' | 'right' }[] = [];
+  for (const text of texts) {
+    const value = text.textContent ?? '';
+    if (value === previous[parts.length]) { parts.push({ text, value }); continue; }
+    const props = text.parentElement!.getElementsByTagNameNS(word, 'rPr')[0];
+    if (!props?.children.length || [...props.children].some(node =>
+      node.namespaceURI !== word || !/^(?:b|bCs|i|iCs|strike)$/.test(node.localName))) return texts;
+    const body = value.trim();
+    if (!body || value !== ' ' + body && value !== body + ' ') return texts;
+    if (value.startsWith(' ')) parts.push({ text, value: ' ', edge: 'left' });
+    parts.push({ text, value: body });
+    if (value.endsWith(' ')) parts.push({ text, value: ' ', edge: 'right' });
+  }
+  if (parts.length !== previous.length || parts.some(({value,edge},i) =>
+    value !== previous[i] || edge && !replacement[i].trim())) return texts;
+  return parts.map(({text, value, edge}) => {
+    if (edge) {
+      const run = text.parentElement!;
+      const plain = text.ownerDocument.createElementNS(word, 'w:r');
+      run.parentNode!.insertBefore(plain, edge === 'left' ? run : run.nextSibling);
+      text = plain.appendChild(text.ownerDocument.createElementNS(word, 'w:t'));
+    }
+    if (value !== text.textContent) text.textContent = value;
+    return text;
+  });
+}
+
+function patchRuns(texts: Element[], previous: string[], replacement: string[]) {
+  const before = previous.join(''), after = replacement.join('');
   if (/[\r\n\t]|[^\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(after)
     || texts.map(text => text.textContent).join('') !== before) throw new WordEditUnsupported('unsupported document markup');
+  if (previous.every((part,i) => part === replacement[i])) return;
+  texts = splitChangedSpaces(texts, previous, replacement);
 
   // Exact inline spans disambiguate edits at a formatting boundary, even
   // when the surrounding text also changed. Never infer a hidden font split.
@@ -227,7 +286,8 @@ export function editableWordBody(files: Record<string, Uint8Array>) {
 
 export async function writeWordChanges(files: Record<string, Uint8Array>, oldHtml: HTMLTemplateElement, newHtml: HTMLTemplateElement) {
   const before = projection(oldHtml);
-  const after = projection(newHtml);
+  let after = projection(newHtml);
+  if (before.structure !== after.structure) after = clearedCodeSpan(oldHtml, newHtml) ?? after;
   const { xml, body } = editableWordBody(files);
   if (body.getElementsByTagNameNS(word, 'fldChar').length) throw new WordEditUnsupported();
   if (before.structure !== after.structure || before.texts.length !== after.texts.length
@@ -237,24 +297,44 @@ export async function writeWordChanges(files: Record<string, Uint8Array>, oldHtm
     return { ...parts, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };
   }
   const targets = new Map<string, Element | null>();
-  const ordered: { paragraph: Element; text: string }[] = [];
+  const ordered: { paragraph: Element; text?: string; groups?: RunGroup<Element>[] }[] = [];
   for (const paragraph of body.getElementsByTagNameNS(word, 'p')) {
+    // An inline image splits one Word paragraph into several Markdown blocks.
+    // Trust these fragments only when the complete block sequence matches.
+    const drawing = paragraph.getElementsByTagNameNS(word, 'drawing').length > 0;
+    const slices = drawing && paragraphSlices(paragraph);
+    if (slices) {
+      for (const [i,groups] of slices.entries()) {
+        if (i) ordered.push({ paragraph });
+        const text = groups.map(group => group.parts.map(part => part.textContent).join('')).join('');
+        if (!text) continue;
+        ordered.push({ paragraph, text, groups });
+        targets.set(text, null);
+      }
+      continue;
+    }
     const text = [...paragraph.getElementsByTagNameNS(word, 't')].map(node => node.textContent).join('');
     if (text) ordered.push({ paragraph, text });
-    targets.set(text, targets.has(text) || !isEditableParagraph(paragraph, body) ? null : paragraph);
+    targets.set(text, drawing || targets.has(text) || !isEditableParagraph(paragraph, body) ? null : paragraph);
   }
   const counts = new Map<string, number>();
   for (const text of before.texts) counts.set(text, (counts.get(text) ?? 0) + 1);
   const aligned = ordered.length === before.texts.length && ordered.every(({ paragraph, text }, i) =>
-    isEditableParagraph(paragraph, body) && text === before.texts[i]);
+    isEditableParagraph(paragraph, body) && (before.blocks[i].tagName === 'IMG' ? text === undefined : text === before.texts[i]));
   let changed = false;
   for (const [index, previous] of before.texts.entries()) {
     const next = after.texts[index];
-    if (previous === next && before.spans[index].every((part,i)=>part === after.spans[index][i])) continue;
+    const source = before.spans[index], edited = after.spans[index];
+    if (previous === next && source.every(({parts},i)=>parts.every((part,j)=>part === edited[i].parts[j]))) continue;
     const target = aligned ? ordered[index].paragraph : counts.get(previous) === 1 ? targets.get(previous) : undefined;
     if (!target) throw new WordEditUnsupported('paragraph match');
+    const groups = (aligned && ordered[index].groups) || paragraphSlices(target)?.[0];
+    if (!groups || groups.length !== source.length) throw new WordEditUnsupported('unsupported document markup');
     changed = true;
-    patchParagraph(target, before.spans[index], after.spans[index]);
+    groups.forEach(({link, parts}, i) => {
+      if (!!link !== !!source[i].link) throw new WordEditUnsupported('unverified run');
+      patchRuns(parts, source[i].parts, edited[i].parts);
+    });
   }
   if (!changed) return;
   const updated = { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };

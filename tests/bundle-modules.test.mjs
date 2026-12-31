@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { dictionaryModule, languageModelModule } from '../scripts/build-chunks.ts';
-import { splitModule } from '../scripts/bundle-modules.ts';
+import { splitGraphviz, splitModule } from '../scripts/bundle-modules.ts';
 
 async function execute(t, entry, parts) {
   const root = await mkdtemp(join(tmpdir(), 'lingfern-esm-'));
@@ -40,6 +40,18 @@ test('the compact language detector retains every n-gram, language and score in 
   assert.deepEqual(result.ngramsData, ngramsData);
   assert.deepEqual(Object.keys(result.ngramsData.ngrams), Object.keys(ngramsData.ngrams));
   for (const code of files.values()) assert(Buffer.byteLength(code) < 500_000);
+});
+
+test('split Graphviz data loads the same engine and renders the same DOT', async t => {
+  const files = new Map();
+  const source = await readFile('node_modules/@hpcc-js/wasm-graphviz/dist/index.js', 'utf8');
+  const entry = splitGraphviz(source, files, '\0graphviz:');
+  assert(files.size > 1);
+  for (const code of [entry, ...files.values()]) assert(Buffer.byteLength(code) <= 500_000);
+  const before = await (await import('@hpcc-js/wasm-graphviz')).Graphviz.load();
+  const after = await (await execute(t, entry, files)).Graphviz.load();
+  const dot = 'digraph { "例" -> "Test" }';
+  assert.equal(after.dot(dot), before.dot(dot));
 });
 
 test('split engines preserve initialization order, recursion and writable live bindings', async t => {

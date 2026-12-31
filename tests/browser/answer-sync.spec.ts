@@ -3,7 +3,44 @@ import { autoSyncFixture, connectSync, synced, syncNow } from './autoSyncFixture
 import { showLearningPane } from './learning-pane';
 import { selectPicker } from './picker';
 
-test('learning sync includes original answers and saved conversations across devices with one control', async ({ page, context, browser }) => {
+test('a restored draft waiting for review is visible in sync settings and its exercise', async ({ page, context }) => {
+  const server = autoSyncFixture();
+  await server.attach(context);
+  await connectSync(page);
+  await synced(page);
+  const id = await page.evaluate(async () => {
+    const { createSession, sessions } = await import('/src/data/db.ts' as string);
+    const lesson = (await import('/tests/fixtures/content/b1-summary-reading.json' as string)).default;
+    const { id } = await createSession(lesson);
+    await sessions.update(id, { syncSessionId: id });
+    return id;
+  });
+  await syncNow(page);
+  await synced(page);
+  await page.goto('/settings');
+  const status = page.locator('.sync-controls [data-sync-status]');
+  await expect(status).toHaveAttribute('data-sync-status', 'synced');
+  await page.evaluate(async id => {
+    const { settings, restoredEditKey } = await import('/src/data/db.ts' as string);
+    await settings.put({ key: restoredEditKey('local-guest', id), value: JSON.stringify({ drafts: [], skipped: [], held: true }) });
+  }, id);
+  await expect(status).toHaveAttribute('data-sync-status', 'partial');
+  await expect(status).toContainText('交卷前核对两份答案');
+  await page.goto('/learn/' + id);
+  const warning = page.getByRole('status').filter({ hasText: '交卷前核对两份答案' });
+  await expect(warning).toBeVisible();
+  await page.evaluate(async id => {
+    const { settings, restoredEditKey } = await import('/src/data/db.ts' as string);
+    await settings.delete(restoredEditKey('local-guest', id));
+  }, id);
+  await expect(warning).toHaveCount(0);
+  await page.goto('/settings');
+  await syncNow(page);
+  await synced(page);
+  await expect(status).toHaveAttribute('data-sync-status', 'synced');
+});
+
+test('learning sync includes original answers and saved conversations across devices with one control', async ({ page, context, browser, baseURL }) => {
   test.setTimeout(90000);
   const server = autoSyncFixture();
   await server.attach(context);
@@ -38,7 +75,7 @@ test('learning sync includes original answers and saved conversations across dev
   await synced(page);
   expect(server.uploads.filter(row => row.formatVersion === 7)).toHaveLength(1);
   expect(server.uploads.filter(row => row.formatVersion === 8)).toHaveLength(1);
-  const peer = await browser.newContext({ locale: 'zh-CN', baseURL: 'http://127.0.0.1:5173', viewport: { width: 320, height: 840 } });
+  const peer = await browser.newContext({ locale: 'zh-CN', baseURL, viewport: { width: 320, height: 840 } });
   try {
     await server.attach(peer);
     const other = await peer.newPage();

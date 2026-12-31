@@ -32,7 +32,7 @@ it('locates the complete named speech and keeps the claim’s subject distinct f
 it('refuses changed/missing/quoted/hypothetical context, repeated claims, speaker substitutions and incomplete utterances',()=>{
  for(const damaged of [text.slice(text.indexOf('“')),text.replace('As he got nearer to the ground','After a dream'),text.replace('the cyclist','another person'),text.replace('said Tom','said Andy'),text.replace('said Tom','thought Tom'),text.replace('“It\'s Andy Foger!”','“Who is Andy Foger?”'),text.replace('” said',' said'),text+' '+text,`Imagine this. ${text}`,`“${text}”`])expect(corpusAttribution(damaged,0)).toBeUndefined();
 });
-it('generates two distinct supported B1 original works at20s with exact evidence, scoring, teaching and Test equality',()=>{
+it('generates two distinct supported B1 original works at 20 seconds with exact evidence, scoring, teaching and Test equality',()=>{
  for(let seed=0;seed<8;seed++){
   const operation='evidence:Which sentence explicitly attributes a claim to a named source?';
   const lesson=spokenCorpusLesson(book,new Set(),seed,20,'B1',[],'evidence',operation,[sega])!;expect(lesson).toBeTruthy();

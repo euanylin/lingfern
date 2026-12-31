@@ -50,6 +50,8 @@ Install dependencies as described in the [development guide](../../../docs/devel
 
 The sample report defaults to `private/corpus/starting-point-verification.json`. Use `--output=private/corpus/starting-point-<name>.json` to save it elsewhere. Run the coverage count separately and use `--coverage-output` to specify a new file.
 
+In the coverage report, `rows` summarises results under standard conditions, while `verifiedPairs` lists only pairs of exercises generated from different works for the same objective and checked for correct scoring.
+
 If no topic, interest or review objective is set, B1–C2 reading exercises and listening exercises that use local recordings first look for two works the learner has never encountered. Reading groups texts by topics matched to source hashes, or by source series for unlabelled material. Listening looks up the catalogue topic by the hash of the installed package. Each package outside the catalogue enters the draw separately. If choices are limited, the generator can use unseen excerpts from familiar works.
 
 When choosing the first item from a mix of topics, travel, everyday life, language, food, the environment and sport each receive one extra chance in the draw. When other topics outnumber the available topics in these six categories by at least two to one, each of the six present gets another chance. The second item comes from a different work that supports the same objective. Topic weights no longer apply. Automatic downloads start only when there is too little local material. Without stated interests, each eligible topic has the same chance of being chosen. Source labels guide sampling and cannot establish what each excerpt is about.

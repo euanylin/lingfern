@@ -17,7 +17,7 @@ test('missing originals, changed source/context and mismatched credits fail inst
  const entries=originals();entries[0].sources=entries[0].sources.map(s=>({...s,author:'Changed attribution'}));assert.throws(()=>appendShortListening(entries));
 });
 
-test('overlap scopes are exact UTF16 original-source spans and preserve the published predecessor',()=>{
+test('overlap scopes are exact UTF-16 source spans and preserve the published predecessor',()=>{
  const scopes=JSON.parse(readFileSync('content/corpus/short-listening-overlaps.json')).records;
  const entries=originals();appendShortListening(entries);
  for(const scope of scopes){const source=entries.find(e=>e.record.rootId===scope.rootId).record;assert.equal(source.sourceHash,scope.sourceHash);const clip=source.clips.find(c=>c.id===scope.id);assert.equal(source.originalText.slice(scope.sourceSpan.start,scope.sourceSpan.end),clip.text);

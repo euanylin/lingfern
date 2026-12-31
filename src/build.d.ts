@@ -10,14 +10,24 @@ declare const __LINGFERN_IPA_SOUND_SOURCES__: Pick<typeof import('../public/ipa/
 declare const __LINGFERN_SOURCE_TOPICS__: { rootId: string; sourceHash: string; topic: import('./shared/preferences').Preferences['interests'][number] }[];
 declare const __LINGFERN_AUDIO_CREDITS__: { lessons: typeof import('../scripts/lesson-credits').lessonCatalogues; lessonCount: number; examples: number; sounds: number; languages: number };
 
+declare module 'virtual:writing-marked' {
+  export { Marked, type Links, type Token, type Tokens } from 'marked';
+}
+
 declare module 'virtual:daily-quote-pages' {
   const pages: { ranges: [string, number, number][]; size: number; digests: string[] };
   export default pages;
 }
 
 declare module 'virtual:daily-quote-ids' {
+  export const overlaps: number[][];
   const ids: string[];
   export default ids;
+}
+
+declare module 'virtual:reading-quote-overlaps' {
+  const overlaps: string[][];
+  export default overlaps;
 }
 
 declare module 'virtual:history-sources' {

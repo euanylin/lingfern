@@ -1,8 +1,9 @@
-import { writingBackup } from '../../shared/writing';
+import { wordMime, writingBackup } from '../../shared/writing';
 import { graphemePrefix } from '../../shared/graphemes';
 import { assistantSource, attachmentBudgetCost, pdfMime, writingAttachmentBudget, writingAttachmentLimit,
   writingAttachmentTextLimit as MAX_TEXT, type WritingAttachment } from '../../shared/writingAi';
 import { readWritingText } from './files';
+import { loadWordReader } from './wordReader';
 
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'ico', 'tif', 'tiff', 'heic', 'heif']);
 const documentExtensions = new Set(['pdf', 'doc', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
@@ -10,14 +11,15 @@ const documentTypes = new Map([
   ['application/msword','doc'],
   [pdfMime,'pdf'], ['application/rtf','rtf'], ['text/rtf','rtf'],
   ['application/vnd.oasis.opendocument.text','odt'],
-  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx'],
+  ['application/vnd.ms-word.document.macroenabled.12','docm'],
+  [wordMime,'docx'],
   ['application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx'],
   ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'],
 ]);
 const MAX_FILE = 24_000_000;
 const MAX_EDGE = 1568;
 
-export type AttachmentFailure = 'ATTACHMENT_COUNT' | 'ATTACHMENT_SIZE' | 'ATTACHMENT_TYPE';
+export type AttachmentFailure = 'ATTACHMENT_COUNT' | 'ATTACHMENT_SIZE' | 'ATTACHMENT_TYPE' | 'ATTACHMENT_LOAD';
 export type LocalAttachment = WritingAttachment & { layout?:string };
 
 export function providerAttachments(items:LocalAttachment[],formatting:boolean):WritingAttachment[] {
@@ -33,49 +35,79 @@ function base64(bytes: string) {
 async function readImage(file: File): Promise<{ mime: 'image/png' | 'image/jpeg'; data: string }> {
   const bitmap = await createImageBitmap(file).catch(() => undefined);
   if (!bitmap) throw new Error('ATTACHMENT_TYPE');
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  // Preserve alpha outside JPEG.
-  const mime: 'image/png' | 'image/jpeg' = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext('2d');
   try {
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const mime: 'image/png' | 'image/jpeg' = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
     if (!context) throw new Error('ATTACHMENT_TYPE');
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return { mime, data: base64(canvas.toDataURL(mime, .85)) };
   } finally { bitmap.close(); }
-  return { mime, data: base64(canvas.toDataURL(mime, .85)) };
 }
 
-async function readText(file: File, ext: string) {
-  const markdown = ext === 'md' || ext === 'markdown' || file.type === 'text/markdown';
-  const json = ext === 'json' || file.type === 'application/json';
+async function referenceMarkdown(markdown: string, docx: unknown) {
+  if (typeof docx !== 'string' || !docx.startsWith('UEs')) return assistantSource(markdown).markdown;
+  const [{currentWord},{wordForEditing},{wordAssistantSource}] = await Promise.all([
+    import('./formats'), import('./wordRoundTrip'), import('./wordPrivacy'),
+  ]);
+  // A portable revision may carry an older package with Markdown-only edits.
+  const { files } = await wordForEditing(await currentWord(docx, markdown));
+  return (await wordAssistantSource(files, markdown)).markdown;
+}
+
+async function writingExportText(text: string) {
+  if (!text.includes('"')) return;
+  let value: unknown;
+  if (text.trimStart().startsWith('{')) {
+    try { value = JSON.parse(text); } catch { value = undefined; }
+  }
+  if (value === undefined) {
+    // Never fall back to sending a damaged export as raw text.
+    const backup = /"kind"\s*:\s*"writing"/.test(text) &&
+      (/"product"\s*:\s*"Lingfern"/.test(text) || /"documents"\s*:/.test(text));
+    const draft = /"folder"\s*:/.test(text) && /"title"\s*:/.test(text) &&
+      (/^\s*[{"]/.test(text) || /"markdown"\s*:/.test(text)) ||
+      /"markdown"\s*:/.test(text) && /"(?:docx|originalDocx)"\s*:/.test(text);
+    if (backup || draft) throw new Error('ATTACHMENT_TYPE');
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const product = 'product' in value && value.product === 'Lingfern';
+  const writing = 'kind' in value && value.kind === 'writing';
+  if (product && writing || (product || writing) && 'documents' in value && 'versions' in value) {
+    const { documents } = writingBackup.parse(value);
+    const rows: string[] = [];
+    for (const doc of documents) if (!doc.deleted) {
+      rows.push(JSON.stringify({ title: doc.title, markdown: await referenceMarkdown(doc.markdown, doc.docx) }));
+    }
+    return rows.join('\n');
+  }
+  const packageData = 'docx' in value || 'originalDocx' in value;
+  const metadata = 'title' in value && 'folder' in value;
+  const portable = packageData && ('markdown' in value || metadata) ||
+    metadata && 'markdown' in value && Object.keys(value).length === 3;
+  if (portable) {
+    if (!('markdown' in value) || typeof value.markdown !== 'string') throw new Error('ATTACHMENT_TYPE');
+    return referenceMarkdown(value.markdown, 'docx' in value ? value.docx : undefined);
+  }
+}
+
+async function readText(file: File, ext: string, mime: string) {
+  const markdown = ext === 'md' || ext === 'markdown' || mime === 'text/markdown';
+  const json = ext === 'json' || mime === 'application/json';
   if (!markdown && !json && file.size > MAX_TEXT * 4 + 3) throw new Error('ATTACHMENT_SIZE');
   const text = await readWritingText(file);
   if (/[\x00-\x08\x0b\x0e-\x1f]/.test(text)) throw new Error('ATTACHMENT_TYPE');
-  if (markdown) return assistantSource(text).markdown;
-  if (json && text.trimStart().startsWith('{')) {
-    let value: unknown;
-    try { value = JSON.parse(text); } catch { return text; } // Use only current Markdown as an AI reference. Portable Writing files may also contain two binary packages.
-    if (value && typeof value === 'object') {
-      if ('markdown' in value && typeof value.markdown === 'string' && ('docx' in value || 'originalDocx' in value)) {
-        return assistantSource(value.markdown).markdown;
-      }
-      // A workspace backup also holds deleted documents, versions and extensions.
-      if ('product' in value && value.product === 'Lingfern' && 'kind' in value && value.kind === 'writing') {
-        const { documents } = writingBackup.parse(value);
-        return documents.filter(doc=>!doc.deleted).map(doc=>JSON.stringify({
-          title:doc.title, markdown:assistantSource(doc.markdown).markdown,
-        })).join('\n');
-      }
-    }
-  }
-  return text;
+  return await writingExportText(text) ?? (markdown ? assistantSource(text).markdown : text);
 }
 
 async function readAttachment(file: File): Promise<LocalAttachment> {
   const suffix = extension(file.name);
-  const ext = documentExtensions.has(suffix) ? suffix : documentTypes.get(file.type) ?? suffix;
+  const mime = file.type.split(';', 1)[0].trim();
+  const ext = documentExtensions.has(suffix) ? suffix : documentTypes.get(mime) ?? suffix;
   const name = graphemePrefix(file.name, 200) || 'file';
   if (ext === 'pdf') {
     const { pdfText } = await import('./pdfImport');
@@ -83,13 +115,13 @@ async function readAttachment(file: File): Promise<LocalAttachment> {
   }
   if (file.size > MAX_FILE) throw new Error('ATTACHMENT_SIZE');
   // Treat SVG as source text.
-  if ((file.type.startsWith('image/') && file.type !== 'image/svg+xml' && ext !== 'svg') || imageExtensions.has(ext)) {
+  if ((mime.startsWith('image/') && mime !== 'image/svg+xml' && ext !== 'svg') || imageExtensions.has(ext)) {
     return { kind: 'image', name, ...await readImage(file) };
   }
-  const {text,layout} = ext==='doc' || ext==='docx' ? await (await import('./formats')).wordReference(file)
+  const {text,layout} = ext==='doc' || ext==='docx' || ext==='docm' ? await (await loadWordReader(() => import('./formats'), 'formats')).wordReference(file)
     : {text:documentExtensions.has(ext)
       ? await (await import('./attachmentDocument')).attachmentDocumentText(ext === suffix ? file : new File([file], 'attachment.' + ext), ext)
-      : await readText(file, ext),layout:undefined};
+      : await readText(file, ext, mime),layout:undefined};
   if (text.length > MAX_TEXT) throw new Error('ATTACHMENT_SIZE');
   if (!text.trim()) throw new Error('ATTACHMENT_TYPE');
   return { kind: 'text', name, mime: file.type.slice(0, 120) || 'text/plain', text, ...(layout && {layout}) };
@@ -109,7 +141,9 @@ export async function addAttachments(current: LocalAttachment[], files: File[]) 
       total += size;
       accepted.push(attachment);
     } catch (error) {
-      failure = error instanceof Error && ['ATTACHMENT_SIZE', 'WRITING_SIZE'].includes(error.message) ? 'ATTACHMENT_SIZE' : 'ATTACHMENT_TYPE';
+      const code = error instanceof Error ? error.message : '';
+      failure = code === 'WRITING_MODULE' ? 'ATTACHMENT_LOAD'
+        : code === 'ATTACHMENT_SIZE' || code === 'WRITING_SIZE' ? 'ATTACHMENT_SIZE' : 'ATTACHMENT_TYPE';
     }
   }
   return { items: [...current, ...accepted], failure };

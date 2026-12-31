@@ -1,7 +1,12 @@
+import { compareTimestamps } from '../../shared/timestamps';
+import { isImeKey } from '../ime';
+import { textEntry } from '../cardInteraction';
 import { useExitPresence } from '../DisclosurePanel';
+import { createDocumentSearch } from './documentSearch';
 import { writingShortcut } from './shortcuts';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../shared/locale';
+import { messages } from '../../locales';
 import type { WritingRevision } from '../../shared/writing';
 import { titleInputEvents } from './titleInput';
 import type { WritingCopy } from './copy';
@@ -13,6 +18,12 @@ import { intersect, modifierOf, withModifier } from './selection';
 export type BatchAction = 'move' | 'trash' | 'purge' | 'export';
 export type BatchResult = { done: number; failed: number };
 
+// Reserve space for both row controls and the document title.
+function folderIndent(path: string) {
+  const depth = path.split('/').length - 1;
+  return { paddingInlineStart: `clamp(0px, ${8 + depth * 12}px, 100% - 144px)` };
+}
+
 function FolderField({ folders, label, custom, initial = '', cancel }: {
   folders: string[]; label: string; custom: string; initial?: string; cancel: () => void;
 }) {
@@ -21,9 +32,9 @@ function FolderField({ folders, label, custom, initial = '', cancel }: {
     apply={next => { setPath(next); return true; }} onCancel={cancel}/>;
 }
 
-function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selected, drafts, onSelect, onRename, onDuplicate, onMove, onTrash, onDownload, onBatch }: {
+function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selected, drafts, commands, onSelect, onRename, onDuplicate, onMove, onTrash, onDownload, onBatch }: {
   inTrash: boolean; showTrash: (open: boolean) => void;
-  t: WritingCopy; locale: Locale; documents: WritingRevision[]; selected?: string; drafts: readonly string[];
+  t: WritingCopy; locale: Locale; documents: WritingRevision[]; selected?: string; drafts: readonly string[]; commands: readonly string[];
   onSelect: (id: string) => void;
   onRename: (row: WritingRevision, title: string) => void;
   onDuplicate: (row: WritingRevision) => void;
@@ -35,8 +46,10 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
   const [documentSearch, setDocumentSearch] = useState('');
   const [trashSearch, setTrashSearch] = useState('');
   const search = inTrash ? trashSearch : documentSearch;
+  const searchField = useRef<HTMLTextAreaElement>(null);
   const [sort, setSort] = useState('recent');
-  const [closed, setClosed] = useState<string[]>([]);
+  const [closedFolders, setClosedFolders] = useState(() => new Set<string>());
+  const [closedMatches, setClosedMatches] = useState(() => new Set<string>());
   const [menu, setMenu] = useState<string>();
   const menuRoot = useRef<HTMLDivElement>(null);
   const visibleMenu = useExitPresence(menu, menuRoot);
@@ -79,7 +92,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       setMenu(undefined);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (event.defaultPrevented || isImeKey(event) || event.key !== 'Escape') return;
       event.preventDefault();
       setMenu(undefined);
       focusRowMenu(menu);
@@ -95,14 +108,35 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
 
   useLayoutEffect(() => {
     setMenu(undefined); setPicked([]); setAnchor(undefined); setBatch('idle'); setStatus(''); setPurging(undefined);
+    setMoving(undefined); setRenaming(undefined);
     if (!inTrash) setTrashSearch('');
   }, [inTrash]);
 
-  const query = search.trim().toLocaleLowerCase(locale);
+  function changeSearch(value: string) {
+    setPurging(undefined); setBatch('idle'); setStatus('');
+    if (inTrash) setTrashSearch(value);
+    else {
+      setDocumentSearch(value);
+      if (closedMatches.size) setClosedMatches(new Set());
+    }
+  }
+
+  // Keep the lightweight search available while the editor loads or is offline.
+  const [tokenize, setTokenize] = useState<typeof import('./markdown').writingBlocks>();
+  const searching = !!search.trim();
+  useEffect(() => {
+    if (!searching || tokenize || !documents.some(row => row.deleted === inTrash && /[*_~]/.test(row.markdown))) return;
+    let active = true;
+    void import('./markdown').then(({ writingBlocks }) => {
+      if (active) setTokenize(() => writingBlocks);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [searching, tokenize, documents, inTrash]);
+  const index = useMemo(() => createDocumentSearch(locale, tokenize), [locale, tokenize]);
+  const query = index.normalize(search.trim());
   const order = useMemo(() => (a: WritingRevision, b: WritingRevision) => sort === 'name'
-    ? a.title.localeCompare(b.title, locale) : b.updatedAt.localeCompare(a.updatedAt), [sort, locale]);
-  const matches = (row: WritingRevision) => !query ||
-    [row.title, row.folder, row.markdown].some(value => value.toLocaleLowerCase(locale).includes(query));
+    ? a.title.localeCompare(b.title, locale) : compareTimestamps(b.updatedAt, a.updatedAt), [sort, locale]);
+  const matches = useCallback((row: WritingRevision) => index.matches(row, query), [index, query]);
   const grouped = useMemo(() => {
     if (inTrash) return [];
     const groups = new Map<string, WritingRevision[]>();
@@ -114,23 +148,31 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
     }
     return [...groups.entries()].map(([path, rows]) => ({ path, rows: rows.sort(order) }))
       .sort((a, b) => (a.path ? 1 : 0) - (b.path ? 1 : 0) || a.path.localeCompare(b.path, locale));
-  }, [documents, query, order, locale, inTrash]);
+  }, [documents, matches, order, locale, inTrash]);
   const trashed = useMemo(() => documents.filter(row => row.deleted), [documents]);
   const trashRevisions = useMemo(() => inTrash ? trashed.map(row => row.revision).join() : '', [inTrash, trashed]);
   useLayoutEffect(() => {
     setPurging(undefined);
     setBatch('idle');
   }, [trashRevisions]);
-  const trashRows = useMemo(() => inTrash ? trashed.filter(matches).sort(order) : [], [trashed, inTrash, query, order, locale]);
+  const trashRows = useMemo(() => inTrash ? trashed.filter(matches).sort(order) : [], [trashed, inTrash, matches, order]);
   const live = documents.length - trashed.length;
   const folders = useMemo(() => [...new Set(documents.filter(row => !row.deleted && row.folder).map(row => row.folder))]
     .sort((a, b) => a.localeCompare(b, locale)), [documents, locale]);
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), [locale]);
-  const folderOpen = (path: string) => !path || !closed.includes(path) || Boolean(query);
-  const depth = (path: string) => path ? path.split('/').length - 1 : 0;
+  const closed = query ? closedMatches : closedFolders;
+  const folderOpen = (path: string) => !closed.has(path);
+  function toggleFolder(path: string) {
+    const setClosed = query ? setClosedMatches : setClosedFolders;
+    setClosed(current => {
+      const next = new Set(current);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  }
 
   const visible = useMemo(() => (inTrash ? trashRows : grouped.flatMap(group => folderOpen(group.path) ? group.rows : []))
-    .map(row => row.id), [inTrash, trashRows, grouped, query, closed]);
+    .map(row => row.id), [inTrash, trashRows, grouped, closed]);
   useEffect(() => {
     setPicked(current => current.length ? intersect(current, visible) : current);
   }, [visible]);
@@ -157,7 +199,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       const found = documents.find(item => item.id === row?.dataset.documentId);
       if (!found) return;
       event.preventDefault();
-      pick(found, event.shiftKey ? 'range' : 'toggle');
+      if (!event.repeat) pick(found, event.shiftKey ? 'range' : 'toggle');
       return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -207,6 +249,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
 
   const blockedRows = chosen.filter(row => drafts.includes(row.id));
   const draftsNote = () => blockedRows.length ? <p className="writing-batch-note">{t.batchDrafts}</p> : null;
+  const purgeMessage = (count: number) => t.confirmPurge.replace('{count}', String(count)) + ' ' + t.purgeDetail;
 
   function batchBar() {
     if (!chosen.length) return status ? <p role="status" className="writing-batch-status writing-batch-result">{status}</p> : null;
@@ -224,7 +267,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
         </form>
         : batch === 'confirm'
           ? <div className="writing-batch-confirm">
-            <p role="alert">{inTrash ? t.confirmPurge.replace('{count}', String(chosen.length)) : t.confirmTrash.replace('{count}', String(chosen.length))}</p>
+            <p role="alert">{inTrash ? purgeMessage(chosen.length) : t.confirmTrash.replace('{count}', String(chosen.length))}</p>
             <div className="writing-actions">
               <button type="button" className={inTrash ? 'button writing-trash-danger' : 'button'} disabled={busy || blockedRows.length > 0}
                 onClick={() => void runBatch(inTrash ? 'purge' : 'trash')}>{inTrash ? t.purge : t.confirm}</button>
@@ -253,7 +296,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       event.preventDefault();
       buttons[next]?.focus();
     };
-    return <div ref={menuRoot} className="writing-documents-menu" inert={!menu} aria-hidden={!menu} role="menu" aria-label={t.fileEdit} onKeyDown={items}>
+    return <div ref={menuRoot} className="writing-documents-menu" inert={!menu || commands.includes(row.id)} aria-hidden={!menu} role="menu" aria-label={t.fileEdit} onKeyDown={items}>
       {row.deleted
         ? <button type="button" role="menuitem" onClick={() => { setMenu(undefined); onTrash(row); }}><WritingIcon name="restore"/>{t.restore}</button>
         : <>
@@ -282,11 +325,12 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
   function documentRow(row: WritingRevision) {
     const active = selectedIds.has(row.id);
     const current = !row.deleted && selected === row.id;
+    const locked = commands.includes(row.id);
     return <li key={row.id} className={row.deleted ? 'writing-trash-row' : undefined}>
       <div className="writing-documents-row" data-current={current || undefined} data-menu={menu === row.id || undefined}
         data-document-id={row.id}>
         <label className="writing-row-select">{checkbox(row)}</label>
-        {renaming === row.id
+        {!row.deleted && renaming === row.id
           ? <form autoComplete="off" className="writing-documents-rename" onSubmit={event => {
             event.preventDefault();
             const value = new FormData(event.currentTarget).get('title');
@@ -297,7 +341,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
             <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={row.title} {...titleInputEvents()} autoFocus
               onBlur={event => { setRenaming(undefined); onRename(row, event.currentTarget.value); }}
               onKeyDown={event => {
-                if (event.key !== 'Escape') return;
+                if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return;
                 event.preventDefault(); setRenaming(undefined);
                 requestAnimationFrame(() => focusRowMenu(row.id));
               }}/>
@@ -313,15 +357,15 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
               </span>
             </span>
           </button>}
-        <button type="button" className="button writing-documents-more" data-row-menu={row.id}
+        <button type="button" className="button writing-documents-more" data-row-menu={row.id} disabled={locked}
           aria-label={`${t.fileEdit}: ${row.title}`} aria-expanded={menu === row.id} aria-haspopup="menu"
-          onClick={() => { setPurging(undefined); setBatch('idle'); setMenu(value => value === row.id ? undefined : row.id); }}>
+          onClick={() => { setMoving(undefined); setPurging(undefined); setBatch('idle'); setMenu(value => value === row.id ? undefined : row.id); }}>
           <WritingIcon name="more"/>
         </button>
         {visibleMenu === row.id && rowMenu(row)}
       </div>
       {row.deleted && purging === row.id && purgeConfirmation([row])}
-      {moving === row.id && <form autoComplete="off" className="writing-documents-move" onSubmit={event => {
+      {!row.deleted && moving === row.id && <form autoComplete="off" className="writing-documents-move" onSubmit={event => {
         event.preventDefault();
         const value = String(new FormData(event.currentTarget).get('folder') ?? '');
         setMoving(undefined);
@@ -332,14 +376,14 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
           setMoving(undefined);
           requestAnimationFrame(() => focusRowMenu(row.id));
         }}/>
-        <button type="submit" className="button primary">{t.save}</button>
+        <button type="submit" className="button primary" disabled={locked}>{t.save}</button>
       </form>}
     </li>;
   }
 
   function purgeConfirmation(rows: WritingRevision[]) {
     return <div className="writing-trash-confirm" role="alert">
-      <p>{t.confirmPurge.replace('{count}', String(rows.length))}</p>
+      <p>{purgeMessage(rows.length)}</p>
       <div className="writing-actions">
         <button type="button" className="button writing-trash-danger" disabled={busy || !rows.length || rows.some(row => drafts.includes(row.id))}
           onClick={() => void runBatch('purge', undefined, rows)}>{t.purge}</button>
@@ -361,6 +405,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
 
   return <div className="writing-documents-manager" ref={rail} data-view={inTrash ? 'trash' : 'documents'}
     onKeyDown={event => {
+      if (isImeKey(event.nativeEvent)) return;
       if (event.key === 'Escape' && !menu && !event.defaultPrevented && (purging || batch !== 'idle')) {
         event.preventDefault();
         if (purging) cancelPurge();
@@ -369,21 +414,26 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       }
       if (event.key === 'Escape' && picked.length && !menu && !event.defaultPrevented) { event.preventDefault(); setPicked([]); setBatch('idle'); setStatus(''); return; }
       if (writingShortcut(event.nativeEvent, 'a')) {
-        const target = event.target as HTMLElement;
-        if (target.matches('input,textarea')) return;
+        if (textEntry(event.target)) return;
         event.preventDefault();
         selectAll();
       }
     }}>
     <div className="writing-documents-tools">
-      <label className="writing-documents-search">
-        <WritingIcon name="search"/>
-        <input autoComplete="off" type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={event => {
-          setPurging(undefined); setBatch('idle'); setStatus('');
-          if (inTrash) setTrashSearch(event.target.value);
-          else setDocumentSearch(event.target.value);
-        }}/>
-      </label>
+      <div className="writing-documents-search">
+        <label htmlFor="writing-document-search"><WritingIcon name="search"/></label>
+        <textarea id="writing-document-search" ref={searchField} autoComplete="off" role="searchbox" rows={search.includes('\n') ? 3 : 1} wrap="off"
+          aria-label={t.search} placeholder={t.search} value={search} onChange={event => changeSearch(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && search && !isImeKey(event.nativeEvent)) {
+              event.preventDefault();
+              event.stopPropagation();
+              changeSearch('');
+            }
+          }}/>
+        {search && <button type="button" className="button writing-icon-button" aria-label={messages('offlineInstall_libraryLabels')[locale].clearSearch}
+          onClick={() => { changeSearch(''); searchField.current?.focus(); }}><WritingIcon name="close"/></button>}
+      </div>
       <div className="writing-documents-toolrow">
         <SettingsPicker variant="field" label={t.sortBy} value={sort}
           options={[{ value: 'recent', label: t.recent }, { value: 'name', label: t.sortName }]} onChange={setSort}/>
@@ -399,14 +449,14 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
         ? <ul className="writing-documents-list" aria-label={t.trash}>{trashRows.map(documentRow)}</ul>
         : grouped.map(({ path, rows }) => <section className="writing-documents-group" key={path}>
           {path && <button type="button" className="writing-documents-folder" aria-expanded={folderOpen(path)}
-            style={{ paddingInlineStart: `${8 + depth(path) * 12}px` }}
-            onClick={() => setClosed(value => value.includes(path) ? value.filter(item => item !== path) : [...value, path])}>
+            title={path} aria-label={`${path} (${rows.length})`} style={folderIndent(path)}
+            onClick={() => toggleFolder(path)}>
             <WritingIcon name="chevron"/>
             <span dir="auto">{path.split('/').at(-1)}</span><small>{rows.length}</small>
           </button>}
           {!path && grouped.length > 1 && <p className="writing-documents-caption">{t.uncategorized}</p>}
           <ul className="writing-documents-list" hidden={!folderOpen(path)} aria-label={path || t.uncategorized}
-            style={path ? { paddingInlineStart: `${8 + depth(path) * 12}px` } : undefined}>
+            style={path ? folderIndent(path) : undefined}>
             {folderOpen(path) && rows.map(documentRow)}
           </ul>
         </section>)}
@@ -436,6 +486,6 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a === b || (a.length === b.length && a.every((item, index) => item === b[index]));
 export const DocumentManager = memo(DocumentManagerView, (a, b) =>
   a.t === b.t && a.locale === b.locale && a.inTrash === b.inTrash && a.showTrash === b.showTrash && a.selected === b.selected
-  && sameList(a.documents, b.documents) && sameList(a.drafts, b.drafts)
+  && sameList(a.documents, b.documents) && sameList(a.drafts, b.drafts) && sameList(a.commands, b.commands)
   && a.onSelect === b.onSelect && a.onRename === b.onRename && a.onDuplicate === b.onDuplicate
   && a.onMove === b.onMove && a.onTrash === b.onTrash && a.onDownload === b.onDownload && a.onBatch === b.onBatch);

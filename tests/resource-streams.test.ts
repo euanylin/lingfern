@@ -5,11 +5,12 @@ import { installSourcePack, sourcePacks } from '../src/data/sourcePacks';
 import { installOfflineResources } from '../src/data/offline';
 import { lookupDictionary } from '../src/shared/dictionary';
 import { jsonRequest } from '../src/data/syncClient';
+import { withStoredCatalogue } from './fixtures/installedPack';
 
 beforeEach(async () => {
   await Promise.all(db.tables.map(table => table.clear()));
   const cache = { open: vi.fn(async () => ({ put: vi.fn() })), has: vi.fn(async () => false), delete: vi.fn(async () => true) };
-  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('caches', withStoredCatalogue(cache));
   vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
   vi.stubGlobal('location', { origin: 'https://lingfern.com' });
   vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });

@@ -2,6 +2,33 @@ import { openSnapshot, completeWorkspace } from './workspace';
 import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 
+test('same-name account choices retain the selected creation time after switching', async ({ page }) => {
+  await page.route('**/api/session', route => route.fulfill({ json: {
+    account: { id: 2, login: 'learner' }, csrfToken: 'c'.repeat(43), syncAvailable: false, bindings: [],
+  } }));
+  await page.goto('/settings');
+  await expect(page.locator('.sync-account-choice')).toBeVisible();
+  await page.evaluate(async () => {
+    const { profiles, settings } = await import('/src/data/db.ts' as string);
+    for (const id of ['copy-one', 'copy-two']) {
+      await profiles.add({ id, name: 'Study', createdAt: id === 'copy-one' ? '2025-01-12T00:00:00.000Z' : '2026-01-12T00:00:00.000Z' });
+      await settings.put({ key: `profile:${id}:syncAccount`, value: JSON.stringify({ accountId: 2, profileId: id }) });
+    }
+  });
+  await page.reload();
+  const choice = page.locator('.sync-account-choice');
+  await choice.locator('.setting-trigger').press('Enter');
+  await expect(choice.getByRole('option', { name: /Study.*2025/ })).toBeVisible();
+  const second = choice.getByRole('option', { name: /Study.*2026/ });
+  const detail = (await second.locator('.setting-option-detail').innerText()).trim();
+  await second.click();
+  await expect(choice.locator('.setting-trigger')).toHaveAccessibleDescription(detail);
+  await choice.getByRole('button', { name: '切换到账号档案' }).click();
+  await expect(page.locator('.github-profile-row')).toContainText(detail);
+  await expect(page.locator('.backup-profile-row .setting-trigger')).toHaveAttribute('data-value', 'copy-two');
+  await expect(page.locator('.backup-profile-row .setting-trigger')).toHaveAccessibleDescription(detail);
+});
+
 test('account changes require a choice, preserve local originals, and do not upload implicitly', async ({ page }) => {
   // Simulate session UI without claiming real sign-in or upload.
   let accountId = 1, syncWrites = 0;

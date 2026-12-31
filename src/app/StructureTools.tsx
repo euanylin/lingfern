@@ -1,12 +1,10 @@
 import { drawTree, isWrittenTreeInput } from '../shared/tree';
 import { diagramLanguage } from '../shared/tree-language';
-import { maxStructureLength, readTreeJson, syntaxAnalysis, type Analysis, type TreeDiagram } from '../shared/tree-diagram';
+import { maxStructureLength, readTreeJson, syntaxAnalysis, type TreeDiagram } from '../shared/tree-diagram';
 export { maxStructureLength } from '../shared/tree-diagram';
 
-export const syntaxDefaults = (original: string, tree:TreeDiagram, choice = 'auto'): Analysis =>
-  syntaxAnalysis(original,diagramLanguage(tree,choice));
 export function editableTree(tree: TreeDiagram, source: string) {
-  return { ...tree, analysis: tree.analysis ?? syntaxDefaults(source,tree) };
+  return { ...tree, analysis: tree.analysis ?? syntaxAnalysis(source, diagramLanguage(tree, 'auto')) };
 }
 
 export function parseStructure(text: string) {

@@ -1,25 +1,26 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { liveQuery } from 'dexie';
 import { messages } from '../../locales';
-import { removeChat, type Conversation } from '../../data/assistantChats';
-import { ChatHistory } from '../writing/ChatHistory';
-import { isImeKey } from '../SingleLineField';
+import { isChatRemoved, removeChat, type Conversation } from '../../data/assistantChats';
+import { ChatHistory, useClearChat } from '../writing/ChatHistory';
+import { isImeKey, preventRepeatedEnter } from '../ime';
 import { useChatScroll } from '../api/useChatScroll';
 import { ChatReply } from '../writing/ChatReply';
 import { ChangeReceipt, ChatFeedback, ChatProgress, ChatSubmit, ReplyActions, JumpToLatest } from '../writing/ChatControls';
 import { WritingIcon } from '../writing/WritingIcon';
-import { artworkDiscussion, artworkAnswer, artworkIntent, assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
+import { artworkDiscussion, artworkAnswer, artworkIntent, artworkQuestion, assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
 import { productionPrompt, type Brief } from '../../growth/instructions';
 import { newId, WorkError, type Work } from '../../growth/work';
 import type { Prepared } from '../../growth/assets';
 import { isBuiltin } from '../../growth/catalogue';
 import type { Locale } from '../../shared/locale';
 import { containsCredential } from '../../shared/assistant';
-import { assistantMessages, assistantQuestion, writingReadOnly, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
+import { assistantMessages, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
 import { replyFailureText, resolveMcp, validatedReply } from '../api/provider';
 import { modelConnection, prepareAssistant } from '../api/agent';
 import { useAssistantMcp } from '../api/AssistantMcp';
-import { sameRecipient, useAssistantRequests, useRecipientHistory } from '../api/request';
+import { sameHistoryRecipient, sameRecipient, useAssistantRequests, useRecipientHistory, type HistoryRecipient } from '../api/request';
 import { growthCopy, localWork, problem, workColors, workName } from './copy';
 import { previewAt } from '../../growth/progress';
 import { Artwork } from './Artwork';
@@ -30,12 +31,12 @@ import '../writing/assistant.css';
 
 type Repair={raw:string;error:string};
 type RepairOffer={value:Repair;imported:boolean;brief?:Brief};
-type Question = {owner:Work;model:string;detail:NonNullable<Brief['clarification']>};
-export type Composer = {id:string;text:string;reference:boolean;question?:Question};
+type Question = {owner:Work;recipient:HistoryRecipient;detail:NonNullable<Brief['clarification']>};
+export type Composer = {id:string;text:string;reference:boolean;chatId?:string;question?:Question};
 type Props = {
   composer:RefObject<Composer|undefined>; running:boolean; start:(active:boolean)=>void;
   draft:Draft; profileId:string; locale:Locale; revision:RefObject<number>; original?:Repair;
-  saved:boolean; chatId?:string; onHistory:(chat?:Conversation)=>void;
+  saved:boolean; chatId?:string; previousChat?:Conversation; onHistory:(chat:Conversation,opened?:boolean)=>void;
   change?:{line:WritingMessage;before:Draft;undo:()=>void;locked:boolean};
   onRemoved:(id:string)=>void;
   history?:WritingMessage[]; onDraft:(value:Prepared,keep:boolean,history:WritingMessage[],repaired:boolean)=>void;
@@ -45,7 +46,7 @@ const noHistory:WritingMessage[]=[];
 function conversation(detail:Brief['clarification']):WritingMessage[] {
   return detail?[{role:'user',content:detail.request},{role:'assistant',content:detail.question}]:noHistory;
 }
-export default function Creator({draft,change,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,onHistory,onRemoved}:Props) {
+export default function Creator({draft,change,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,previousChat,onHistory,onRemoved}:Props) {
   const t=growthCopy[locale],w=messages('writing')[locale],work=draft.prepared.work;
   const [error,setError]=useState('');
   const [status,show]=useState<''|'stopped'|'copied'|'copiedReference'>('');
@@ -69,14 +70,15 @@ export default function Creator({draft,change,profileId,locale,revision,original
   // A blank design discussion must not inherit the open artwork's conversation.
   const [ideas,setIdeas]=useState<WritingMessage[]>([]);
   const thread=reference?history:ideas;
-  const [pending,ask]=useState(saved?.question);
-  const question=pending?.owner===work && pending.model===api.selectedModel?pending.detail:undefined;
+  const threadId=reference?chatId:undefined;
+  const [pending,ask]=useState(saved?.chatId===threadId?saved?.question:undefined);
+  const question=pending?.owner===work && sameHistoryRecipient(pending.recipient,api.recipient)?pending.detail:undefined;
   const input=useRef<HTMLTextAreaElement>(null);
   const [last,remember]=useState<Task & {submitted?:string}>();
   const submitted=last?.owner===work ? last.submitted : undefined;
   // Keep the brief during a visit, but never credentials, attachments or
   // permission to transmit them when the user switches tools.
-  useLayoutEffect(()=>{composer.current={id:work.id,text:text || (running && submitted) || '',reference,question:pending};},[composer,work.id,text,running,submitted,reference,pending]);
+  useLayoutEffect(()=>{composer.current={id:work.id,text:text || (running && submitted) || '',reference,chatId:threadId,question:pending};},[composer,work.id,text,running,submitted,reference,threadId,pending]);
   const {thread:log,pinThread,jump}=useChatScroll(!config,running,question ?? thread.at(-1));
   useLayoutEffect(()=>{
     if(running || config || (!question && !thread.length))return;
@@ -91,13 +93,13 @@ export default function Creator({draft,change,profileId,locale,revision,original
   const [attachmentSource,sendImages]=useState<Work>();
   const attach=attachmentSource===work;
   const requests=useAssistantRequests(profileId,api.active);
-  const recipientHistory=useRecipientHistory(work.id+'/'+chatId,history,api.active);
-  const mcp=useAssistantMcp(locale,profileId,api,w,work.id+'/'+chatId+'/'+reference,cancel);
+  const recipientHistory=useRecipientHistory('growth/'+work.id+'/'+(previousChat?.id??''),history,api.recipient);
+  const mcp=useAssistantMcp(locale,profileId,api,w,work.id+'/'+threadId+'/'+reference,cancel);
   const images=Object.values(work.assets??{}).some(s=>s.startsWith('data:image/'));
   const secrets=api.secrets;
   const brief:Brief={category:reference?work.category:undefined,description:text.trim(),locale,reference,clarification:question,
-    ...(reference && artworkIntent(question?.request??text,work)),
-    ...(!question && (assistantQuestion(text) || writingReadOnly(text)) && {readOnly:true}),
+    ...artworkIntent(text,reference?work:undefined,question?.request),
+    ...(artworkQuestion(text,thread.length > 0 && !question) && {readOnly:true}),
     decide:text.trim()===t.decide || undefined};
   const version=revision.current;
   const recipient=useRef(api.active);
@@ -114,7 +116,23 @@ export default function Creator({draft,change,profileId,locale,revision,original
       setRepair(original && {value:original,imported:true});
     }
   },[api.active,original,work]);
-  useLayoutEffect(()=>{requests.cancel('scope');},[requests,version,chatId]);
+  const activeThread=useRef(threadId);
+  useLayoutEffect(()=>{
+    activeThread.current=threadId;
+    requests.cancel('scope');
+    return ()=>{activeThread.current=undefined;};
+  },[requests,version,threadId]);
+  const removed=useEffectEvent((owner:string,id:string)=>{
+    if(owner===work.id && id===chatId)forgetChat(id);
+  });
+  useLayoutEffect(()=>{
+    if(!chatId)return;
+    const subscription=liveQuery(()=>isChatRemoved({profileId,area:'growth',target:work.id},chatId)).subscribe({
+      next:deleted=>{if(deleted)removed(work.id,chatId);},
+      error:()=>setError(w.chatSaveFailed),
+    });
+    return ()=>subscription.unsubscribe();
+  },[profileId,work.id,chatId,w.chatSaveFailed]);
   function cancel(){requests.cancel();}
   async function copy(){
     setError('');show('');
@@ -126,8 +144,8 @@ export default function Creator({draft,change,profileId,locale,revision,original
     }catch(e){setError(e instanceof WorkError?problem(e,locale):messages('treeDiagram')[locale].copyFailed);}
   }
   async function send(request:Task){
-    const active=api.active;
-    if(!active || requests.pending() || api.switching || !api.ready || version!==revision.current)return;
+    const {active,recipient}=api;
+    if(!active || !recipient || requests.pending() || api.switching || !api.ready || version!==revision.current)return;
     // Leave any newer draft intact when an older request stops or fails.
     const restore=()=>setText(current=>current || text);
     const op=requests.begin(reason=>{
@@ -138,6 +156,14 @@ export default function Creator({draft,change,profileId,locale,revision,original
     if(!op)return;
     const {signal}=op;
     const current=()=>op.current() && version===revision.current;
+    async function available(){
+      if(!threadId)return current();
+      const deleted=await isChatRemoved(scope,threadId);
+      if(!current())return false;
+      if(!deleted)return true;
+      restore();forgetChat(threadId);
+      return false;
+    }
     let raw='';
     // Regeneration starts from the same input, not from its previous output.
     const base=request.base??{...localWork(work,t),colors:workColors(work,draft.look,draft.brand)};
@@ -146,6 +172,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
     pinThread.current=true;
     remember({...repeat,owner:work,submitted:text});setText('');start(true);setChecking(false);setError('');show('');
     try{
+      if(!await available())return;
       const {item,credential}=active;
       const {content:task,attachments,canAsk}=assistantInput(request.brief,base,reference && attach && (!request.base || request.base.assets===work.assets),request.repair?.value);
       const prepare=(externalToolResult?:string)=>{
@@ -159,7 +186,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
           messages.splice(-1,1,{role:'user',content:content.slice(0,end)},{role:'user',content:content.slice(end)});
         }
         return prepareAssistant({...modelConnection(item,credential,api.selectedEffort,api.fast),
-          messages,attachments,...(request.brief.readOnly && !request.repair && {intent:'ask' as const})});
+          messages,attachments,...(request.brief.readOnly && {intent:'ask' as const})});
       };
       const resultData=await resolveMcp(request.base ? undefined : mcp.take(),'/api/ai/growth',prepare,signal,()=>{
         if(!current())throw Error('STALE');
@@ -170,17 +197,17 @@ export default function Creator({draft,change,profileId,locale,revision,original
         raw=text;
         guardPrompt(raw,secrets);
         const discussion=!request.repair && request.brief.reference && artworkDiscussion(raw);
-        if(discussion || request.brief.readOnly && !request.repair)return {answer:discussion || artworkAnswer(raw)};
-        return assistantReply(raw,request.brief.reference?base:undefined,request.brief.scope,canAsk);
+        if(discussion || request.brief.readOnly)return {answer:discussion || artworkAnswer(raw)};
+        return assistantReply(raw,request.brief.reference?base:undefined,request.brief,canAsk);
       },error=>error instanceof WorkError && error.code==='invalid' && ['JSON','edits','answer','question'].includes(error.field));
-      if(!current())return;
+      if(!await available())return;
       signal.throwIfAborted();
       if('answer' in result){
         const content=result.answer;
         guardPrompt(content,secrets);
         const reply:WritingMessage={role:'assistant',content};
         remember({...repeat,owner:work,reply});
-        const messages:WritingMessage[]=[...prior,{role:'user',content:request.brief.description},reply];
+        const messages:WritingMessage[]=[...prior,...conversation(request.brief.clarification),{role:'user',content:request.brief.description},reply];
         if (request.brief.reference) onHistory({id:chatId??crypto.randomUUID(),updated:Date.now(),messages});
         else setIdeas(messages.slice(-16));
         ask(undefined);setRepair(undefined);sendImages(undefined);
@@ -188,7 +215,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
       }
       if('question' in result){
         guardPrompt(result.question,secrets);
-        ask({owner:work,model:api.selectedModel,detail:{request:request.brief.description,question:result.question}});
+        ask({owner:work,recipient,detail:{request:request.brief.description,question:result.question}});
         remember(undefined);setRepair(undefined);sendImages(undefined);
         return;
       }
@@ -215,7 +242,19 @@ export default function Creator({draft,change,profileId,locale,revision,original
   const blocked=!api.active || !api.ready || api.error || api.switching;
   function forgetChat(id:string) {
     onRemoved(id);
-    if(id===chatId){remember(undefined);ask(undefined);setRepair(undefined);setError('');show('');sendImages(undefined);}
+    if(id!==activeThread.current || source.current!==work)return;
+    requests.cancel('scope');
+    if(running && submitted)setText(value=>value || submitted);
+    remember(undefined);ask(undefined);setRepair(undefined);setError('');show('');sendImages(undefined);
+  }
+  async function undoReply(){
+    if(!change || change.locked || version!==revision.current)return;
+    try{
+      const deleted=threadId && await isChatRemoved(scope,threadId);
+      if(version!==revision.current || activeThread.current!==threadId || requests.pending())return;
+      if(deleted && threadId)forgetChat(threadId);
+      else change.undo();
+    }catch{if(version===revision.current && activeThread.current===threadId)setError(w.chatSaveFailed);}
   }
   const retry=last?.owner===work && (!text.trim() || text.trim()===last.brief.description)?last:undefined;
   const stopped=status==='stopped';
@@ -229,8 +268,15 @@ export default function Creator({draft,change,profileId,locale,revision,original
     based(value);setIdeas([]);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
     setRepair(!value && original?{value:original,imported:true}:undefined);
   }
-  return <div key={config??'composer'} className="growth-create writing-panel" aria-busy={!api.ready || running}>
+  const currentChat=threadId && thread.length ? {id:threadId,updated:previousChat?.updated??0,messages:thread} : undefined;
+  const clearChat=useClearChat(locale,currentChat,running,async()=>{
+    if(!currentChat)return;
+    await removeChat(scope,currentChat.id,previousChat);
+    forgetChat(currentChat.id);
+  });
+  return <div key={config??'composer'} className="growth-create writing-panel" onKeyDownCapture={preventRepeatedEnter} aria-busy={!api.ready || running}>
     {mcp.panel}
+    {clearChat.dialog}
     {config?<div className="writing-chat growth-models" onKeyDown={e=>{
       if(e.key==='Escape' && !e.defaultPrevented && !isImeKey(e.nativeEvent)){e.preventDefault();finishConfig();}
     }}>
@@ -246,21 +292,18 @@ export default function Creator({draft,change,profileId,locale,revision,original
       {stored && <div className="growth-actions">
         <button type="button" className="growth-text" disabled={running} aria-expanded={browsing}
           onClick={()=>browse(!browsing)}><WritingIcon name="history"/>{w.chatHistory}</button>
-        {chatId && <button type="button" className="growth-text" disabled={running} onClick={async()=>{
-          try { await removeChat(scope,chatId); forgetChat(chatId); }
-          catch { setError(w.chatSaveFailed); }
-        }}>{w.reset}</button>}
+        {currentChat && <button type="button" className="growth-text" disabled={running} aria-haspopup="dialog" onClick={clearChat.request}>{w.reset}</button>}
       </div>}
       {stored && browsing && <ChatHistory scope={scope} locale={locale} disabled={running} onRemoved={forgetChat} onChoose={chat=>{
         pinThread.current=true;
-        onHistory(chat); based(true); ask(undefined); remember(undefined); sendImages(undefined); browse(false);
+        onHistory(chat,true); based(true); ask(undefined); remember(undefined); sendImages(undefined); browse(false);
         setRepair(undefined);setError('');show('');
       }}/>}
       <div ref={log} className="growth-chat" role="log" tabIndex={0} aria-label={t.create}>
         {[...thread,...conversation(question)].map((m,i)=>m.role==='assistant'
           ? <div key={i} className="writing-chat-message" data-role={m.role}>
               {change?.line===m ? <ChangeReceipt t={w} label={<span>{t.changes} · <bdi>{work.name}</bdi></span>}
-                disabled={change.locked} undoLabel={w.undo+' · '+w.assistant} undo={()=>{if(version===revision.current)change.undo();}}>
+                disabled={change.locked} undoLabel={w.undo+' · '+w.assistant} undo={()=>void undoReply()}>
                 {()=><div className="writing-diff growth-diff">
                   {[change.before,draft].map(({prepared,look},i)=><div key={i} data-before={i===0 || undefined}>
                     <strong>{i===0 ? w.before : w.after}</strong>
@@ -287,7 +330,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
             if(error || stopped){remember(undefined);if(repair?.brief)setRepair(undefined);}
           }}
           onKeyDown={e=>{
-            if(e.key!=='Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode===229 || !text.trim() || blocked || running)return;
+            if(e.key!=='Enter' || e.shiftKey || isImeKey(e.nativeEvent) || !text.trim() || blocked || running)return;
             e.preventDefault();void send({brief});
           }}/>
         {images && reference && <label className="growth-toggle"><span>{t.attach}</span>

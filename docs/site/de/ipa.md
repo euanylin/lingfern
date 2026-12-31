@@ -6,13 +6,13 @@ description: "Finde gemeinsame Laute und solche, die nur in einer Sprache markie
 1. Öffne [IPA-Lauttabelle](https://lingfern.com/library/ipa). Wähle im Modus **Einfach** eine Sprache und tippe auf ein Zeichen, um den Laut zu hören.
 2. Wechsle zu **Detailliert**. Öffne **Sprachen** und wähle Englisch sowie eine weitere vertraute Sprache.
 3. Erkenne anhand der Legende gemeinsame und nur für eine Sprache markierte Laute. Wähle einen Laut für Artikulationshinweise und verfügbare Hörbeispiele.
-4. Hebe die Sprachauswahl auf, um zur IPA-Referenztabelle zurückzukehren. Dann spielt ein Tipp auf das Zeichen den Laut ohne Detailfenster ab.
+4. Hebe die Sprachauswahl auf, um zur IPA-Referenztabelle zurückzukehren. Tippe auf ein Zeichen mit Aufnahme, um den Laut ohne Detailfenster zu hören.
 
 ![Die einfache IPA-Tabelle zeigt englische Vokale mit je einem Beispielwort](/docs-media/de/ipa.webp)
 
 ## Ähnliche Vokale unterscheiden {#check}
 
-Spiele `/i/` und `/ɪ/` abwechselnd ab. Sprich sie nach und höre dir die Beispielwörter an. Die Tabelle verwendet bestimmte Aussprachemodelle. Regionale Akzente können davon abweichen.
+Wechsle zurück zu **Einfach** und wähle **Allgemeines amerikanisches Englisch**. Spiele `/i/` und `/ɪ/` abwechselnd ab und sprich sie nach. Tippe dann auf `see` und `sit`, um die Vokale in den Wörtern zu hören. Regionale Akzente können vom Aussprachemodell der Tabelle abweichen.
 
 Bei regionalen Unterschieden hilft ein Blick auf [die Aussprachevarianten der Lauttabellen](doc:ipa-classification).
 

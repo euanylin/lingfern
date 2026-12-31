@@ -4,7 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { corpusLesson, corpusSchema } from '../src/core/corpus';
 import { PracticeCard, practiceCardProgress } from '../src/app/PracticeCard';
-import { questions, validateAnswer } from '../src/shared/content';
+import { lessonSchema, questions, validateAnswer } from '../src/shared/content';
+import summary from './fixtures/content/b1-summary-reading.json';
 import { multiGapListening } from './fixtures/workspace-lessons';
 import type { Attempt, Session } from '../src/data/db';
 
@@ -24,6 +25,22 @@ it('combines real peer question totals without confusing the same question IDs a
   expect(practiceCardProgress([session, peer], [attempt, { ...attempt, id: 'peer-answer', sessionId: peer.id }])).toMatchObject({ answered: 2, total: 2 * questions(lesson).length });
   const unopened = { ...peer, startedAt: '2026-10-20T00:00:00.000Z' };
   expect(practiceCardProgress([session, unopened], [attempt]).lastActivityAt).toBe(attempt.submittedAt);
+});
+
+it('counts skipped response parts once without scanning the skip list for every question', () => {
+  const lesson = lessonSchema.parse(summary), material = lesson.materials[0], response = material.questions[0];
+  if (!('criteria' in response)) throw new Error('Expected a response');
+  material.questions = Array.from({ length: 200 }, (_, index) => ({ ...response, id: 'response-' + index, parts: ['First', 'Second'] }));
+  let reads = 0;
+  const skipped = new Proxy(material.questions.map(question => question.id).reverse(), {
+    get(target, key, receiver) {
+      if (/^\d+$/.test(String(key))) reads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const workspace = { drafts: { 'response-0': ['Retained', ''] }, assistance: {}, skipped };
+  expect(practiceCardProgress([{ ...session, lesson, workspace }], [])).toMatchObject({ answered: 400, total: 401 });
+  expect(reads).toBeLessThan(skipped.length * 3);
 });
 
 it('counts a gap draft only when the entry meets the submission rules, regardless of correctness', () => {

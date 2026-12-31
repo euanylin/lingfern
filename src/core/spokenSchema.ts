@@ -69,5 +69,16 @@ export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPac
     ? !clip.audio.src.startsWith(`/audio/community-${bank.communityPackageId}/`) : !clip.audio.src.startsWith('media/')))) ctx.addIssue({ code: 'custom', message: 'Audio must belong to this package' });
 });
 export type SpokenCorpus = z.infer<typeof spokenCorpusSchema>;
+
+// Only approved metadata changes may give the same recording two digests.
+type RecordingSource = SpokenCorpus['records'][number];
+export function matchingRecordingEdition(source: RecordingSource, clip: RecordingSource['clips'][number], previous: boolean, other: string) {
+  const expected = shortListeningById.get(clip.id)?.audio;
+  if (!expected) return clip.wordCount >= 30 && clip.audio.sha256 === other;
+  const prior = expected.previousSha256 ?? expected.sha256;
+  return admittedShortListening(source, clip) && clip.audio.sha256 === (previous ? prior : expected.sha256)
+    && other === (previous ? expected.sha256 : prior);
+}
+
 // Bound combined catalogue, retained and custom banks during generation.
 export const maxInstalledSpokenBanks = 512;

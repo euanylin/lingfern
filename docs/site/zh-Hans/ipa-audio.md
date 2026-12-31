@@ -13,9 +13,9 @@ description: "分别查找音标示范和例词读音的原始录音、录制者
 
 ## 录音与署名 {#recordings-and-credits}
 
-[各语言录音署名](../../../public/ipa/LANGUAGE_SOURCES.json)涵盖 `languages/` 下补充的例词录音和发音示范。每个条目都会说明录音适用于哪种语言或通用 IPA，并列出具体的例词或发音、贡献者、来源链接、修订信息、许可、源文件的 SHA-1、MP3 文件的 SHA-256 和处理方式。录音来自 Wikimedia Commons、Lingua Libre、Shtooka 和 SWAC 录音集、Tofugu 和 WaniKani、MLCommons、Google FLEURS、Multilingual LibriSpeech、Storybooks Canada 以及 Digital Green。为便于听清发音，短片段有时会保留必要的相邻音。同一文件还记录了压缩包内的文件、剪辑片段、其他贡献者的署名，以及用示例录音完整呈现某个音的情况。普通话四声分别取自音节 *ma* 的四段录音。同一声调的发音和示例使用的是同一段录音。每段节选均保留来源署名和许可声明。各 MP3 文件是独立作品，分别适用各自的条款。
+[各语言录音署名](../../../public/ipa/LANGUAGE_SOURCES.json)涵盖 `languages/` 下补充的例词录音和发音示范。每个条目都会说明录音适用于哪种语言或通用 IPA，并列出具体的例词或发音、贡献者、来源链接、修订信息、许可、源文件的 SHA-1、MP3 文件的 SHA-256 和处理方式。录音来自 Wikimedia Commons、Lingua Libre、Shtooka 和 SWAC 录音集、Tofugu 和 WaniKani、MLCommons、Google FLEURS、Multilingual LibriSpeech、Storybooks Canada 以及 Digital Green。为便于听清发音，短片段有时会保留必要的相邻音。同一文件还记录了压缩包内的文件、剪辑片段、其他贡献者的署名，以及用示例录音完整呈现某个音的情况。普通话四声的示范截自同一段录音，录音中用四个声调分别读出 *ma*。每个声调的发音示范和例词共用同一片段。每段节选均保留来源署名和许可声明。各 MP3 文件是独立作品，分别适用各自的条款。
 
-[英语例词录音署名](../../../public/ipa/SOURCES.json)涵盖 `audio/` 中全部 39 个示例。它们由 Dvortygirl 录制，按 CC BY-SA 3.0 许可在维基共享资源上共享。 [发音示范署名](../../../public/ipa/PHONEME_SOURCES.json)逐一列出 `phonemes/` 中每个文件的作者、来源页面、原始和本地文件的哈希值、许可及转换过程。Peter Isotalo（也署名为 Karmosin）提供了 79 段录音。 Denelson83 提供了 28 段录音，其中包括图表中 28 个元音里的 27 个。替换录音时要核对发音，并保留每段录音各自的来源署名。
+[英语例词录音署名](../../../public/ipa/SOURCES.json)涵盖 `audio/` 中全部 39 个示例。这些示例由 Dvortygirl 录制，按 CC BY-SA 3.0 许可在维基共享资源上发布。[发音示范署名](../../../public/ipa/PHONEME_SOURCES.json)逐一列出 `phonemes/` 中每个文件的作者、来源页面、原始和本地文件的哈希值、许可及转换过程。Peter Isotalo（也署名为 Karmosin）提供了 79 段录音。Denelson83 提供了 28 段录音，其中包括图表中 28 个元音里的 27 个。替换录音时要核对发音，并保留每段录音各自的来源署名。
 
 英语例词和图表所用的原始录音保留各自的来源条款，分别适用 [CC BY-SA 3.0](../../../public/ipa/CC-BY-SA-3.0.txt)、[CC BY-SA 4.0](../../../public/ipa/CC-BY-SA-4.0.txt)、CC0 或属于公有领域。图表分类另行标注国际语音学会的署名。
 

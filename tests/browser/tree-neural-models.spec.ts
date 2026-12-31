@@ -43,8 +43,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
       }
       override postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
         this.input = message;
-        if (Array.isArray(options)) super.postMessage(message, options);
-        else super.postMessage(message, options);
+        super.postMessage(message, Array.isArray(options) ? { transfer: options } : options);
       }
     };
   });

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { liveQuery } from 'dexie';
 import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
+import type { CommunityPackageRecord } from '../src/data/db';
 import { rankDictionarySuggestions, lookupDictionary, lookupDictionarySense, suggestDictionary } from '../src/shared/dictionary';
 
 describe('dictionary suggestions', () => {
@@ -100,4 +102,50 @@ it('keeps installed dictionary fallback profile-scoped when the built-in lookup 
     expect(result.community.map(entry => entry.definition)).toEqual(['Synthetic installed meaning.']);
     await expect(lookupLocalDictionary('another-profile', 'zsynthetic')).rejects.toThrow('OFFLINE');
   } finally { vi.unstubAllGlobals(); await communityPacks.delete([profileId, hash]); }
+});
+
+it.each([true, false])('reads installed terms in package order with a source index available: %s', async indexed => {
+  const { communityPacks } = await import('../src/data/db');
+  const { communityDictionary, communityDictionaryTerms } = await import('../src/data/communityInstall');
+  const profileId = 'local-terms', other = profileId + '-other', hash = (id: string) => id.repeat(64);
+  const pack = (id: string, words: string[]): CommunityPackageRecord => ({
+    profileId, hash: hash(id), id, state: 'ready', installedAt: '2026-01-01T00:00:00Z', lessons: [],
+    sources: [{ id, title: 'Source ' + id, author: 'Author', license: 'Test', attribution: 'Test' }],
+    dictionary: words.map(term => ({ term, definition: id, example: term, sourceId: id })),
+  });
+  await communityPacks.bulkPut([
+    pack('e', ['FERN', 'leaf']), pack('b', []), pack('d', []),
+    { ...pack('a', ['Tree', 'fern']), corpus: { version: 1, records: [], failures: [] } },
+    { ...pack('c', ['Fern', 'branch']), state: 'staged' },
+    { ...pack('a', ['other']), profileId: other },
+  ]);
+  const index = vi.fn(() => {
+    if (!indexed) throw new Error('MISSING_CHUNK');
+    return { default: { [hash('b')]: 'reading', [hash('d')]: 'listening' } };
+  });
+  vi.doMock('virtual:source-only-packs', index);
+  const reads = vi.spyOn(communityPacks, 'bulkGet');
+  const snapshots: string[][] = [];
+  try {
+    expect(await communityDictionaryTerms('empty-profile')).toEqual([]);
+    expect(index).not.toHaveBeenCalled();
+    expect((await communityDictionary(profileId, ' fern ')).map(entry => entry.source)).toEqual(['Source a', 'Source e']);
+    expect(await communityDictionaryTerms(profileId)).toEqual(['tree', 'fern', 'leaf']);
+    const expected = (indexed ? ['a', 'c', 'e'] : ['a', 'b', 'c', 'd', 'e']).map(id => [profileId, hash(id)]);
+    expect(reads.mock.calls.map(([keys]) => keys)).toEqual([expected, expected]);
+    const subscription = liveQuery(() => communityDictionaryTerms(profileId)).subscribe(terms => snapshots.push(terms));
+    try {
+      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(['tree', 'fern', 'leaf']));
+      await communityPacks.update([profileId, hash('c')], { state: 'ready' });
+      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(['tree', 'fern', 'branch', 'leaf']));
+      await communityPacks.delete([profileId, hash('a')]);
+      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(['fern', 'branch', 'leaf']));
+      await communityPacks.add(pack('a', ['Root']));
+      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(['root', 'fern', 'branch', 'leaf']));
+    } finally { subscription.unsubscribe(); }
+  } finally {
+    reads.mockRestore();
+    vi.doUnmock('virtual:source-only-packs');
+    await communityPacks.where('profileId').anyOf([profileId, other]).delete();
+  }
 });

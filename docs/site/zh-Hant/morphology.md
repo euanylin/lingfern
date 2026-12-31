@@ -1,12 +1,12 @@
 ---
 title: "英語構詞分析與形態樹"
-description: "以 unlockable 為例，比較先加字首 un- 和先加字尾 -able 的兩種構詞順序，根據上下文判斷詞義。"
+description: "以 unlockable 為例，比較先加前綴 un- 和先加後綴 -able 的兩種構詞順序，根據上下文判斷詞義。"
 ---
 
 1. 在[結構樹](https://lingfern.com/library/trees)點頁面標題切換到**形態樹**。開啟**理論**，把**分析語言**設為英語。
 2. 輸入 `unlockable` 並按 `Enter`。如果出現多個候選，先讀其中一個，再切換到另一個。
 3. 從詞根 `lock` 開始，沿分支向外看。先加 `un-` 還是先加 `-able`，會改變整個詞的解釋。
-4. 再輸入 `happy → happiness` 試一次。檢查拼寫變化，選中需要修正的節點並編輯標籤。
+4. 再輸入 `happy → happiness`，檢查拼字變化。按兩下節點即可編輯標籤。
 
 ## 構詞層次與詞義歧異 {#check}
 

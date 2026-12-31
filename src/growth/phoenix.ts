@@ -23,9 +23,8 @@ function pinion(side:number) {
       {at:1,x,y,angle:near?-3:-14,sx:near?.99:-.87,sy:near?.98:.88},
       {at:1.25,x,y,angle:near?-3:-14,sx:near?.99:-.87,sy:near?.98:.88},
       {at:1.5,x,y,angle:near?-8:-10,sx:near?1.06:-.95,sy:near?1.05:.94},
-      {at:2,x,y,angle:near?-9:-9,sx:near?1.1:-.98,sy:near?1.06:.98}],
-    // The downstroke raises the body. Lifting both the body and the
-    // primary tips at once can send the near wing outside the frame.
+      {at:2,x,y,angle:-9,sx:near?1.1:-.98,sy:near?1.06:.98}],
+    // Offset the wingbeat so the near wing stays in frame as the body rises.
     motion:[idle(side*3.4,4330,near?420:315),tap(side*(near?10:12),0,near?68:40),grow(-side*3,.012,124)]});
   const cover=part(id+'-cover',[
     fill('M-5 5Q-9 -30 25 -43L24 -38Q55 -42 74 -60Q71 -48 52 -36L67 -43L52 -26L61 -28L48 -18L55 -15L42 -9L48 -5L34 -3L35 1L19 1L5 11Z','$wing'),

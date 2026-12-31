@@ -25,3 +25,27 @@ test('restores localized grammar after reconnecting without resetting the curren
   await expect(query).toHaveValue('passive');
   await expect(query).toBeFocused();
 });
+
+test('editing a restored query before translation arrives cancels its automatic expansion', async ({ page }) => {
+  const translation = Promise.withResolvers<void>();
+  await page.route('**/grammar/i18n/fr.json', async route => {
+    await translation.promise;
+    await route.continue();
+  });
+  await page.goto('/library/grammar?q=each%20%2F%20every');
+  const query = page.locator('.reference-search textarea');
+  try {
+    await expect(query).toHaveValue('each / every');
+    await query.fill('each');
+  } finally { translation.resolve(); }
+  const previous = page.locator('#grammar-each-every');
+  await expect(previous.locator('summary small')).toHaveAttribute('lang', 'fr');
+  await expect(query).toHaveValue('each');
+  await expect(query).toBeFocused();
+  await expect(previous).not.toHaveAttribute('open', '');
+  const terms = await page.evaluate(async () => {
+    const { readLookupHistory } = await import('/src/data/lookupHistory.ts' as string);
+    return (await readLookupHistory('local-guest')).map((record: { term: string }) => record.term);
+  });
+  expect(terms).not.toContain('each / every');
+});

@@ -6,7 +6,7 @@ description: "Confronta le due strutture di unlockable in base all’ordine di a
 1. In [Albero strutturale](https://lingfern.com/library/trees) seleziona il titolo per passare a **Albero morfologico**. Apri **Teoria** e imposta **Lingua di analisi** sull’inglese.
 2. Inserisci `unlockable` e premi `Invio`. Se appaiono più analisi, leggile una alla volta.
 3. Dalla radice `lock` segui i rami verso l’esterno. Verifica se viene aggiunto prima `un-` oppure `-able`.
-4. Prova anche `happy → happiness`. Controlla il cambiamento ortografico e seleziona un nodo per correggerne l’etichetta se serve.
+4. Prova `happy → happiness` e osserva il cambiamento ortografico. Fai doppio clic su un nodo per modificarne l’etichetta.
 
 ## Due strutture e due significati {#check}
 

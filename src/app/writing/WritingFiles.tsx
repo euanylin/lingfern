@@ -5,12 +5,13 @@ import type { WritingRevision } from '../../shared/writing';
 import { downloadTextFile } from '../downloadTextFile';
 import type { WritingCopy } from './copy';
 import type { Format } from './formats';
-import { readWritingText, fileStem, importAccept, importBatch } from './files';
+import { readWritingText, fileStem, importAccept, importBatch, type ChooseZipFolder } from './files';
 import { WritingIcon } from './WritingIcon';
 
-export function WritingFiles({ archive, close, busy, setBusy, profileId, t, backupReady, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
+export function WritingFiles({ canImport, chooseZipFolder, archive, close, busy, setBusy, profileId, t, backupReady, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
+  chooseZipFolder: ChooseZipFolder;
   archive: boolean; profileId: string; t: WritingCopy; backupReady: string; folder: string; document?: WritingRevision; documents: WritingRevision[];
-  close: () => void; busy: boolean; setBusy: (busy: boolean) => void;
+  canImport: boolean; close: () => void; busy: boolean; setBusy: (busy: boolean) => void;
   currentContent: (row: WritingRevision) => WritingRevision;
   onNew: () => Promise<unknown>; onChoose: (id: string) => Promise<void>; onImported: (rows: WritingRevision[]) => void; onBackup: () => Promise<void>;
   onReadDocument: (row: WritingRevision) => Promise<WritingRevision>;
@@ -44,7 +45,10 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, back
   async function run(action: () => Promise<unknown> | void, dismiss = false) {
     if (busy) return;
     setBusy(true); setError(''); setDone('');
-    try { await action(); if (dismiss) close(); }
+    try {
+      if (await action() === 'overImportLimit') setDone(t.exportOverLimit);
+      else if (dismiss) close();
+    }
     catch (failure) { setError(failure instanceof Error && failure.name === 'WordEditUnsupported' ? t.wordEditUnsupported : t.error); }
     finally { setBusy(false); }
   }
@@ -61,12 +65,13 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, back
     </div>}
     <div className={'writing-file-body' + (view === 'save' ? ' writing-file-format' : '')}>
       {!archive && view === 'file' && <>
-        <button className="writing-file-row" type="button" disabled={busy} onClick={() => void run(onNew, true)}><WritingIcon name="plus"/>{t.newDocument}</button>
-        <label className="writing-file-row writing-file"><WritingIcon name="folder"/>{t.fileOpen}<input type="file" aria-label={t.fileOpen} disabled={busy} multiple accept={importAccept} onChange={event => {
+        <button className="writing-file-row" type="button" disabled={!canImport || busy} onClick={() => void run(onNew, true)}><WritingIcon name="plus"/>{t.newDocument}</button>
+        <label className="writing-file-row writing-file"><WritingIcon name="folder"/>{t.fileOpen}<input type="file" aria-label={t.fileOpen} disabled={!canImport || busy} multiple accept={importAccept} onChange={event => {
           const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = '';
           if (!files.length) return;
           void run(async () => {
-            const { imported } = await importBatch(profileId, files, folder, t.untitled);
+            const { imported } = await importBatch(profileId, files, folder, t.untitled, false, chooseZipFolder);
+            if (!imported.length) return;
             onImported(imported);
             await onChoose(imported.at(-1)!.id);
           }, true);
@@ -75,7 +80,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, back
       </>}
       {view === 'save' && document && <>
         <SettingsPicker variant="field" floating label={t.fileSaveAs} value={format} options={formatOptions}
-          disabled={busy} onChange={value => setFormat(value as typeof format)}/>
+          disabled={busy} onChange={value => { setDone(''); setError(''); setFormat(value as typeof format); }}/>
         {format === 'doc' && <p className="writing-file-status">{t.wordLegacyNote}</p>}
         <button className="primary" type="button" disabled={busy} onClick={() => void run(async () => {
           const latest = await onReadDocument(document);
@@ -92,7 +97,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, back
           downloadTextFile('lingfern-writing.json', backup, 'application/json');
           setDone(backupReady);
         })}><WritingIcon name="download"/>{t.backup}</button>
-        <label className="writing-file-row writing-file"><WritingIcon name="restore"/>{t.restoreBackup}<input type="file" disabled={busy} accept=".json" onChange={event => {
+        <label className="writing-file-row writing-file"><WritingIcon name="restore"/>{t.restoreBackup}<input type="file" disabled={!canImport || busy} accept=".json" onChange={event => {
           const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
           if (file) void run(async () => {
             if (file.size > 64_000_000) throw new Error('WRITING_SIZE');
@@ -100,8 +105,8 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, back
             setDone(t.restored);
           });
         }}/></label>
-        {done && <p role="status" className="writing-file-status">{done}</p>}
       </>}
+      {done && <p role="status" className="writing-file-status">{done}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   </section>;

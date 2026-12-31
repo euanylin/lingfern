@@ -1,3 +1,4 @@
+import { isImeKey } from '../ime';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor } from '@docx-editor.dev/core';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
@@ -96,10 +97,10 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const query = normalize(raw ?? '');
   const items = query ? all.filter(item => [item.label, item.detail, item.value, ...item.aliases ?? []].some(
     text => text && normalize(text).includes(query))) : all;
-  const typed = raw && (kind === 'font' ? !fonts?.length : /^-?\d+(?:[.,]\d+)?$/.test(raw));
+  const typed = raw && (kind === 'font' ? !fonts?.length || !items.length : /^-?\d+(?:[.,]\d+)?$/.test(raw));
   if (kind !== 'font' && raw && typed && !items.length) items.push({ label: raw, value: raw });
   const exact = items.find(item => normalize(item.value) === query || normalize(item.label) === query)
-    ?? (fallback && query ? items.find(item => item.aliases?.some(alias => normalize(alias) === query)) : undefined);
+    ?? (query ? items.find(item => item.aliases?.some(alias => normalize(alias) === query)) : undefined);
 
   const visible = open && (!folder || items.length > 0);
   useEffect(() => () => {
@@ -125,7 +126,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
       if (!field.parentElement?.contains(event.target as Node)) dismiss();
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && document.activeElement !== field) {
+      if (event.key === 'Escape' && !isImeKey(event) && document.activeElement !== field) {
         event.preventDefault();
         event.stopPropagation();
         dismiss();
@@ -180,8 +181,8 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
       {icon && <WritingIcon name={icon}/>}
       <input ref={input} autoComplete="off" autoCorrect="off"
         autoCapitalize="none" spellCheck={false} role="combobox" aria-label={label}
-        aria-controls={id} aria-expanded={visible} aria-autocomplete="list"
-        aria-activedescendant={open && items[active] ? id + '-' + active : undefined}
+        aria-controls={visible ? id : undefined} aria-expanded={visible} aria-autocomplete="list"
+        aria-activedescendant={visible && items[active] ? id + '-' + active : undefined}
         name={folder ? 'folder' : undefined} autoFocus={folder && !document.documentElement.hasAttribute('data-touch-input')}
         dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
         className={folder ? undefined : kind === 'font' ? 'writing-word-font' : 'writing-word-number'} data-kind={kind}
@@ -206,7 +207,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
           selection.current = null;
         }}
         onKeyDown={event => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (isImeKey(event.nativeEvent)) return;
           const key = event.key;
           if (folder && key === 'Escape') { event.preventDefault(); onCancel?.(); return; }
           if (folder && (key === 'Tab' || (key === 'Enter' && !items[active]))) return;
@@ -242,7 +243,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
           setActive(!items.length ? -1 : key === 'ArrowDown' ? (from + 1) % items.length : from <= 0 ? items.length - 1 : from - 1);
         }}/>
       {hasChoices && <button ref={trigger} type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
-        className="writing-combo-trigger" aria-controls={id}
+        className="writing-combo-trigger" aria-controls={visible ? id : undefined}
         onMouseDown={event => event.preventDefault()} onClick={event => {
           const coarse = matchMedia('(pointer: coarse)').matches;
           if (typography && coarse && textEntry(document.activeElement)) event.currentTarget.focus({ preventScroll: true });

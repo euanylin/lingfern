@@ -93,8 +93,9 @@ const analyzer=dictionaryLanguage(data,{language:'sw',accepts:w=>/^[a-z]+(?:'[a-
   normalize:s=>s.normalize('NFC').toLowerCase().replaceAll('’',"'"),
   context(word,tree,context){
     const words:string[]=context.toLowerCase().match(/[a-z']+/g)??[];
-    const next=words[words.indexOf(word)+1];
-    if(!words.includes(word)||!next)return 0;
+    const index=words.indexOf(word);
+    if(index<0 || index+1>=words.length)return 0;
+    const next=words[index+1];
     const local=tree.info.features;
     const obj=['mimi','wewe','yeye','sisi','ninyi','wao'].indexOf(next);
     return obj>=0 && local?.includes(agree(obj,'[obj]'))?2:0;

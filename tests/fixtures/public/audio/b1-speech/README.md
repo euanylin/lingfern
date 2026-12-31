@@ -1,10 +1,7 @@
-# B1 synthetic regression audio
+# B1 synthetic listening fixtures
 
-[Lingfern](https://lingfern.com)
+These two MP3s contain fictional announcements for [Lingfern](https://lingfern.com) tests of playback, transcript alignment, scoring and recovery. The B1 label identifies the test scenario. It does not certify a CEFR level.
 
-These two recordings read the fictional announcements in `tests/fixtures/content/b1-listening.json`. They are synthetic speech, not human announcements or a reviewed B1 assessment. The website serves pregenerated MP3 files; no speech model runs in the learner's browser.
+The recordings use the `af_heart` and `am_michael` voices from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). The weights carry the Apache-2.0 licence. Redistribution of the recordings remains unapproved. Keep both files out of the learning catalogue and public builds.
 
-Generation: `kokoro` 0.9.4, [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) revision `f3ff3571791e39611d31c381e3a41a3af07b4987`, voices `af_heart` and `am_michael`. The model repository labels its weights Apache-2.0. The model label does not establish generated-output redistribution rights; these recordings remain excluded from normal learning resources. Each sentence was generated at 24 kHz with a 0.3-second pause, and the assembled WAV was transcoded to MP3 with FFmpeg qscale 4. Transcripts, evidence intervals, durations and SHA-256 values are in `tests/fixtures/content/b1-listening.json` and `tests/fixtures/audio-sources.json`.
-
-
-These isolated fixtures exercise transcript boundaries, scoring, playback and recovery only in explicit test builds. They are not human recordings, ordinary curriculum or evidence of a calibrated CEFR level. Keep the generation details and exact source hashes unchanged.
+See [the transcripts and evidence intervals](../../../content/b1-listening.json) and [the audio source records](../../../audio-sources.json) for attribution, timing, SHA-256 digests and review status. Preserve those records with the audio.

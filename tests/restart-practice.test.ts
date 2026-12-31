@@ -3,11 +3,11 @@ import reading from './fixtures/content/a1-reading.json';
 import listening from './fixtures/content/a1-listening.json';
 import check from './fixtures/content/a1-check-reading.json';
 import { advance, attempts, claimSession, createCombinedPractice, createSession, db, exposures, feedbackNotes, markExposure, releaseSession, saveDraft, sessions, settings, submit } from '../src/data/db';
-import { restartPractice } from '../src/data/deletion';
+import { deleteLearningSession, purgeDeletedRecords, restartPractice } from '../src/data/deletion';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { asTestLesson, lessonSchema } from '../src/shared/content';
-import { projectSyncEvents } from '../src/shared/sync';
+import { projectSyncEvents, validateSyncBatch } from '../src/shared/sync';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 async function finishReading(id: string) {
@@ -131,4 +131,40 @@ it('uses original sync identities when restarting a restored active combined pai
   expect(await Promise.all(pair.map(s => sessions.get(s.id)))).toEqual(originals);
   const reexported = await inspectBackup(await exportBackup(restoredProfile));
   expect(reexported.records.sessions).toEqual([]); expect(reexported.records.attempts).toEqual([]);
+});
+
+it.each(['restart', 'history', 'older', 'later'])('replays a restart without losing other visits (%s)', async mode => {
+  const lesson = structuredClone(reading), material = lesson.materials[0];
+  material.questions[0].id = 'q'.repeat(80);
+  const first = mode === 'older' ? '2000-01-01T00:00:00.000Z' : mode === 'later' ? '2100-01-01T00:00:00.000Z' : undefined;
+  if (first) await exposures.put({ profileId: 'p', rootId: material.rootId, firstSeenAt: first });
+  const older = await createSession(lesson, 'p');
+  await markExposure(older);
+  const current = await createSession(lesson, 'p');
+  await sessions.update(current.id, { syncSessionId: 'key:'.padEnd(80, 's') });
+  await markExposure(current);
+  if (mode === 'history') await deleteLearningSession('p', older.id);
+  else await restartPractice('p', older.id);
+  const before = await inspectBackup(await exportBackup('p'));
+  const prior = new Set(before.records.syncEvents.map(event => event.id));
+  expect(before.records.exposures[0].contacts?.map(row => row.sessionId)).toEqual([current.id]);
+  await restartPractice('p', current.id);
+  const removed = (await readSyncEvents('p')).filter(event => event.type === 'deletion' && !prior.has(event.id));
+  const pages = await Promise.all(['record', 'exposure_contact'].map(target => validateSyncBatch({
+    product: 'Lingfern', formatVersion: 1, profileId: 'p', deviceId: removed[0].deviceId, batchId: crypto.randomUUID(),
+    events: removed.filter(event => event.type === 'deletion' && event.payload.target === target),
+  })));
+  const expected = mode === 'restart' ? [] : [expect.objectContaining({ rootId: material.rootId,
+    ...(first ? { [mode === 'older' ? 'firstSeenAt' : 'lastSeenAt']: first } : { contacts: [] }) })];
+  expect(await exposures.where('profileId').equals('p').toArray()).toEqual(expected);
+  for (const order of [pages, [...pages].reverse()]) {
+    let receiver = await importBackup(before);
+    for (const { batch, hash } of order) {
+      await receiveSyncBatch(receiver, batch, hash);
+      await purgeDeletedRecords(receiver);
+      receiver = await importBackup(await inspectBackup(await exportBackup(receiver)));
+    }
+    expect(await sessions.where('profileId').equals(receiver).count()).toBe(0);
+    expect(await exposures.where('profileId').equals(receiver).toArray()).toEqual(expected);
+  }
 });

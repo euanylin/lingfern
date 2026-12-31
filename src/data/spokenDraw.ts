@@ -1,5 +1,6 @@
+import { listeningSpacingValid, orderedListeningRows } from '../core/practiceAssembly';
 import { corpusInterestMatch, corpusPreferenceScore, interestScore, preferenceScore, topicPool } from '../core/corpusPractice';
-import { spokenApplications, spokenCorpusLesson, type Recording, type SpokenCorpus, type SpokenPartner } from '../core/spokenCorpus';
+import { listeningComparisons, spokenApplications, spokenCorpusLesson, type Recording, type SpokenCorpus, type SpokenPartner } from '../core/spokenCorpus';
 import { spokenProjection, type SpokenIndex } from '../core/spokenIndex';
 import { canExtendListening } from '../core/corpusBounds';
 import { longListeningSupport, qualifiedLongSeconds } from '../core/spokenLongAdmission';
@@ -180,11 +181,15 @@ export async function indexedListening(index: SpokenIndex, hashes: string[], inp
       if (!rank) break;
     }
     if (best) {
-      const ids = new Set(lessonPackageIds(best.lesson));
+      const lesson = listeningComparisons(best.lesson, seed);
+      const ids = new Set(lessonPackageIds(lesson));
       // Multi-answer items can fail spacing checks during assembly. Keep the
       // small set of eligible banks available for a retry with the same seed.
-      if (requestedKind === 'table' || requestedKind === 'matching') {
-        for (const row of rows) ids.add(row.packageId);
+      const anchor = lesson.materials[0].questions[0];
+      const kind = requestedKind ?? ('kind' in anchor ? anchor.kind : undefined);
+      if ((kind === 'table' || kind === 'matching') && (requestedKind || lesson.materials.some(material =>
+        !listeningSpacingValid([orderedListeningRows(material.questions[0])], point ?? lesson.targetLevel)))) {
+        for (const row of rows) if (row.operations.some(key => key === kind || key.startsWith(kind + ':'))) ids.add(row.packageId);
         if (ids.size > 32) return;
         const checked = await Promise.all([...ids].map(read));
         if (checked.some(bank => !bank)) return;
@@ -193,7 +198,7 @@ export async function indexedListening(index: SpokenIndex, hashes: string[], inp
       if (active.length !== snapshot.length || snapshot.some((pack, i) => pack.sha256 !== active[i].sha256 ||
         pack.id !== active[i].id || pack.skill !== active[i].skill || pack.topic !== active[i].topic)) return;
       const selected = installed.filter(([hash]) => ids.has(hash)).map(([hash]) => verified.get(hash)!);
-      return { lesson: best.lesson, seconds, banks: input.selected ? selected.map(filter) : selected };
+      return { lesson, seconds, banks: input.selected ? selected.map(filter) : selected };
     }
   }
   // Only an exhaustive, explicit kind search can prove there is no match.

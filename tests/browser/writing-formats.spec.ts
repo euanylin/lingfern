@@ -25,6 +25,29 @@ async function saveAs(page: Page, format: string) {
   await pick(page, '另存为', format);
 }
 
+test('keeps every picture in an ODT over the import limit and warns after export', async ({ page }, info) => {
+  await page.goto('/writing');
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    return canvas.toDataURL();
+  });
+  const draft = 'Before\n\n' + ('![dot](' + picture + ')\n\n').repeat(348) + 'After';
+  await openFile(page, 'Pictures.md', Buffer.from(draft));
+  await saveAs(page, 'odt');
+  const menu = page.locator('.writing-file-menu');
+  const download = page.waitForEvent('download');
+  await menu.getByRole('button', { name: '保存', exact: true }).click();
+  const path = info.outputPath('pictures.odt');
+  await (await download).saveAs(path);
+  const files = unzipSync(await readFile(path));
+  expect(Object.keys(files).filter(key => key.startsWith('Pictures/'))).toHaveLength(348);
+  expect(strFromU8(files['content.xml'])).toMatch(/Before.*After/s);
+  await expect(menu.getByRole('status')).toContainText('文件超出导入上限');
+  await pick(page, '另存为', 'md');
+  await expect(menu.getByRole('status')).toHaveCount(0);
+});
+
 test('reloading during a delayed view write reopens the last imported document', async ({ page }) => {
   await page.goto('/writing');
   await openFile(page, 'First.txt', Buffer.from('First document'));
@@ -1751,11 +1774,23 @@ test('round-trips mixed-script Word fonts and sizes with selection and undo', as
   await expect(layout.locator('.writing-word-menu').getByRole('button', { name: '保存', exact: true })).toHaveCount(0);
   await font.click();
   await expect(list.getByRole('option')).toHaveText(['Arial Unicode MS', 'Local Serif', 'Cambria', 'Geeza Pro', 'Songti SC']);
+  await font.fill('localserif-regular');
+  await font.press('Tab');
+  await expect(font).toHaveValue('Local Serif');
+  await layout.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(font).toHaveValue('');
   await font.fill('localserif-bold');
   await expect(list.getByRole('option')).toHaveText(['Local Serif']);
   await font.press('ArrowDown');
   await font.press('Enter');
   await expect(font).toHaveValue('Local Serif');
+  await layout.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(font).toHaveValue('');
+  await font.fill('Custom Test Font');
+  await expect(list.locator('[role=option] bdi')).toHaveCount(0);
+  await font.press('Enter');
+  await expect(font).toHaveValue('Custom Test Font');
+  await expect(font).not.toHaveAttribute('aria-controls');
   await layout.getByRole('button', { name: '撤销', exact: true }).click();
   await expect(font).toHaveValue('');
   await font.fill('Arial Unicode MS');
@@ -2351,6 +2386,26 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
   expect(strFromU8(workbook['xl/worksheets/sheet1.xml'])).toContain('<v>93.5</v>');
   await openFile(page, 'Reopened chart.docx', bytes);
   await expect(chart.locator('circle')).toHaveCount(12);
+});
+
+test('keeps Word list continuations after nested items and scene breaks', async ({ page }) => {
+  await page.goto('/writing');
+  const bytes = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { markdownToHtml } = await import('/src/app/writing/markdown.ts' as string);
+    const article = document.createElement('article');
+    article.innerHTML = markdownToHtml('1. Alpha\n   - Beta\n\n   Gamma\n\n2. Delta\n\n   ---\n\n   End');
+    return Array.from(new Uint8Array(await (await exportOffice(article, 'docx', 'Lists')).arrayBuffer()));
+  });
+  const xml = strFromU8(unzipSync(Uint8Array.from(bytes))['word/document.xml']);
+  const rows = [...xml.matchAll(/<w:p>(.*?)<\/w:p>/gs)].map(([, row]) => ({
+    text: [...row.matchAll(/<w:t(?: [^>]*)?>(.*?)<\/w:t>/gs)].map(match => match[1]).join('').trim(),
+    list: row.match(/<w:numId w:val="(\d+)"/)?.[1],
+  }));
+  expect(rows.map(row => row.text)).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta', '* * *', 'End']);
+  expect(rows.map(row => !!row.list)).toEqual([true, true, false, true, false, false]);
+  expect(rows[0].list).toBe(rows[3].list);
+  expect(rows[0].list).not.toBe(rows[1].list);
 });
 
 test('exports a Word list starting at zero or a negative number', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
-import { advance, attempts, claimSession, createSession, db, exposures, markExposure, recordDictionaryUse, releaseSession, revealHint, saveDraft, sessionLockName, sessions, submit, whenLearningIdle } from '../src/data/db';
+import { advance, attempts, claimSession, createSession, db, exposures, markExposure, recordDictionaryUse, releaseSession, renewSession, revealHint, saveDraft, saveWorkspaceDraft, sessionLockName, sessions, submit, whenLearningIdle } from '../src/data/db';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 describe('local answer transactions', () => {
@@ -48,6 +48,33 @@ describe('local answer transactions', () => {
     await expect(submit(s.id, 'tab-b', 1)).rejects.toThrow('BUSY');
     await releaseSession(s.id, 'tab-a'); await claimSession(s.id, 'tab-b');
     expect((await submit(s.id, 'tab-b', 1)).correct).toBe(true);
+  });
+  it('renews an expired fallback lease only until another editor has taken over', async () => {
+    vi.stubGlobal('navigator', {});
+    try {
+      const { id, profileId, lesson } = await createSession(raw);
+      const question = lesson.materials[0].questions[0].id;
+      await claimSession(id, 'old');
+      await saveWorkspaceDraft(id, 'old', question, 1);
+      await sessions.update(id, { leaseUntil: 0 });
+      const saved = await renewSession(id, 'old', profileId);
+      expect(saved.leaseUntil).toBeGreaterThan(Date.now());
+      const retry = () => renewSession(id, 'old', profileId, saved, { holdsWebLock: false });
+      await releaseSession(id, 'old');
+      await expect(renewSession(id, 'old', profileId, saved)).rejects.toThrow('BUSY');
+      expect((await retry()).owner).toBe('old');
+      await sessions.update(id, { leaseUntil: 0 });
+      await claimSession(id, 'other');
+      await expect(retry()).rejects.toThrow('BUSY');
+      await saveWorkspaceDraft(id, 'other', question, 0);
+      await expect(renewSession(id, 'old', profileId)).rejects.toThrow('BUSY');
+      await releaseSession(id, 'other');
+      await expect(renewSession(id, 'old', profileId)).rejects.toThrow('BUSY');
+      await expect(renewSession(id, 'old', profileId, saved)).rejects.toThrow('DRAFT_CHANGED');
+      await expect(retry()).rejects.toThrow('DRAFT_CHANGED');
+      await expect(saveWorkspaceDraft(id, 'old', question, 2)).rejects.toThrow('BUSY');
+      expect((await claimSession(id, 'fresh')).workspace?.drafts[question]).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
   });
   it('only lets a Web Lock holder reclaim a lock-marked stale lease', async () => {
     const s = await createSession(raw);
@@ -150,6 +177,26 @@ it('reuses a completed recording within one discussion but not across distinct m
   await expect(submit(session.id, 'listener', 0)).rejects.toThrow('NO_AUDIO');
 });
 
+it('reopens older table variants without changing their saved cells', async () => {
+  const { default: rawA2 } = await import('./fixtures/content/a2-reading.json');
+  const { lessonSchema } = await import('../src/shared/content');
+  const { practiceFromHistory, settings } = await import('../src/data/db');
+  const lesson = lessonSchema.parse(rawA2), table = lesson.materials[0].questions[0];
+  if (!('rows' in table)) throw new Error('Expected table question');
+  const [first, second] = table.rows;
+  first.answer = '2½';
+  first.accepted = ['21⁄2'];
+  const original = structuredClone(lesson), profile = crypto.randomUUID();
+  await settings.put({ key: 'activeProfile', value: profile });
+  await expect(createSession(lesson, profile)).rejects.toThrow('Invalid question');
+  const session = await practiceFromHistory(lesson, profile);
+  expect(session.lesson).toEqual(original);
+  await claimSession(session.id, 'writer');
+  const record = await submit(session.id, 'writer', ['2 1/2', second.answer]);
+  expect(record).toMatchObject({ correct: true, rule: 'table-authored-variants-v2' });
+  expect((await sessions.get(session.id))?.lesson).toEqual(original);
+});
+
 it('saves an A2 table draft, rejects partial submission and preserves the original scored cells', async () => {
   const { default: rawA2 } = await import('./fixtures/content/a2-reading.json');
   const s = await createSession(rawA2); await claimSession(s.id, 'writer');
@@ -160,7 +207,7 @@ it('saves an A2 table draft, rejects partial submission and preserves the origin
   expect(await attempts.count()).toBe(0);
   const answer = ['eleven', 'nine'];
   const saved = await submit(s.id, 'writer', answer);
-  expect(saved).toMatchObject({ answer, correct: true, rule: 'table-authored-variants-v1' });
+  expect(saved).toMatchObject({ answer, correct: true, rule: 'table-authored-variants-v2' });
   expect(await submit(s.id, 'writer', answer)).toEqual(saved);
   await expect(submit(s.id, 'writer', ['11:00', '9:00'])).rejects.toThrow('CONFLICT');
   await advance(s.id, 'writer');
@@ -223,4 +270,60 @@ it('does not rewrite legacy completion payloads when teaching support is inferre
   const original = (await readSyncEvents('local-guest')).filter(event => event.type === 'completion');
   await bootstrapSyncEvents('local-guest');
   expect((await readSyncEvents('local-guest')).filter(event => event.type === 'completion')).toEqual(original);
+});
+
+describe('learning leases after clock corrections', () => {
+  it('grants one durable grace period before a crashed fallback owner loses the draft lease', async () => {
+    const session = await createSession(raw);
+    await claimSession(session.id, 'old');
+    await saveDraft(session.id, 'old', 1);
+    const now = Date.now() - 7 * 86_400_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      await expect(claimSession(session.id, 'new', now, undefined, true)).rejects.toThrow('BUSY');
+      expect((await sessions.get(session.id))?.leaseUntil).toBe(now + 15_000);
+      clock.mockReturnValue(now + 14_999);
+      await expect(whenLearningIdle(() => true)).resolves.toBe(false);
+      await expect(claimSession(session.id, 'new')).rejects.toThrow('BUSY');
+      clock.mockReturnValue(now + 15_000);
+      await expect(whenLearningIdle(() => true)).resolves.toBe(true);
+      expect(await claimSession(session.id, 'new')).toMatchObject({ owner: 'new', draft: 1 });
+      await expect(saveDraft(session.id, 'old', 2)).rejects.toThrow('BUSY');
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each(['heartbeat', 'draft'])('keeps an active fallback owner after a rollback and %s', async action => {
+    const session = await createSession(raw);
+    await claimSession(session.id, 'old');
+    const now = Date.now() - 86_400_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      if (action === 'heartbeat') await claimSession(session.id, 'old', now + 86_400_000);
+      else await saveDraft(session.id, 'old', 2);
+      expect((await sessions.get(session.id))?.leaseUntil).toBe(now + 15_000);
+      clock.mockReturnValue(now + 5_000);
+      await claimSession(session.id, 'old');
+      clock.mockReturnValue(now + 15_000);
+      await expect(claimSession(session.id, 'other')).rejects.toThrow('BUSY');
+      await expect(whenLearningIdle(() => true)).resolves.toBe(false);
+    } finally { clock.mockRestore(); }
+  });
+
+  it('repairs on an update check and respects a suspended Web Lock past lease expiry', async () => {
+    const session = await createSession(raw);
+    await claimSession(session.id, 'old');
+    const now = Date.now() - 86_400_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      await expect(whenLearningIdle(() => true)).resolves.toBe(false);
+      expect((await sessions.get(session.id))?.leaseUntil).toBe(now + 15_000);
+      clock.mockReturnValue(now + 15_000);
+      const held = [{ name: sessionLockName(session.id) }];
+      vi.stubGlobal('navigator', { locks: { query: async () => ({ held }) } });
+      await expect(claimSession(session.id, 'new')).rejects.toThrow('BUSY');
+      await expect(whenLearningIdle(() => true)).resolves.toBe(false);
+      held.pop();
+      await expect(whenLearningIdle(() => true)).resolves.toBe(true);
+    } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
+  });
 });

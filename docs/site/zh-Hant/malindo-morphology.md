@@ -8,9 +8,9 @@ Lingfern 貢獻者根據以下資料編製了共用詞典 `content/morphology-ma
 ## 來源與改動 {#sources-and-changes}
 
 - [MALINDO Morph（2024 年版）](https://github.com/matbahasa/MALINDO_Morph/tree/e3ab07c435343d39d6ab3cb87cd9ba57c27f49d3)由 Hiroki Nomoto、Hannah Choi、David Moeljadi 和 Francis Bond 編製，詳見[專案文件與 CC BY 4.0 授權聲明](https://github.com/matbahasa/MALINDO_Morph/blob/e3ab07c435343d39d6ab3cb87cd9ba57c27f49d3/readme.md)。另可參閱四人於 2018 年發表的 *MALINDO Morph* 論文及 Nomoto 於 2020 年發表的 [Towards genuine stemming and lemmatization in Malay/Indonesian](https://www.anlp.jp/proceedings/annual_meeting/2020/pdf_dir/F4-3.pdf)。
-- [Wordnet Bahasa](https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns/msa) 來自 Open Multilingual Wordnet，版權歸 Francis Bond 及貢獻者所有（2011–2015）。[MIT 原始宣告](../../../public/licenses/malindo-morphology/Wordnet-Bahasa-MIT.txt)列出了全部版權人。印尼語和標準馬來語的詞元欄位分別為語言歸屬和詞類提供依據，未收錄釋義。
-- Lingfern 從 Kamus、Leipzig、Frogstory-David 和 Melayu-Standard-Lisan 中選取已經核對的 MALINDO 詞條（`cc` 和 `ec`）。先剔除拼寫不合要求的詞形和不支援的分析，再將詞形、詞族與兩部詞典比對。套用拼寫和詞類規則後，逐一還原詞形，驗證每條分析路徑，最後合併相同的路徑並壓縮結果。來源編號可用來追溯分析依據，可能指向主動形式，也可能指向衍生形式所附著的基礎詞。
-- 同一個及物動詞詞幹可能對應無詞綴形式和被動形式。兩種語言中部分能產性較高的詞尾也會保留，但分析結果的可信度較低。查詢時，系統會核對已知名詞的規則重疊形式，以及代名詞或助詞能否附著在相應的詞上。Lingfern 據此產生形態樹，排列候選結果，並說明拼寫變化、語言偏好和分析依據。遇到同形詞、詞彙化形式、口語表達、詞典缺漏或附著關係不明的情況，可能需要手動選擇。
+- [Wordnet Bahasa](https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns/msa) 來自 Open Multilingual Wordnet，著作權歸 Francis Bond 及貢獻者所有（2011–2015）。[MIT 原始授權聲明](../../../public/licenses/malindo-morphology/Wordnet-Bahasa-MIT.txt)列出所有著作權人。Lingfern 分別依據印尼語和標準馬來語的詞元欄位判斷詞的語言歸屬和詞類，不收錄釋義。
+- Lingfern 從 Kamus、Leipzig、Frogstory-David 和 Melayu-Standard-Lisan 中選取 MALINDO 已核對的記錄（`cc` 和 `ec`），篩選拼寫和支援的分析，把詞形、詞族與兩部詞典對照，再應用拼寫和詞類規則。每條路徑都要還原出實際詞形。相同路徑合併後再壓縮。來源編號指出每條路徑的依據，可能對應主動式，也可能對應生成詞形所依附的基礎形式。
+- 及物詞幹可能同時支持裸詞形和被動式。兩種語言中部分能產性較強的詞尾以較低信心度保留。查詢時，分析器會核對已知名詞的規則重疊、附著代詞和小品詞是否有合適的依附形式。Lingfern 負責生成結構樹、排序、處理拼寫變化、確定語言偏好並給出解釋。同形詞、詞彙化形式、口語、詞典缺漏和附著歧義都可能需要手動選擇。
 
 ## 離線重新構建 {#offline-rebuild}
 

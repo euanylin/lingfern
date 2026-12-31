@@ -11,10 +11,13 @@ for (const locale of ['zh-CN', 'ar']) test(`language setup and catalogue menus f
       const triggers = page.locator(selector + ' .setting-trigger');
       await expect(triggers).toHaveCount(count);
       for (const trigger of await triggers.all()) {
+        await expect(trigger).not.toHaveAttribute('aria-controls');
         await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-controls', /-options$/);
         await expectPickerAlignment(trigger, 'start');
         await page.keyboard.press('Escape');
         await expect(trigger).toBeFocused();
+        await expect(trigger).not.toHaveAttribute('aria-controls');
       }
     }
   } finally { await page.close(); }
@@ -125,6 +128,14 @@ test('multi-select pointer choices become the next keyboard navigation starting 
   await page.keyboard.press('Space'); await expect(chosen).toHaveAttribute('aria-selected', 'false');
   await expect(next).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(trigger).toBeFocused();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(next).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(next).toHaveAttribute('aria-selected', 'true');
+  } finally { await page.keyboard.up('Enter'); }
+  await page.keyboard.press('Enter');
+  await expect(next).toHaveAttribute('aria-selected', 'false');
 });
 
 test('pointer closing each practice settings button restores its idle appearance and keyboard focus remains visible', async ({ page, browserName }) => {

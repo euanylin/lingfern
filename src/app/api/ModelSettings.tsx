@@ -1,6 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { isImeKey } from '../ime';
+import { graphemePrefix } from '../../shared/graphemes';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 import { modelCap, legacyDeepSeekBaseUrl, normalizeBaseUrl, writingModel, writingModelList, writingModelIdentity, writingProvider, writingProviderLabel, writingProviderOptions, type WritingModel, type WritingProvider } from '../../shared/writingAi';
 import { removeAiKey, renameAiKey, saveAiKey } from '../../data/aiVault';
+import { vaultKeyLimit } from '../../shared/aiVault';
 import { KeyBackup } from './KeyBackup';
 import { writeApiSettings } from '../../data/apiSettings';
 import { listModels, replyFailureText } from './provider';
@@ -77,7 +80,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
   const [picked, setPicked] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
   const [catalog, setCatalog] = useState<Catalog>({ status: 'opening', models: [] });
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState<'' | 'baseUrlInvalid' | 'error' | 'keyLimit' | 'mcpSecret' | 'modelsFull'>('');
   const [refresh, setRefresh] = useState(0);
   const [revealModel, setRevealModel] = useState<string>();
   const [revealCatalog, setRevealCatalog] = useState<string>();
@@ -160,7 +163,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
         };
         if (models.some(item => refreshCapabilities(item) !== item)) {
           void writeApiSettings(profileId, prior => operation.signal.aborted ? prior :
-            { ...prior, models: prior.models.map(refreshCapabilities) }).catch(() => { if (!operation.signal.aborted) setFailure(t.error); });
+            { ...prior, models: prior.models.map(refreshCapabilities) }).catch(() => { if (!operation.signal.aborted) setFailure('error'); });
         }
       })
       .catch(error => {
@@ -175,30 +178,31 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
     setRevealCatalog(id);
   }
 
-  function add(event: FormEvent<HTMLFormElement>) {
+  function add(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = key.trim();
     if (!trimmed || savingKey) return;
     const normalized = provider === 'custom' ? normalizeBaseUrl(baseUrl) : undefined;
-    if (provider === 'custom' && !normalized) { setFailure(t.baseUrlInvalid); return; }
-    if (containsCredential([label,normalized].join(' '),[trimmed,...credentials.map(row=>row.key)])) {setFailure(t.mcpSecret);return;}
-    const next: Credential = { id: crypto.randomUUID(), provider,...protocolFieldsValue(new FormData(event.currentTarget)), key: trimmed, label: label.trim().slice(0, 60), ...(normalized ? { baseUrl: normalized } : {}) };
+    if (provider === 'custom' && !normalized) { setFailure('baseUrlInvalid'); return; }
+    if (containsCredential([label,normalized].join(' '),[trimmed,...credentials.map(row=>row.key)])) {setFailure('mcpSecret');return;}
+    const next: Credential = { id: crypto.randomUUID(), provider,...protocolFieldsValue(new FormData(event.currentTarget)), key: trimmed, label: graphemePrefix(label.trim(), 60), ...(normalized ? { baseUrl: normalized } : {}) };
     setSavingKey(true);
     void persist(next).then(() => {
       setSelected(next.id); setLabel(''); setKey(''); setFailure(''); setAdding(false);
       showDiscovery(next.id);
-    }).catch(() => setFailure(t.error)).finally(() => setSavingKey(false));
+    }).catch(keyFailure).finally(() => setSavingKey(false));
   }
 
   function closeRename(id: string) {
     setRename(undefined);setDestination('');
+    if (failure === 'baseUrlInvalid') setFailure('');
     // Restore focus after the edit button remounts.
     requestAnimationFrame(() => renameButtons.current.get(id)?.focus());
   }
 
   function remove(item: Credential) {
     if (inSettings && item.id === credential?.id) setShowCatalog(false);
-    void removeAiKey(profileId, item.id).catch(() => setFailure(t.error));
+    void removeAiKey(profileId, item.id).catch(() => setFailure('error'));
     if (item.id === selected) setSelected(undefined);
   }
 
@@ -213,11 +217,11 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
 
   function apply(model: string) {
     if (!credential) return;
-    if (containsCredential(model,credentials.map(row=>row.key))) {setFailure(t.mcpSecret);return;}
+    if (containsCredential(model,credentials.map(row=>row.key))) {setFailure('mcpSecret');return;}
     const choice = modelChoice(credential, model, catalog);
-    if (!choice.success) { setFailure(t.error); return; }
+    if (!choice.success) { setFailure('error'); return; }
     const next = mergeModel(models, choice.data);
-    if (!writingModelList.safeParse(next).success) { setFailure(t.modelsFull); return; }
+    if (!writingModelList.safeParse(next).success) { setFailure('modelsFull'); return; }
     const id = writingModelIdentity(choice.data);
     saveAdded(next, id);
   }
@@ -229,12 +233,12 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
     for (const model of picked) {
       if (savedIds.has(model)) continue;
       const choice = modelChoice(credential, model, catalog);
-      if (!choice.success) { setFailure(t.error); return; }
+      if (!choice.success) { setFailure('error'); return; }
       next = mergeModel(next, choice.data);
       lastId = writingModelIdentity(choice.data);
     }
     if (next === models) { setPicked([]); return; }
-    if (!writingModelList.safeParse(next).success) { setFailure(t.modelsFull); return; }
+    if (!writingModelList.safeParse(next).success) { setFailure('modelsFull'); return; }
     saveAdded(next, lastId);
   }
 
@@ -266,7 +270,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
     setPicked(current => {
       if (!on) return current.filter(item => item !== id);
       if (current.includes(id)) return current;
-      if (current.length >= room) { setFailure(t.modelsFull); return current; }
+      if (current.length >= room) { setFailure('modelsFull'); return current; }
       setFailure('');
       return [...current, id];
     });
@@ -274,10 +278,10 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
 
   function selectAddable() {
     const capacity = room - picked.length;
-    if (capacity <= 0) { setFailure(t.modelsFull); return; }
+    if (capacity <= 0) { setFailure('modelsFull'); return; }
     const extra = addable.map(item => item.id).filter(id => !picked.includes(id)).slice(0, capacity);
     if (!extra.length) return;
-    if (extra.length < addable.filter(item => !picked.includes(item.id)).length) setFailure(t.modelsFull);
+    if (extra.length < addable.filter(item => !picked.includes(item.id)).length) setFailure('modelsFull');
     else setFailure('');
     setPicked(current => [...current, ...extra]);
   }
@@ -286,6 +290,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
     ? { id: item.id, disabled:item.disabled, provider: 'custom' as const, label: item.label, baseUrl: legacyDeepSeekBaseUrl, key: item.key }
     : { id: item.id, disabled:item.disabled, provider: item.provider as 'openai' | 'anthropic' | 'google' | 'custom', apiMode:item.apiMode,authHeader:item.authHeader,label: item.label, ...(item.baseUrl ? { baseUrl: item.baseUrl } : {}), key: item.key };
   const persist = (item: Credential) => saveAiKey(profileId, vaultInput(item));
+  const keyFailure = (error: unknown) => setFailure(error instanceof Error && error.message === 'AI_KEY_LIMIT' ? 'keyLimit' : 'error');
 
   const openingKey = inSettings && !credentials.length;
   const savedModels = models.length > 0 && <div className="writing-model-group">
@@ -312,7 +317,9 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
   </div>;
   const probe=visible && <ModelProbe available={choices} activeModel={activeModel} locale={locale}/>;
 
-  const error = failure && <p className="error" role="alert">{failure}</p>;
+  const error = failure && <p className="error" role="alert">
+    {failure === 'keyLimit' ? api.keyLimit.replace('{count}', String(vaultKeyLimit)) : t[failure]}
+  </p>;
   const available = credential && catalogOpen && <section id="writing-model-discover" className="writing-model-discover" ref={discovery} tabIndex={-1} aria-label={t.availableModels}>
       <div className="writing-model-source">
         <h3>{t.availableModels}</h3>
@@ -376,7 +383,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
 
   const keyForm = <form autoComplete="off" className="writing-model-form" onSubmit={add}
     onKeyDown={event => {
-      if (!adding || event.defaultPrevented || event.key !== 'Escape' || savingKey) return;
+      if (!adding || event.defaultPrevented || event.key !== 'Escape' || isImeKey(event.nativeEvent) || savingKey) return;
       event.stopPropagation();
       setAdding(false); setKey(''); setFailure('');
       addButton.current?.focus();
@@ -385,7 +392,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
       options={writingProviderOptions.map(value => ({ value, label: value === 'custom' ? t.customProvider : writingProviderLabel[value] }))}
       onChange={value => { setProvider(writingProvider.parse(value)); setBaseUrl(''); setKey(''); setFailure(''); }}/>
     {provider === 'custom' && <label>{t.baseUrl}<input autoComplete="off" dir="ltr" inputMode="url" placeholder="https://api.deepseek.com" required value={baseUrl}
-      onChange={event => { setBaseUrl(event.target.value); if (failure === t.baseUrlInvalid) setFailure(''); }} onBlur={() => { if (baseUrl && !normalizeBaseUrl(baseUrl)) setFailure(t.baseUrlInvalid); }}/></label>}
+      onChange={event => { setBaseUrl(event.target.value); if (failure === 'baseUrlInvalid') setFailure(''); }} onBlur={() => { if (baseUrl && !normalizeBaseUrl(baseUrl)) setFailure('baseUrlInvalid'); }}/></label>}
     <ProtocolFields key={provider} provider={provider} variant={pickerVariant}/>
     <label>{t.keyLabel}<input autoComplete="off" maxLength={60} value={label} onChange={event => setLabel(event.target.value)}/></label>
     <label>{t.aiKey}<input {...secretField} maxLength={4096} required value={key} onChange={event => setKey(event.target.value)}/></label>
@@ -410,18 +417,19 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
         <h3 id="writing-keys-heading">{t.savedKeys}</h3>{addKey}
       </div>}
       {!inSettings && credentials.length > 0 && newKey}
+      {adding && error}
       {credentials.length > 0 && <ul className="writing-credentials" aria-labelledby="writing-keys-heading">
         {credentials.map(item => <li key={item.id}><FieldGroup>
           <div className="writing-credential">
             {rename === item.id
               ? <form autoComplete="off" className="writing-credential-rename" aria-label={`${t.editKey}: ${credentialName(item)}`}
                 aria-busy={savingKey || undefined}
-                onKeyDown={event => { if (!event.defaultPrevented && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRename(item.id); } }}
+                onKeyDown={event => { if (!event.defaultPrevented && event.key === 'Escape' && !isImeKey(event.nativeEvent)) { event.preventDefault(); event.stopPropagation(); closeRename(item.id); } }}
                 onSubmit={event => {
                   event.preventDefault();
                   if (savingKey) return;
                   const form = new FormData(event.currentTarget);
-                  const typed = String(form.get('label') ?? '').trim().slice(0, 60);
+                  const typed = graphemePrefix(String(form.get('label') ?? '').trim(), 60);
                   const typedKey = String(form.get('key') ?? '').trim();
                   const enabled = form.has('enabled');
                   // Keep bound models on the updated endpoint.
@@ -432,7 +440,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
                     const typedUrl = String(form.get('baseUrl') ?? '').trim();
                     const fallback = item.baseUrl || (item.provider === 'deepseek' ? legacyDeepSeekBaseUrl : '');
                     const normalized = normalizeBaseUrl(typedUrl || fallback);
-                    if (!normalized) { setFailure(t.baseUrlInvalid); return; }
+                    if (!normalized) { setFailure('baseUrlInvalid'); return; }
                     endpointChanged = normalized !== normalizeBaseUrl(fallback);
                     if (endpointChanged && !typedKey && destination!==item.id+'@'+normalized) {
                       setDestination(item.id+'@'+normalized);
@@ -441,19 +449,20 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
                     updated = { ...updated, provider: 'custom', baseUrl: normalized };
                   }
                   if (containsCredential([typed,updated.baseUrl].join(' '),[updated.key,...credentials.map(row=>row.key)])) {
-                    setFailure(t.mcpSecret); return;
+                    setFailure('mcpSecret'); return;
                   }
                   setSavingKey(true);
                   const save = typedKey || endpointChanged || updated.apiMode!==item.apiMode || updated.authHeader!==item.authHeader ? persist(updated) : renameAiKey(profileId, item.id, typed, enabled);
                   void save.then(() => {
                     setFailure('');
                     closeRename(item.id);
-                  }).catch(() => setFailure(t.error)).finally(() => setSavingKey(false));
+                  }).catch(keyFailure).finally(() => setSavingKey(false));
                 }}>
                 {editField(t.keyLabel, <input autoComplete="off" name="label" aria-label={t.keyLabel}
                   placeholder={inSettings ? undefined : t.keyLabel} defaultValue={customLabel(item)} maxLength={60} autoFocus/>)}
                 {(item.provider === 'custom' || item.provider === 'deepseek') && editField(t.baseUrl,
                   <input name="baseUrl" dir="ltr" inputMode="url" aria-label={t.baseUrl}
+                    onChange={() => { if (failure === 'baseUrlInvalid') setFailure(''); }}
                     defaultValue={item.baseUrl || (item.provider === 'deepseek' ? legacyDeepSeekBaseUrl : '')}
                     placeholder="https://api.deepseek.com" maxLength={300} required autoComplete="off" spellCheck={false}/>)}
                 <ProtocolFields key={item.id} provider={item.provider} initial={item} variant={pickerVariant}/>
@@ -494,7 +503,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
       </ul>}
 
       {!inSettings && <FieldGroup><div className="writing-model-group">
-        {credentials.length === 0 && keyForm}{error}{available}
+        {credentials.length === 0 && keyForm}{!adding && error}{available}
       </div></FieldGroup>}
     </div>;
 
@@ -502,7 +511,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
     {inSettings ? <>
       <section className="settings-card api-card api-keys" aria-labelledby="writing-keys-heading">
         {keys}
-        {error}
+        {!adding && error}
       </section>
       {connections}
       <section className="settings-card api-card api-assignments" aria-labelledby="api-models-heading">

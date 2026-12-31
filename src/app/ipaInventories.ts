@@ -198,6 +198,18 @@ const inventories: Record<Exclude<IpaLanguage, 'en'>, IpaEntry[]> = {
   ],
 };
 
+// History compares NFC keys, but chart cells and recordings use the original spelling.
+const alternateSpellings = new Map<string, string>();
+for (const entries of Object.values(inventories)) for (const { ipa } of entries) {
+  const key = ipa.normalize('NFC');
+  if (key !== ipa) alternateSpellings.set(key, ipa);
+}
+
+export function ipaQuerySymbol(value: string) {
+  const key = value.trim().normalize('NFC');
+  return alternateSpellings.get(key) ?? key;
+}
+
 export function ipaInventory(language: IpaLanguage, english: readonly EnglishEntry[]): IpaEntry[] {
   if (language !== 'en') return inventories[language];
   const rows = english.map((entry): IpaEntry => {

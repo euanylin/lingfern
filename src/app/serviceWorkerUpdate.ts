@@ -1,4 +1,4 @@
-import { installationIdle, observeRegistration, watchInstallProgress, withDeadline } from '../data/workerLifecycle';
+import { activating, installationIdle, observeRegistration, watchInstallProgress, withDeadline } from '../data/workerLifecycle';
 export { withDeadline };
 
 export type UpdateCandidate = { registration: ServiceWorkerRegistration; worker: ServiceWorker };
@@ -49,16 +49,16 @@ export function checkServiceWorkerUpdate(container: ServiceWorkerContainer, sign
     operation.throwIfAborted();
     const reg = registration;
     if (reg.active && reg.waiting && reg.waiting.state !== 'redundant') return { registration: reg, worker: reg.waiting };
-    const firstInstall = !reg.active || (reg.active.state === 'activating' &&
+    const firstInstall = !reg.active || (activating(reg.active) &&
       (!container.controller || reg.active === container.controller));
-    if (!reg.installing && !reg.waiting && reg.active?.state !== 'activating') {
+    if (!reg.installing && !reg.waiting && !activating(reg.active)) {
       if (fresh && reg.active) return 'current';
       if (!options.online()) return 'offline';
     }
     return new Promise<CheckResult>((resolve, reject) => {
       let installing: ServiceWorker | null = null;
       const observer = observeRegistration(reg, () => {
-        const next = reg.installing ?? reg.waiting ?? (reg.active?.state === 'activating' ? reg.active : null);
+        const next = reg.installing ?? reg.waiting ?? (activating(reg.active) ? reg.active : null);
         if (next && next !== installing) {
           if (!installing) {
             clearTimeout(slow);

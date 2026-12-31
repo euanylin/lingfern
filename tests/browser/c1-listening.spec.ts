@@ -1,14 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { openSnapshot, focusQuestion, fillQuestion, submitWorkspace, playMaterial, verifyWorkspace } from './workspace';
+import { blockExternalRequests, openSnapshot, focusQuestion, fillQuestion, submitWorkspace, playMaterial, verifyWorkspace } from './workspace';
 
-test('C1 discussions keep indirect requests and self-corrections in their audio context', async ({ page, context }) => {
+test('C1 discussions keep indirect requests and self-corrections in their audio context', async ({ page, context, baseURL }) => {
   test.setTimeout(90_000);
-  const external: string[] = [];
-  await context.route('**/*', route => {
-    const url = route.request().url();
-    if (!url.startsWith('http://127.0.0.1:5173/')) { external.push(url); return route.abort(); }
-    return route.continue();
-  });
+  const external = await blockExternalRequests(context, baseURL);
   const { lesson } = await openSnapshot(page, 'c1-listening');
   await expect(page.locator('.passage')).toHaveCount(0);
   let index = 0;

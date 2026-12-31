@@ -5,42 +5,54 @@ description: "供贡献者核对语料来源、许可和署名，制作可导入
 
 ## 安装 ZIP 包 {#installing-a-zip}
 
-在 [资料库](https://lingfern.com/library) 中选择 **资源导入 → 导入ZIP**。可一次性选择最多 100 个归档文件。Lingfern 在开始前会检查文件数量以及每个文件 100 MiB 的大小限制。随后它将逐个验证并安装文件。如果后续的文件安装失败或您取消操作，已完成的安装仍可保留。请检查已安装数量，并仅重新安装缺失的包。
+打开[资料库](https://lingfern.com/library)，选择**资源导入 → 导入 ZIP**。每次最多选 100 个文件，每个不超过 100 MiB。Lingfern 先检查整批文件的数量和大小，再逐个验证并安装。中途取消或遇到错误，已安装的包仍可用。核对安装数量后，只需重试未完成的包。
 
-| 你拥有什么 | 在哪里使用它 |
+| 文件类型 | 使用方法 |
 | --- | --- |
-| 一个主题或社区课程 ZIP 文件 | 导入将使用这些课程的档案中的原始文件。保留ZIP文件以便恢复。 |
-| 来自当前公共下载目录的ZIP文件 | 无需重新打包即可导入。浏览器会将归档文件与目录清单进行比对，并验证各个文件。已安装的公共资源将在该浏览器的各个档案中共享。 |
-| 一个标注为 **仅支持直接下载，不提供ZIP包** 的资源 | 在 **离线内容** 中选择它，并选择 **下载**。这包括 AJ-BERT、Stanza 包裹以及 Hol-CCG。 |
-| 一个档案，写作或配套资料库 | 分别在 [备份](../../../README.md#readme-backup)、[写作](../../../docs/writing.md#storage-and-exchange) 或 [配套编辑器](../../../docs/growth.md) 中恢复。 |
+| 主题包或社区课程 ZIP | 切换到要使用课程的档案，导入原文件。请保留 ZIP，以便恢复。 |
+| 从当前公共资源目录下载的 ZIP | 直接导入原包。浏览器会按目录核对压缩包及其中的每个文件。安装后，同一浏览器中的各个档案都能使用。 |
+| 标有**仅支持直接下载，无 ZIP 包**的资源 | 在**离线内容**中选中资源，再点**下载**。AJ-BERT、两种 Stanza 模型和 Hol-CCG 都需要这样安装。 |
+| 档案、写作或伙伴作品的备份 | 分别在[备份](../../../README.md#readme-backup)、[写作](../../../docs/writing.md#storage-and-exchange)或[伙伴编辑器](../../../docs/growth.md)中恢复。 |
 
 ## 制作社区课程 ZIP 包 {#building-a-community-lesson-zip}
 
-使用 [已测试的包示例](../../../tests/communityPack.test.ts) 和 [课程结构](../../../src/shared/content.ts)。将文件放置在归档根目录下。使用 UTF-8 JSON，普通存储或压缩条目，且不包含嵌套目录。 [验证器](../../../src/data/communityPack.ts) 支持最多 2,000 个条目和 300 MiB 的展开大小。
+参照[测试用例中的示例包](../../../tests/communityPack.test.ts)和[课程结构](../../../src/shared/content.ts)。把 UTF-8 编码的 JSON 文件放在 ZIP 根目录，使用 Store 或 Deflate。媒体文件按下表中的路径存放。不要在外面再套一层文件夹，也不要单独写入目录条目。[导入工具](../../../src/data/communityPack.ts)最多接受 2,000 个条目，解压后总大小不得超过 300 MiB。
 
 | 文件 | 所需内容 |
 | --- | --- |
-| `manifest.json` | `format` 是 `lingfern-community-content`，`version` 是 `1`，`language` 是 `en`。提供长度为 1–64 个字符的 `id`，只使用小写字母、数字和连字符，以字母或数字开头。列出课程目标级别 `levels` 和所有课程的材料总数 `materialCount`。在 `files` 中，将每条其他路径映射到其解压后的 `bytes` 和小写十六进制 `sha256`。 |
-| `sources.json` | 列出 ID 唯一的 1–100 个来源。每个都需要 `id`，`title`，`author`，`license` 和 `attribution`。使用 HTTPS 用于可选的 `sourceUrl`。 |
-| `lessons.json` | 列出最多 50 个课时，每个课时具有唯一 ID，且总共最多包含 100 个材料。每个课时必须有有效的 `sourceId`，每个材料必须有 `rootId`。只有包含经过验证的阅读或口语语料包的包，才能提供空的课时列表。 |
-| 可选条目 | `dictionary.json` 可以包含最多 1,000 个条目，每个条目包含一个术语、定义、示例和来源 ID。请参考内容中的每个媒体文件并匹配其哈希值。使用路径如 `media/clip-1.mp3` 或 `media/map.png`。 |
+| `manifest.json`（≤ 64 KiB） | 将 `format` 设为 `lingfern-community-content`，`version` 设为 `1`，`language` 设为 `en`。`id` 长 1–64 个字符，只能用小写字母、数字和连字符，首字符须为字母或数字。用 `levels` 列出课程目标级别，用 `materialCount` 填写所有课程的材料总数。`files` 应列出其余每个文件的路径、解压后的字节数 `bytes` 和小写十六进制校验值 `sha256`。 |
+| `sources.json`（≤ 1 MiB） | 列出 1–100 条来源。每条都要有唯一的 `id`，并提供 `title`、`author`、`license` 和 `attribution`。可选的 `sourceUrl` 必须使用 HTTPS。 |
+| `lessons.json` | 最多 5 MiB，最多 50 课，课程 ID 不能重复，材料合计最多 100 份。每课须有有效的 `sourceId`、`teaching`、`workedExample` 和至少两份带 `rootId` 的材料。首份材料的每道题须提供三条 `hints`。本地化字段须同时提供 `en`、`zh-Hans`、`zh-Hant`。只有包含验证通过的阅读或听力语料的包才允许课程列表为空。 |
+| 可选文件 | `dictionary.json`（≤ 1 MiB） 最多包含 1,000 条词条，每条都要有词语、释义、例句和来源 ID。每个媒体文件都要在内容中被引用，校验值也要相符。路径示例为 `media/clip-1.mp3`（≤ 20 MiB） 和 `media/map.png`（≤ 2 MiB）。 |
 
-导入程序会检查引用和媒体，并将导入的课程标记为草稿。成功导入仅验证文件兼容性。请分别单独检查源权限和教学适用性。以下描述了特殊语料库格式及其所需说明。
+同一课内，材料 ID、`rootId`、题目 ID 各自不能重复。按 UTF-16 代码单元计，材料 ID 最长 160，导入前的 `rootId` 最长 85，题目 ID 和 `variantGroup` 最长 80。
+
+同一题的选项、证据片段、排序步骤和表格行名各自不能重复。只改空格无法区分。填空时，即使同一词句出现多次，也要标明挖空处在原文中的准确位置。每个空的所有可接受答案都要符合该空的词数限制。
+
+补全题、填空题和表格题都应接受学习者按所见内容输入的答案。`accepted` 中的每个答案都要包含可见字符。如果复制的单词中带有软连字符或零宽断行符，请在 `accepted` 中加入去掉这些字符的写法。保留原文，以免证据位置偏移。
+
+`completion` 的答案含数字时，数字和正负号须与所引原文完整匹配。`-US$5` 和 `US$-5` 视为同一答案，在 `accepted` 中只写一种。带分数 `2½` 和 `2 1/2` 视为同一答案。`21/2` 表示二分之二十一。
+
+不同课程可以共用一个 `rootId`。选材列表只显示一次该材料，并列出对应的课名。一次最多保存 32 个材料 ID。包含主题和题型在内的设置转成 JSON 后不能超过 6,000 个 UTF-16 代码单元。超过上限的课程仍可从任务列表打开。
+
+如果自动组卷无法覆盖作者编写的每份材料，且所有题目都符合题型筛选条件，练习可以使用原题。超过 10,000 题时，按各份材料的题量比例抽取，保留每份材料的首尾题。子题不会拆开，导入的原课保持完整。
+
+导入时会检查引用关系和媒体文件，并将课程标为草稿。导入成功只说明文件兼容。来源授权和教学适用性需要另行核实。特殊语料包还须满足相应的格式与声明要求。
 
 ## 按主题下载阅读与听力材料 {#reading-and-listening-topic-downloads}
 
-保留[语料指南](../../../content/corpus/README.md)中要求的证据。在重建更改后的参考包之前，请将仍被支持客户端使用的先前版本添加到[保留列表](../../../content/retained-resource-packs.json)中。使用`npm run corpus:rebuild-packs`从已审核的输入中重建并验证。这将移除过时的归档文件。
+按[语料指南](../../../content/corpus/README.md)保留来源证明材料。重建有变动的参考资源包前，先将仍有客户端需要的旧包加入[保留清单](../../../content/retained-resource-packs.json)。使用 `npm run corpus:rebuild-packs` 从已审核的材料重建并验证资源包。该命令会移除不再使用的压缩包。
 
-每当ZIP文件中的内容发生变化时，应使用新的版本号URL进行更新。请参照[发布指南](../../../docs/release-runbook.md)，以确保资源在 staging 环境中的正确部署。
+ZIP 的内容一旦改变，就要换用新地址。按[发布指南](../../../docs/release-runbook.md)将资源文件和对应的目录清单一同放入预发布环境。
 
 ### 复现资源包的输入文件 {#reproducing-package-inputs}
 
-使用 [教学上下文打包工具](../../../scripts/teaching-source-packs.mjs) 与 `private/corpus/teaching-contexts/inputs.json` 配合使用。对于 [主题扩展](../../../scripts/topic-expansion-packs.mjs)，原始捕获内容、恢复的音频、署名、对齐信息以及 [审核凭证](../../../docs/history/README.md) 应与项目快照分开保存。在重建前，请使用 `--check` 检查输入内容。
+用[教学语境打包工具](../../../scripts/teaching-source-packs.mjs)读取 `private/corpus/teaching-contexts/inputs.json`。[扩充主题包](../../../scripts/topic-expansion-packs.mjs)时，把原始采集文件、恢复的音频、署名、对齐数据和[审核凭据](../../../docs/history/README.md)与项目快照分开保存。重建前用 `--check` 检查输入。
 
-对于批量输入集，替换其已验证的导出目录和保留的分片数量。将计算出的字节数与可用的包证据进行对比。
+批量处理时，将以下路径和分片数替换为已验证的导出目录和实际保留的分片数。对照已有的资源包校验记录，核实输出文件的内容。
 
 ```sh
-CORPUS_BULK_EXPORT=/path/to/verified/export
+CORPUS_BULK_EXPORT=private/corpus/verified-export
 RETAINED_READING_SHARDS=8
 node scripts/topic-expansion-packs.mjs \
   "$CORPUS_BULK_EXPORT/reading-complete" "$CORPUS_BULK_EXPORT/reading-reviewed" \
@@ -50,12 +62,12 @@ node scripts/topic-expansion-packs.mjs \
 
 ## 主题包结构 {#topic-package-structure}
 
-[阅读记录](../../../src/core/corpus.ts) · [听读记录](../../../src/core/spokenCorpus.ts) · [ZIP验证](../../../src/data/zip.ts) · [包验证](../../../src/data/communityPack.ts) · [目录](../../../src/shared/resourceCatalogue.ts)
+[阅读语料记录](../../../src/core/corpus.ts) · [听力语料记录](../../../src/core/spokenCorpus.ts) · [ZIP 校验](../../../src/data/zip.ts) · [资源包校验](../../../src/data/communityPack.ts) · [资源目录](../../../src/shared/resourceCatalogue.ts)
 
-保持不同引述的独立性，并在记录中保留其原始工作属性。版权归属、音频质量以及对问题的支持是独立的决策。保留审查报告和持有材料的原始范围。恢复学习者档案后，保留原始 ZIP 文件以备恢复。
+不同引文要分开存放。同一作品有多份录音时，沿用同一个作品标识。使用许可、音质、原文能否支持题目要分别核实。保留审核报告，原先暂缓使用的材料仍按原范围处理。请保留原始 ZIP，以便恢复学习档案后重新安装。
 
 ## 参考资源 {#reference-resources}
 
-[公共资源验证器](../../../src/data/resourcePack.ts) 接受指定分组和版本的当前 `lingfern-public-resources` 归档文件。限制为 20 MiB 压缩后和 40 MiB 解压后。查看 [运行时目录](../../../public/resources/catalogue.json)，在 `downloads.packs` 处可下载 ZIP 文件，`offline.groups` 处为单个文件列表，`sources.packs` 处为主题包。针对旧客户端的保留包不一定能从当前目录安装。
+[公共资源校验器](../../../src/data/resourcePack.ts)会核对 `lingfern-public-resources` 包与目录中的资源组、版本和文件清单是否匹配。每个参考资源 ZIP 最多有 2,000 个条目，压缩后不得超过 20 MiB，解压后不得超过 40 MiB。`manifest.json` 占一个条目，其字节数也计入解压后的总大小。仅支持直接下载的资源组不受这些 ZIP 限制。[运行时目录](../../../public/resources/catalogue.json)中，`downloads.packs` 列出可下载的 ZIP，`offline.groups` 列出各组文件，`sources.packs` 列出主题包。为旧客户端保留的包未必能从当前目录安装。
 
-[下载和ZIP导入](../../../README.md#readme-offline) · [语法模型](../../../README.md#readme-syntax-tree) · [模型重建](../../../scripts/tree-neural/README.md) · [打包工具](../../../scripts/resource-packs.mjs)
+[下载和 ZIP 导入](../../../README.md#readme-offline) · [句法模型](../../../README.md#readme-syntax-tree) · [模型重建](../../../scripts/tree-neural/README.md) · [打包工具](../../../scripts/resource-packs.mjs)

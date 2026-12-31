@@ -19,7 +19,7 @@ function validateBuild(build) {
   assert(typeof build.command === 'string' && build.command.trim(), 'Record the actual build command and relevant flags');
   return build;
 }
-const sidecar = dir => dir + '.sw-matrix.json';
+const sidecar = dir => resolve(dir) + '.sw-matrix.json';
 async function verify(dir) {
   assert(isAbsolute(dir), 'Archived dist paths must be absolute');
   const meta = validateBuild(JSON.parse(await readFile(sidecar(dir), 'utf8')));

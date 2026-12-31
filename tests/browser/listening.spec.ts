@@ -1,15 +1,11 @@
-import { openSnapshot, focusQuestion, fillQuestion, playMaterial, submitWorkspace, verifyWorkspace } from './workspace';
+import { blockExternalRequests, openSnapshot, focusQuestion, fillQuestion, playMaterial, submitWorkspace, verifyWorkspace } from './workspace';
 import { confirmTask } from './task-start';
 import { selectPicker } from './picker';
 import { expect, test } from '@playwright/test';
+import type { Lesson } from '../../src/shared/content';
 
-test('four real recordings play from this site, save evidence and resume', async ({ page, context }) => {
-  const external: string[] = [];
-  await context.route('**/*', route => {
-    const url = route.request().url();
-    if (!url.startsWith('http://127.0.0.1:5173/')) { external.push(url); return route.abort(); }
-    return route.continue();
-  });
+test('four real recordings play from this site, save evidence and resume', async ({ page, context, baseURL }) => {
+  const external = await blockExternalRequests(context, baseURL);
   const { lesson, id } = await openSnapshot(page, 'a1-listening');
   await expect(page.locator('.passage')).toHaveCount(0);
   for (const [index, material] of lesson.materials.entries()) {
@@ -24,6 +20,103 @@ test('four real recordings play from this site, save evidence and resume', async
   await submitWorkspace(page); await verifyWorkspace(page, lesson);
   await page.goto('/progress'); expect(await page.evaluate(async () => { const rows = await (await import('/src/data/db.ts' as string)).attempts.toArray(); return [rows.length, new Set(rows.map((row: { rootId: string }) => row.rootId)).size]; })).toEqual([4, 4]);
   expect(external).toEqual([]);
+});
+
+test('submitting from a completed last track returns to the missing recording and clears the warning after playback', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { lesson, id } = await openSnapshot(page, 'a1-listening', true);
+  for (const [index, material] of lesson.materials.entries()) {
+    await fillQuestion(await focusQuestion(page, lesson, index), material.questions[0]);
+    if (index) await playMaterial(page);
+  }
+  const status = page.locator('.workspace-player [role=status]'), warning = page.locator('.workspace-questions [role=alert]');
+  await expect(status).toHaveText('录音已播放，可以选择并保存。');
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('audio')).toHaveAttribute('src', lesson.materials[0].audio!.src);
+  await expect(page.locator('.workspace-card button').first()).toHaveAttribute('aria-current', 'step');
+  await expect(warning).toContainText('请先完整播放录音，再保存答案。');
+  await expect(warning).toBeInViewport();
+  await expect(page.locator('.audio-play')).toBeFocused();
+  await expect(status).toHaveText('请先完整播放录音，再保存答案。');
+  await expect(page.getByRole('radio', { name: 'book', exact: true })).toBeChecked();
+  expect(await page.evaluate(async id => (await import('/src/data/db.ts' as string)).attempts.where('sessionId').equals(id).count(), id)).toBe(0);
+  await playMaterial(page);
+  await expect(status).toHaveText('录音已播放，可以选择并保存。');
+  await expect(warning).toHaveCount(0);
+  await focusQuestion(page, lesson, lesson.materials.length - 1);
+  await submitWorkspace(page);
+  const { attempts } = await verifyWorkspace(page, lesson);
+  expect(attempts.every((item: { assistance: { playbackRequests: number } }) => item.assistance.playbackRequests === 1)).toBe(true);
+});
+
+test('missing recording navigation respects validation and shared audio in an offline imported lesson', async ({ page, context }) => {
+  await page.goto('/today');
+  const { lesson, id } = await page.evaluate(async () => {
+    const { default: raw } = await import('/tests/fixtures/content/a1-listening.json' as string);
+    const { communityPacks, createSession } = await import('/src/data/db.ts' as string);
+    const lesson = structuredClone(raw) as Lesson, hash = 'd'.repeat(64), recordings: Record<string, Blob> = {};
+    lesson.communityPackageId = hash;
+    lesson.reviewStatus = 'draft';
+    for (const { audio } of lesson.materials) {
+      const path = `/audio/community-${hash}/${audio!.src.split('/').at(-1)}`;
+      recordings[path] = await (await fetch(audio!.src)).blob();
+      audio!.src = path;
+    }
+    const [first, second] = lesson.materials;
+    lesson.materials[1] = { ...first, id: second.id, rootId: 'shared-word-group', questions: [{ ...first.questions[0], id: second.questions[0].id }] };
+    const { id, profileId } = await createSession(lesson);
+    await communityPacks.put({ id: 'preview', hash, profileId, lessons: [], sources: [], state: 'staged',
+      installedAt: new Date().toISOString(), preview: { token: 'preview', recordings } });
+    return { lesson, id };
+  });
+  await page.goto(`/learn/${id}`);
+  const audio = page.locator('audio');
+  await expect(audio).toHaveAttribute('src', /^blob:/);
+  await context.setOffline(true);
+  await focusQuestion(page, lesson, 3);
+  const submit = page.locator('button[type=submit]');
+  await submit.click();
+  await expect(page.locator('#workspace-validation-message')).toHaveText('请先完成有效作答再保存。');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.workspace-card button').last()).toHaveAttribute('aria-current', 'step');
+  for (const [index, material] of lesson.materials.entries()) {
+    await fillQuestion(await focusQuestion(page, lesson, index), material.questions[0]);
+    if (index === 1) await playMaterial(page);
+  }
+  await submit.click();
+  await expect(page.locator('.workspace-card button').nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(audio).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('.audio-play')).toBeFocused();
+  await expect(page.locator('.workspace-questions [role=alert]')).toContainText('请先完整播放录音，再保存答案。');
+  await focusQuestion(page, lesson, 0);
+  await expect(page.locator('.workspace-player [role=status]')).toHaveText('录音已播放，可以选择并保存。');
+  await expect(page.locator('.workspace-questions [role=alert]')).toHaveCount(0);
+});
+
+test('a failed jump to the missing recording preserves the selected track and lets the learner retry', async ({ page }) => {
+  const { lesson, id } = await openSnapshot(page, 'a1-listening', true);
+  await fillQuestion(await focusQuestion(page, lesson, 0), lesson.materials[0].questions[0]);
+  await focusQuestion(page, lesson, 3);
+  await page.evaluate(async questionId => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const put = sessions.put.bind(sessions);
+    sessions.put = async (row: { workspace?: { selected?: string } }) => {
+      if (row.workspace?.selected === questionId) {
+        sessions.put = put;
+        throw new Error('DISK_FULL');
+      }
+      return put(row);
+    };
+  }, lesson.materials[0].questions[0].id);
+  await page.locator('button[type=submit]').click();
+  const warning = page.locator('.workspace-questions [role=alert]');
+  await expect(warning).toContainText('未能保存');
+  await expect(page.locator('audio')).toHaveAttribute('src', lesson.materials[3].audio!.src);
+  await expect(page.locator('.workspace-card button').last()).toHaveAttribute('aria-current', 'step');
+  await warning.getByRole('button', { name: '重试', exact: true }).click();
+  await expect(warning).toContainText('请先完整播放录音，再保存答案。');
+  await expect(page.getByRole('radio', { name: 'book', exact: true })).toBeChecked();
+  expect(await page.evaluate(async id => (await import('/src/data/db.ts' as string)).attempts.where('sessionId').equals(id).count(), id)).toBe(0);
 });
 
 test('failed audio never permits scoring and recovers on an explicit replay', async ({ page }) => {

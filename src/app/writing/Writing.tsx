@@ -1,8 +1,9 @@
+import { isImeKey, preventRepeatedEnter } from '../ime';
 import { writingShortcut } from './shortcuts';
 import { WritingSyncConflicts } from './WritingSyncConflicts';
 import { keyboardClick, textEntry } from '../cardInteraction';
 import { dismissOnScroll } from '../SettingsPicker';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { messages } from '../../locales';
 import { deleteWritingVersion, pendingViewKey, saveWriting, writeView, writingHistory, type WritingRails, type WritingView } from '../../data/writing';
 import { writingFields, writingTitleLimit, type WritingRevision } from '../../shared/writing';
@@ -21,6 +22,7 @@ import { ZoomHost } from './PageZoom';
 import { AssistantTrigger, assistantRailLimits, drawerViewport } from './AssistantTrigger';
 import { WritingIcon } from './WritingIcon';
 import { WritingFiles } from './WritingFiles';
+import { useZipDestination } from './ZipDestination';
 import { WritingResizer } from './WritingResizer';
 import { useWriting } from './useWriting';
 import { createTextCounter } from './textCounts';
@@ -52,6 +54,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   prepareUpdate?: RefObject<((signal: AbortSignal) => Promise<boolean>) | null>;
 }) {
   const t = messages('writing')[locale];
+  const zipDestination = useZipDestination(profileId, t);
   const data = useWriting(profileId, ready);
   const workspace = useRef<HTMLElement>(null);
   const fileTrigger = useRef<HTMLButtonElement>(null);
@@ -60,7 +63,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [pageDraft, setPageDraft] = useState<{ state: 'saving' | 'error'; row: WritingRevision }>();
   const pageDirty = Boolean(pageDraft);
   useImperativeHandle(confirmLeave, () => () => {
-    return !pageDirty && !Object.keys(data.edits).length || window.confirm(t.wordDiscard);
+    return !pageDirty && !Object.keys(data.edits).length || window.confirm(t.wordLeave);
   });
   const [selected, setSelected] = useState<string>();
   const [left, setLeft] = useState<number>();
@@ -74,21 +77,26 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [selection, setSelection] = useState<{ id: string; range: DocumentSelection | DocumentCursor | null }>();
   const [history, setHistory] = useState<WritingRevision[]>([]);
   const historyId = useRef<string>(undefined);
+  const [creating, setCreating] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
   const [historyError, setHistoryError] = useState(false);
-  const [dropping, setDropping] = useState(false);
+  const [dropping, setDropping] = useState<'files' | 'editor'>();
   const docsDialog = useRef<HTMLDialogElement>(null);
   const [inTrash, setInTrash] = useState(false);
-  const showTrash = useCallback((open: boolean) => {
-    setInTrash(open);
-    requestAnimationFrame(() => docsDialog.current?.querySelector<HTMLButtonElement>(
-      open ? '.writing-trash-back' : '.writing-documents-trash-link')?.focus({ preventScroll: true }));
-  }, []);
+  const wasInTrash = useRef(inTrash);
+  useLayoutEffect(() => {
+    if (wasInTrash.current === inTrash) return;
+    wasInTrash.current = inTrash;
+    docsDialog.current?.querySelector<HTMLButtonElement>(
+      inTrash ? '.writing-trash-back' : '.writing-documents-trash-link')?.focus({ preventScroll: true });
+  }, [inTrash]);
   const aiDialog = useRef<HTMLDialogElement>(null);
   const docsTrigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<'file' | 'history' | 'archive'>();
+  const [openingMenu, setOpeningMenu] = useState<typeof menu>();
+  const menuRequest = useRef(0);
   const archiveTrigger = useRef<HTMLButtonElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<WritingRails['last']>(undefined);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState<boolean>();
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
@@ -97,6 +105,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const viewPending = data.view === undefined;
   const rows = ready && !viewPending ? data.documents : undefined;
   const loading = rows === undefined && !data.loadError;
+  const canImport = !!rows && !data.loadError && !creating;
   const docs = useMemo(() => rows?.filter(row => !row.deleted) ?? [], [rows]);
   const preferred = selected ?? data.view?.selected;
   // Keep Word recovery available if the source disappears.
@@ -336,11 +345,16 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         if (!dialog.open) dialog.show();
       } else if (dialog.open) dialog.close();
     }
-  }, [panel, mobile, loading, assistantVisible]);
+    // Creating a document keeps the toolbar inert until the save finishes.
+    if (!creating && returnFocus.current) {
+      if (mobile && !panel) focusPanelTrigger(returnFocus.current);
+      returnFocus.current = undefined;
+    }
+  }, [panel, mobile, loading, assistantVisible, creating]);
   // Keep Select All in the active editor or reply, even when a toolbar has focus.
   useEffect(() => {
     const selectAll = (event: KeyboardEvent) => {
-      if (!writingShortcut(event, 'a') || textEntry(event.target) || document.querySelector('dialog:modal')) return;
+      if (creating || !writingShortcut(event, 'a') || textEntry(event.target) || document.querySelector('dialog:modal')) return;
       const target = event.target;
       if (!(target instanceof Element) || (target !== document.body && !target.closest('.writing-page'))) return;
       const selected = window.getSelection();
@@ -351,13 +365,13 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     };
     window.addEventListener('keydown', selectAll);
     return () => window.removeEventListener('keydown', selectAll);
-  }, [panel]);
+  }, [panel, creating]);
   // Let nested controls handle Escape first.
   useEffect(() => {
     if (!mobile || !panel) return;
     const dialog = panel === 'documents' ? docsDialog.current : aiDialog.current;
     const onKey = (event: KeyboardEvent) => {
-      if (!dialog || event.defaultPrevented || document.querySelector('dialog:modal')) return;
+      if (!dialog || event.defaultPrevented || isImeKey(event) || document.querySelector('dialog:modal')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         dismiss();
@@ -398,14 +412,13 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       && (last === undefined || last === 'documents' || last === 'assistant')) saveRails({ documents, assistant, last });
   }, [ready, pendingRails]);
   useLayoutEffect(() => {
-    if (!rows || selected !== undefined) return;
-    const pending = takePendingView(pendingSelection)?.selected;
-    const match = docs.find(row => row.id === pending);
-    if (match) {
-      setSelected(match.id);
-      changeView({ selected: match.id });
-    }
-  }, [rows, docs, selected, pendingSelection]);
+    if (!rows || pageDirty || (selected && selected === id)) return;
+    // The saved choice is a starting point. Another tab must not switch this editor.
+    const pending = selected === undefined ? takePendingView(pendingSelection)?.selected : undefined;
+    const match = typeof pending === 'string' ? docs.find(row => row.id === pending) : undefined;
+    if (match) changeView({ selected: match.id });
+    setSelected(match?.id ?? id);
+  }, [rows, docs, selected, id, pageDirty, pendingSelection]);
   function resizeRail(side: 'left' | 'right', value: number, commit = false) {
     const nextLeft = side === 'left' ? value : activeLeft;
     const nextRight = side === 'right' ? value : activeRight;
@@ -434,18 +447,23 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }, [id]);
   function choose(id: string, close = true) {
     void data.flushAll();
-    setSelected(id); setSelection(undefined); setHistory([]); setMenu(undefined);
+    setSelected(id); setSelection(undefined); setHistory([]); hideMenu();
     changeView({ selected: id });
     if (mobile && close && panel === 'documents') dismiss();
+  }
+  function cancelPanel(event: SyntheticEvent<HTMLDialogElement>) {
+    // File inputs also bubble cancel when their chooser closes.
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    dismiss();
   }
   function dismiss() {
     if (!panel) return;
     // Escape can arrive before the assistant finishes loading. The reload copy
     // still hides the real toolbar and no longer represents the closed drawer.
     document.getElementById('writing-refresh-chrome')?.remove();
+    returnFocus.current = panel;
     saveRails(closedRails);
-    if (opener.current?.isConnected) opener.current.focus();
-    else focusPanelTrigger(panel);
   }
   function focusPanelTrigger(name: 'documents' | 'assistant') {
     if (name === 'documents') docsTrigger.current?.focus();
@@ -454,7 +472,6 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   function toggle(name: 'documents' | 'assistant', trigger: HTMLButtonElement) {
     if (mobile) {
       if (panel === name) { dismiss(); return; }
-      opener.current = trigger;
       saveRails({ ...closedRails, [name]: true, last: name });
       return;
     }
@@ -469,52 +486,68 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     requestAnimationFrame(() => focusPanelTrigger(name));
   }
   async function create(title = t.untitled, markdown = '', target = '', docx?: string, originalDocx?: string) {
-    if (!await flushPages()) return;
-    const saved = await saveWriting(profileId, crypto.randomUUID(), undefined, { title, folder: target, markdown, deleted: false, docx, originalDocx });
-    data.remember([saved]);
-    choose(saved.id);
-    return saved;
+    if (creating) return;
+    // Keep input out of the previous document until the new one is ready.
+    setCreating(true);
+    try {
+      if (!await flushPages()) return;
+      const saved = await saveWriting(profileId, crypto.randomUUID(), undefined, { title, folder: target, markdown, deleted: false, docx, originalDocx });
+      data.remember([saved]);
+      if (activeId.current === id) choose(saved.id);
+      return saved;
+    } finally { setCreating(false); }
   }
   const droppingFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+  const overPage = (event: DragEvent) => event.target instanceof Element && !!event.target.closest('.docx-paginated-surface');
   function dragOver(event: DragEvent) {
     if (!droppingFiles(event)) return;
     event.preventDefault();
+    if (!canImport) {
+      event.dataTransfer.dropEffect = 'none';
+      setDropping(undefined);
+      return;
+    }
     event.dataTransfer.dropEffect = 'copy';
-    setDropping(true);
+    setDropping(pages.current && overPage(event) ? 'editor' : 'files');
   }
   function dragLeave(event: DragEvent) {
     if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
-    setDropping(false);
+    setDropping(undefined);
   }
-  function dropFiles(event: DragEvent) {
+  function dropFiles(event: DragEvent, capture = false) {
     if (!droppingFiles(event)) return;
+    if (!canImport) {
+      event.preventDefault();
+      event.stopPropagation();
+      setError(t.dropFailed);
+      return;
+    }
+    const page = overPage(event);
+    if (capture && !page) return;
+    const files = [...event.dataTransfer.files];
+    // Word intercepts extended images. Let it handle native images before we import documents.
+    if (capture !== (page && files.some(extendedImage))) return;
     event.preventDefault();
-    const files = [...(event.dataTransfer?.files ?? [])];
     if (!files.length) return;
-    // Word accepts image/* drops and reports unsupported formats itself.
-    const images = files.filter(file => file.type.startsWith('image/') || extendedImage(file));
-    const others = files.filter(file => !images.includes(file));
-    if (row && !others.length && (event.target as Element).closest('.docx-paginated-surface')) {
-      setError('');
+    const documents = row ? files.filter(file => !file.type.startsWith('image/') && !extendedImage(file)) : files;
+    const skipped = files.length !== documents.length && !(pages.current && page);
+    if (!documents.length) {
+      setError(skipped ? t.dropFailed : '');
       return;
     }
     void run(async () => {
       if (!await flushPages()) return;
-      if (images.length && row) {
-        // Word handles image drops at the pointer.
-        if (!(event.target as Element).closest('.docx-paginated-surface')) setError(t.dropFailed);
-      } else others.push(...images);
-      if (!others.length) return;
-      const { imported, failed } = await importBatch(profileId, others, row?.folder ?? '', t.untitled, true);
+      const { imported, failed } = await importBatch(profileId, documents, row?.folder ?? '', t.untitled, true, zipDestination.choose);
+      if (!imported.length) return;
       data.remember(imported);
       if (!await flushPages()) return;
       choose(imported.at(-1)!.id);
-      if (failed) setError(t.dropFailed);
+      if (failed || skipped) setError(t.dropFailed);
     });
   }
   useEffect(() => {
     if (!dropping) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setDropping(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !isImeKey(event)) setDropping(undefined); };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [dropping]);
@@ -556,7 +589,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     void run(async () => {
       if (!await flushPages()) return;
       if (!await data.commit(await data.latest(row), { deleted: !row.deleted })) {
-        if (row.deleted || row.id !== activeId.current) setError(t.saveError);
+        if (row.id !== activeId.current || !data.hasPending(row.id)) setError(t.error);
         return;
       }
       if (!row.deleted && row.id === activeId.current) {
@@ -597,11 +630,12 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }
 
   const draftIds = useMemo(() => [...Object.keys(data.edits), ...(pageDirty && id ? [id] : [])], [data.edits, pageDirty, id]);
+  const commandIds = useMemo(() => Object.keys(data.edits).filter(key => data.edits[key].command), [data.edits]);
   // Keep rail callbacks stable and read the latest handlers.
   async function openDocument(next: string) {
     if (await flushPages()) choose(next);
   }
-  const handlers = { choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember, settle: data.settleForBackup, copyWordText };
+  const handlers = { choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember, settle: data.settleDocument, copyWordText };
   const rail = useRef(handlers);
   rail.current = handlers;
   const closeAssistant = useCallback(() => rail.current.collapse('assistant'), []);
@@ -646,10 +680,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (saved && title !== data.currentContent(saved).title) void data.change(saved, { title });
   }
   const titleField = row && saved && <label className="writing-document-name">
-    <SingleLineField key={row.id} ref={titleInput} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title}
+    <SingleLineField key={row.id} ref={titleInput} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title} disabled={draft?.command}
       {...titleInputEvents(changeTitle)} onFocus={event => { titleAtFocus.current = event.currentTarget.value; }}
       onBlur={event => { event.currentTarget.value = data.currentContent(saved).title; }} onKeyDown={event => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'Escape') changeTitle(titleAtFocus.current);
         else if (event.key !== 'Enter') return;
         event.preventDefault();
@@ -658,44 +691,64 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       }}/>
     <WritingIcon name="rename"/>
   </label>;
-  const menuTrigger = menu === 'archive' ? archiveTrigger : menu === 'history' ? historyTrigger : fileTrigger;
-  function closeMenu() {
+  const requestedMenu = openingMenu ?? menu;
+  // A backup can finish while its drawer is hidden. Only visible menus handle shortcuts.
+  const activeMenu = requestedMenu === 'archive' && (!open.documents || inTrash) ? undefined : requestedMenu;
+  const menuTrigger = activeMenu === 'archive' ? archiveTrigger : activeMenu === 'history' ? historyTrigger : fileTrigger;
+  function hideMenu() {
+    menuRequest.current++;
+    setOpeningMenu(undefined);
     setMenu(undefined);
+  }
+  function closeMenu() {
+    hideMenu();
     menuTrigger.current?.focus();
   }
 
   async function toggleMenu(next: NonNullable<typeof menu>) {
     if (menuBusy) return;
-    if (menu === next) { closeMenu(); return; }
+    if (activeMenu === next) { closeMenu(); return; }
     if (mobile && panel && next !== 'archive') saveRails(closedRails);
-    if (!await flushPages() || activeId.current !== id) return;
-    if (next === 'history' && id) {
-      await data.flushAll();
-      const versions = await writingHistory(profileId, id);
-      if (activeId.current !== id) return;
-      historyId.current = id;
-      setHistory(versions); setHistoryError(false);
+    // A save or history read can finish after the user switches or dismisses menus.
+    const request = ++menuRequest.current;
+    const current = () => request === menuRequest.current && activeId.current === id;
+    setMenu(undefined);
+    setOpeningMenu(next);
+    try {
+      if (!await flushPages() || !current()) return;
+      if (next === 'history' && id) {
+        await data.flushAll();
+        if (!current()) return;
+        const versions = await writingHistory(profileId, id);
+        if (!current()) return;
+        historyId.current = id;
+        setHistory(versions); setHistoryError(false);
+      }
+      setMenu(next);
+    } catch (error) {
+      if (current()) throw error;
+    } finally {
+      if (request === menuRequest.current) setOpeningMenu(undefined);
     }
-    setMenu(next);
   }
 
   useEffect(() => {
-    if (!menu) return;
-    const dropdown = document.getElementById('writing-' + menu + '-menu');
+    if (!activeMenu) return;
+    const dropdown = menu && document.getElementById('writing-' + menu + '-menu');
     const trigger = menuTrigger.current;
-    if (!dropdown || !trigger) return;
+    if (!trigger) return;
     const outside = (event: Event) => {
-      if (!menuBusy && event.target instanceof Node && !dropdown.contains(event.target) && !trigger.contains(event.target)) setMenu(undefined);
+      if (!menuBusy && event.target instanceof Node && !dropdown?.contains(event.target) && !trigger.contains(event.target)) hideMenu();
     };
     const focusOutside = (event: FocusEvent) => {
       if (!document.documentElement.hasAttribute('data-pointer-input')) outside(event);
     };
     const keys = (event: KeyboardEvent) => {
-      if (menuBusy || event.defaultPrevented) return;
+      if (menuBusy || event.defaultPrevented || isImeKey(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeMenu();
-      } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && !(event.target instanceof HTMLSelectElement)) {
+      } else if (dropdown && ['ArrowDown', 'ArrowUp'].includes(event.key) && !(event.target instanceof HTMLSelectElement)) {
         // Arrows stay in one column. Tab switches columns.
         const selector = menu !== 'history' ? 'button:enabled, input:enabled, select:enabled'
           : document.activeElement?.matches('.writing-history-delete') ? '.writing-history-delete:enabled' : '.writing-file-row:enabled';
@@ -707,9 +760,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         items[(next + items.length) % items.length].focus();
       }
     };
-    const stop = !menuBusy && dismissOnScroll(dropdown, () => {
-      if (dropdown.contains(document.activeElement)) trigger.focus({ preventScroll: true });
-      setMenu(undefined);
+    const stop = !menuBusy && dismissOnScroll(dropdown ?? trigger, () => {
+      if (dropdown?.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+      hideMenu();
     });
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', focusOutside);
@@ -720,7 +773,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       document.removeEventListener('focusin', focusOutside);
       document.removeEventListener('keydown', keys);
     };
-  }, [menu, menuBusy, menuTrigger]);
+  }, [activeMenu, menu, menuBusy, menuTrigger]);
 
   const historyDisabled = menuBusy || pageDirty || Boolean(draft) || saved?.id !== historyId.current;
   const versionTime = (version: WritingRevision) => new Date(version.updatedAt).toLocaleString(locale);
@@ -756,13 +809,14 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         setSession(value => value + 1);
         reportPassage();
       }} handle={pages} report={open.assistant ? reportPassage : undefined} onText={reportBody}
-      settle={() => rail.current.settle()} remember={rows => rail.current.remember(rows)} openFiles={() => fileTrigger.current?.click()}/>
+      settle={() => rail.current.settle(saved.id)} remember={rows => rail.current.remember(rows)} openFiles={() => fileTrigger.current?.click()}/>
   </ZoomHost.Provider>, [saved, zoomHost, profileId, locale, t, session, pageDirty, open.assistant, reportPassage, reportBody]);
 
   const assistantButton = <AssistantTrigger className="writing-icon-button button" keepVisible={mobile} open={assistantVisible} pending={assistantPending} controls="writing-assistant"
     label={t.assistant} disabled={viewPending} onToggle={trigger => toggle('assistant', trigger)}/>;
   const paperLoading = <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>;
-  const files = <WritingFiles archive={menu === 'archive'} close={closeMenu} busy={menuBusy} setBusy={setMenuBusy} profileId={profileId} t={t}
+  const files = <WritingFiles canImport={canImport} archive={menu === 'archive'} close={closeMenu} busy={menuBusy} setBusy={setMenuBusy} profileId={profileId} t={t}
+    chooseZipFolder={zipDestination.choose}
     backupReady={messages('profileBackup')[locale].prepared}
     folder={row?.folder ?? ''} document={row} documents={rows ?? []} currentContent={data.currentContent}
     onNew={create} onChoose={openDocument} onImported={data.remember} onBackup={data.settleForBackup}
@@ -771,18 +825,16 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       return data.latest(document);
     }}/>;
   const createButton = (empty = false) => <button type="button" className={empty ? 'primary writing-empty-create' : 'button writing-icon-button writing-new'}
-    title={t.newDocument} aria-label={t.newDocument} disabled={!rows || data.loadError} onClick={() => void run(() => create())}><WritingIcon name="plus"/>{empty && t.newDocument}</button>;
+    title={t.newDocument} aria-label={t.newDocument} disabled={!canImport} onClick={() => void run(() => create())}><WritingIcon name="plus"/>{empty && t.newDocument}</button>;
 
   return <section ref={workspace} className="writing-page" data-untitled={t.untitled} data-nosnippet={ready ? '' : undefined}>
+    {zipDestination.dialog}
     <div className="writing-layout" style={{ '--writing-left': activeLeft + 'px', '--writing-right': activeRight + 'px' } as CSSProperties}
       data-documents={open.documents} data-assistant={assistantVisible} data-view-pending={viewPending || undefined}
       data-rails-changed={changedRails ? '' : undefined}
-      onDragOver={dragOver} onDragLeave={dragLeave} onDropCapture={event => {
-        setDropping(false);
-        // The editor takes image drops in capture. Still import documents in a mixed drop.
-        if ((event.target as Element).closest('.docx-paginated-surface') && [...event.dataTransfer.files].some(extendedImage)) dropFiles(event);
-      }} onDrop={dropFiles}>
-      {dropping && <div className="writing-drop" role="status"><WritingIcon name="folder"/><p>{t.dropImport}{row && <> · {t.dropImage}</>}</p></div>}
+      onDragOver={dragOver} onDragLeave={dragLeave}
+      onDropCapture={event => { setDropping(undefined); dropFiles(event, true); }} onDrop={dropFiles}>
+      {dropping && <div className="writing-drop" role="status"><WritingIcon name="folder"/><p>{t.dropImport}{dropping === 'editor' && <> · {t.dropImage}</>}</p></div>}
       {!mobile && open.documents && <WritingResizer side="left" label={t.leftWidth} value={activeLeft} {...leftLimits} max={leftMax}
         onChange={value => resizeRail('left', value)} onCollapse={() => collapse('documents')}
         onCommit={value => resizeRail('left', value, true)}/>}
@@ -790,29 +842,29 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         onChange={value => resizeRail('right', value)} onCollapse={() => collapse('assistant')}
         onCommit={value => resizeRail('right', value, true)} onDragChange={setResizingAssistant}/>}
       <dialog className="writing-panel writing-documents" id="writing-documents" aria-label={inTrash ? t.trash : t.documents} inert={!open.documents} hidden={!mobile && !open.documents} ref={docsDialog}
-        onCancel={event => { event.preventDefault(); dismiss(); }}>
+        onKeyDownCapture={preventRepeatedEnter} onCancel={cancelPanel}>
         <div className="writing-documents-header">
           {inTrash ? <div className="writing-documents-subhead">
             <button type="button" className="button writing-icon-button writing-trash-back" aria-label={t.back} title={t.back}
-              onClick={() => showTrash(false)}><WritingIcon name="back"/></button>
+              onClick={() => setInTrash(false)}><WritingIcon name="back"/></button>
             <h2>{t.trash}</h2>
           </div> : <h2>{t.documents}</h2>}
           <div className="writing-actions">
             {!inTrash && <>
               {createButton()}
               <button type="button" className="button writing-icon-button writing-archive-trigger" ref={archiveTrigger}
-                aria-label={t.fileEdit} title={t.fileEdit} aria-controls="writing-archive-menu" aria-expanded={menu === 'archive'}
+                aria-label={t.fileEdit} title={t.fileEdit} aria-controls={menu === 'archive' ? 'writing-archive-menu' : undefined} aria-expanded={menu === 'archive'} aria-busy={openingMenu === 'archive' || undefined}
                 onClick={() => void run(() => toggleMenu('archive'))}><WritingIcon name="archive"/></button>
               {menu === 'archive' && files}
             </>}
             {mobile && <button type="button" className="button writing-icon-button writing-dismiss" aria-label={t.close} onClick={dismiss}><WritingIcon name="close"/></button>}
           </div>
         </div>
-        {(open.documents || documentsOpened) && rows && !data.loadError && <DocumentManager t={t} locale={locale} inTrash={inTrash} showTrash={showTrash} documents={rows} selected={id} drafts={draftIds}
+        {(open.documents || documentsOpened) && rows && !data.loadError && <DocumentManager t={t} locale={locale} inTrash={inTrash} showTrash={setInTrash} documents={rows} selected={id} drafts={draftIds} commands={commandIds}
           onSelect={railSelect} onRename={railRename} onDuplicate={railDuplicate} onMove={railMove}
           onTrash={railTrash} onDownload={railDownload} onBatch={railBatch}/>}
       </dialog>
-      <section className="writing-panel writing-main" data-toolbar-hidden={toolbarHidden || undefined} aria-label={t.document}
+      <section className="writing-panel writing-main" inert={creating} aria-busy={creating || undefined} data-toolbar-hidden={toolbarHidden || undefined} aria-label={t.document}
         onKeyDownCapture={event => {
           if (!id || !writingShortcut(event.nativeEvent, 's')) return;
           event.preventDefault();
@@ -826,7 +878,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           }
           if (id && event.target.closest('.writing-document-name')) void data.flushDraft(id);
         }}>
-        <div className="writing-editor-toolbar" data-restoring={loading && !profileError || undefined}>
+        <div className="writing-editor-toolbar" onKeyDownCapture={preventRepeatedEnter} data-restoring={loading && !profileError || undefined}>
           <div className="writing-editor-controls">
             <a href="/today" className="button writing-icon-button writing-home" aria-label={copy[locale].today} title={copy[locale].today}
               onClick={event => {
@@ -844,7 +896,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
               aria-controls="writing-documents" aria-expanded={mobile ? panel === 'documents' : open.documents}
               disabled={viewPending} onClick={event => toggle('documents', event.currentTarget)}><WritingIcon name="folder"/></button>
             <button type="button" ref={fileTrigger} className="button writing-icon-button writing-file-trigger" aria-label={t.file} title={t.file}
-              aria-controls="writing-file-menu" aria-expanded={menu === 'file'} aria-disabled={menuBusy} disabled={loading}
+              aria-controls={menu === 'file' ? 'writing-file-menu' : undefined} aria-expanded={menu === 'file'} aria-busy={openingMenu === 'file' || undefined} aria-disabled={menuBusy} disabled={!canImport && !row}
               onClick={() => void run(() => toggleMenu('file'))}><WritingIcon name="document"/></button>
             {menu === 'file' && files}
           </div>
@@ -856,7 +908,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
               <WritingIcon name="chevron"/>
             </button>}
             {(row || loading) && <button type="button" ref={historyTrigger} className="button writing-icon-button writing-history-trigger" aria-label={t.history} title={t.history}
-              aria-controls="writing-history-menu" aria-expanded={menu === 'history'} aria-disabled={menuBusy} disabled={loading}
+              aria-controls={row && menu === 'history' ? 'writing-history-menu' : undefined} aria-expanded={menu === 'history'} aria-busy={openingMenu === 'history' || undefined} aria-disabled={menuBusy} disabled={loading}
               onClick={() => void run(() => toggleMenu('history'))}><WritingIcon name="history"/></button>}
             {row && menu === 'history' && <section id="writing-history-menu" className="writing-dropdown writing-history" aria-label={t.history} aria-busy={menuBusy}>
               {historyError && <p className="error" role="alert">{draft ? t.saveError : t.error}</p>}
@@ -908,17 +960,12 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       {assistantPending && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
       <dialog className="writing-panel writing-assistant" id="writing-assistant" aria-label={t.assistant} inert={!assistantVisible} hidden={!mobile && !assistantVisible} ref={aiDialog}
         onPointerDownCapture={() => pages.current?.report()}
-        onCancel={event => {
-          // Ignore cancel events from nested file inputs.
-          if (event.target !== event.currentTarget) return;
-          event.preventDefault();
-          dismiss();
-        }}>
+        onCancel={cancelPanel}>
         {assistantError && <p className="error" role="alert">{t.error} <button className="button writing-dismiss" type="button" onClick={() => collapse('assistant')}>{t.close}</button></p>}
         {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
           selection={selection?.id === id ? selection?.range : undefined} clearSelection={clearPassage}
           resizing={resizingAssistant} onReady={setAssistantReady} visible={assistantVisible}
-          onClose={closeAssistant} blocked={draftIds.length > 0 || loading || !!data.loadError} onApplied={onApplied}/>}
+          onClose={closeAssistant} creating={creating} blocked={!!draft || pageDirty || !canImport} onApplied={onApplied}/>}
       </dialog>
     </div>
   </section>;

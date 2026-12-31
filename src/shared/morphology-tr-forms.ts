@@ -11,7 +11,7 @@ export const markers = ['front','soft','drop','double','noS','compound','time','
 export type Marker = typeof markers[number];
 export type Lexeme = {word:string; pos:Pos; flags:readonly Marker[]; source:number};
 
-export function harmony(word:string,front=false){
+function harmony(word:string,front=false){
   let i=word.length-1;
   while(i>0 && !syllabic.test(word[i]))i--;
   const last=word[i];

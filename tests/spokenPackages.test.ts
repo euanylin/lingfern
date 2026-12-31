@@ -10,6 +10,47 @@ import { communityPacks, createSession, profiles, sessions } from '../src/data/d
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('plays an installed recording directly when service worker access is denied', async ({ onTestFinished }) => {
+  const { exerciseRecording } = await import('../src/data/exerciseRecording');
+  const { sha256Hex } = await import('../src/shared/digest');
+  const profileId = 'blocked-worker', hash = 'a'.repeat(64), src = '/audio/community-' + hash + '/sample.mp3';
+  const audio = { src, sha256: await sha256Hex('sample'), duration: 1, author: 'Synthetic', sourceUrl: 'https://example.org', license: 'Synthetic' };
+  const material = { id: 'sample', rootId: 'sample', title: 'Sample', blocks: [], questions: [], audio };
+  await communityPacks.put({ profileId, hash, id: 'sample', lessons: [], sources: [], state: 'ready', installedAt: new Date().toISOString() });
+  onTestFinished(() => communityPacks.delete([profileId, hash]));
+  vi.stubGlobal('navigator', { get serviceWorker() { throw new DOMException('Storage denied', 'SecurityError'); } });
+  vi.stubGlobal('caches', { match: async (path: string, options: MultiCacheQueryOptions) => {
+    if (options.cacheName !== communityCacheName(hash)) return;
+    if (path === communityMarker(hash)) return new Response('ready');
+    if (path === src) return new Response('sample', { headers: { 'Content-Type': 'audio/mpeg' } });
+  } });
+  expect(await (await exerciseRecording(profileId, hash, material))?.text()).toBe('sample');
+  expect(await exerciseRecording('other', hash, material)).toBeUndefined();
+});
+
+it('skips clip IDs already used by the teaching recording across listening packages', () => {
+  function pack(index: number, key: string) {
+    const id = 'lingfern-dialogue-' + index, url = 'https://lingfern.com/corpus/' + id;
+    const hash = String(index).repeat(64);
+    const text = 'The old library in town has a collection of books about the history of England. '
+      + 'We went to the old library this morning and found a book about a family that made beautiful ' + (index === 3 ? 'coats.' : 'shoes.');
+    return spokenCorpusSchema.parse({ version: 1, communityPackageId: hash, records: [{
+      id, rootId: id, title: 'Library ' + index, authors: ['Synthetic'], originalUrl: url, downloadUrl: url,
+      acquiredAt: '2026-01-01T00:00:00.000Z', language: 'en', licence: 'Synthetic', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      attribution: 'Synthetic', sourceHash: hash, reviewStatus: 'draft', permissionReview: 'test', editorialReview: 'pending', processing: 'synthetic',
+      clips: [{ id: key.repeat(64), text, wordCount: text.split(/\s+/).length, reviewStatus: 'pending', qualityFlags: [], processing: 'Synthetic',
+        audioSourceId: 'recording-' + index, credit: { attribution: 'Synthetic', license: 'Synthetic', sourceUrl: url },
+        audio: { src: `/audio/community-${hash}/clip.mp3`, sha256: hash, duration: 20, author: 'Synthetic', sourceUrl: url, license: 'Synthetic' },
+        segments: [{ start: 0, end: text.length, text, audioStart: .15, audioEnd: 19.8 }] }],
+    }] });
+  }
+  const first = pack(1, 'a'), copy = pack(2, 'a'), fresh = pack(3, 'b');
+  const draw = (...others: typeof first[]) => spokenCorpusLesson(first, new Set(), 1, 35, 'B1', [], 'completion', undefined, others, false);
+  expect(draw(copy)).toBeUndefined();
+  expect(draw(copy, fresh)?.materials.map(m => m.rootId)).toEqual([first.records[0].rootId, fresh.records[0].rootId]);
+});
+
 async function actualPractice() {
   const primary = await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-010'));
   const application = await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-005'));
@@ -174,4 +215,51 @@ it('saves and restores a real newly installed sentence practice and test entirel
   expect(restored.every(session => session.status === 'completed')).toBe(true);
   expect(await attempts.where('profileId').equals(restoredId).count()).toBe(questions(practice).length * 2);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('plays retained listening snapshots from the matching local edition without changing their owners', async ({ onTestFinished }) => {
+  const { readFileSync } = await import('node:fs');
+  const { sourcePacks } = await import('../src/data/sourcePacks');
+  const { exerciseRecording } = await import('../src/data/exerciseRecording');
+  const { default: retained } = await import('../content/corpus/retained-listening-packs.json');
+  const { default: registry } = await import('../content/corpus/topic-expansion-short-listening.json');
+  const profileId = 'local-reissue', copies = retained.records.filter(row => row.replacementSha256);
+  onTestFinished(() => communityPacks.bulkDelete(copies.map(copy => [profileId, copy.replacementSha256!])));
+  const stored = new Map<string, Map<string, Response>>();
+  const storage = { match: async (path: string, { cacheName }: MultiCacheQueryOptions) => stored.get(cacheName!)?.get(path)?.clone() };
+  vi.stubGlobal('window', { caches: storage });
+  vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
+  const materials: import('../src/shared/content').Lesson['materials'] = [];
+  for (const copy of copies) {
+    const entry = sourcePacks.find(row => row.sha256 === copy.replacementSha256)!;
+    const pack = await inspectCommunityPack(readFileSync('public' + entry.path));
+    const bound = registry.records.find(row => row.audio.previousSha256 && pack.spoken!.records.some(source =>
+      source.clips.some(clip => clip.id === row.id)))!;
+    const source = pack.spoken!.records.find(row => row.rootId === bound.rootId)!;
+    const clip = source.clips.find(row => row.id === bound.id)!;
+    const id = 'corpus-' + clip.id;
+    const material = { id, sourceId: source.id, communityPackageId: copy.sha256, rootId: source.rootId, title: source.title,
+      audio: { ...clip.audio, src: clip.audio.src.replace(pack.hash, copy.sha256), sha256: bound.audio.previousSha256! },
+      blocks: [{ id, text: clip.text }], questions: [] };
+    materials.push(material);
+    await communityPacks.put({ profileId, id: pack.id, hash: pack.hash, state: 'ready', lessons: [], sources: pack.sources,
+      spoken: pack.spoken, installedAt: new Date().toISOString() });
+    const bytes = new Uint8Array(pack.media[clip.id + '.mp3']);
+    stored.set(communityCacheName(pack.hash), new Map([[communityMarker(pack.hash), new Response('ready')],
+      [clip.audio.src, new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } })]]));
+    const blob = await exerciseRecording(profileId, copy.sha256, material);
+    expect(new Uint8Array(await blob!.arrayBuffer())).toEqual(bytes);
+    expect(await exerciseRecording('other', copy.sha256, material)).toBeUndefined();
+    expect(await exerciseRecording(profileId, copy.sha256, { ...material, blocks: [{ id, text: 'another transcript' }] })).toBeUndefined();
+    expect(await exerciseRecording(profileId, copy.sha256, { ...material, audio: { ...material.audio, sha256: clip.audio.sha256 } })).toBeUndefined();
+  }
+  const { lesson } = await actualPractice();
+  const replay = { ...lesson, communityPackageId: materials[0].communityPackageId, materials };
+  const before = JSON.stringify(replay);
+  expect(await communityLessonReady(replay, profileId)).toBe(true);
+  expect(JSON.stringify(replay)).toBe(before);
+  const second = copies[1], media = stored.get(communityCacheName(second.replacementSha256!))!;
+  media.set(materials[1].audio!.src.replace(second.sha256, second.replacementSha256!), new Response('bad', { headers: { 'Content-Type': 'audio/mpeg' } }));
+  expect(await communityLessonReady(replay, profileId)).toBe(false);
 });

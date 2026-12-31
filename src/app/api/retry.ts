@@ -17,6 +17,7 @@ export async function retryRead<T>(signal:AbortSignal,read:()=>Promise<T>) {
       signal.throwIfAborted();
       const transient=error instanceof TypeError || error instanceof Error && (
         error.name==='TimeoutError' || /^SYNC_HTTP_(408|50[0234])$/.test(error.message)
+        || error instanceof SyntaxError && error.message==='SYNC_RESPONSE_INVALID'
         || 'status' in error && !/^PROVIDER_(?:INVALID|AUTH|QUOTA|RATE|MODEL|BLOCKED)$/.test(error.message)
           && [408,500,502,503,504].includes(Number(error.status)));
       if (attempt>=2 || !transient) throw error;

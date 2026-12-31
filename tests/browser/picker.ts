@@ -29,9 +29,10 @@ export async function expectPickerAlignment(trigger: Locator, edge?: 'start' | '
 export async function selectPicker(page: Page, label: string, value: string) {
   const literal = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const trigger = page.getByRole('button', { name: new RegExp(`^${literal}(?::|$)`, 'u') }).and(page.locator('.setting-trigger'));
-  const menuId = await trigger.getAttribute('aria-controls');
   const index = await trigger.evaluate(element => [...document.querySelectorAll('.setting-trigger')].indexOf(element));
   await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-controls', /-options$/);
+  const menuId = await trigger.getAttribute('aria-controls');
   const menu = page.locator(`[id="${menuId}"]`);
   await expect(menu).toHaveClass('setting-menu');
   await expect(menu).toHaveCSS('backdrop-filter', /blur\(24px\) saturate\(1\.4\)/);

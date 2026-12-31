@@ -86,7 +86,13 @@ export async function nextAgentTask(env:SharingEnv,id:string,input:z.infer<typeo
   }
   if (input.check) {
     if (input.models || input.wait!==undefined) throw new ApiError('AGENT_INPUT',400);
-    const active=await db.prepare(`SELECT 1 FROM ${jobs} WHERE connection_id=? AND job=? AND state='claimed' AND deadline>unixepoch() AND ${valid}`).bind(id,input.check).first();
+    const where=`WHERE connection_id=? AND job=? AND state='claimed' AND deadline>unixepoch() AND ${valid}`;
+    const active=await db.prepare(`SELECT available_until<=unixepoch()+30 AS renew FROM ${jobs} ${where}`).bind(id,input.check).first<{renew:number}>();
+    // Cancellation clears the job deadline. Keep a polling client connected without writing on every check.
+    if (paired && active?.renew) {
+      const result=await db.prepare(`UPDATE ${jobs} SET available_until=unixepoch()+90 ${where}`).bind(id,input.check).run();
+      return {active:result.meta.changes>0};
+    }
     return {active:!!active};
   }
   const catalogue=input.models ? encodeCatalogue(input.models) : null;

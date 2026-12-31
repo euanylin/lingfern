@@ -96,7 +96,7 @@ function documentProtocol(content?:string) {
   const format = snapshot.formatOnly === true;
   const layout = snapshot.wordLayout;
   const needsText = format && (doc?.partial ? !layout?.count : typeof doc?.markdown !== 'string' || !doc.markdown.trim());
-  if (snapshot.responseMode==='chat only' || needsText) {
+  if (snapshot.responseMode==='chat only' || needsText || layout?.partsOnly && !layout.parts?.length) {
     const excerpt = !needsText && doc?.partial===true && !doc.excerpt && !snapshot.repair;
     const skills = !needsText && Array.isArray(snapshot.availableSkills) && snapshot.availableSkills.length>0 && !snapshot.repair;
     const parameters = obj({intent:one('answer',...(excerpt?['read']:[]),...(skills?['skills']:[])),answer:str,
@@ -110,6 +110,15 @@ function documentProtocol(content?:string) {
       (skills ? 'You may request listed availableSkills with intent skills and the skills array. ' : '') +
       (excerpt || skills ? 'For answers use plain text or intent answer with an answer string.' : 'Reply in plain text without tool calls.');
     return {parameters,system,direct:!excerpt && !skills};
+  }
+  if (layout?.partsOnly) {
+    const actions = ['answer',...(snapshot.suggestionsOnly ? [] : ['edit']),'suggest'];
+    const patch = obj({target:str,before:str,after:str},'target','before','after');
+    const proposal = obj({id:one('current'),wordPatches:list(patch)},'id','wordPatches');
+    const parameters = obj({intent:one(...actions),answer:str,proposals:list(proposal)},'intent');
+    const system = writingContext+' Only the supplied wordLayout.parts are available. The body is withheld. Never draft, reformat, create, undo or accept. '+
+      'For a requested edit use proposals with id "current" and wordPatches [{target,before,after}]. Use only the exact targets and unique quotes shown. Permitted intents: '+actions.join(', ')+'.';
+    return {parameters,system,direct:!!snapshot.repair};
   }
   const blank = snapshot.documentScope==='current' && !layout?.parts?.length && snapshot.documents.length===1 &&
     !doc?.partial && typeof doc?.markdown==='string' && !doc.markdown.trim();
@@ -244,7 +253,7 @@ export function assistantProtocol(path: AssistantPath, provider: WritingProvider
   const name = assistantTools[path];
   const board = name==='tree_action' ? boardProtocol(content) : undefined;
   const scoped = name==='writing_action' ? documentProtocol(content) : name==='illustration_action' && readOnlyArtwork
-    ? {direct:true,parameters:obj({answer:str},'answer'),system:guidance+' Answer the question about the supplied artwork in plain text. No changes, repair or tool calls.'}
+    ? {direct:true,parameters:obj({answer:str},'answer'),system:guidance+' Answer the illustration question in plain text. Give general advice when no artwork is supplied. No changes, repair or tool calls.'}
     : board ?? (name==='tree_action' ? inputParseProtocol(content) : undefined);
   const system = scoped?.system ?? {tree_action:tree,writing_action:writing,illustration_action:growth,grade_answers:grade}[name];
   const description = name === 'illustration_action'

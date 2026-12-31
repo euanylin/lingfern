@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings, syncClocks } from '../src/data/db';
 import { saveSense } from '../src/data/memory';
+import { deleteLocalProfile } from '../src/data/deletion';
 import { accountProfiles, copyProfileForAccount, readSyncAccount, switchAccountProfile } from '../src/data/syncAccount';
 import { confirmSyncBatch, pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { validateSyncBatch } from '../src/shared/sync';
@@ -18,6 +19,25 @@ it('allows an explicit copy of an inactive source when the active profile stays 
   expect(await readSyncAccount(copied)).toEqual({ accountId: 2, profileId: 'source' });
   expect(await db.table('memories').get([copied, 'sense'])).toBeDefined();
   expect(await profiles.get('active')).toBeDefined();
+});
+
+it('rejects an inactive account copy if the source was deleted after export', async () => {
+  await profiles.bulkPut(['source', 'active'].map(id => ({ id, name: id, createdAt: new Date().toISOString() })));
+  await settings.put({ key: 'activeProfile', value: 'active' });
+  await saveSense('source', 'sense', 'word', 'definition');
+  const originalExport = backup.exportBackup;
+  const exporting = vi.spyOn(backup, 'exportBackup').mockImplementation(async (...args) => {
+    const bytes = await originalExport(...args);
+    await settings.put({ key: 'activeProfile', value: 'source' });
+    await deleteLocalProfile('source', 'source');
+    return bytes;
+  });
+  try { await expect(copyProfileForAccount('source', 2)).rejects.toThrow('SYNC_SCOPE_CHANGED'); }
+  finally { exporting.mockRestore(); }
+  expect((await settings.get('activeProfile'))?.value).toBe('active');
+  expect(await profiles.count()).toBe(1);
+  expect(await accountProfiles(2)).toEqual([]);
+  expect(await db.table('memories').count()).toBe(0);
 });
 
 it.each([

@@ -6,7 +6,7 @@ description: "以 unlockable 为例，比较先加前缀 un- 和先加后缀 -ab
 1. 在[结构树](https://lingfern.com/library/trees)点页面标题切换到**形态树**。打开**理论**，把**分析语言**设为英语。
 2. 输入 `unlockable` 并按 `Enter`。如果出现多个候选，先读其中一个，再切换到另一个。
 3. 从词根 `lock` 开始，沿分支向外看。先加 `un-` 还是先加 `-able`，会改变整个词的解释。
-4. 再输入 `happy → happiness` 试一次。检查拼写变化，选中需要修正的节点并编辑标签。
+4. 再输入 `happy → happiness`，检查拼写变化。双击节点即可编辑标签。
 
 ## 构词层次与词义歧义 {#check}
 

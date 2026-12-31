@@ -1,3 +1,4 @@
+import { isImeKey } from '../ime';
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { hex } from '../../growth/appearance';
 import { useExitPresence } from '../DisclosurePanel';
@@ -131,6 +132,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
     {present && <div ref={menu} id={id} className="setting-menu growth-picker" popover="manual" role="dialog" aria-label={name}
       inert={!open} aria-hidden={!open} data-open={open}
       onKeyDown={event=>{
+        if(isImeKey(event.nativeEvent))return;
         if(event.key==='Escape' || event.key==='Enter' && event.target instanceof HTMLInputElement){
           event.preventDefault();close();
         }
@@ -193,6 +195,7 @@ function HexInput({value,label,onColor,onFocus,inline}:{
     value={input} maxLength={7} aria-invalid={!hex.safeParse(normalized(input)).success}
     onFocus={e=>{onFocus?.();e.currentTarget.select();}} onBlur={()=>setTyping(undefined)}
     onKeyDown={e=>{
+      if(isImeKey(e.nativeEvent))return;
       if(e.key==='Escape' || e.key==='Enter'){
         setTyping(undefined);
         if(inline)e.currentTarget.blur();

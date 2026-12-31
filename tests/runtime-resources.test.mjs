@@ -39,6 +39,17 @@ test('runtime catalogue preserves complete inputs and rejects stale or changed a
   assert.deepEqual(generated.catalogue, { version: 1, offline, sources, downloads });
   assert.equal(generated.assets, 1); assert.equal(generated.publicFiles, 2);
   assert.equal((await runtimeResources({ ...options, check: true })).sha256, generated.sha256);
+  await mkdir(join(publicRoot, 'source-packs/staged'), { recursive: true });
+  for (const name of ['unlisted.zip', 'staged/draft.ZIP']) {
+   const extra = join(publicRoot, 'source-packs', name);
+   await writeFile(extra, 'unlisted');
+   for (const check of [false, true]) {
+    await assert.rejects(runtimeResources({ ...options, check }), /UNLISTED_SOURCE_ASSET/);
+    assert.equal(await readFile(extra, 'utf8'), 'unlisted');
+    assert.deepEqual(await readFile(generated.path), frozen);
+   }
+   await rm(extra);
+  }
   await writeFile(join(publicRoot, file.path), 'changed');
   await assert.rejects(runtimeResources(options), /RESOURCE_ASSET_CHANGED/);
   assert.deepEqual(await readFile(generated.path), frozen);

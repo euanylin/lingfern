@@ -1,3 +1,4 @@
+import { splitSentences } from './corpusSegments';
 import { local } from './corpusText';
 export const referencePrompt = 'What does the referring expression refer to in this statement?';
 export const referenceSupport = {
@@ -12,7 +13,7 @@ export const referenceSupport = {
 export function corpusReference(text: string, seed: number) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('INVALID_REFERENCE_SEED');
   if (!text || text.length > 12000) return;
-  const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)];
+  const sentences = splitSentences(text);
   const candidates: { expression: string; statement: typeof sentences[number]; context: typeof sentences[number]; choices: string[] }[] = [];
   for (let i = 0; i < sentences.length; i++) {
     const statement = sentences[i];

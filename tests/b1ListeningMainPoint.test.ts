@@ -10,6 +10,6 @@ it('withholds changed text/voice/rights/times, unknown or duplicate sources and 
  const l=mainPointListeningLesson(sources,new Set(),0)!;for(const mutate of[(m:typeof l.materials[number])=>{m.audio!.sha256='0'.repeat(64);},(m:typeof l.materials[number])=>{m.blocks[0].text+=' invented';},(m:typeof l.materials[number])=>{m.credit!.license='unrestricted';}]){const x=structuredClone(l);mutate(x.materials[0]);expect(lessonSchema.safeParse(x).success).toBe(false);}
 });
 
-it('keeps the beginner60-word policy while sharing unchanged complete text/time integrity checks with B1',async()=>{
+it('keeps the beginner 60-word policy while sharing unchanged complete text/time integrity checks with B1',async()=>{
  const {z}=await import('zod');const {validateAudioTextSegments,validateSentenceSegments}=await import('../src/core/beginnerListening');const generic=z.custom<typeof sources[number]>().superRefine(validateAudioTextSegments),beginner=z.custom<typeof sources[number]>().superRefine(validateSentenceSegments);expect(generic.safeParse(sources[1]).success).toBe(true);expect(beginner.safeParse(sources[1]).success).toBe(false);expect(beginner.safeParse(sources[0]).success).toBe(true);const broken=structuredClone(sources[1]);broken.segments[0].end--;expect(generic.safeParse(broken).success).toBe(false);expect(beginner.safeParse(broken).success).toBe(false);
 });

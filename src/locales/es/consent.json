@@ -6,7 +6,7 @@
   "destination": "Dirección de retorno",
   "identity": "Cuenta",
   "warning": "El cliente proporciona su propio nombre. Continúa solo si has iniciado esta conexión.",
-  "contexts": "Leer los contenidos que compartas expresamente con este cliente",
+  "contexts": "Leer el contenido que compartas expresamente con este cliente, recibir las tareas que le envíes y responder a ellas",
   "materials": "Buscar materiales de aprendizaje públicos",
   "refresh": "Mantener la conexión (hasta 30 días)",
   "local": "Tras la autorización, volverás a una aplicación de este equipo.",

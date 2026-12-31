@@ -86,11 +86,13 @@ Run `npm run check:repo` to check links and commands. After the [local build](#r
 
 ## Get started
 
-1. Open [Lingfern](https://lingfern.com), follow the introduction and choose language, purpose, interests and separate reading/listening starting points. Optional choices can be skipped; finish with **Save and go to Today**.
-2. Use [Today](https://lingfern.com/today) for **Reading**, **Listening** or **Combined**; choose **Practice** or **Test** in the preview. Combined runs reading then listening and keeps both sessions.
+1. Open [Lingfern](https://lingfern.com) and follow the introduction. Choose a language, a learning goal and interests. Set your starting levels for reading and listening separately. You can skip optional choices. Select **Save and go to Today** to finish.
+2. On [Today](https://lingfern.com/today), select **Reading**, **Listening** or **Combined training**. Choose **Practice** or **Test** in the preview. Combined training starts with reading, then moves to listening and saves both sessions.
 3. Use [Library](https://lingfern.com/library) for references/downloads and [Settings](https://lingfern.com/settings) for preferences, profiles and optional connections.
 
-[Documentation](https://lingfern.com/docs) defaults to **Use browser language**. Switching languages from the menu keeps the current article and section. Offline copies include articles and images in the selected language. Download practice materials separately in the Library.
+[Documentation](https://lingfern.com/docs) defaults to **Use browser language**. Switching languages from the menu keeps the current article and section.
+
+Choose **Save for offline reading** to keep the articles, images and search index for this language. Download exercises separately in the Library.
 
 <a id="readme-practice"></a>
 
@@ -100,19 +102,24 @@ On Today, choose topics, materials and question types separately for Reading and
 
 You can select several topics and question types. If you pick just one item, add another from a different work or let Lingfern choose the materials.
 
-- **Practice** · Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available.
-- **Test** · The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available.
+For an imported lesson, select all its materials, up to 32. Leave **Question type** on **Automatic** or include every type in the original lesson. If the selection is too large or cannot be saved, use **Search tasks** on Today to find the lesson by title. The task list lets you start or resume practice without a **Test** option.
 
-Objective questions have task-specific scores and explanations. Use built-in feedback or self-assessment for open answers. After submitting a practice session, you can also request **AI grading** online. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
+The preview may explain why a skill was chosen automatically. **Revisit** follows consecutive errors. **Practice again** follows a mistake or use of a hint, a dictionary or an audio replay. **Review** means a review is due.
+
+- **Practice** · Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available.
+- **Test** · Use the same set of questions without hints or AI assistance. Feedback appears after submission. You can still replay the audio or seek to a different point.
+
+Objective questions have task-specific scores and explanations. Use built-in feedback or self-assessment for open answers. After submitting a practice session, you can also request **AI grading** online. For open questions, **Skip question** keeps your draft. Select **Resume answering** to return to it before submitting.
 
 <a id="readme-workspace"></a>
 
 ## Reading and listening controls
 
 - Read the passage, select text for dictionary lookup or highlighting, and save material notes.
-- Use the answer card to locate questions without opening input. Mobile reading has an expandable, resizable answer panel; on desktop, the passage scrolls with the page and the answer panel scrolls separately.
-- Listening shows every group/question for the current recording in order. Pause, replay or seek while answering; navigating questions retains playback and drafts.
-- Drafts save as you answer. Submit after the final question, resume unfinished sessions, or confirm **Restart** to replace a session. If saving fails, use the displayed retry/recovery action or draft export before leaving.
+- Use the answer card to locate questions without opening input. On mobile, you can expand and resize the answer panel. On desktop, the passage scrolls with the page and the answer panel scrolls separately.
+- Listening lists the questions for each recording in order. You can pause, replay or seek while answering. Moving between questions for the same recording keeps the audio playing and preserves your drafts.
+- Drafts save as you answer. Submit after the final question. For an unfinished session, resume it or confirm **Restart** to replace it. If saving fails, use the displayed retry/recovery action or draft export before leaving.
+- Edit a task in one tab at a time. If another tab saved a different answer, copy any unsaved text before choosing **Retry** to load the saved answers.
 
 <a id="readme-history"></a>
 
@@ -120,7 +127,13 @@ Objective questions have task-specific scores and explanations. Use built-in fee
 
 Open [History](https://lingfern.com/progress) from Today to reopen sessions, review answers or resume work. You can delete a session or a standalone synced record after confirmation. Deleting a Combined session removes both linked parts. Confirm completion times if clock-correction controls appear.
 
-In **Settings → [Today’s companion](https://lingfern.com/settings/growth)**, choose from 40 designs, customise one or import your own. Saved practice and lookups drive growth. Tapping the companion plays an animation without adding progress. [Work format and examples in Chinese](docs/growth.md)
+In History, use the arrow next to a title to see saved answers. Open the title of a full entry to review the original questions, feedback and score. Selecting the title of a synced summary can take you straight into another attempt.
+
+To try again, expand the entry and select **Practice** if available. This resumes a matching standalone draft or starts a new attempt. The original result stays intact. Test rules still apply when you repeat a submitted test from its full record.
+
+Expand any related summaries for the same exercise. Download missing materials when prompted before going offline. If the original question is missing, a regenerated exercise may leave a different word blank.
+
+In **Settings → [Today’s companion](https://lingfern.com/settings/growth)**, choose from 40 designs, customise one or import your own. Submitted answers and saved lookups help your companion grow. Tapping the companion plays an animation without adding progress. [Work format and examples in Chinese](docs/growth.md)
 
 Daily quotations link to their sources. Expand long passages or refresh the page for a different quotation.
 
@@ -130,26 +143,26 @@ Daily quotations link to their sources. Expand long passages or refresh the page
 
 In [Library](https://lingfern.com/library), open **Reference** for these tools.
 
-- **[Dictionary](https://lingfern.com/library/dictionary)** · Look up words and their English definitions, including from selected reading text.
+- **[Dictionary](https://lingfern.com/library/dictionary)** · Type a word and press Enter or choose a suggestion to see English definitions. You can look up selected words in reading practice. Save individual senses on the dictionary page.
 - **[English usage dictionary](https://lingfern.com/library/grammar)** · Keyword search, alphabetical browsing and expandable explanations.
 - **[IPA sound chart](https://lingfern.com/library/ipa)** · Choose one of 13 languages in Simple. Detailed can highlight one language or compare two. Clear all selections to hear sounds on the IPA reference chart without opening the details panel.
 - **[Structure tree](https://lingfern.com/library/trees)** · Analyse English syntax in seven tree views or explore word formation in 26 languages. Both work on your device.
 
 The usage dictionary shows explanations in the interface language, with English as a fallback. Examples, patterns and contrasts are in English.
 
-Choose Cambridge, Oxford Learner’s Dictionaries, Wiktionary or Merriam-Webster for external lookup. Links open the provider's website; usage links use Cambridge Grammar.
+Choose Cambridge, Oxford Learner’s Dictionaries, Wiktionary or Merriam-Webster for external lookup. Dictionary links open the provider’s website. Usage links open Cambridge Grammar.
 
-Open [Bookmarks](https://lingfern.com/library/saved) from the dictionary. Use ★/☆ beside a definition to save or remove it. Use [History](https://lingfern.com/library/history) at the top of the Library to reopen dictionary, usage or IPA lookups and named structure trees.
+Open [Bookmarks](https://lingfern.com/library/saved) from the dictionary. Use ★/☆ beside a definition to save or remove it. Use [History](https://lingfern.com/library/history) at the top of the Library to reopen dictionary, usage or IPA lookups and named structure trees. If devices saved different trees under one name, expand the entry to download the other copies as JSON.
 
 <a id="readme-syntax-tree"></a>
 
 ### Structure tree
 
-**Syntax tree** · Enter a sentence, bracketed tree, outline or dependency notation. Press **Enter** to draw or **Shift+Enter** to add a line. The editor also accepts one CCGbank AUTO derivation and keeps its categories and branches. Bracketed trees and outlines are parsed locally.
+**Syntax tree** · Enter a sentence, a tree in square brackets or parentheses, an outline or dependency notation. Press **Enter** to draw or **Shift+Enter** to add a line. The editor also accepts one CCGbank AUTO derivation and keeps its categories and branches. Bracketed trees and outlines are parsed locally.
 
 The editor detects the language locally. If a language and tree type lack a local analyser, pressing **Enter** sends the input to your configured assistant for analysis. Typing or switching views sends nothing. **Review after generation** is off by default. Turn it on to send a generated tree for AI review.
 
-With **Move** on, drag a constituent onto its new parent. Each move of the same constituent leaves another trace with the same index. In a dependency tree this changes the head and preserves word order. Press Escape to exit. Right-click or long-press a node for its menu. Turn on **Style → Movement arrows** to trace a move from a visible trace or copy to its next landing site. The line can pass below the last row when needed.
+If **Move** is available, turn it on and drag a constituent onto its new parent. Each move of the same constituent leaves another trace with the same index. In a dependency tree this changes the head and preserves word order. Press Escape to exit. Right-click or long-press a node for its menu. When both endpoints are visible, use **Style → Movement arrows** to follow a trace or copy to its next landing site. The line can pass below the last row when needed.
 
 **Morphology tree** · Enter a word in any of the 26 supported languages, such as `unlockable`, `işlevlerimizden`, `学生们` or `máy bay`, a segmentation or a sequence such as `happy → happiness`. Press **Enter**, select a reading and edit the node label. The speech bubble opens the assistant. Each mode has its own built-in skills. Local analysis works without an API key.
 
@@ -174,7 +187,7 @@ Under **Offline content**, search or browse **Reading**, **Listening** and **Ref
 
 An automatic listening exercise can start as soon as its recordings are ready. **Partially saved** means you can do this exercise while the rest downloads. Wait for **Installed** before using the whole pack offline. If the download stops, select the pack and choose **Download** or **Remove**.
 
-Find optional English models under **Offline content → References → Syntax tree**. Automatic selection checks installed, compatible constituency parsers in order, from **AJ-BERT · High accuracy** on compatible phones, tablets and computers to Stanza and then Charniak. For dependency trees it prefers Stanza over UDPipe. AJ-BERT and both Stanza packs require UDPipe. CCG uses Hol-CCG. The editor can fall back to built-in rules, even offline. Check the result before using it.
+Find optional English models under **Offline content → References → Syntax tree**. Automatic selection checks installed, compatible constituency parsers in order, from **AJ-BERT · High accuracy** on compatible phones, tablets and computers to Stanza and then Charniak. If AJ-BERT starts but fails, the editor skips Stanza for that sentence and tries Charniak if available. For dependency trees it prefers Stanza over UDPipe. AJ-BERT and both Stanza packs require UDPipe. CCG uses Hol-CCG. The editor can fall back to built-in rules, even offline. Check the result before using it.
 
 **Parser** saves a manual choice for this tree type and profile on this device until you switch back to automatic. Select **Built-in rules** to skip the models. Installing or switching parsers keeps the tree intact. Choose **Parse again** for an unedited generated tree. Check **Current tree** to see which parser supplied the result.
 
@@ -186,31 +199,41 @@ Where supported, use your browser’s install/add-to-home-screen command to run 
 
 ## Profiles and backups
 
-Switch profiles in **Settings → Backup**. Export a ZIP using the suggested `lingfern-YYYY-MM-DD` name or your own name; the export name is saved inside the backup as the restored profile name. Renaming the downloaded ZIP does not replace that internal name.
+Switch profiles in **Settings → Backup**. Use the suggested ZIP name `lingfern-YYYY-MM-DD` or choose your own. The name saved inside the ZIP becomes the restored profile name. Renaming the downloaded file leaves that name unchanged. For profiles with the same name, check the creation time or number before switching or deleting.
 
-Preview the profile and record counts before importing into a separate profile, which becomes active. Delete a local profile only after confirmation; other profiles and remote repository copies are retained. Deleting the last profile creates a replacement local profile.
+Keep the original ZIP. Repacking it can remove information Lingfern uses to match drafts with synced records and identify skipped questions.
+
+Check the profile name and record counts before importing. The restored profile opens separately and becomes active. Deleting a local profile requires confirmation. Other profiles and remote repository copies remain. Deleting the last profile creates a new local one. If a saved document changes during confirmation, including one in the trash, review the new warning and confirm again.
 
 The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bookmarks, lookup history, feedback, preferences, Today’s companion designs and images, and Writing documents including trash and saved versions. Keep it private. Reinstall resource packs and audio separately. API keys have their own encrypted export.
 
 Writing JSON restores documents and portable extensions as copies. Both backup formats exclude assistant chats and unnamed tree drafts. Store the encrypted key file and its passphrase separately.
 
-Before switching devices, save any tree you want to keep by name or export its JSON. Export large documents as DOCX. Automatic sync can transfer saved chats, but it does not copy your entire Writing version history.
+Before switching devices, export important trees as JSON and large documents as DOCX. Automatic sync can transfer saved chats. Use a backup to transfer the full Writing version history.
 
 <a id="readme-sync"></a>
 
 ## GitHub automatic sync
 
-1. Connect GitHub in Settings, then select an account profile or copy your local profile into it.
-2. Create a dedicated **private** data repository with a README, grant the GitHub App access, then select and verify the repository in setup.
+1. In Settings, choose **Connect GitHub**. If prompted, choose **Copy the current profile for this account** to sync a copy of your current or newly restored data. **Switch to the account profile** opens the account profile without merging your local data.
+2. If already linked, check the repository name and sync status. For a new link, create a dedicated **private** repository with a README. Grant the GitHub App access only to that repository. Back in Settings, choose **Find authorised repositories**, select the repository, then choose **Verify repository**. Check the details before selecting **Confirm binding**. Automatic sync may start as soon as you choose a profile or confirm a binding.
 3. Sync exchanges learning summaries, bookmarks, lookup history, preferences, Today’s companion designs and images, and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
 
-Learning records include the material title, question and original answer for each submitted task, including earlier submissions still on the device. Saved AI chats in Writing, named trees and companion designs sync with these records. A linked Writing document may upload with its chat. To continue on another device, sync the unfinished exercise and draft on the first device, then open it from Today or History on the other device. Git history can retain deleted copies.
+For eligible unfinished and completed exercises, sync can upload the full text of the materials, questions and any built-in answers, along with your drafts and submitted answers. Earlier records on this device are included. Sync allows up to 4,096,000 UTF-16 code units each for the lesson and the answer record in JSON. If either is larger, use a profile ZIP to transfer the full exercise.
 
-A Writing revision over 220,000 UTF-8 bytes stays local. Export large documents separately. If a saved edit fails to enter the sync queue, use **Retry** in Writing.
+Saved AI chats from Writing, named trees and companion designs sync with your learning records. A linked Writing document may upload with its chat. To continue on another device, sync the unfinished exercise and draft on the first device, then open it from Today or History on the other device. Git history can retain deleted copies.
 
-The card shows syncing/synced/offline-pending/failure status and the last successful time; use **Sync now / Retry**, pause automatic sync, or disconnect the repository binding in setup. Conflicting data can be exported when the recovery control appears. Device-bound checks and installed audio stay local. Use a backup for full records.
+Edits to different blanks in a question can merge separately. If two devices changed the same blank and both edits can be verified, expand **Other synced answers** to choose which answer to keep.
 
-**Disconnect GitHub identity** signs out every device, disables sync bindings, removes active shares and revokes MCP connections. Local records and repository files remain. Follow the displayed steps if GitHub-side revocation cannot be confirmed. Individual MCP shares/connections can also be revoked without disconnecting identity.
+If Lingfern can’t safely merge a restored draft, it keeps that draft on this device and leaves the synced copy unchanged. Compare both before submitting.
+
+A chat stays on this device if it needs more than 6,000 message fragments or if the linked document or tree snapshot exceeds the size limit on its first sync. A Writing revision over 220,000 UTF-8 bytes also stays local. Export large documents separately. If a saved edit fails to enter the sync queue, select **Retry** in Writing.
+
+For device-bound checks, sync can upload the results, question prompts and submitted answers once you finish. The full session and installed audio stay on the original device. Use the profile ZIP for a complete exercise record.
+
+The sync card shows the current status and the last successful sync. You can choose **Sync now / Retry**, pause automatic sync or disconnect the repository in settings. If you see the **Sync conflicts** section, choose **Export conflict diagnosis** to download a summary. It excludes original answers and feedback.
+
+**Disconnect GitHub identity** signs out every device, disables sync bindings, removes active shares and revokes OAuth access for this account’s MCP clients. Disconnect agents paired in the browser separately. Local records and repository files remain. Follow the displayed steps if GitHub-side revocation cannot be confirmed. Individual MCP shares/connections can also be revoked without disconnecting identity.
 
 <a id="readme-ai"></a>
 
@@ -218,7 +241,7 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 Edit and export local documents in [Writing](https://lingfern.com/writing). In the assistant, use `+` to browse skills, `/` to pick a skill and `@` to select a pack.
 
-Open DOCX or Markdown files in the same paginated editor. Restore earlier drafts from version history.
+Open DOCX or Markdown files in the same paginated editor. Restore earlier drafts from version history. In the document list and trash, you can paste multiple lines of text or equations into the search field.
 
 When you import a PDF or attach it to the assistant, Lingfern reads its text layer page by page. There is no fixed limit on file size, page count or total text extracted. Run OCR on scanned pages first. Large PDFs need enough memory and local storage. If the text exceeds the request size or the model’s context window, open the PDF in Writing and select the passage you want to send.
 
@@ -234,21 +257,25 @@ In **[Settings → AI assistant](https://lingfern.com/settings/assistant)**, add
 
 The AI assistant card shows the sidebar model, agent connection and any grading overrides. Open it to see model assignments and manage API keys or external tools. Copy the setup prompt on the site you plan to use. Its MCP address matches the card. A local preview works only for clients that can reach it.
 
-For OpenAI and compatible gateways, select Chat Completions or Responses under **API**. Anthropic and Gemini use their own protocols. A model list confirms discovery only. Use **Test generation** to check a short reply, tool arguments or sample grading. Tests can consume quota. They never run external tools or save grades.
+For OpenAI and compatible gateways, select Chat Completions or Responses under **API**. Anthropic and Gemini use their own protocols.
+
+For a [custom provider](docs/writing.md#choose-a-model-source), enter its public HTTPS base URL, including any required path. Omit query parameters and the `/models`, `/chat/completions` or `/responses` suffix. Choose Bearer, `api-key` or `x-api-key` as the provider specifies. Check the address before reusing a key.
+
+A model list confirms discovery only. Use **Test generation** to check a short reply, tool arguments or sample grading. Tests can consume quota. They never run external tools or save grades.
 
 To pause a key while retaining its model assignments, select **Edit key**, clear **Enable** and save. Enable it again to resume.
 
-In **Encrypted key backup**, enter a passphrase, select **Back up to GitHub** and confirm the private repository linked to this profile. Automatic sync excludes keys. To restore, download `lingfern-api-keys.json` from the repository root and use **Import encrypted keys** with the original passphrase.
+In **Encrypted key backup**, enter a passphrase, select **Back up to GitHub** and confirm the private repository linked to this profile. Automatic sync excludes keys. To restore them, download `lingfern-api-keys.json` from the repository root. Enter the original passphrase, choose **Import encrypted keys** and select the file. Import replaces entries with matching IDs and stops without changes if new IDs would take the profile over 100 keys.
 
 <a id="readme-agents"></a>
 
 ### External agents and grading
 
-On the website, select **Copy setup prompt** and privately send the copied prompt to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. After pairing, Lingfern automatically selects the agent and an available model. Check the connection code in the original tab before sending a request. Copy again if the invitation expires. Access to shared practice snapshots requires separate OAuth consent.
+On the website, select **Copy setup prompt** and privately send the copied prompt to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. After pairing, Lingfern automatically selects the agent and an available model. Check the connection code in the original tab before sending a request. If the invitation expires, copy a new setup prompt. Access to shared practice snapshots requires separate OAuth consent.
 
 If you start pairing in the assistant sidebar, you return to your draft when the client registers its models. You decide when to send it. If Lingfern cannot identify the intended agent, select it by its connection code.
 
-[The template](docs/lingfern-agent.en.md) contains no invitation. If the copied prompt has no ticket, use a native MCP client with OAuth.
+[The template](docs/lingfern-agent.en.md) contains no invitation. If the copied prompt has no ticket, use a native MCP client with OAuth. OAuth gives the agent no pairing code. Check the authorized client and model in Lingfern before sending a request.
 
 One pairing covers the sidebar and grading for both Reading and Listening. Lingfern keeps your selected model if available. Otherwise it uses the agent's default model or the first one listed. To replace separate choices, select **Use for the sidebar and Reading and Listening grading**. After submission, **AI grading** scores open responses. **Ask AI** sends only the preview you select and lets you save feedback as a note without changing the grade.
 
@@ -259,18 +286,18 @@ The tree and companion assistants use the Writing model. Reading and Listening c
 ### MCP tools and sharing
 
 - To call an [MCP tool](docs/writing.md#imported-extensions), add its approved HTTPS address under **MCP server → External tools**. Use it manually or choose **Offer for the next request**. Review each call and its result separately. A model can request follow-up tools using the approved results.
-- For eligible saved responses, select the goal, material/excerpt, task, answer and feedback to include. Preview, copy, export Markdown/JSON or use system sharing where supported. Paste/import returned feedback, review it and save it separately; original answers and scores do not change.
-- Connect a compatible **Streamable HTTP + OAuth** client at `https://lingfern.com/mcp`, then explicitly share a snapshot with that connection. Shares expire after **24 hours**, or earlier when the connection expires. Manage/revoke shares and clients in Settings. Authorised clients can search/read their shared snapshots and, with the separate permission, search public material summaries. See [client setup and tools (English)](docs/mcp-clients.md).
+- For eligible saved responses, select the goal, material/excerpt, task, answer and feedback to include. Preview, copy, export Markdown/JSON or use system sharing where supported. Paste or import the feedback, review it and save it separately. Your original answers and scores stay unchanged.
+- Connect a compatible **Streamable HTTP + OAuth** client at `https://lingfern.com/mcp`, then explicitly share a snapshot with that connection. Shares expire after **24 hours**, or earlier when the connection expires. Manage/revoke shares and clients in Settings. Authorised clients can search/read their shared snapshots and, with the separate permission, search public material summaries. Permission to read shared snapshots also lets the client receive and reply to tasks you send it. See [client setup and tools (English)](docs/mcp-clients.md).
 
 <a id="readme-preferences"></a>
 
 ## Language and appearance
 
-Fourteen interface languages; light/dark/system themes; separate desktop/mobile text, icon or combined navigation; default online dictionary; adjustable starting points and interests; keyboard/touch access and reduced-motion support.
+Choose from 14 interface languages and set a default online dictionary, starting points and interests. On desktop and mobile, choose text, icons or both for navigation. You can use the keyboard or touch controls and reduce motion.
 
-Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline pages, including the logo and default Boston fern on Today.
+Color themes are in **Settings** → **Color theme**. The **33 palettes** include **Default** and 32 alternatives such as **Fern**. Each has light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline pages, including the logo and default Boston fern on Today.
 
-English material stays English. A1–A2 reviewed guidance has translated support; B1–C2 guidance and About remain English.
+English material stays English. Translations are available for reviewed A1–A2 guidance. B1–C2 guidance and About remain in English.
 
 **Check for updates → Update now** reloads with saved progress retained.
 
@@ -303,13 +330,13 @@ Open [the local preview](http://127.0.0.1:8787/today). GitHub/Cloudflare credent
 - [MCP clients](docs/mcp-clients.md)
 - [Issues](https://github.com/euanylin/lingfern/issues)
 
-Include reproduction steps when reporting a problem; exclude private records and credentials.
+When reporting a problem, include steps to reproduce it and leave out private records and credentials.
 
 <a id="readme-license"></a>
 
 ## Licence and credits
 
-Lingfern-authored code: [Apache-2.0](LICENSE). Original documentation/non-code content: [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Retain applicable attribution and the project link. Third-party materials keep their own terms; the logo has a separate [brand policy](BRAND.md).
+Lingfern’s own code uses [Apache-2.0](LICENSE). Its original documentation and other original prose use [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Retain applicable attribution and the project link. Third-party materials keep their own terms. A separate [brand policy](BRAND.md) covers the logo.
 
 - [Licensing](LICENSING.md)
 - [Content/runtime credits](public/THIRD_PARTY_NOTICES.md)

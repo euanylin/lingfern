@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
 import { commitGarden, readGarden, type Garden } from '../../data/garden';
+import type { Conversation } from '../../data/assistantChats';
 import type { WritingMessage } from '../../shared/writingAi';
 import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
@@ -11,6 +12,7 @@ import { newId, WorkError, type Work } from '../../growth/work';
 import { SettingsPicker } from '../SettingsPicker';
 import { SettingsHeading } from '../SettingsNavigation';
 import { keyboardClick } from '../cardInteraction';
+import { preventRepeatedEnter } from '../ime';
 import { preloadTodayArt } from '../Fern';
 import { WritingIcon } from '../writing/WritingIcon';
 import { growthCopy, localWork, problem, workColors } from './copy';
@@ -24,7 +26,7 @@ import './studio.css';
 
 const Creator=lazy(()=>import('./Creator'));
 type Tab='gallery'|'appearance'|'importTab'|'create';
-type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string; receipt?:WritingMessage};
+type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string; previousChat?:Conversation; receipt?:WritingMessage};
 type Props={initial:Garden;profileId:string;locale:Locale;state:Growth;readFailed:boolean;onApply:(keyboard:boolean)=>void};
 
 export default function Studio({initial,profileId,locale,state,onApply,readFailed}:Props) {
@@ -55,11 +57,14 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
     prepared:(isBuiltin(initial.selected)?cached(initial.selected):initial.works.get(initial.selected))??defaultArt,
     look:initial.looks.get(initial.selected)??{},
   }));
+  // Another tab may clear the old chat while a separate creation is running.
+  const displayed=useRef(draft);
+  useLayoutEffect(()=>{displayed.current=draft;},[draft]);
   const undo=useRef<Edit[]>([]);
   const [input,change]=useState('');
   const editing=useRef<{id:string;look:Edit['look']}|undefined>(undefined);
   const renaming=useRef(false);
-  const [error,fail]=useState(''),[status,message]=useState('');
+  const [error,fail]=useState(''),[status,message]=useState<''|'changes'|'saved'>('');
   const [confirm,ask]=useState(false),[busy,wait]=useState(false);
   const removeButton=useRef<HTMLButtonElement>(null);
   const cancelRemoval=useRef<HTMLButtonElement>(null);
@@ -125,7 +130,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
   }
   function edit(next:Edit,history=true) {
     revision.current++;resetStatus();
-    if(history)undo.current=[...undo.current.slice(-19),draft];
+    if(history)undo.current=[...undo.current.slice(-19),displayed.current];
     set(next);
   }
   function undoEdit(){
@@ -175,7 +180,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       // overrides would mask edits, while unrelated styling stays in place.
       const nextLook=keep?look:localEdit?{...editing.current?.look,colors:{}}:library.looks.get(item.work.id)??{};
       edit({prepared:item,look:nextLook,incoming:keep || same?draft.incoming:true});
-      updateInput('');message(t.changes);
+      updateInput('');message('changes');
     }catch(e){
       if(request!==revision.current)return;
       problemText(e);
@@ -200,8 +205,9 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       if(request!==revision.current)return;
       const nextLook=look.colors?{...look,colors:Object.fromEntries(Object.entries(look.colors).filter(([k])=>Object.hasOwn(work.colors,k)))}:look;
       await commitGarden(profileId,expected,removing?{id:work.id,remove:true}:
-        {id:value?.id??work.id,work:value,apply:kind==='apply',look:nextLook,
-          chat:draft.history?.length?{id:draft.chatId??crypto.randomUUID(),messages:draft.history,updated:Date.now()}:undefined});
+        {id:value?.id??work.id,work:value,apply:kind==='apply',look:nextLook,chatTarget:work.id,
+          previousChat:draft.previousChat,chat:draft.history?.length?{id:draft.chatId??crypto.randomUUID(),messages:draft.history,
+            updated:draft.previousChat?.messages===draft.history?draft.previousChat.updated:Date.now()}:undefined});
       if(request!==revision.current)return;
       if(kind==='apply'){
         await preloadTodayArt(profileId);
@@ -213,7 +219,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       const id=removing?next.selected:value!.id;
       edit({prepared:isBuiltin(id)?await loadBuiltin(id):next.works.get(id)??defaultArt,look:next.looks.get(id)??{}},false);
       setFilters(removing?allWorks:{...allWorks,source:'mine'});
-      message(w.saved);show('gallery');
+      message('saved');show('gallery');
     }catch(e){problemText(e);}
     finally{wait(false);}
   }
@@ -222,7 +228,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
   const saveBlocked=!nameOk || older || stale || dirtyText;
   const warning=!nameOk?t.needsName:older?t.errors.older:stale?t.errors.conflict:'';
   const footerError=tab==='importTab' && error?'':error||warning;
-  return <section ref={root} className="settings-page growth-studio" data-picker-region="" aria-busy={locked || !ready} inert={!ready}>
+  return <section ref={root} className="settings-page growth-studio" onKeyDownCapture={preventRepeatedEnter} data-picker-region="" aria-busy={locked || !ready} inert={!ready}>
       <SettingsHeading title={t.setting} locale={locale}>
         <button type="button" className="growth-icon" aria-label={w.undo} title={w.undo} disabled={!undo.current.length || locked} onClick={undoEdit}>
           <WritingIcon name="undo"/>
@@ -255,18 +261,20 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
                 run={(fn,keep,source)=>void run(fn,keep,source)} fail={problemText} duplicate={canDuplicate?copy:undefined}
                 error={error} repair={repair && <button className="button" type="button" disabled={busy} onClick={()=>selectTab('create')}>{t.create} · {t.fix}</button>}/>}
               {tab==='create' && <Creator composer={composer} running={generating} start={setGenerating} history={draft.history} locale={locale} draft={{...draft,brand}} revision={revision} profileId={profileId} original={repair}
-                  saved={!!previous && !draft.incoming} chatId={draft.chatId}
+                  saved={!!previous && !draft.incoming} chatId={draft.chatId} previousChat={draft.previousChat}
                   change={draft.receipt && prior ? {line:draft.receipt,before:prior,undo:undoEdit,locked} : undefined}
-                  onHistory={chat=>set({...draft,history:chat?.messages,chatId:chat?.id,receipt:draft.receipt && chat?.messages.includes(draft.receipt) ? draft.receipt : undefined})}
+                  onHistory={(chat,opened)=>set({...draft,history:chat.messages,chatId:chat.id,previousChat:opened?chat:draft.previousChat,
+                    receipt:draft.receipt && chat.messages.includes(draft.receipt) ? draft.receipt : undefined})}
                   onRemoved={id=>{
                     // Undo restores artwork, never a deleted conversation.
                     const forget=(item:Edit)=>item.prepared.work.id===work.id && item.chatId===id
-                      ? {...item,history:undefined,chatId:undefined,receipt:undefined} : item;
+                      ? {...item,history:undefined,chatId:undefined,previousChat:undefined,receipt:undefined} : item;
                     undo.current=undo.current.map(forget);
                     set(forget);
                   }}
                   onDraft={(result,keep,history,repaired)=>{
-                    edit({prepared:result,history,receipt:history.at(-1),chatId:keep?draft.chatId:undefined,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
+                    edit({prepared:result,history,receipt:history.at(-1),chatId:keep?draft.chatId:undefined,previousChat:keep?draft.previousChat:undefined,
+                      look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
                     if(repaired)updateInput('');
                   }}/>}
             </div>
@@ -276,7 +284,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
             {dirtyText && tab!=='importTab' && <div className="growth-review">
               {t.unchecked}<button type="button" className="growth-text" onClick={()=>selectTab('importTab')}>{t.review}</button>
             </div>}
-            {status && <span role="status" className={status===t.changes?'sr-only':'muted'}>{status}</span>}
+            {status && <span role="status" className={status==='changes'?'sr-only':'muted'}>{status==='changes'?t.changes:w.saved}</span>}
             {confirm?<><div className="growth-confirm" role="alert">{t.confirm} {t.removeNote}</div>
               <div className="growth-commands" onKeyDown={e=>{if(e.key==='Escape')keepWork();}}>
                 <button type="button" ref={cancelRemoval} className="button" onClick={keepWork}>{w.cancel}</button>

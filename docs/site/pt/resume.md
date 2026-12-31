@@ -3,10 +3,13 @@ title: "Retomar exercícios e rever respostas enviadas"
 description: "Volte à atividade em andamento, inicie outra tentativa ou consulte uma entrega anterior no histórico. Preserve o rascunho se o salvamento falhar."
 ---
 
-1. Procure a atividade pendente em [Hoje](https://lingfern.com/today) e escolha **Continuar**. Em [Histórico](https://lingfern.com/progress) você também pode buscar pelo título e pelo horário.
+1. Se o cartão da atividade em [Hoje](https://lingfern.com/today) mostrar **Continuar**, clique nesse botão. Você também pode abrir o [Histórico](https://lingfern.com/progress), conferir o título e o horário e abrir a atividade correspondente.
 2. Volte à sua posição pela lista de questões. Se usou **Pular questão**, toque em **Continuar respondendo** antes do envio para retomar o rascunho.
-3. Ao terminar, selecione **Enviar prática**. Abra a tentativa no histórico para consultar a resposta original, os comentários e a pontuação.
-4. Se quiser só continuar, evite confirmar **Recomeçar**. Reiniciar substitui o progresso atual.
+3. Ao terminar, selecione **Enviar prática**.
+4. No histórico, use a seta ao lado do título para ver as respostas salvas. O título de um registro completo abre as perguntas originais, os comentários e a pontuação. Tocar no título de um resumo sincronizado pode levar você direto a outra tentativa.
+5. Para repetir, expanda o registro e escolha **Prática** se a opção estiver disponível. Se houver um rascunho das mesmas questões fora do treino combinado, você retoma de onde parou. Caso contrário, começa uma nova tentativa. O resultado original fica salvo. As regras do teste continuam valendo se você repetir um teste enviado com todas as questões originais.
+
+Para corrigir o horário de conclusão, digite a hora local do dispositivo. Se o horário salvo mudar durante a edição, você pode selecionar **Usar o horário salvo**. Para enviar o que digitou, selecione **Manter o que digitei** e depois **Usar este horário**.
 
 ## Recuperação do rascunho em caso de falha {#check}
 
@@ -15,4 +18,4 @@ Deixe a página aberta. Selecione **Tentar novamente** ou guarde uma cópia pela
 Quando as respostas estiverem salvas, [faça um backup do perfil](doc:backup-sync) antes de trocar de dispositivo.
 
 > [!TIP]
-> Uma sessão combinada vincula dois registros. Excluir a sessão inteira remove a leitura e a escuta juntas. Confira o horário e os títulos antes.
+> Em uma atividade ainda não concluída, confirmar **Recomeçar** apaga as respostas, os rascunhos e as notas desta sessão. No treino combinado, as duas partes são apagadas, mesmo que uma já esteja concluída. Ao sincronizar, esses dados também são apagados dos outros dispositivos.

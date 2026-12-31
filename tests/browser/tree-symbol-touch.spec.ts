@@ -29,6 +29,27 @@ test('adding a tree node by touch keeps the viewport at the board', async ({ bro
   }
 });
 
+test('a symbol never replaces another node’s remembered label selection', async ({ page }) => {
+  await page.goto('/library/trees');
+  const label = page.locator('#tree-label');
+  const prime = page.locator('.tree-symbols button').filter({ hasText: /^′$/ });
+  const nodes = page.getByRole('treeitem', { name: 'S', exact: true });
+  await nodes.first().click();
+  await expect(label).toHaveValue('S');
+  await label.selectText();
+  await label.press('Tab');
+  await nodes.last().click();
+  await expect(nodes.last()).toHaveAttribute('aria-selected', 'true');
+  await prime.click();
+  await expect(label).toHaveValue('S′');
+  await label.selectText();
+  await label.press('Tab');
+  await page.getByRole('treeitem', { name: 'caught', exact: true }).click();
+  await expect(label).toHaveValue('caught');
+  await prime.click();
+  await expect(label).toHaveValue('caught′');
+});
+
 test('touch symbols preserve the target, selection and scrolling beneath the canvas', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'zh-CN', hasTouch: true, viewport: { width: 390, height: 900 } });
   const page = await context.newPage();
@@ -67,7 +88,9 @@ test('touch symbols preserve the target, selection and scrolling beneath the can
     await inline.evaluate(field => (field as HTMLTextAreaElement).setSelectionRange(2, 2));
     await lambda.tap();
     await expect(inline).toHaveValue('VPλ');
-    await inline.press('Tab');
+    // WebKit can skip buttons and move straight to the source field on Tab.
+    if (browser.browserType().name() === 'webkit') await inline.blur();
+    else await inline.press('Tab');
     await expect(inline).toHaveCount(0);
     await slash.tap();
     await expect(label).toHaveValue('VPλ/');
@@ -88,6 +111,7 @@ test('touch symbols preserve the target, selection and scrolling beneath the can
     await expect(label).toHaveValue('x'.repeat(200));
     await symbols.scrollIntoViewIfNeeded();
     const box = (await lambda.boundingBox())!;
+    if (browser.browserType().name() !== 'chromium') return;
     const session = await context.newCDPSession(page);
     const scroll = await page.evaluate(() => scrollY);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });

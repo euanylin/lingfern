@@ -35,6 +35,16 @@ test('only private documentation skips the build and UI changes select their cal
   assert.equal(translated.kind, 'ui'); assert(translated.browser.includes('tests/browser/locales.spec.ts'));
 });
 
+test('UI changes check translated controls while edits to the docs suite still require full checks', async () => {
+  const plan = { ...await classifyChanges(changed('src/locales/zh-Hans/messages.json')), base, head };
+  const suite = 'tests/docs.test.ts';
+  assert.equal(plan.kind, 'ui');
+  assert(plan.units.includes(suite));
+  assertPlan(plan, head);
+  assert.throws(() => assertPlan({ ...plan, units: plan.units.filter(file => file !== suite) }, head));
+  assert.equal((await classifyChanges(changed(suite))).kind, 'full');
+});
+
 test('incomplete comparisons, ambiguous baseline outcomes and invalid metadata never narrow checks', async () => {
   for (const files of [[], changed('docs/../BRAND.md'), changed('Dependency_Notices.md'), changed('constructor'),
     [{ status: 'renamed', filename: 'README.md' }], [{ status: 'modified', previous_filename: 'src/sw.ts', filename: 'README.md' }]]) {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createServer } from 'vite';
 import { prepareBccampusReading } from '../scripts/bccampus-reading-corpus.mjs';
 
-test('frozen BC originals admit18 exact scopes, reject altered support/roots/URLs and retain scoring', async () => {
+test('frozen BC originals admit 18 exact scopes, reject altered support/roots/URLs and retain scoring', async () => {
   const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false } });
   try {
     const shared = await server.ssrLoadModule('/src/shared/openReading.ts');

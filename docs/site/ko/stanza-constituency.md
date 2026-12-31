@@ -1,10 +1,12 @@
 ---
-title: "Stanza 영어 구 구조 분석 모델의 구성"
-description: "PTB3 모델, 문자 언어 모델, 단어 벡터의 출처와 ONNX 변환 과정, UDPipe를 별도로 설치해야 하는 이유를 안내합니다."
+title: "Stanza 영어 구성 성분 분석 모델의 구성"
+description: "Stanza가 단어를 구로 묶는 방식과 품사 태그를 제공하는 모델을 확인합니다."
 ---
 
-옵션으로 제공되는 브라우저 엔진은 Stanford NLP의 영어 PTB3-revised 문자 기반 LM 체크포인트를 사용하며, 이는 10억 문자 모델 두 개를 포함하고, 체크포인트의 ConLL17 단어 벡터는 구성된 250,000 개 항목에 제한됩니다. [Stanford 모델 저장소](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models)는 Apache-2.0를 선언하며, [Stanza 라이선스](../../../public/licenses/stanza/LICENSE)를 따릅니다.
+단어 경계와 Penn Treebank 품사 태그를 제공하는 [UDPipe](../../../public/resources/tree-parser-v1/README.md)도 설치하세요. Stanza는 단어를 구로 묶으며 모델 자체는 이동 연결선이나 흔적을 추가하지 않습니다. 편집기가 모델이 생성한 트리를 원문과 대조하고 이동을 확인할 수 있는 곳에 흔적을 보완합니다.
 
-Lingfern 포트는 신경 네트워크 연산을 ONNX로 변환하고 선택된 가중치를 부호화 8-비트 저장에 양자화합니다. 브라우저는 Stanza의 순서 기반 그리디 전이 제약 조건을 유지합니다. 별도로 설치된 UDPipe 패키지는 단어와 Penn Treebank POS 태그를 제공합니다. 파서는 이동 링크나 흔적을 방출하지 않습니다. 편집기에서는 단어 보존을 검증하며, 이동이 포함된 경우 기존의 규칙 트리를 유지합니다.
+기기의 CPU에서 PTB3-revised 체크포인트, 1billion 문자 모델 두 개, CoNLL 영어 단어 벡터 25만 항목을 사용합니다. ONNX 모델의 가중치 일부는 부호 있는 8비트 정수로 저장되며 분석 과정은 Stanza의 중위 순회 전이 제약을 따릅니다.
 
-모델은 [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1)의 CPU WebAssembly 버전으로 로컬에서 실행됩니다. [MIT 라이선스](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) 및 [제3자 공지사항](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
+- [Stanford NLP](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models) · [Apache-2.0](../../../public/licenses/stanza/LICENSE)
+- [CoNLL 단어 벡터](../../../public/resources/tree-dependency-v1/README.md#word-vectors-and-noncommercial-use) · CC BY-NC-SA 4.0
+- [ONNX Runtime Web](https://registry.npmjs.org/onnxruntime-web/1.31.1) · [MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) · [고지 사항](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)

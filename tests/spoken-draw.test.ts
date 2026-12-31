@@ -14,7 +14,7 @@ import { indexedChoices, type ListeningPicker } from '../src/data/listeningPicke
 import { installedIndex } from '../src/data/listeningPlan';
 import { listeningStart } from '../src/data/listeningStart';
 import { cataloguePacks, listeningSources, practiceInventory, publicListeningHashes } from '../src/data/practicePacks';
-import { installedSourcePacks, partialSourcePacks, pendingListening, sourcePacks } from '../src/data/sourcePacks';
+import { installedSourcePacks, sourcePackInventory, pendingListening, sourcePacks } from '../src/data/sourcePacks';
 import { indexedListening } from '../src/data/spokenDraw';
 import * as corpora from '../src/data/spokenCorpora';
 import { spokenCorpusLesson } from '../src/core/spokenCorpus';
@@ -316,8 +316,8 @@ it('checks the early recordings before staging and never marks a truncated archi
   const owner = (await communityPacks.get([profileId, entry.sha256]))!;
   expect(owner.state).toBe('staged');
   expect(await installedSourcePacks(profileId)).toEqual(new Set());
-  expect(await partialSourcePacks(profileId)).toEqual([entry.id]);
-  expect(await partialSourcePacks('another-profile')).toEqual([]);
+  expect(await sourcePackInventory(profileId)).toEqual({stored:new Set([entry.id]),installed:new Set()});
+  expect(await sourcePackInventory('another-profile')).toEqual({stored:new Set(),installed:new Set()});
   expect(Object.keys(owner.preview!.recordings)).toHaveLength(2);
   for (const material of lesson.materials) expect((await stagedRecording(owner, material.audio!)).type).toBe('audio/mpeg');
   await expect(stagedRecording(owner, { ...lesson.materials[0].audio!, sha256: '0'.repeat(64) })).rejects.toThrow('MISSING_MEDIA');
@@ -327,7 +327,7 @@ it('does not revive a removed preview or replace another tab’s exercise with a
   const { sha256: hash, id } = entries[0];
   const pack = { hash, id, media: {}, lessons: [], sources: [], dictionary: [] };
   vi.stubGlobal('navigator', { ...navigator, serviceWorker: { ready: Promise.resolve({ active: { state: 'activated' } }) } });
-  const late = () => install.installCommunityPack(pack, profileId, undefined, 'stale');
+  const late = () => install.installCommunityPack(pack, profileId, undefined, { previewToken: 'stale' });
   await expect(late()).rejects.toThrow('PREVIEW_REMOVED');
   expect(await communityPacks.get([profileId, hash])).toBeUndefined();
   await communityPacks.put({ profileId, hash, id, lessons: [], sources: [], state: 'staged',

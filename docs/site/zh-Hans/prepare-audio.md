@@ -3,89 +3,97 @@ title: "使用 Colab 处理英语听力语料"
 description: "按录音来源选择处理流程，在独立运行环境中准备音频，核对 FLEURS 等数据集的使用范围与入库条件。"
 ---
 
-使用配置的 Colab CLI 和授权的任务专属运行时。遵循[语料库限制](../../../content/corpus/README.md#review-scope)中的公共输入、隐私、硬件和接受性要求。[社区内容](../../../community-content.md)拥有本地打包权。在解析准备记录时，需验证清单和代码哈希值。
+使用已配置的 Colab CLI 和获准供本任务专用的运行环境。遵守[语料库要求](../../../content/corpus/README.md#review-scope)中有关公开输入、隐私、硬件和入库的规定。本地打包请参阅[社区内容](../../../community-content.md)。查阅处理记录时，核对清单和代码的哈希值。
 
 ## 按来源选择处理流程 {#choose-a-source-specific-pipeline}
 
-读取输入的manifests和source holds。重用匹配所需字节和范围的acquisitions。
+先查看输入清单和暂缓使用的来源。已采集的文件只有在内容逐字节匹配且采集范围相符时才能复用。
 
-| 权限范围 | 现有阶段，依依存顺序 |
+| 来源 | 处理顺序 |
 |---|---|
-| LibriSpeech 测试集（clean） | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-candidates-colab.mjs` |
-| 修复了官方机构课程/音频配对 | `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs` |
-| FLEURS 英语 | `fleurs-listening-allowlist.json` → `listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`。获取操作保留所有已持有候选项 |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`。适用于阶段规模的使用 `--partition train-clean-360` |
-| LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
+| LibriSpeech test-clean 与 NOAA、NASA 的五期节目及配套录音 | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`。在同一工作目录中依次处理。最后一步需要两类来源的结果。将对齐脚本放在 `/content/spoken-align.py`，将 `spoken-listening-clips.mjs` 与 `listening-candidates-colab.mjs` 放在同一目录。 |
+| FLEURS 英语 | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`。采集完成后，所有候选录音仍须等待审核。 |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`。在生成候选片段、导出和本地核验时均传入 `--partition train-clean-360`。 |
+| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
 
-保留完整的原始FLAC、转录文本、元数据、版本及权利证据。完全解码原始内容，并保持脚本的官方主机、提取、身份及来源前提保护机制。
+完整保留原始 FLAC 文件、转录文本、元数据、原作版本信息和权利证明。将原始录音完整解码，并保留脚本中对指定官方主机、解压过程、文件身份和来源前提条件的检查。
 
-独立的ASR为诊断性质。记录模型版本和文件哈希值、依赖项、设置以及设备信息。在现有规模模型中保留 `word_timestamps=True`，禁用VAD和束大小 1，除非有经过审核的变更具备新的对比证据。仅在模型、选项和源代码哈希匹配时才重用缓存的诊断信息。根据测量的吞吐量选择硬件。
+独立的自动语音识别（ASR）仅供诊断。记录模型的修订标识、文件哈希值、依赖项、设置和设备。批量处理时保留 `word_timestamps=True`，关闭语音活动检测（VAD），将束搜索宽度设为 1。只有在提供新的对比数据并通过审核后才能调整这些设置。模型、选项和源文件的哈希值均匹配时，才可复用缓存的诊断结果。根据实测吞吐量选择硬件。
 
 ## 检查处理后的音频能否入库 {#qualify-prepared-audio}
 
-保持候选者信息私密且待审核状态，通过源端准入。记录原始工作内容和确切文本，区分区域文本与录制权限，实现连续转录/证据对齐，完整解码，样本及时间边界标注，技术容差及源上下文信息。保留完整具有强烈宗教色彩的作品和未解决的上下文。分别检查音乐机构和第三方声音。保留大写原始转录文本，并将显示文本精确绑定到原始文本片段。避免拼接或填充。
+来源审核通过前，候选录音须保持私密和待审状态。记录原作及准确原文，按地区分别核对文本和录音的使用权。记录转录文本与证据连续对齐的情况、完整解码结果、采样点与时间边界、技术余量和原始语境。宗教色彩浓厚的作品整部暂缓使用，语境未查明的材料同样暂缓。分别检查机构节目中的音乐和第三方人声。保留大写的原始转录文本，并将显示文本逐段对应到原文的准确位置。不要拼接或填补音频。
 
-检查合格的教学与评分，相同操作的独立原始根，以及已安装的离线播放功能，寻求和答案保存/恢复。记录实际设备及测试环境。 ASR 协议、解码、数据集许可和播放各涵盖其自身范围。保留试听元数据和源文件持有权。准入使用此处列出的源文件、权利、对齐、媒体和教学检查。
+检查材料是否适合教学与评分，并核对同一项训练所用的材料是否出自不同原作。安装资源后，在离线状态下测试播放、跳转到指定位置以及保存和恢复答案。记录实际设备与测试环境。ASR 结果与文本一致、解码成功、数据集许可和播放正常各自只能证明相应事项。保留试听元数据和暂缓使用的来源记录。入库前须核对来源、权利、对齐情况、媒体文件和教学适用性。
 
 ## FLEURS 英语公开数据的使用范围 {#fleurs-english-public-input-scope}
 
-[公共白名单](../../../scripts/fleurs-listening-allowlist.json) 管理内容获取。每篇底层文章均需独立的版权和来源证据。在确定其根源后，才统计不同作品的数量。保持所有待处理行暂存状态。[来源卡片](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
+只采集[公开允许列表](../../../scripts/fleurs-listening-allowlist.json)中的数据。每篇原文都需要单独的权利和来源证明。查明原作后再去重计数。所有待审条目继续暂缓使用。[数据集说明](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
-仅将固定的公共允许列表和处理脚本上传到任务专属的运行时；通过配置的 Colab CLI 执行，不涉及 Drive 或私有学习者输入：
+新建 FLEURS 任务时，把允许列表、采集脚本和 `listening-scale-colab.py` 放在 `/content/lingfern-listening-diverse-20261011/processing-code/fleurs/`，在该目录运行 FLEURS 命令并保留文件原样。语音识别另需 `listening-asr-colab.py` 和 A100 显卡，导出另需 `listening-scale-export.py`。
+
+只将指定的公开允许列表和处理脚本上传到本任务专用的运行环境。通过已配置的 Colab CLI 执行，不挂载 Drive，也不使用学习者的私人数据。
 
 ```sh
 python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-要求保留三个分区，并确保字节和哈希值的精确一致性。保留源归档文件、元数据、完整解码结果、文件和记录哈希值、排除项、代码哈希值以及作业日志。单独授权的 `listening-fleurs-asr-colab.py --stage run --workers 4` 在验证原始文件和元数据后，使用固定版本的诊断。其 `--stage self-test` 检查本地边界。保持模型、选项、依赖项、源绑定、预热的 CPU/GPU 样本、失败记录以及执行时长的记录。
+三个分区缺一不可，文件内容必须逐字节一致，哈希值也必须匹配。保留源归档、元数据、完整解码结果、文件和记录的哈希值、排除项、代码哈希值及任务日志。另行获得授权后，可运行 `python3 listening-fleurs-asr-colab.py --stage run --workers 4`。脚本核验原始文件和元数据后，会使用指定的模型做诊断。`--stage self-test` 用于检查本地处理边界。随运行记录保存模型、选项、依赖项、与源文件的对应关系、CPU/GPU 预热后的样本、失败情况和耗时。
 
-对于GPU诊断，验证运行时可见的CUDA和cuDNN库，并使用相同模型执行预热测试。[已发布的GPU要求](https://github.com/SYSTRAN/faster-whisper#gpu)
+诊断 GPU 时，先确认运行环境能找到 CUDA 和 cuDNN 库，再用实际要运行的模型预热并记录结果。[GPU 环境要求](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## 自检与云端运行记录 {#self-check-and-cloud-evidence}
 
-在云端运行 `listening-scale-colab.py --stage self-test`，该环境具备其实际的 PyAV/全帧固定依赖项。将采集、文本/源码、ASR、编码/解码以及语义/媒体保持阶段分开，每个阶段均需独立的处理代码路径/SHA 及时序数据。导出前冻结处理阶段的代码。使用排除规则对每个任务进行处理，保留中断的作业和不可变阶段输出。
+在具备 PyAV 和完整音频帧测试所需依赖的云端环境中运行 `python3 listening-scale-colab.py --stage self-test`。将采集、文本与来源核对、ASR、编码与解码、因语义或媒体问题暂缓使用的判定分开处理。逐阶段记录实际运行的代码路径、SHA 值和耗时，导出前固定各阶段代码。保留中断的任务记录、不可改写的阶段输出及各自的排除项。
 
-在必要时使用有界的背景/传输辅助工具，且不打印私有 CLI 状态。导出完整的原始归档或基于哈希的源文件部分，以及处理后的输出、清单、排除项、源文件/权利页和诊断证据。 `--data-only` 是不完整的原始源数据检索，而非完整接受。
+导出 LibriSpeech 前，在任务目录下创建 `processing-code/phase-code-manifest.json`。`train-clean-100` 的任务目录为 `/content/lingfern-listening-scale-20261009`，`train-clean-360` 为 `/content/lingfern-listening-diverse-20261011/librispeech-360`。清单中每个阶段（`acquire`, `text`, `asr`, `candidates`）对应一个 JSON 对象。`path` 填写实际使用的脚本在任务目录下以 `processing-code/` 开头的相对路径，`sha256` 填写该文件的小写哈希值。`train-clean-360` 的主脚本需要 A100 显卡。
+
+必要时使用设有运行限制的后台或传输工具，不要打印 CLI 的私有状态。导出完整原始归档或附有校验哈希的源文件分块，同时导出处理结果、清单、排除项、来源与权利说明页及诊断证据。
+
+FLEURS 的三个分区都有诊断结果后，在 Colab 中运行 `python3 listening-fleurs-export.py --stage export`。
 
 ## 核验取回本地的文件 {#local-retrieval-verification}
 
-对于固定测试清理归档文件，使用 Python 3.12+ 及相应的测试清理账本：
+请将示例路径替换为私有路径，输出文件和目录使用尚未占用的名称。将 `FLEURS_MANIFEST_SHA256` 和 `SCALE_MANIFEST_SHA256` 分别设为两次导出时在 Colab 中独立记录的清单哈希值。
+
+test-clean 校验脚本要求使用联合归档，其中必须包含 NOAA 和 NASA 共五期节目的记录。请使用 Python 3.12+ 和对应的 test-clean 核验清单。
 
 ```sh
 python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py <downloaded-zip> <manifest-json> <new-private-destination> <verification-json>
+python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
-机构导出需要对其自身的清单/成员/源/音频/权利进行精确验证，以匹配机构驱动输出；不得在这些情况下运行固定测试清理验证器，也不得将一般归档完整性视为源接受依据。
+单独导出 NOAA 或 NASA 资料时，请对照机构处理脚本的输出，逐项核对清单、归档中的每个文件、来源、音频和权利。此类单独导出不可使用 test-clean 校验脚本。仅凭归档完整性不能认定来源符合入库要求。
 
-FLEURS 完整原始文件和证据：
+运行以下命令核验 FLEURS 完整原始文件及相关证据。
 
 ```sh
 python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage export
-python3 scripts/listening-fleurs-export.py --stage check --parts <downloaded-parts> --destination <new-private-directory> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
-如果 CLI 大部分传输失败，保留已验证的部分。从固定的允许列表中检索相同的六个官方归档/TSV 字节，验证云服务/官方版本的精确大小和 SHA，并将 `--original-sources <verified-original-directory>` 传递给检查。这是字节级完全一致的原始数据检索，而非本地替换语料的预处理。该检查会验证所有证据成员，包括每个完整的原始文件和每一个原始音频成员，针对元数据/诊断信息进行逐字比对，保留未解决的根节点和持有状态。私有原文件和云证据需要单独恢复；项目快照不包含它们。
+如果 CLI 无法传输大型分块，保留已核验的分块。从指定的允许列表重新获取同样的六个官方文件（归档与 TSV 文件），确认大小和 SHA 值与云端副本完全相同，再向核验命令传入 `--original-sources private/fleurs-originals`。只取回逐字节一致的原始文件，不在本地预处理替代语料。核验程序会对照原始元数据和诊断记录，检查全部证据文件、每个完整原始文件和每条原始录音。保留尚未查明原作的记录和暂缓使用的标记。项目快照不包含私有原件和云端证据，须另行安排恢复。
 
-关于规模导出：
+运行以下命令核验批量导出的文件。
 
 ```sh
 python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
-对于 train-clean-360, 阶段，传递 `--partition train-clean-360` 到候选集，进行导出和本地检查。在导出前，冻结实际获取、文本、ASR 和候选代码以及所有辅助代码，包括任何已恢复的阶段。使用新的目标位置并验证每一部分，重建的ZIP文件、每个成员以及官方原始摘要。从本地检索到的字节完全一致的官方归档文件提供了原始源的证据。记录每个原始片段和保留片段在最终准备和主题组中的结果。
+运行 `--stage check` 时，若未指定原始归档，清单也未列出已导出的原件分块，可加 `--data-only` 继续核验。要核验用 `--source-parts` 导出的原件分块，请省略 `--original-archive` 及其路径。指定原始归档后，程序会跳过这些分块。若 `scale-local-verification.json` 中的 `completeSourceArchivePending` 为 `true`，验收前须补验原始归档及其所含文件。
 
-在获取并验证所需输出后，仅释放本任务所拥有的空闲运行时。记录实际作业和释放状态。仅通过经批准的打包和发布流程发布已批准的源代码。
+处理 train-clean-360 时，生成候选片段、导出和本地核验三个环节均须传入 `--partition train-clean-360`。导出前固定采集、文本处理、ASR 和候选片段生成环节实际使用的代码及全部辅助脚本，包括中断后恢复的环节。使用新的目标目录，核验每个分块、重建的 ZIP 文件、归档中每个文件以及官方原件的校验值。在本地取回且逐字节一致的官方归档可作为原始来源的证明。记录每份原件的处理结果。暂缓使用的片段不得进入最终制备流程或专题组。
+
+取回并核验所需输出后，只释放本任务专用且已空闲的运行环境。记录任务的实际状态和运行环境是否已释放。只有通过审核的来源才能按获批的打包和发布流程发布。
 
 ## 恢复下载并继续核对 FLORES 来源 {#download-recovery-and-flores-provenance-continuation}
 
-保留错误哈希部分和原始文件。将驱动程序和解码器哈希值与其运行清单进行验证。
+保留哈希值不符的下载分块及已有的原件。对照运行清单核验主脚本和解码器的哈希值。
 
-`listening-fleurs-provenance-colab.py --stage inspect` 获取官方 FLORES 原始归档文件和固定提交权限文档，检查所有 tar 成员并保留归档文件。在 `--stage map` 之前检查元数据头部，该操作将字面量 `rawTranscription` 进行合并，并保留未匹配和模糊的行。
+`python3 listening-fleurs-provenance-colab.py --stage inspect` 会获取并保留 FLORES 官方原始归档，读取指定提交中的权利说明，检查 tar 中的每个文件。先检查元数据表头，再运行 `--stage map`。该步骤以 `rawTranscription` 的原始值精确匹配记录，并保留未匹配或存在多种匹配的条目。
 
 ## 核对原书与文件传输 {#original-book-and-transfer-checks}
 
-在恢复中断的书籍准备前运行 `python3 scripts/listening-original-text-colab.py --self-test`。保留失败的源文件。提供已验证的校验和以实现部分恢复，并提供独立记录的清单 SHA 用于本地规模检查。`--data-only` 仍保留原始成员验证的待处理状态。
+恢复中断的原书处理任务前，先运行 `python3 scripts/listening-original-text-colab.py --self-test`。处理失败的来源继续待审。恢复未完成的下载时提供已核验的校验值，本地批量核验时提供独立记录的清单 SHA 值。

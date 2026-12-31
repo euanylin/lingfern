@@ -548,6 +548,7 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
       && verbishKey(following, pos?.(following) ?? [])) return [{ tag: 'RB', cost: 0.08 }, { tag: 'DT', cost: 0.6 }];
   }
   if (/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u.test(word)) return [{ tag: 'CD', cost: 0.05 }];
+  if (/^[+-]?(?:\d*[¼½¾\u2150-\u215e\u2189]|\d+⁄\d+)$/u.test(word)) return [{ tag: 'CD', cost: 0.05 }];
   if (clockWithMeridiem(previous, word)) return [{ tag: 'NN', cost: 0.05 }];
   if (numericRange(word)) return [{ tag: 'CD', cost: 0.05 }, { tag: 'NN', cost: 0.6 }];
   if (currencyAmount.test(word) || currencyRange.test(word) || /^\d+(?:\.\d+)?%$/u.test(word)) return [{ tag: 'NN', cost: 0.05 }, { tag: 'CD', cost: 0.5 }];
@@ -870,7 +871,8 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   const ambiguous = nouns.has(key) || (lexicalReadings?.some(([part]) => part === 'noun' || part === 'verb') ?? false);
   if (strict || (!ambiguous && out.some(item => item.cost <= 0.06))) return out;
   const numeric = numberWords.has(key);
-  const lexical = pos?.(word) ?? [];
+  // WordNet lists numerals such as 12 as adjectives. Keep the cardinal reading for digits.
+  const lexical = /^\d+$/u.test(word) ? [] : lexicalReadings ?? [];
   // Removing -er can produce a spurious adjective reading in names
   // and agent nouns. Keep a nominal when there is no comparison.
   if (/er$/u.test(key) && lexical.length === 1 && lexical[0][0] === 'adjective' && lexical[0][1] === 1
@@ -1097,6 +1099,8 @@ function tokenize(input: string, dependencyWords = false) {
     // A plural possessive keeps its apostrophe as the genitive marker: "the students' books".
     if (/[^'’]['’]$/u.test(token)) return [token.slice(0, -1), token.slice(-1)];
     if (/^cannot$/iu.test(token)) return [token.slice(0, 3), token.slice(3)];
+    const stacked = /^(.+?)(n['’]t|['’](?:d|ll))(['’]ve)$/iu.exec(token);
+    if (stacked) return stacked.slice(1);
     const negative = /^(.+?)(n['’]t)$/i.exec(token);
     if (negative) return [negative[1], negative[2]];
     const contracted = /^(.+?)(['’](?:s|re|ve|ll|d|m))$/i.exec(token);
@@ -1129,9 +1133,8 @@ export function loadSentencePos(source: string) {
   return loadWordNetPos(sentenceWords(source));
 }
 
-// Common positive readings are checked against the complete index at build time.
-// A chart can also ask about a compound or a different tokenization. In that case
-// repeat with all original buckets so the extra lookup has exactly the usual data.
+// Compounds and alternate tokenizations can require buckets outside the precomputed index.
+  // Retry with the original buckets to preserve the same readings.
 export async function withSentencePos<T>(source: string, draw: (pos?: PosLookup) => T) {
   const words = sentenceWords(source);
   const all = () => loadWordNetPos(words).catch(() => undefined);
@@ -3507,9 +3510,9 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       }
     }
   };
-  for (let length = 2; length <= words.length; length++) for (let start = 0; start + length <= words.length; start++) {
-    const end = start + length;
-    const ranked = prefers && (!intersects || intersects(start, end));
+  // Keep the inner rule loop separate from span setup and coordination so each can be optimized independently.
+  const seedSpan = (start: number, end: number) => {
+    const length = end - start;
     if (length <= 4) putDate(start, end);
     if (length === 3 && end < words.length && keys[start] === '.' && keys[start + 1] === '.' && keys[start + 2] === '.'
       && keys[start - 1] !== '.' && keys[end] !== '.') {
@@ -3834,8 +3837,6 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       }
     }
     const boundary = words[start];
-    const followsTemporalMarker = temporalMarkers.has(keys[start - 1]);
-    const followsComparativeMarker = keys[start - 1] === 'as' || keys[start - 1] === 'than';
     if (length >= 3 && [',', '—', '--', '–', '-', '...'].includes(boundary) && words[end - 1] === boundary) {
       const inside = chart[start + 1][end - 1];
       const asClause = inside.get('SBAR');
@@ -3868,6 +3869,10 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         label: 'PRN', children: [chart[start][start + 1].get(mark)!.node, aside.node, chart[end - 1][end].get(mark)!.node],
       } });
     }
+  };
+  const applyBinaryRules = (start: number, end: number, ranked: boolean | undefined) => {
+    const followsTemporalMarker = temporalMarkers.has(keys[start - 1]);
+    const followsComparativeMarker = keys[start - 1] === 'as' || keys[start - 1] === 'than';
     for (let split = start + 1; split < end; split++) {
       const leftSpan = chart[start][split], rightSpan = chart[split][end];
       if (!rightSpan.size) continue;
@@ -4244,6 +4249,13 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'SQ' && rule.right === 'NP' && /^(?:VB[DPZ]|MD)$/u.test(rule.left)
           && (start === 0 || chart[0][start].has('WHNP')
             || chart[0][start].has('WHADVP') && beWords.has(keys[start]))) {
+          // Keep the subject intact in "What does this word mean?"
+          if (start && doWords.has(keys[start]) && /^(?:what|which)$/u.test(keys[start - 1])
+            && end === split + 2 && demonstrative.test(keys[split]) && /^NN/u.test(nominalHeadTag(right.node))
+            && !takesBareObject(keys[end - 1]) && end < words.length && chart[end][end + 1].has('VB')
+            && !chart[end][end + 1].has('IN') && attestedLexicalVerb(keys[end]) && objectFrame(keys[end])) {
+            right = { ...right, cost: right.cost - 3 };
+          }
           const preference = invertedSubjectPreference(right.node, rule.weight);
           if (preference) right = { ...right, cost: right.cost - preference };
         }
@@ -4711,8 +4723,12 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           if (tag === 'VBD') {
             // A participle selected by causative have/get may share its spelling with a past form.
             const participle = chart[split][split + 1].get('VBN'), finite = chart[split][split + 1].get('VBD');
-            if (!participle || !finite) continue;
-            right = { cost: right.cost + participle.cost - finite.cost, node: { label: 'VP', children: [participle.node, ...right.node.children.slice(1)] } };
+            if (!finite) continue;
+            const object = left.node.children.at(-1)!;
+            if (!participle && (!sameFormVerbs.has(keys[split]) || !irregularParticiples.has(keys[split])
+              || leftmostTag(object) !== 'PRP$' || transferRole(object) === 'recipient')) continue;
+            const selected = participle ?? { ...finite, node: { ...finite.node, label: 'VBN' } };
+            right = { cost: right.cost + selected.cost - finite.cost, node: { label: 'VP', children: [selected.node, ...right.node.children.slice(1)] } };
           }
         }
         // Prefer a base verb after a modal or do, even across negation or adverbs. Preserve
@@ -5011,6 +5027,9 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         put(start, end, rule.parent, { cost: possessiveObject + (postpositive ? 3 : 0) + tagPenalty + left.cost + right.cost + rule.weight + attachmentPenalty(rule, left.node, rightNode) + relativePenalty + nominativePenalty + asidePenalty + fragmentPenalty + controlPenalty + missingPredicate + absolutePreference + participialPreference + timePreference + readinessPenalty, node: combine(rule.parent, rule, left.node, rightNode) });
       }
     }
+  };
+  const finishSpan = (start: number, end: number, ranked: boolean | undefined) => {
+    const length = end - start;
     // Duration-taking keeps the measured interval separate from the experiencer and the infinitive.
     if (end - start >= 3 && durationTaking[start]) {
       const fronted = frontedDuration(keys, start);
@@ -5382,6 +5401,14 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       }
     }
     if (ranked && coordinated) while (close(start, end)) { /* promote complete conjuncts */ }
+  };
+  // A tie keeps the first derivation, so preserve the order of these three phases.
+  for (let length = 2; length <= words.length; length++) for (let start = 0; start + length <= words.length; start++) {
+    const end = start + length;
+    const ranked = prefers && (!intersects || intersects(start, end));
+    seedSpan(start, end);
+    applyBinaryRules(start, end, ranked);
+    finishSpan(start, end, ranked);
   }
   return selectChartRoot(words, pos, chart, pairs, interrupted, nameParts);
 }

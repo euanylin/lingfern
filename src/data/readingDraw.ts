@@ -1,4 +1,4 @@
-import { applyReadingQuotes, automaticReadingFocus, corpusCanFocus, corpusLesson, corpusPassageEligible, filterCorpusRoots, pickReadingPassage,
+import { applyReadingQuotes, automaticReadingFocus, corpusCanFocus, corpusLesson, corpusMaterialRoot, corpusPassageEligible, filterCorpusPassages, pickReadingPassage,
   readingCapabilityKey, readingQuoteTarget, unseenCorpusPassages, type Corpus, type ReadingPlan } from '../core/corpus';
 import { bestCandidates, corpusInterestMatch, corpusPreferenceScore, interestScore, preferenceScore } from '../core/corpusPractice';
 import { admittedLongText } from '../core/spokenLongAdmission';
@@ -161,10 +161,33 @@ async function beginnerBooks({ manifest, active }: Scope, point: 'A1' | 'A2', ma
   return banks.flat().filter(source => !roots || roots.has(source.rootId));
 }
 
+// History credits a quotation to its original book. The bytes live in a separate collection.
+async function savedQuotes({ manifest, active }: Scope, directory: Directory, maxWords: number,
+  excerpts: ReadonlyMap<string, string>, read: ReturnType<typeof installedRecords>) {
+  if (!manifest.quotationIndex) return [];
+  const files = new Set<ReadingFile>(), positions = new Set<number>(), ids = new Map<string, string>();
+  const quotes = await readingQuotes(manifest.quotationIndex);
+  quotes.forEach(([root, id, , , , file], i) => {
+    const prefix = excerpts.get(root);
+    if (!prefix || !id.startsWith(prefix)) return;
+    ids.set(id, root);
+    if (!active || active[file]) files.add(manifest.files[file]);
+    else positions.add(i);
+  });
+  const banks = directory.banks.filter(bank => bank.quotes.some(i => positions.has(i)));
+  const records: Source[][] = [];
+  await forPackageFiles([...files, ...banks].map((file, i) => ({ file, i })), async ({ file, i }) => {
+    const sources = 'copies' in file ? await read(file) : await shard(file, maxWords);
+    records[i] = sources.map(source => ({ ...source, passages: source.passages.filter(passage =>
+      passage.quoteProvenance && ids.get(passage.id) === corpusMaterialRoot(source, passage)) })).filter(row => row.passages.length);
+  });
+  return records.flat();
+}
+
 // Keep the ordinary corpus order, including installed additions. The picker
 // can supply its existing snapshot and does not need session-specific exclusions.
 export async function selectedBooks(manifest: ReadingManifest, profileId: string, maxWords: number, materials: readonly string[], online: boolean,
-  options: { point?: Preferences['reading']; picker?: Directory } = {}) {
+  options: { point?: Preferences['reading']; picker?: Directory; excerpts?: ReadonlyMap<string, string> } = {}) {
   if (!manifest.limits.includes(maxWords)) return;
   const scope = await readingScope(manifest, !online);
   if (!scope) return;
@@ -175,11 +198,21 @@ export async function selectedBooks(manifest: ReadingManifest, profileId: string
     beginner ? undefined : readingTable(manifest.table),
   ]);
   if (!directory) return;
+  const read = installedRecords(profileId, maxWords);
+  const quotes = new Map<string, string>();
+  if (options.excerpts && index) for (const root of index.quotes) {
+    const id = options.excerpts.get(root);
+    if (!id || !roots.has(root)) continue;
+    const book = index.books.get(root)?.find(row => id.startsWith(row.prefix));
+    if (!book || scope.active && !scope.active[book.file]) quotes.set(root, id);
+  }
+  const saved = quotes.size ? await savedQuotes(scope, directory, maxWords, quotes, read) : [];
+  for (const source of saved) for (const passage of source.passages) roots.delete(corpusMaterialRoot(source, passage));
   const [bundled, additions] = await Promise.all([
     beginner ? beginnerBooks(scope, point, maxWords, roots) : completeBooks(scope, index!, roots, maxWords),
-    installedBooks(directory, scope, roots, installedRecords(profileId, maxWords)),
+    installedBooks(directory, scope, roots, read),
   ]);
-  const sources = mergeReadingRecords([...bundled, ...additions]);
+  const sources = mergeReadingRecords([...bundled, ...additions, ...saved]);
   return picker ? { ...emptyCorpus(), records: sources } : withReadingHistory(profileId, sources);
 }
 
@@ -247,8 +280,8 @@ export async function indexedReading(manifest: ReadingManifest, input: ReadingRe
     throw error;
   });
   const allowed = (source: Source, passage: Passage) => !topics.length || corpusInterestMatch(source.title + '\n' + passage.text, topics);
-  const filter = (records: Source[]) => filterCorpusRoots({ ...emptyCorpus(), records: topics.length ?
-    records.map(source => ({ ...source, passages: source.passages.filter(p => allowed(source, p)) })) : records }, excluded);
+  const filter = (records: Source[]) => filterCorpusPassages({ ...emptyCorpus(), records }, (source, passage) =>
+    !excluded.has(corpusMaterialRoot(source, passage)) && allowed(source, passage));
   if (beginner) {
     const picker = input.offline ? await readingIndex() : undefined;
     if (input.offline && !picker) return;
@@ -303,8 +336,8 @@ export async function indexedReading(manifest: ReadingManifest, input: ReadingRe
   const byRoot = new Map<string, Candidate[]>();
   for (const source of local.records) {
     const items: Candidate[] = [];
-    const ordinary = hasQuotes && source.passages.some(p => p.quoteProvenance) ? { ...source, passages: source.passages.filter(p => !p.quoteProvenance) } : source;
-    for (const passage of unseenCorpusPassages(ordinary, seen)) {
+    for (const passage of unseenCorpusPassages(source, seen)) {
+      if (hasQuotes && passage.quoteProvenance) continue;
       if (passage.startingPoints || !enough(passage.wordCount) || !corpusPassageEligible(passage, drawSeed, point)) continue;
       items.push({ root: source.rootId, family: source.id.split('-')[0], topic: readingTopic?.({ source }) ?? '', prefix: passage.id, index: -1,
         words: passage.wordCount, file: -1, local: { source, passage } });

@@ -1,17 +1,23 @@
-import { readFile, readdir, writeFile, unlink } from 'node:fs/promises';
+import { lstat, readFile, readdir, unlink } from 'node:fs/promises';
+import { sha, writeAtomic } from './topic-packs.mjs';
 
-/** Keep public inputs within existing per-file limits. */
 export function corpusShards(corpus, maxBytes = 20 * 1024 * 1024) {
   const shards = [];
   let records = [];
   const encode = records => JSON.stringify({ ...corpus, records, failures: shards.length ? [] : corpus.failures ?? [] }) + '\n';
+  let size = Buffer.byteLength(encode([]));
   for (const record of corpus.records) {
-    const next = [...records, record];
-    if (next.length > 100 || Buffer.byteLength(encode(next)) > maxBytes) {
+    // Count each record once, including the comma between adjacent records.
+    const bytes = Buffer.byteLength(JSON.stringify([record])) - 2;
+    if (records.length === 100 || size + bytes + (records.length ? 1 : 0) > maxBytes) {
       if (!records.length) throw Error('CORPUS_SOURCE_TOO_LARGE');
-      shards.push(encode(records)); records = [record];
-      if (Buffer.byteLength(encode(records)) > maxBytes) throw Error('CORPUS_SOURCE_TOO_LARGE');
-    } else records = next;
+      shards.push(encode(records));
+      records = [];
+      size = Buffer.byteLength(encode([]));
+      if (size + bytes > maxBytes) throw Error('CORPUS_SOURCE_TOO_LARGE');
+    }
+    size += bytes + (records.length ? 1 : 0);
+    records.push(record);
   }
   if (!records.length && !shards.length) throw Error('MISSING_CORPUS');
   if (records.length) shards.push(encode(records));
@@ -22,11 +28,34 @@ export async function writeCorpusShards(family, corpus, directory = 'public/corp
   const outputs = corpusShards(corpus).map((bytes, index) => ({ name: `${family}${index ? '-' + (index + 1) : ''}.json`, bytes }));
   const old = (await readdir(directory)).filter(name => new RegExp(`^${family}(?:-[1-9]\\d*)?\\.json$`).test(name));
   const stale = old.filter(name => !outputs.some(output => output.name === name));
-  for (const name of stale) {
-    const previous = JSON.parse(await readFile(`${directory}/${name}`, 'utf8'));
-    if (previous.version !== 1 || !Array.isArray(previous.records)) throw Error('CORPUS_STALE_OUTPUT');
+  const prior = new Map();
+  const inspect = async name => {
+    const path = directory + '/' + name;
+    if (!(await lstat(path)).isFile()) throw Error('CORPUS_STALE_OUTPUT');
+    return readFile(path);
+  };
+  // Shard one uses the bare family name. Only the first shard carries failures.
+  for (const name of old) {
+    const bytes = await inspect(name);
+    const previous = JSON.parse(bytes);
+    if (name === family + '-1.json' || previous?.version !== 1 || !Array.isArray(previous.records)
+        || !previous.records.length || !Array.isArray(previous.failures)
+        || name !== family + '.json' && previous.failures.length) throw Error('CORPUS_STALE_OUTPUT');
+    prior.set(name, sha(bytes));
   }
-  for (const output of outputs) await writeFile(`${directory}/${output.name}`, output.bytes);
-  for (const name of stale) await unlink(`${directory}/${name}`);
+  const unchanged = async name => {
+    if (sha(await inspect(name)) !== prior.get(name)) throw Error('CORPUS_SHARD_CHANGED');
+  };
+  for (const { name, bytes } of outputs) {
+    if (prior.has(name)) {
+      await unchanged(name);
+      if (prior.get(name) === sha(bytes)) continue;
+    }
+    await writeAtomic(directory + '/' + name, bytes, !prior.has(name));
+  }
+  for (const name of stale) {
+    await unchanged(name);
+    await unlink(directory + '/' + name);
+  }
   return outputs;
 }

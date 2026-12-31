@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clauseProfile, compareDependencies, dependencyTokens, errorUpperBound, parseConllu } from '../scripts/tree-benchmark.mjs';
+import { benchmark, clauseProfile, compareDependencies, dependencyTokens, errorUpperBound, parseConllu } from '../scripts/tree-benchmark.mjs';
 
 const source = '# sent_id = fixture-1\n# text = She left.\n1\tShe\tshe\tPRON\tPRP\t_\t2\tnsubj\t_\t_\n2\tleft\tleave\tVERB\tVBD\t_\t0\troot\t_\t_\n3\t.\t.\tPUNCT\t.\t_\t2\tpunct\t_\t_';
 
@@ -9,6 +9,17 @@ test('reads one rooted gold tree and rejects corrupt or duplicate annotations', 
   assert.throws(() => parseConllu(source + '\n\n' + source));
   assert.throws(() => parseConllu(source.replace('\t0\troot', '\t1\troot')));
   assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t8\tnsubj')));
+  assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t3\tnsubj').replace('\t2\tpunct', '\t8\tpunct')), /Invalid gold tree index/);
+  assert.throws(() => parseConllu(source.replace('\t0\troot', '\t0\tobj')), /root/);
+  assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t2\troot')), /root/);
+  assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t3\tnsubj').replace('\t2\tpunct', '\t1\tpunct')), /Cyclic gold tree/);
+  assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t2\t_')), /dependency label/);
+});
+
+test('rejects report destinations outside the private directory before opening the reference', async () => {
+  for (const output of ['public/report.json', 'private/verification-copy/report.json', 'private/verification/../report.json']) {
+    await assert.rejects(benchmark('unused.conllu', output), /Use private\/verification/);
+  }
 });
 
 test('separates parallel clause edges from nesting and keeps the length boundaries inclusive', () => {
@@ -37,6 +48,16 @@ test('counts wrong heads, labels, missing words and punctuation as whole-tree er
   punctuation[2].head = 1;
   assert.equal(compareDependencies(gold, punctuation).exact, false);
   assert.equal(compareDependencies(gold, []).correctLabels, 0);
+});
+
+test('both scores preserve phonetic modifiers and literal subscripts while normalizing fullwidth words', async () => {
+  const { scoreConstituency } = await import('../scripts/tree-constituency-evaluation.mjs');
+  const token = word => [{ word, head: 0, relation: 'root' }];
+  const phrase = word => ['S', [['NN', [word]]]];
+  for (const [gold, predicted, aligned] of [['pʰ', 'ph', false], ['CO₂', 'CO2', false], ['ＣＯ₂', 'CO₂', true]]) {
+    assert.equal(compareDependencies(token(gold), token(predicted)).aligned, aligned, gold);
+    assert.equal(scoreConstituency(phrase(gold), phrase(predicted)).aligned, aligned, gold);
+  }
 });
 
 test('reads graph heads rather than assuming display order equals parent order', () => {

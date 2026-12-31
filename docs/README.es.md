@@ -31,7 +31,7 @@ Lingfern es una aplicación para practicar inglés, analizar palabras y oracione
 - **[Árbol de estructura](https://lingfern.com/library/trees)** · Explora la sintaxis inglesa en siete vistas y la formación de palabras en 26 idiomas. Edita el árbol y expórtalo a JSON, SVG, PDF o LaTeX.
 - **[Escritura](https://lingfern.com/writing)** · Edita DOCX y Markdown en el mismo editor paginado. Recupera versiones anteriores o importa el texto de un PDF.
 
-El navegador guarda tus borradores y tu historial de aprendizaje. La [sincronización opcional con GitHub](#readme-sync) utiliza un repositorio privado propio y exclusivo. Para obtener comentarios de la IA, configura un proveedor de API o vincula un [agente externo](#readme-agents) mediante MCP.
+El navegador guarda tus borradores y tu historial de aprendizaje. La [sincronización opcional con GitHub](#readme-sync) utiliza un repositorio privado dedicado que tú controlas. Para obtener comentarios de la IA, configura un proveedor de API o vincula un [agente externo](#readme-agents) mediante MCP.
 
 <details>
 <summary>Árbol sintáctico y borrador</summary>
@@ -86,11 +86,13 @@ Comprueba enlaces y comandos con `npm run check:repo`. Tras la [compilación loc
 
 ## Primeros pasos
 
-1. Abre [Lingfern](https://lingfern.com), consulta la introducción y elige puntos de partida e intereses.
-2. En [Hoy](https://lingfern.com/today), selecciona **Lectura**, **Comprensión auditiva** o **Combinado** y, en la vista previa, **Práctica** o **Prueba**. El modo combinado conserva dos sesiones vinculadas.
+1. Abre [Lingfern](https://lingfern.com) y sigue la introducción. Elige el idioma, tu objetivo y tus intereses. Ajusta por separado los niveles iniciales de lectura y comprensión oral. Puedes omitir las opciones que no sean obligatorias. Para terminar, pulsa **Guardar e ir a Hoy**.
+2. En [Hoy](https://lingfern.com/today), elige **Lectura**, **Comprensión auditiva** o **Práctica combinada**. En la vista previa, selecciona **Práctica** o **Prueba**. La práctica combinada empieza con la lectura y continúa con la comprensión auditiva. Las dos sesiones se guardan vinculadas.
 3. Usa la [Biblioteca](https://lingfern.com/library) para consultar y descargar; [Ajustes](https://lingfern.com/settings), para preferencias, perfiles y conexiones opcionales.
 
-La opción predeterminada de la [documentación](https://lingfern.com/docs) es **Idioma del navegador**. Al cambiar de idioma en el menú, se mantienen el artículo y la sección. La copia sin conexión incluye los artículos y las imágenes del idioma elegido. Descarga los materiales de práctica por separado en la Biblioteca.
+La opción predeterminada de la [documentación](https://lingfern.com/docs) es **Idioma del navegador**. Al cambiar de idioma en el menú, se mantienen el artículo y la sección.
+
+Elige **Guardar este idioma sin conexión** para consultar los artículos, ver las imágenes y buscar en la documentación sin conexión. Descarga los materiales de práctica por separado en la Biblioteca.
 
 <a id="readme-practice"></a>
 
@@ -100,10 +102,14 @@ En Hoy, elige temas, materiales y tipos de preguntas por separado para lectura y
 
 Puedes elegir varios temas y tipos de preguntas. Si solo eliges un material, añade otro de una obra distinta o deja que Lingfern seleccione los materiales.
 
+Para una lección importada, selecciona todos sus materiales, hasta 32. Deja **Tipo de pregunta** en **Automático** o incluye todos los tipos de la lección original. Si superas el límite o no puedes guardar la selección, usa **Buscar actividades** en Hoy para buscar el título. La lista te permite iniciar o reanudar la práctica sin la opción **Prueba**.
+
+La vista previa puede indicar el motivo de la selección automática. **Volver a estudiar** indica errores seguidos en la misma destreza. **Practicar de nuevo** aparece tras un error o el uso de pistas, del diccionario o de una repetición del audio. **Repaso** indica que ha llegado el momento de repasar.
+
 - **Práctica** · Ejemplos, tres pistas (objetivo, indicio, lengua), diccionario y autoevaluación cuando estén disponibles.
 - **Prueba** · El mismo ejercicio sin ayuda ni IA; comentarios tras finalizar. Permite repetir y desplazarse por el audio.
 
-Las preguntas objetivas tienen puntuación y explicaciones. En las respuestas abiertas puedes consultar los comentarios integrados o autoevaluarte. Tras entregar la práctica, también puedes solicitar la **Corrección con IA** en línea. **Omitir pregunta / Continuar respondiendo** conserva el borrador sin contar la omisión como acierto.
+Las preguntas objetivas tienen puntuación y explicaciones. En las respuestas abiertas puedes consultar los comentarios integrados o autoevaluarte. Tras entregar la práctica, también puedes solicitar la **Corrección con IA** en línea. En las preguntas abiertas, **Omitir pregunta** conserva el borrador. Pulsa **Continuar respondiendo** para retomarlo antes de la entrega.
 
 <a id="readme-workspace"></a>
 
@@ -111,8 +117,9 @@ Las preguntas objetivas tienen puntuación y explicaciones. En las respuestas ab
 
 - Selecciona texto para consultar el diccionario o resaltar; guarda notas sobre el material.
 - La tarjeta de respuestas localiza preguntas sin activar la entrada. En móvil, el panel de respuestas se expande y cambia de tamaño; en escritorio, el texto se desplaza con la página y el panel de respuestas por separado.
-- Se muestran en orden todos los grupos y preguntas de la grabación actual. Pausar, repetir, buscar en el audio o cambiar de pregunta conserva reproducción y borradores.
-- Los borradores se guardan mientras respondes. Envía tras la última pregunta, reanuda una sesión incompleta o confirma **Reiniciar** para sustituirla. Si falla el guardado, usa reintento, recuperación o exportación del borrador antes de salir.
+- En comprensión auditiva aparecen en orden todos los grupos y preguntas de la grabación actual. Puedes pausar el audio, repetirlo o saltar a otro punto. Al cambiar de pregunta dentro de la misma grabación, la reproducción continúa y se conservan tus borradores.
+- Los borradores se guardan mientras respondes. Envía las respuestas tras la última pregunta. Puedes reanudar una sesión sin terminar o confirmar **Reiniciar** para sustituirla. Si falla el guardado, usa la opción que aparezca para volver a intentarlo, recuperar el borrador o exportarlo antes de salir.
+- Responde a cada actividad en una sola pestaña. Si en otra pestaña se guardó una respuesta distinta, copia lo que aún no hayas guardado antes de pulsar **Reintentar** para cargar las respuestas guardadas.
 
 <a id="readme-history"></a>
 
@@ -120,7 +127,13 @@ Las preguntas objetivas tienen puntuación y explicaciones. En las respuestas ab
 
 Abre el [Historial](https://lingfern.com/progress) desde Hoy para revisar sesiones y respuestas o reanudar una sesión. Tras confirmar, puedes eliminar una sesión o un registro sincronizado independiente. Al eliminar una sesión combinada se borran sus dos partes vinculadas. Confirma la hora de finalización si aparece la opción de corrección.
 
-En **Ajustes → [Compañero del día](https://lingfern.com/settings/growth)**, elige entre 40 diseños, personalízalos o importa uno propio. El crecimiento depende de las prácticas y consultas guardadas. Las copias del perfil y la sincronización con GitHub, si está activa, incluyen las obras y sus imágenes. Al tocar a tu compañero se reproduce una animación sin sumar progreso. [Guía y ejemplos en chino](growth.md)
+En el historial, pulsa la flecha junto al título para ver las respuestas guardadas. El título de un registro completo abre las preguntas originales, los comentarios y la puntuación. El título de un resumen sincronizado puede iniciar otro intento de inmediato.
+
+Para volver a intentarlo, despliega el registro y elige **Práctica** si aparece. Se retoma el borrador disponible para las mismas preguntas fuera de la práctica combinada o se inicia otro intento. El resultado original se conserva. Si repites una prueba entregada con todas sus preguntas, se mantienen las reglas de la prueba.
+
+Despliega también los resúmenes relacionados con el mismo ejercicio. Antes de desconectarte, sigue las indicaciones para descargar el material que falte. Si falta el enunciado original, el ejercicio generado puede dejar otra palabra en blanco.
+
+En **Ajustes → [Compañero del día](https://lingfern.com/settings/growth)**, elige entre 40 diseños, personalízalos o importa uno propio. Las respuestas que envías en los ejercicios y las consultas guardadas ayudan a crecer a tu compañero. Al tocar a tu compañero se reproduce una animación sin sumar progreso. [Guía y ejemplos en chino](growth.md)
 
 Cada cita diaria enlaza a su fuente. Puedes ampliar los textos largos y recargar la página para ver otra cita.
 
@@ -130,7 +143,7 @@ Cada cita diaria enlaza a su fuente. Puedes ampliar los textos largos y recargar
 
 En la [Biblioteca](https://lingfern.com/library), abre **Referencia** para acceder a estas herramientas.
 
-- **[Diccionario](https://lingfern.com/library/dictionary)** · Consulta de palabras con definiciones en inglés, también desde el texto seleccionado.
+- **[Diccionario](https://lingfern.com/library/dictionary)** · Escribe una palabra y pulsa Intro o elige una sugerencia para ver las definiciones en inglés. En los ejercicios de lectura puedes consultar las palabras que selecciones. Guarda las acepciones en la página del diccionario.
 - **[Diccionario de uso del inglés](https://lingfern.com/library/grammar)** · Búsqueda por palabra clave, navegación alfabética y explicaciones desplegables.
 - **[Tabla fonética IPA](https://lingfern.com/library/ipa)** · Elige uno de los 13 idiomas en la vista sencilla. En la vista detallada puedes destacar los sonidos de un idioma o comparar dos. Desmarca todos para escuchar los sonidos en la tabla de referencia sin abrir el panel de detalles.
 - **[Árbol de estructura](https://lingfern.com/library/trees)** · Analiza en tu dispositivo la sintaxis del inglés con siete tipos de árbol y la formación de palabras en 26 idiomas.
@@ -139,19 +152,19 @@ El diccionario de uso muestra las explicaciones en el idioma de la interfaz y re
 
 Elige Cambridge, Oxford Learner’s Dictionaries, Wiktionary o Merriam-Webster para búsquedas externas. Los enlaces abren el sitio del proveedor; los de uso emplean Cambridge Grammar.
 
-Abre los [Marcadores](https://lingfern.com/library/saved) desde el diccionario. Usa ★/☆ junto a una definición para guardarla o quitarla. Usa el [Historial](https://lingfern.com/library/history) situado en la parte superior de la biblioteca para volver a abrir consultas del diccionario, de uso o del AFI y árboles de estructura guardados con nombre.
+Abre los [Marcadores](https://lingfern.com/library/saved) desde el diccionario. Usa ★/☆ junto a una definición para guardarla o quitarla. Usa el [Historial](https://lingfern.com/library/history) situado en la parte superior de la biblioteca para volver a abrir consultas del diccionario, de uso o del AFI y árboles de estructura guardados con nombre. Si dos dispositivos guardaron árboles distintos con el mismo nombre, despliega la entrada para descargar las otras copias en JSON.
 
 <a id="readme-syntax-tree"></a>
 
 ### Árbol de estructura
 
-**Árbol sintáctico** · Introduce una oración, un árbol entre paréntesis, un esquema sangrado o notación de dependencias. Pulsa **Intro** para dibujar o **Mayús+Intro** para añadir una línea. También puedes pegar una derivación CCGbank AUTO para conservar sus categorías y ramas. Los árboles entre corchetes y los esquemas con sangría se analizan localmente.
+**Árbol sintáctico** · Introduce una oración, un árbol entre corchetes o paréntesis, un esquema con sangría o notación de dependencias. Pulsa **Intro** para dibujar o **Mayús+Intro** para añadir una línea. También puedes pegar una derivación CCGbank AUTO para conservar sus categorías y ramas. Los árboles entre corchetes o paréntesis y los esquemas con sangría se analizan localmente.
 
 El idioma se detecta en tu dispositivo. Si no hay un analizador local para el idioma y el tipo de árbol, al pulsar **Intro** se envía el texto al asistente configurado. Escribir o cambiar de vista no envía nada. **Revisar al generar** está desactivado por defecto. Actívalo para enviar el árbol generado a la IA para su revisión.
 
-Activa **Movimiento** y arrastra el constituyente hasta su nuevo nodo padre. Cada paso deja una huella con el mismo índice. En un árbol de dependencias cambia el núcleo y se conserva el orden de las palabras. Pulsa Escape para salir. Un clic derecho o una pulsación prolongada abre el menú del nodo. Con ambos nodos visibles, activa **Estilo → Flechas de movimiento** para seguir el movimiento desde la huella o copia hasta la siguiente posición. Si hace falta, la flecha pasa por debajo de la última fila.
+Si está disponible la opción **Movimiento**, actívala y arrastra el constituyente hasta su nuevo nodo padre. Cada vez que mueves el mismo constituyente, queda otra huella con el mismo índice. En un árbol de dependencias cambia el núcleo y se conserva el orden de las palabras. Pulsa Escape para salir. Un clic derecho o una pulsación prolongada abre el menú del nodo. Con ambos nodos visibles, activa **Estilo → Flechas de movimiento** para seguir el movimiento desde la huella o copia hasta la siguiente posición. Si hace falta, la flecha pasa por debajo de la última fila.
 
-**Árbol morfológico** · Introduce una palabra de uno de los 26 idiomas disponibles, como `casas` o `学生们`, una segmentación o pasos como `happy → happiness`. Pulsa **Enter**, elige una interpretación y edita la etiqueta del nodo. El icono de conversación abre el asistente con habilidades propias de cada modo. El análisis local funciona sin API.
+**Árbol morfológico** · Introduce una palabra de uno de los 26 idiomas disponibles, como `árboles` o `学生们`, una segmentación o pasos como `happy → happiness`. Pulsa **Enter**, elige una interpretación y edita la etiqueta del nodo. El icono de conversación abre el asistente con habilidades propias de cada modo. El análisis local no requiere una clave de API.
 
 Si una palabra corta o compartida por varios idiomas se detecta mal, selecciona **Teoría → Idioma analizado**. Si faltan indicios en el diccionario y las reglas, la palabra puede quedar sin dividir.
 
@@ -174,7 +187,7 @@ En **Contenido sin conexión**, busca recursos o explora **Lectura**, **Comprens
 
 En los ejercicios de escucha automáticos se descargan primero las grabaciones necesarias. Con **Guardado parcial** ya puedes hacer el ejercicio. Espera a que aparezca **Instalado** para usar todo el paquete sin conexión. Si la descarga se interrumpe, selecciona el paquete y pulsa **Descargar** o **Eliminar**.
 
-Los modelos para inglés están en **Contenido sin conexión → Referencias → Árbol sintáctico**. Para los árboles de constituyentes, la selección automática busca entre los modelos instalados y compatibles en el orden **AJ-BERT · Alta precisión** (en móviles, tabletas y ordenadores compatibles), Stanza y Charniak. Para dependencias da prioridad a Stanza sobre UDPipe. AJ-BERT y los dos paquetes de Stanza necesitan UDPipe. Para CCG se usa Hol-CCG. Si el modelo falla, se puede recurrir a las reglas integradas sin conexión. Comprueba el resultado.
+Los modelos para inglés están en **Contenido sin conexión → Referencias → Árbol sintáctico**. Para los árboles de constituyentes, la selección automática busca entre los modelos instalados y compatibles en el orden **AJ-BERT · Alta precisión** (en móviles, tabletas y ordenadores compatibles), Stanza y Charniak. Si se elige AJ-BERT y falla el análisis, se omite Stanza para esa oración y se intenta con Charniak si está disponible. Para dependencias da prioridad a Stanza sobre UDPipe. AJ-BERT y los dos paquetes de Stanza necesitan UDPipe. Para CCG se usa Hol-CCG. Si el modelo falla, se puede recurrir a las reglas integradas sin conexión. Comprueba el resultado.
 
 La selección manual en **Analizador** se guarda por tipo de árbol y perfil en este dispositivo hasta que vuelvas al modo automático. **Reglas integradas** omite los modelos. Instalar o cambiar de modelo conserva el árbol. Usa **Volver a analizar** si aún no has editado el árbol generado. **Árbol actual** indica qué analizador se usó.
 
@@ -186,39 +199,49 @@ Si tu navegador lo permite, instala Lingfern o añádelo a la pantalla de inicio
 
 ## Perfiles y copias de seguridad
 
-Cambia de perfil en **Ajustes → Copia de seguridad**. Exporta un ZIP con `lingfern-YYYY-MM-DD` o un nombre propio; también se guarda dentro como nombre del perfil restaurado. Renombrar el archivo ZIP no cambia ese nombre interno.
+Cambia de perfil en **Ajustes → Copia de seguridad**. Al exportar el ZIP, usa el nombre sugerido `lingfern-YYYY-MM-DD` o elige otro. El nombre guardado dentro del ZIP será el del perfil restaurado. Cambiar el nombre del archivo descargado no modifica ese dato. Si varios perfiles tienen el mismo nombre, comprueba la fecha y hora de creación o el número antes de cambiar de perfil o eliminarlo.
 
-Revisa el nombre y el número de registros antes de importar. Al confirmar, se activa el nuevo perfil independiente. Eliminar un perfil local requiere confirmación. Los demás perfiles y las copias del repositorio remoto se conservan. Si eliminas el último perfil, se crea uno local nuevo.
+Conserva el ZIP original. Al volver a comprimirlo, se pueden perder datos que Lingfern usa para cotejar los borradores con los registros sincronizados e identificar las preguntas omitidas.
 
-El ZIP del perfil **no está cifrado**. Contiene sesiones, respuestas y borradores, marcadores, historial de consultas, comentarios, preferencias y documentos de escritura, incluidos la papelera y el historial de versiones. Guárdalo en privado. Reinstala los recursos y el audio por separado. Las claves de API tienen su propia exportación cifrada.
+Revisa el nombre y el número de registros antes de importar. Al confirmar, se activa el nuevo perfil independiente. Eliminar un perfil local requiere confirmación. Los demás perfiles y las copias del repositorio remoto se conservan. Si eliminas el último perfil, se crea uno local nuevo. Si cambia algún documento guardado mientras el cuadro de confirmación está abierto, incluso en la papelera, revisa el aviso actualizado y vuelve a confirmar.
+
+El ZIP del perfil **no está cifrado**. Contiene sesiones, respuestas y borradores, marcadores, historial de consultas, comentarios, preferencias, diseños e imágenes del compañero del día y documentos de escritura, incluidos la papelera y el historial de versiones. Guárdalo en privado. Reinstala los recursos y el audio por separado. Las claves de API tienen su propia exportación cifrada.
 
 La copia JSON del espacio de escritura restaura copias de los documentos y las extensiones transferibles. Ambas copias excluyen los chats y los borradores de árboles sin nombre. Guarda la contraseña por separado del archivo de claves cifrado.
 
-Antes de cambiar de dispositivo, guarda con nombre los árboles que quieras conservar o expórtalos en JSON. Exporta también los documentos grandes en DOCX. Los chats guardados se pueden sincronizar. Usa una copia de seguridad para trasladar todo el historial de versiones.
+Antes de cambiar de dispositivo, exporta los árboles importantes por separado en JSON. Exporta también los documentos grandes en DOCX. Los chats guardados se pueden sincronizar. Usa una copia de seguridad para trasladar todo el historial de versiones.
 
 <a id="readme-sync"></a>
 
 ## Sincronización automática con GitHub
 
-1. Conecta GitHub desde Ajustes y selecciona un perfil de la cuenta o copia el local a ella.
-2. Crea un repositorio de datos **privado** con un archivo README. Concede acceso a la GitHub App y selecciona y verifica el repositorio durante la configuración.
-3. Se sincronizan los resúmenes de aprendizaje, marcadores, consultas, preferencias y eliminaciones compatibles. Al activar la sincronización también se suben las [versiones de documentos](writing.md#github-sync) que cumplen el límite de tamaño, con imágenes incrustadas y archivos de Word. Los cambios sin conexión se envían al volver a conectarte.
+1. En Ajustes, elige **Conectar GitHub**. Si se te pide elegir un perfil, selecciona **Copiar el perfil actual para esta cuenta** para sincronizar una copia de los datos actuales o recién restaurados. **Cambiar al perfil de la cuenta** abre el perfil de la cuenta sin combinar los datos locales.
+2. Si ya hay un repositorio vinculado, comprueba su nombre y el estado de la sincronización. Para la primera vinculación, crea un repositorio **privado** exclusivo con un archivo README. Autoriza a la GitHub App a acceder solo a ese repositorio. Vuelve a Ajustes, pulsa **Buscar repositorios autorizados**, selecciona el repositorio y pulsa **Verificar repositorio**. Revisa los datos antes de pulsar **Confirmar vinculación**. La sincronización automática puede empezar en cuanto elijas el perfil o confirmes la vinculación.
+3. Se sincronizan los resúmenes de aprendizaje, marcadores, historial de consultas, preferencias, diseños e imágenes del compañero del día y eliminaciones compatibles. Al activar la sincronización también se suben las [versiones de documentos](writing.md#github-sync) que cumplen el límite de tamaño, con imágenes incrustadas y archivos de Word. Los cambios sin conexión se envían al volver a conectarte.
 
-El historial de aprendizaje incluye títulos, preguntas, respuestas enviadas y chats con IA guardados, también los anteriores que queden en el dispositivo. Se sincronizan los chats de Escritura, los árboles con nombre y los diseños de compañeros. El documento vinculado puede subirse con su chat. Sincroniza los ejercicios pendientes y los borradores en el primer dispositivo y continúa desde Hoy o el historial en el otro. Git puede conservar copias eliminadas.
+En los ejercicios que se pueden sincronizar, tanto pendientes como terminados, se pueden subir el texto completo del material, las preguntas y las soluciones disponibles, junto con tus borradores y respuestas enviadas. Esto incluye los registros anteriores que queden en el dispositivo. La lección y el registro de respuestas se sincronizan por separado hasta un límite de 4.096.000 unidades de código UTF-16 cada uno en formato JSON. Si alguno lo supera, usa el ZIP del perfil para transferir el ejercicio completo.
 
-Si una revisión supera los 220.000 bytes en UTF-8, el texto se conserva en el dispositivo. Exporta los documentos grandes por separado. Si un cambio guardado no entra en la cola de sincronización, reinténtalo desde Escritura.
+Con tu historial de aprendizaje se sincronizan los chats de IA guardados en Escritura y los asociados a árboles con nombre o a diseños del compañero. El documento vinculado puede subirse con su chat. Sincroniza los ejercicios pendientes y los borradores en el primer dispositivo y continúa desde Hoy o el historial en el otro. Git puede conservar copias eliminadas.
 
-La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error y la última sincronización correcta. Usa **Sincronizar ahora / Reintentar**, pausa el modo automático o desvincula el repositorio en la configuración. Los conflictos pueden exportarse cuando aparezca la recuperación. Las pruebas vinculadas al dispositivo y el audio instalado se quedan en él. Usa copias de seguridad para todos los registros.
+Las respuestas a distintos huecos de una pregunta pueden combinarse por separado. Si dos dispositivos modificaron el mismo hueco y se pueden verificar ambos cambios, despliega **Otras respuestas sincronizadas** para elegir la respuesta que quieres conservar.
 
-**Desconectar identidad de GitHub** cierra las sesiones en todos los dispositivos, desactiva las vinculaciones de sincronización, elimina los elementos compartidos activos y revoca las conexiones MCP. Los registros locales y archivos del repositorio permanecen. Sigue las instrucciones si no se confirma la revocación en GitHub. También puedes revocar un elemento o conexión MCP sin desconectar la identidad.
+Si no se puede combinar un borrador restaurado con seguridad, se guarda en este dispositivo y la copia sincronizada queda intacta. Compara ambas antes de entregar las respuestas.
+
+Si un chat requiere más de 6000 fragmentos de mensaje o si el documento vinculado o la instantánea del árbol son demasiado grandes para la primera sincronización, el chat se conserva solo en este dispositivo. Las revisiones de más de 220.000 bytes en UTF-8 también se guardan en local. Exporta los documentos grandes por separado. Si un cambio guardado no entra en la cola de sincronización, pulsa **Reintentar** en Escritura.
+
+Al terminar una prueba vinculada a un dispositivo, se pueden sincronizar el resumen de resultados, los enunciados y las respuestas enviadas. La prueba completa y el audio instalado se quedan en el dispositivo original. Usa el ZIP del perfil para transferir el registro completo.
+
+La tarjeta muestra el estado actual y la fecha y hora de la última sincronización correcta. En Ajustes puedes pulsar **Sincronizar ahora / Reintentar**, pausar la sincronización automática o desvincular el repositorio. Si aparece la sección **Conflictos de sincronización**, elige **Exportar diagnóstico de conflictos** para descargar un resumen sin las respuestas ni los comentarios originales.
+
+**Desconectar la identidad de GitHub** cierra las sesiones en todos los dispositivos, desactiva las vinculaciones de sincronización, elimina los elementos compartidos activos y revoca los permisos OAuth de los clientes MCP de esta cuenta. Desconecta por separado los agentes emparejados en el navegador. Los registros locales y archivos del repositorio permanecen. Sigue las instrucciones si no se confirma la revocación en GitHub. También puedes revocar un elemento o conexión MCP sin desconectar la identidad.
 
 <a id="readme-ai"></a>
 
 ## Escritura, IA y MCP
 
-Edita y exporta documentos locales en [Escritura](https://lingfern.com/writing). En el asistente, usa `+` para explorar las opciones, `/` para elegir una habilidad y `@` para elegir un paquete.
+Edita y exporta documentos locales en [Escritura](https://lingfern.com/writing). En el asistente, usa `+` para explorar las habilidades y los paquetes, `/` para elegir una habilidad y `@` para elegir un paquete.
 
-Abre archivos DOCX y Markdown en el mismo editor paginado. Recupera borradores anteriores desde el historial de versiones.
+Abre archivos DOCX y Markdown en el mismo editor paginado. Recupera borradores anteriores desde el historial de versiones. En la lista de documentos y la papelera puedes pegar varias líneas de texto o fórmulas en el buscador.
 
 Al importar un PDF o adjuntarlo al asistente, Lingfern lee la capa de texto página a página. No hay límites fijos de tamaño del archivo, número de páginas ni cantidad total de texto extraído. Aplica primero el OCR a las páginas escaneadas. Los PDF grandes requieren suficiente memoria y espacio de almacenamiento local. Si el texto supera el tamaño máximo de la solicitud o la ventana de contexto del modelo, abre el PDF en el editor y selecciona el pasaje que quieras enviar.
 
@@ -232,35 +255,39 @@ Revisa los cambios antes de aceptarlos y conserva el original si el documento ti
 
 En **[Ajustes → Asistente de IA](https://lingfern.com/settings/assistant)**, añade una clave de API o selecciona **Servidor MCP → Agente externo**.
 
-La tarjeta **Asistente de IA** muestra el modelo del panel, la conexión del agente y si las correcciones usan otros modelos. Ábrela para gestionar modelos, claves y herramientas externas. La tarjeta y el mensaje de conexión usan la misma dirección MCP. Para un agente en la nube, copia el mensaje en el sitio público.
+La tarjeta **Asistente de IA** muestra el modelo del panel, la conexión del agente y si las correcciones usan otros modelos. Ábrela para ver qué modelos se usan y gestionar las claves de API y las herramientas externas. Copia las instrucciones en el sitio que vayas a usar. La dirección MCP coincide con la de la tarjeta. La vista previa local solo funciona si el cliente puede acceder a ella.
 
-En OpenAI y servicios compatibles, elige Chat Completions o Responses en **API**. La lista solo confirma que se pudo consultar el catálogo. **Probar generación** envía una solicitud breve sin documentos y puede consumir cuota.
+En OpenAI y servicios compatibles, elige Chat Completions o Responses en **API**. Anthropic y Gemini usan sus propios protocolos.
+
+Para un [proveedor personalizado](writing.md#choose-a-model-source), introduce la URL base HTTPS pública con la ruta que exija el proveedor. Omite los parámetros de consulta y los sufijos `/models`, `/chat/completions` y `/responses`. Elige Bearer, `api-key` o `x-api-key` según sus indicaciones. Verifica la dirección antes de reutilizar una clave.
+
+La lista de modelos solo confirma el acceso al catálogo. Usa **Probar generación** para comprobar una respuesta breve, los argumentos de una herramienta o una corrección de ejemplo. Las pruebas emplean datos ficticios y pueden consumir cuota. No ejecutan herramientas externas ni guardan notas.
 
 Para desactivar una clave sin perder las asignaciones de modelos, abre **Editar clave**, desmarca **Activar** y guarda. Vuelve a marcar la opción para usarla de nuevo.
 
-Introduce la frase de contraseña, elige **Copia en GitHub** y confirma el repositorio privado vinculado al perfil. La sincronización automática excluye las claves. Para restaurarlas, descarga `lingfern-api-keys.json` desde la raíz del repositorio e importa el archivo con la frase original.
+En **Copia cifrada de claves**, escribe una frase de contraseña, elige **Copia en GitHub** y confirma el repositorio privado vinculado al perfil. La sincronización automática excluye las claves. Para restaurarlas, descarga `lingfern-api-keys.json` de la raíz del repositorio. Introduce la frase original, pulsa **Importar claves cifradas** y selecciona el archivo. La importación sustituye las claves con el mismo ID y se cancela sin cambios si los nuevos ID hacen que el perfil supere las 100 claves.
 
 <a id="readme-agents"></a>
 
 ### Agentes externos y evaluación
 
-En la web, pulsa **Copiar instrucciones de conexión** y envía las instrucciones copiadas en privado al agente en cinco minutos. No necesitas instalar nada ni usar una clave API. El agente debe poder realizar solicitudes HTTP y seguir recibiendo tareas. Tras la vinculación, Lingfern selecciona automáticamente ese agente y un modelo disponible. Antes de enviar la solicitud, comprueba el código de conexión en la pestaña original. Si caduca, vuelve a copiar las instrucciones. Leer los ejercicios compartidos requiere otra autorización OAuth.
+En la web, pulsa **Copiar instrucciones de conexión** y envía las instrucciones copiadas en privado al agente antes de que pasen cinco minutos. No necesitas instalar nada ni usar una clave API. El agente debe poder enviar solicitudes HTTP desde el servidor y seguir recibiendo tareas. Tras la vinculación, Lingfern selecciona automáticamente ese agente y un modelo disponible. Antes de enviar la solicitud, comprueba el código de conexión en la pestaña original. Si caduca la invitación, vuelve a copiar las instrucciones. Leer los ejercicios compartidos requiere otra autorización OAuth.
 
 Si inicias la vinculación en la barra lateral del asistente, volverás al borrador cuando el cliente registre sus modelos. Tú decides cuándo enviarlo. Si el destinatario no está claro, elige el agente por su código de conexión.
 
-La [plantilla](lingfern-agent.en.md) no incluye una invitación. Si las instrucciones copiadas no incluyen un ticket, usa un cliente con soporte nativo para MCP y OAuth.
+La [plantilla](lingfern-agent.en.md) no incluye una invitación. Si las instrucciones copiadas no incluyen un ticket, usa un cliente con soporte nativo para MCP y OAuth. Con OAuth, el agente no recibe un código de vinculación. Comprueba el cliente autorizado y el modelo en Lingfern antes de enviar una solicitud.
 
-Una conexión sirve para la barra lateral y para corregir lectura y comprensión auditiva. Lingfern conserva el modelo elegido si está disponible. En caso contrario, utiliza el modelo predeterminado del agente o, si no lo hay, el primero de la lista. Para sustituir las selecciones individuales, pulsa **Usar en la barra lateral y para corregir lectura y comprensión auditiva**. Tras entregar tus respuestas, también puedes enviar solo el contenido elegido y guardar los comentarios en una nota sin cambiar la calificación.
+Una conexión sirve para la barra lateral y para corregir lectura y comprensión auditiva. Lingfern conserva el modelo elegido si está disponible. En caso contrario, utiliza el modelo predeterminado del agente o, si no lo hay, el primero de la lista. Para sustituir las selecciones individuales, pulsa **Usar en la barra lateral y para corregir lectura y comprensión auditiva**. Tras la entrega, **Corrección con IA** puntúa las respuestas abiertas. **Consultar a la IA** envía solo lo que marques en la vista previa. Puedes guardar los comentarios como nota sin cambiar la puntuación.
 
-Los asistentes del árbol y del compañero del día usan el modelo de escritura. Puedes asignar modelos distintos a la lectura y la escucha. Ambas opciones usan el mismo selector de modelos. El control de **Esfuerzo de razonamiento** y el botón con el rayo de **Modo rápido** solo aparecen si el modelo admite la función correspondiente. El modo rápido puede tener un coste adicional. [Guía de escritura e IA en inglés](writing.md)
+Los asistentes del árbol y del compañero del día usan el modelo de escritura. Puedes asignar modelos distintos a la lectura y la escucha. Los modelos de API y los agentes externos comparten el mismo selector de modelos. El control de **Esfuerzo de razonamiento** y el botón con el rayo de **Modo rápido** solo aparecen si el modelo admite la función correspondiente. El modo rápido puede tener un coste adicional. [Guía de escritura e IA en inglés](writing.md)
 
 <a id="readme-tools"></a>
 
 ### Herramientas MCP y contenido compartido
 
-- Para usar una [herramienta MCP](writing.md#imported-extensions), añade su dirección HTTPS autorizada en **Servidor MCP → Herramientas externas**. Revisa los argumentos antes de ejecutarla y decide si quieres adjuntar el resultado a tu próxima solicitud. Con **Ofrecer en la próxima solicitud** el modelo puede proponer varias llamadas. Confirma cada llamada y cada resultado por separado.
+- Añade la dirección HTTPS autorizada de una [herramienta MCP](writing.md#imported-extensions) en **Servidor MCP → Herramientas externas**. Ejecútala manualmente o elige **Ofrecer en la próxima solicitud**. Revisa cada llamada y su resultado por separado. El modelo puede usar los resultados que apruebes para solicitar otras llamadas.
 - En respuestas guardadas compatibles, selecciona objetivo, material/extracto, pregunta, respuesta y comentarios. Previsualiza, copia, exporta Markdown/JSON o usa el uso compartido del sistema cuando exista. Pega/importa los comentarios recibidos, revísalos y guárdalos aparte; respuestas y puntuaciones originales no cambian.
-- Conecta un cliente **Streamable HTTP + OAuth** a `https://lingfern.com/mcp` y comparte explícitamente una instantánea con esa conexión. Caduca a las **24 horas** o antes si caduca la conexión. Gestiona/revoca clientes y elementos compartidos en Ajustes. Los clientes autorizados buscan/leen sus instantáneas y, con un permiso distinto, buscan resúmenes de materiales públicos. [Configuración y herramientas (inglés)](mcp-clients.md).
+- Conecta un cliente **Streamable HTTP + OAuth** a `https://lingfern.com/mcp` y comparte una instantánea de forma explícita con esa conexión. El acceso compartido caduca a las **24 horas** o antes si caduca la conexión. En Ajustes puedes gestionar y revocar tanto el acceso a las instantáneas compartidas como las conexiones de los clientes. Los clientes autorizados pueden buscar y leer las instantáneas compartidas con ellos. Para buscar resúmenes de materiales públicos necesitan un permiso distinto. El permiso de lectura de contenido compartido también permite al cliente recibir las tareas que le envíes y responder a ellas. [Configuración y herramientas (inglés)](mcp-clients.md).
 
 <a id="readme-preferences"></a>
 
@@ -309,7 +336,7 @@ Incluye pasos para reproducir fallos, sin adjuntar registros privados ni credenc
 
 ## Licencias y créditos
 
-Código original: [Apache-2.0](../LICENSE). Documentación y contenido original no informático: [CC BY 4.0](../LICENSES/CC-BY-4.0.txt). Conserva los créditos aplicables y el enlace del proyecto. Los materiales ajenos conservan sus términos; el logo tiene una [política de marca](../BRAND.md) propia.
+El código desarrollado por Lingfern se distribuye bajo [Apache-2.0](../LICENSE). La documentación y los demás contenidos originales de Lingfern que no son código se distribuyen bajo [CC BY 4.0](../LICENSES/CC-BY-4.0.txt). Conserva los créditos aplicables y el enlace al proyecto. Los materiales de terceros mantienen sus propias condiciones y el logotipo se rige por una [política de marca](../BRAND.md) específica.
 
 - [Licencias](../LICENSING.md)
 - [Créditos de contenidos y dependencias de ejecución](../public/THIRD_PARTY_NOTICES.md)

@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import { cachedFilesPresent, waitForOfflineWorker } from '../src/data/offline';
-import { communityPackageReady, communityMarker, installCommunityPack } from '../src/data/communityInstall';
+import { cachedFilesPresent, offlineCacheName, offlineGroupReady, offlineGroups, offlineMarker, waitForOfflineWorker } from '../src/data/offline';
+import { communityCacheName, communityPackageReady, communityMarker, installCommunityPack } from '../src/data/communityInstall';
 import { communityPacks } from '../src/data/db';
 import { installImportedPack } from '../src/data/installImportedPack';
 import { lessonSchema } from '../src/shared/content';
+import { withStoredCatalogue } from './fixtures/installedPack';
 import listening from './fixtures/content/a1-listening.json';
 import Dexie, { type Transaction } from 'dexie';
 
@@ -254,22 +255,36 @@ it.each(['before registration', 'after registration', 'repair'])('counts a cance
   } finally { communityPacks.hook('creating').unsubscribe(afterRegistration); await communityPacks.bulkDelete([[profileId, hash], [other, hash]]); vi.unstubAllGlobals(); }
 });
 
-it('preserves a completed package when another concurrent installer is cancelled', async () => {
-  const profileId = 'concurrent-install-cancellation', hash = 'e'.repeat(64), controller = new AbortController();
+function stallFirstMarker(hash: string) {
   const name = `lingfern-community-${hash}`, marker = communityMarker(hash);
   const entries = new Map<string, Map<string, Response>>();
-  let release!: () => void, reached!: () => void, first = true;
-  const stalled = new Promise<void>(resolve => { release = resolve; });
-  const writing = new Promise<void>(resolve => { reached = resolve; });
+  const stalled = Promise.withResolvers<void>(), writing = Promise.withResolvers<IDBTransaction>();
+  const queued = Promise.withResolvers<void>();
+  let transaction: IDBTransaction | undefined, first = true;
+  const original = IDBDatabase.prototype.transaction;
+  const transactionSpy = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function(this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>) {
+    const current = Reflect.apply(original, this, args) as IDBTransaction;
+    if (this.name === 'lingfern-resource-mutations' && current.mode === 'readwrite') {
+      if (transaction) queued.resolve();
+      else transaction = current;
+    }
+    return current;
+  });
   const storage = {
     has: async (name: string) => entries.has(name),
-    delete: async (name: string) => entries.delete(name),
+    delete: vi.fn(async (name: string) => entries.delete(name)),
     open: async (name: string) => {
-      const values = entries.get(name) ?? new Map<string, Response>(); entries.set(name, values);
+      const values = entries.get(name) ?? new Map<string, Response>();
+      entries.set(name, values);
       return {
         keys: async () => [...values.keys()].map(path => new Request(new URL(path, 'https://lingfern.test'))),
         put: async (path: string, response: Response) => {
-          if (path === marker && first) { first = false; reached(); await stalled; }
+          if (path === marker && first) {
+            first = false;
+            if (!transaction) throw new Error('Missing cache transaction');
+            writing.resolve(transaction);
+            await stalled.promise;
+          }
           values.set(path, response);
         },
       };
@@ -278,60 +293,114 @@ it('preserves a completed package when another concurrent installer is cancelled
   vi.stubGlobal('location', { origin: 'https://lingfern.test' });
   vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
   vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
+  const restore = () => { transactionSpy.mockRestore(); vi.unstubAllGlobals(); };
+  return { name, storage, release: stalled.resolve, writing: writing.promise, queued: queued.promise, restore };
+}
+
+it('preserves a completed package when another concurrent installer is cancelled', async () => {
+  const profileId = 'concurrent-install-cancellation', hash = 'e'.repeat(64), controller = new AbortController();
+  const { name, storage, release, writing, queued, restore } = stallFirstMarker(hash);
   const pack = { id: 'concurrent-reading', hash, lessons: [], sources: [], dictionary: [], media: {} };
   const cancelled = installCommunityPack(pack, profileId, controller.signal);
   const rejected = expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
   try {
     await writing;
     const completed = Dexie.ignoreTransaction(() => installCommunityPack(pack, profileId));
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await queued;
     controller.abort(); release(); await rejected;
     await completed;
-    expect(entries.has(name)).toBe(true);
+    expect(await storage.has(name)).toBe(true);
     expect(await communityPackageReady(pack)).toBe(true);
     expect((await communityPacks.get([profileId, hash]))?.state).toBe('ready');
-  } finally { release(); await cancelled.catch(() => {}); await communityPacks.delete([profileId, hash]); vi.unstubAllGlobals(); }
+  } finally { release(); await cancelled.catch(() => {}); await communityPacks.delete([profileId, hash]); restore(); }
 });
 
 it('does not erase a later successful installation when an aborted transaction finishes a late marker write', async () => {
-  const profileId = 'aborted-install-late-marker', hash = 'a'.repeat(64), name = `lingfern-community-${hash}`, marker = communityMarker(hash);
-  const entries = new Map<string, Map<string, Response>>();
-  let release!: () => void, reached!: () => void, transaction!: IDBTransaction, first = true;
-  const original = IDBDatabase.prototype.transaction;
-  const transactionSpy = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function(this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>) {
-    const current = Reflect.apply(original, this, args) as IDBTransaction;
-    if (this.name === 'lingfern-resource-mutations' && current.mode === 'readwrite') transaction = current;
-    return current;
-  });
-  const stalled = new Promise<void>(resolve => { release = resolve; }), writing = new Promise<void>(resolve => { reached = resolve; });
-  const storage = {
-    has: async (name: string) => entries.has(name),
-    delete: vi.fn(async (name: string) => entries.delete(name)),
-    open: async (name: string) => {
-      const values = entries.get(name) ?? new Map<string, Response>(); entries.set(name, values);
-      return {
-        keys: async () => [...values.keys()].map(path => new Request(new URL(path, 'https://lingfern.test'))),
-        put: async (path: string, response: Response) => {
-          if (path === marker && first) { first = false; reached(); await stalled; }
-          values.set(path, response);
-        },
-      };
-    },
-  };
-  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
-  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
-  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
+  const profileId = 'aborted-install-late-marker', hash = 'a'.repeat(64);
+  const { name, storage, release, writing, restore } = stallFirstMarker(hash);
   const pack = { id: 'late-marker-reading', hash, lessons: [], sources: [], dictionary: [], media: {} };
   const aborted = installCommunityPack(pack, profileId).catch(error => error);
   try {
-    await writing; transaction.abort();
+    (await writing).abort();
     expect(await aborted).toBeInstanceOf(Error);
     await Dexie.ignoreTransaction(() => installCommunityPack(pack, profileId));
     const deletions = storage.delete.mock.calls.length;
     release(); await new Promise(resolve => setTimeout(resolve, 0));
     expect(storage.delete).toHaveBeenCalledTimes(deletions);
-    expect(entries.has(name)).toBe(true);
+    expect(await storage.has(name)).toBe(true);
     expect(await communityPackageReady(pack)).toBe(true);
     expect((await communityPacks.get([profileId, hash]))?.state).toBe('ready');
-  } finally { release(); await aborted; await communityPacks.delete([profileId, hash]); transactionSpy.mockRestore(); vi.unstubAllGlobals(); }
+  } finally { release(); await aborted; await communityPacks.delete([profileId, hash]); restore(); }
+});
+
+it.each(['community', 'resource'] as const)('repairs same-key damaged %s audio only during explicit installation', async kind => {
+  const hash = '7'.repeat(64), profileId = 'synthetic-media-repair', origin = 'https://lingfern.test';
+  const group = offlineGroups.find(item => item.id === 'audio-a1')!;
+  const path = kind === 'resource' ? group.files.find(file => file.path.endsWith('.mp3'))!.path : `/audio/community-${hash}/sample.mp3`;
+  const name = kind === 'resource' ? offlineCacheName(group) : communityCacheName(hash);
+  const expected = new Uint8Array([1, 2, 3]);
+  const lesson = lessonSchema.parse(listening), first = lesson.materials[0];
+  lesson.materials = [{ ...first, questions: [], illustration: undefined, audio: { ...first.audio!, src: path, duration: 1 } }];
+  const pack = { id: 'sample', hash, lessons: [lesson], sources: [], dictionary: [], media: { 'sample.mp3': expected } };
+  const files = Object.fromEntries(group.files.map(file => [file.path.slice(1), expected]));
+  const item = kind === 'community' ? { kind, pack } : { kind, pack: { id: group.id, version: group.version, files } };
+  const recording = (data: Uint8Array<ArrayBuffer>) => new Response(data, { headers: { 'Content-Type': 'audio/mpeg' } });
+  const entries = new Map<string, Response>();
+  if (kind === 'community') entries.set(communityMarker(hash), new Response('ready'));
+  else {
+    entries.set(offlineMarker(group), new Response(group.version));
+    for (const file of group.files) entries.set(file.path, file.path.endsWith('.mp3') ? recording(expected)
+      : new Response(expected, { headers: { 'Content-Type': 'text/plain' } }));
+  }
+  entries.set(path, recording(new Uint8Array([1, 2, 4])));
+  const cache = {
+    keys: async () => [...entries.keys()].map(key => new Request(new URL(key, origin))),
+    match: async (key: string) => entries.get(key)?.clone(),
+    put: vi.fn(async (key: string, response: Response) => { entries.set(key, response.clone()); }),
+  };
+  let cancel: AbortController | undefined;
+  const storage = withStoredCatalogue({
+    open: async () => cache, has: async (key: string) => key === name,
+    match: vi.fn(async (key: string, options: MultiCacheQueryOptions) => {
+      if (key === path) cancel?.abort();
+      return options.cacheName === name ? cache.match(key) : undefined;
+    }),
+  });
+  const registration = { active: { state: 'activated' } };
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('window', { caches: storage });
+  vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => registration, ready: Promise.resolve(registration) } });
+  vi.stubGlobal('Audio', class {
+    duration = 1;
+    onloadedmetadata?: () => void;
+    load() { this.onloadedmetadata?.(); }
+    removeAttribute() {}
+  });
+  try {
+    if (kind === 'community') {
+      await communityPacks.put({ profileId, id: pack.id, hash, lessons: pack.lessons, sources: [], state: 'ready', installedAt: new Date().toISOString() });
+      expect(await communityPackageReady(pack)).toBe(true);
+    } else expect(await offlineGroupReady(group)).toBe(true);
+    expect(storage.match).not.toHaveBeenCalled();
+    cancel = new AbortController();
+    await expect(installImportedPack(item, profileId, cancel.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cache.put).not.toHaveBeenCalled();
+    cancel = undefined;
+    const install = () => installImportedPack(item, profileId, new AbortController().signal);
+    await Promise.all([install(), install()]);
+    expect(cache.put.mock.calls.map(([key]) => key)).toEqual([path]);
+    expect(new Uint8Array(await entries.get(path)!.arrayBuffer())).toEqual(expected);
+    if (kind === 'community') {
+      // Cancelling verification of a healthy copy must not launch another scan or report success.
+      cancel = new AbortController();
+      storage.match.mockClear();
+      await expect(installImportedPack(item, profileId, cancel.signal)).rejects.toMatchObject({ name: 'AbortError' });
+      expect(storage.match).toHaveBeenCalledTimes(1);
+      expect(cache.put).toHaveBeenCalledTimes(1);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    if (kind === 'community') await communityPacks.delete([profileId, hash]);
+  }
 });

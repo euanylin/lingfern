@@ -5,6 +5,28 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { backup, backupStatus, restore, compact } from '../scripts/backup.mjs';
 
+test('rejects POSIX names that cannot round-trip through a backup manifest', { skip: path.sep !== '/' }, async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'lingfern-backup-names-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = path.join(dir, 'project');
+  const target = path.join(dir, 'restored');
+  await mkdir(root);
+  await writeFile(path.join(root, 'valid\\file.ts'), 'stable');
+  const first = await backup(root);
+  const before = await backupStatus(root);
+  for (const name of ['\\notes.md', 'book\\\\section.ts', 'work\\']) {
+    const file = path.join(root, name);
+    await writeFile(file, 'synthetic');
+    await assert.rejects(backup(root), /Unsafe backup path/);
+    assert.deepEqual(await backupStatus(root), before);
+    assert.equal(await readFile(file, 'utf8'), 'synthetic');
+    await rm(file);
+  }
+  assert.equal(await backup(root), first);
+  await restore(root, path.basename(first), target);
+  assert.equal(await readFile(path.join(target, 'valid\\file.ts'), 'utf8'), 'stable');
+});
+
 test('restores directory/file replacements without replaying obsolete paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'lingfern-backup-path-'));
   const target = `${root}-restored`;
@@ -96,6 +118,36 @@ test('incremental backup saves only changed files and restores the chain', async
     await assert.rejects(readFile(path.join(target, '.env.local')));
     await assert.rejects(readFile(path.join(target, 'private/data.json')));
   } finally { await rm(root, { recursive: true, force: true }); await rm(target, { recursive: true, force: true }); }
+});
+
+test('restore and consolidation reject ambiguous deltas without losing inherited files', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-delta-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'stable'), 'inherited');
+  const first = await backup(root);
+  await writeFile(path.join(root, 'new'), 'delta');
+  const second = await backup(root);
+  const file = path.join(second, 'manifest.json');
+  const delta = JSON.parse(await readFile(file, 'utf8'));
+  const target = path.join(root, 'backup/restored');
+  const before = (await readdir(path.join(root, 'backup'))).sort();
+  for (const changes of [
+    { kind: undefined }, { kind: 'full' },
+    { deleted: ['new'] }, { files: [...delta.files, ...delta.files] },
+  ]) {
+    await writeFile(file, JSON.stringify({ ...delta, ...changes }));
+    await assert.rejects(restore(root, path.basename(second), target), /Invalid manifest|Unsafe backup/);
+    await assert.rejects(compact(root), /Invalid manifest|Unsafe backup/);
+    assert.deepEqual((await readdir(path.join(root, 'backup'))).sort(), before);
+  }
+  // Legacy standalone manifests omit the kind and have no parent.
+  const source = path.join(first, 'manifest.json');
+  const original = JSON.parse(await readFile(source, 'utf8'));
+  await writeFile(source, JSON.stringify({ files: original.files }));
+  await writeFile(file, JSON.stringify(delta));
+  await restore(root, path.basename(second), target);
+  assert.equal(await readFile(path.join(target, 'stable'), 'utf8'), 'inherited');
+  assert.equal(await readFile(path.join(target, 'new'), 'utf8'), 'delta');
 });
 
 test('rejects an empty snapshot name before creating a restore directory', async () => {
@@ -193,4 +245,105 @@ test('a failed promotion leaves the current chain intact and can be retried afte
   await backup(root);
   assert.equal(JSON.parse(await readFile(second)).kind, 'full');
   await assert.rejects(readdir(snapshots[0]), { code: 'ENOENT' });
+});
+
+test('replaces damaged inherited files in a new snapshot without changing older backups', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-inherited-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const name of ['first', 'second', 'stable']) await writeFile(path.join(root, name), 'source');
+  const base = await backup(root);
+  const bad = path.join(base, 'project/first');
+  await writeFile(bad, 'broken');
+  const repaired = await backup(root);
+  assert.notEqual(repaired, base);
+  assert.equal(await readFile(bad, 'utf8'), 'broken');
+  assert.deepEqual(await readdir(path.join(repaired, 'project')), ['first']);
+  await rm(path.join(base, 'project/second'));
+  await writeFile(path.join(root, 'third'), 'new');
+  const latest = await backup(root);
+  assert.deepEqual((await readdir(path.join(latest, 'project'))).sort(), ['second', 'third']);
+  assert.equal(await backup(root), latest);
+  const target = path.join(root, 'backup/restored');
+  await restore(root, path.basename(latest), target);
+  for (const name of ['first', 'second', 'stable']) assert.equal(await readFile(path.join(target, name), 'utf8'), 'source');
+  assert.equal(await readFile(path.join(target, 'third'), 'utf8'), 'new');
+});
+
+test('checks the full snapshot before creating a restore target or a consolidated copy', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-restore-retry-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'a'), 'valid');
+  await writeFile(path.join(root, 'z'), 'other');
+  const first = await backup(root);
+  const target = path.join(root, 'backup/restored');
+  const last = path.join(first, 'project/z');
+  await writeFile(last, 'wrong');
+  await assert.rejects(restore(root, path.basename(first), target), /Corrupt backup/);
+  await assert.rejects(readdir(target), { code: 'ENOENT' });
+  await assert.rejects(compact(root), /Corrupt backup/);
+  assert.equal((await backupStatus(root)).incomplete, 0);
+  await writeFile(last, 'other');
+  await restore(root, path.basename(first), target);
+  assert.equal(await readFile(path.join(target, 'z'), 'utf8'), 'other');
+});
+
+test('consolidates only the latest chain and leaves incomplete and independent snapshots alone', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-chain-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'entry'), 'before');
+  const first = await backup(root);
+  const folder = path.join(root, 'backup');
+  const other = path.join(folder, '2000-01-01T00-00-00.000Z');
+  const partial = path.join(folder, '2099-01-01T00-00-00.000Z');
+  await cp(first, other, { recursive: true });
+  await mkdir(partial);
+  await writeFile(path.join(partial, 'note'), 'interrupted');
+  await writeFile(path.join(root, 'entry'), 'latest');
+  const second = await backup(root);
+  const consolidated = await compact(root);
+  assert.equal(await readFile(path.join(partial, 'note'), 'utf8'), 'interrupted');
+  assert.equal(await readFile(path.join(other, 'project/entry'), 'utf8'), 'before');
+  assert.equal(await readFile(path.join(consolidated, 'project/entry'), 'utf8'), 'latest');
+  for (const old of [first, second]) await assert.rejects(readdir(old), { code: 'ENOENT' });
+  assert.equal(await backup(root), consolidated);
+});
+
+test('retries an interrupted first backup without treating the partial folder as a parent', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-new-baseline-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const partial = path.join(root, 'backup/2000-01-01T00-00-00.000Z');
+  await mkdir(partial, { recursive: true });
+  await writeFile(path.join(partial, 'note'), 'keep');
+  await writeFile(path.join(root, 'entry'), 'current');
+  const folder = await backup(root);
+  const manifest = JSON.parse(await readFile(path.join(folder, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.kind, 'full');
+  assert.equal(manifest.parent, undefined);
+  assert.equal(await readFile(path.join(folder, 'project/entry'), 'utf8'), 'current');
+  assert.equal(await readFile(path.join(partial, 'note'), 'utf8'), 'keep');
+  assert.equal((await backupStatus(root)).incomplete, 1);
+});
+
+test('consolidation stops before retiring a snapshot shared with another branch', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-shared-parent-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const folder = path.join(root, 'backup');
+  await writeFile(path.join(root, 'common'), 'shared');
+  const base = await backup(root);
+  await writeFile(path.join(root, 'entry'), 'other');
+  const other = await backup(root);
+  await writeFile(path.join(root, 'entry'), 'latest');
+  const latest = await backup(root);
+  const file = path.join(latest, 'manifest.json');
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  await writeFile(file, JSON.stringify({ ...manifest, parent: path.basename(base) }));
+  const before = (await readdir(folder)).sort();
+  await assert.rejects(compact(root), /shared/);
+  assert.deepEqual((await readdir(folder)).sort(), before);
+  for (const [snapshot, value] of [[other, 'other'], [latest, 'latest']]) {
+    const target = path.join(folder, value);
+    await restore(root, path.basename(snapshot), target);
+    assert.equal(await readFile(path.join(target, 'common'), 'utf8'), 'shared');
+    assert.equal(await readFile(path.join(target, 'entry'), 'utf8'), value);
+  }
 });

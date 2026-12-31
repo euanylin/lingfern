@@ -1,3 +1,4 @@
+import { acceptsEnglishSForm, englishSForm, internalPlurals, needsK, requiresDoubling } from './english-spelling';
 import { fallbackLemmas } from './tree-lexicon';
 import { doubles, edVariants, gradable, headword, inDictionary, lexicalStop, nounExceptions, paradigms, parents, splitCompound, type Category, type Edge } from './morphology-lexicon';
 
@@ -9,7 +10,7 @@ const present = 'Person=3 Number=Sing Tense=Pres';
 const comparative = 'Degree=Cmp', superlative = 'Degree=Sup';
 const irregular = new Map<string, Edge[]>();
 const irregularPast = new Set(['be']);
-const blockedPlurals = new Set('deer sheep news linguistics physics mathematics politics economics series species clothes headquarters'.split(' '));
+const blockedPlurals = new Set('child ox dormouse forefoot deer sheep news linguistics physics mathematics politics economics series species clothes headquarters'.split(' '));
 const vowelChange = new Set('sang sung swam swum ran wrote ate drank drunk gave flew broke drove came fell took saw spoke sat rode rose threw grew knew won began begun chose froze found stood'.split(' '));
 
 function register(word: string, base: string, from: Category, features: string, operation = 'irregular inflection') {
@@ -38,6 +39,15 @@ for (const [word, features] of [
 ]) register(word,'be','V',features,'suppletion');
 register('been','be','V',pastParticiple);
 register('has','have','V',present);
+// Additional WordNet forms include variants of otherwise regular verbs.
+for (const [base,simple,participle] of [
+  ['bid','bade','bidden'], ['dive','dove',''], ['heave','hove','hove'], ['plead','pled','pled'],
+  ['sneak','snuck','snuck'], ['stick','stuck','stuck'], ['shit','shat','shat'],
+  ['mow','','mown'], ['prove','','proven'], ['saw','','sawn'], ['shave','','shaven'], ['tread','','trodden'],
+]) {
+  register(simple,base,'V',past);
+  register(participle,base,'V',pastParticiple);
+}
 for (const [base, cmp, sup] of [['good','better','best'],['bad','worse','worst'],['far','farther','farthest'],['far','further','furthest']]) {
   register(cmp,base,'Adj',comparative,'suppletion');
   register(sup,base,'Adj',superlative,'suppletion');
@@ -48,17 +58,30 @@ for (const [base,word] of changedPlurals) {
   blockedPlurals.add(base);
 }
 register('people','person','N',plural,'suppletion');
+
+// A paired noun can establish the head even if the compound index lacks
+// the internal boundary (spokesman, spokeswoman).
+function compoundHead(base: string) {
+  if (base.includes(' ')) {
+    base = base.slice(base.lastIndexOf(' ') + 1);
+    if (blockedPlurals.has(base)) return base;
+  }
+  if (base.endsWith('man') && headword(base,'N')) {
+    const female = base.endsWith('woman');
+    const other = base.slice(0,female ? -5 : -3) + (female ? 'man' : 'woman');
+    if (headword(other,'N')) return female ? 'woman' : 'man';
+  }
+  return splitCompound(base)?.right;
+}
+
 const doubling = (base: string) => doubles.has(base) || /^(?:run|swim|stop|sit|cut|plan|put|big|hot|sad|forget|admit|refer|occur|prefer)$/.test(base);
-const ves = /(?:life|wife|knife|wolf|thief|self|leaf|loaf|shelf|calf|half|scarf|hoof)$/;
+for (const [base,form] of internalPlurals) register(form,base,'N',plural);
 
 // Verify inverse rules and user-supplied underlying segments by forward spelling.
 export function spelling(base: string, suffix: string) {
-  if (suffix === 's') {
-    if (/[^aeiou]y$/.test(base)) return base.slice(0,-1) + 'ies';
-    if (/(?:s|x|z|ch|sh|go|do|echo|hero|potato|tomato)$/.test(base)) return base + 'es';
-    if (ves.test(base)) return base.replace(/fe?$/, 'ves');
-  }
+  if (suffix === 's') return englishSForm(base);
   if (suffix === 'ing' && base.endsWith('ie')) return base.slice(0,-2) + 'ying';
+  if (suffix === 'ly' && base.endsWith('ll')) return base + 'y';
   if (suffix === 'ly' && base === 'day') return 'daily';
   if (suffix === 'ly' && /(?:true|due|whole)$/.test(base)) return base.slice(0,-1) + 'ly';
   if (suffix === 'ly' && /[^aeiou]le$/.test(base)) return base.slice(0,-2) + 'ly';
@@ -69,16 +92,21 @@ export function spelling(base: string, suffix: string) {
   if (suffix === 'ation' && base.endsWith('ify')) return base.slice(0,-1) + 'ication';
   if (/[^aeiou]y$/.test(base) && /^(ness|ful|ed|er|est|ly|able|al|ous)$/.test(suffix)) return base.slice(0,-1) + 'i' + suffix;
   if (suffix === 'ian' && base.endsWith('y')) return base.slice(0,-1) + suffix;
-  if (base.endsWith('ic') && /^(?:ing|ed)$/.test(suffix)) return base + 'k' + suffix;
+  if (/^(?:ing|ed)$/.test(suffix) && (base.endsWith('ic') || needsK(base))) return base + 'k' + suffix;
   if (/e$/.test(base) && /^[aei]/.test(suffix) && !(suffix === 'ing' && (/(?:ee|oe|ye)$/.test(base) || base === 'be'))
     && !(suffix === 'able' && /(?:ce|ge|ee|ie)$/.test(base))) return base.slice(0,-1) + suffix;
   if (doubling(base) && /^(?:ed|ing|er|est|able|y)$/.test(suffix)) return base + base.at(-1) + suffix;
   return base + suffix;
 }
 
+function verbVariant(base: string, suffix: string, word: string) {
+  if (suffix === 'ing' && /^(?:age|binge|queue|singe|swinge|tinge)$/.test(base)) return word === base + 'ing';
+  return /^(?:ed|ing)$/.test(suffix) && /^(?:arc|talc)$/.test(base) && word === base + 'k' + suffix;
+}
+
 for (const pair of nounExceptions) {
   const [base,form] = pair.split(':');
-  if (form.endsWith('children') || form === 'oxen' || spelling(base,'s') === form) continue;
+  if (form.endsWith('children') || /(?:^| )oxen$/.test(form) || spelling(base,'s') === form) continue;
   // Optional sibilant and -ves variants are still overt plurals.
   const surface = form === base + 'es' ? 'es' : form.endsWith('ves') && /fe?$/.test(base) ? 's' : undefined;
   if (surface) {
@@ -93,14 +121,16 @@ const regular: [string, Category, string][] = [
 ];
 export function inflections(word: string): Edge[] {
   const result = [...irregular.get(word) ?? []];
-  if (word.endsWith('children') || word === 'oxen') {
-    const base = word === 'oxen' ? 'ox' : word.slice(0,-3);
+  if (word.endsWith('children') || /(?:^| )oxen$/.test(word)) {
+    const base = /(?:^| )oxen$/.test(word) ? word.slice(0,-2) : word.slice(0,-3);
     result.push({base, from:'N', to:'N', affix:'-en', features:plural, surface:word.slice(base.length), weight:12});
   }
   for (const [single,multiple] of changedPlurals) {
     if (!word.endsWith(multiple) || word === multiple) continue;
     const base = word.slice(0,-multiple.length) + single;
-    if (splitCompound(base)?.right !== single) continue;
+    if (compoundHead(base) !== single) continue;
+    const existing = result.findIndex(edge => edge.features === plural && edge.base === base);
+    if (existing >= 0) result.splice(existing,1);
     result.push({base,from:'N',to:'N',affix:'',operation:'ablaut',features:plural,weight:12});
   }
   if (/^(?:deer|sheep|fish)$/.test(word)) result.push({base:word, from:'N', to:'N', affix:'', features:plural, operation:'zero inflection', weight:1});
@@ -109,6 +139,7 @@ export function inflections(word: string): Edge[] {
     if (!word.endsWith(suffix) || word.length <= suffix.length + 1) continue;
     const stem = word.slice(0,-suffix.length);
     const candidates = new Set([stem, ...fallbackLemmas(word,pos === 'N' ? 'noun' : pos === 'V' ? 'verb' : 'adjective')]);
+    if (suffix === 's' && word.endsWith('zzes')) candidates.add(word.slice(0,-3));
     if (suffix === 's' && stem.endsWith('ve')) {
       candidates.add(stem.slice(0,-2) + 'f');
       candidates.add(stem.slice(0,-2) + 'fe');
@@ -116,17 +147,19 @@ export function inflections(word: string): Edge[] {
     if (suffix === 'ing' && stem.endsWith('y')) candidates.add(stem.slice(0,-1) + 'ie');
     if (stem.endsWith('ck')) candidates.add(stem.slice(0,-1));
     for (const base of candidates) {
-      if (base.length < 2 || base.length === 2 && !/^(?:be|go|do|ox)$/.test(base) || spelling(base,suffix) !== word
-        && !(base.endsWith('l') && doubles.has(base) && word === base + suffix)) continue;
+      if (base.length < 2 || base.length === 2 && !/^(?:be|go|do|ox)$/.test(base) && !(pos === 'V' && base === 'up')) continue;
+      if (suffix === 's') {
+        if (!acceptsEnglishSForm(base,word,pos === 'V' ? 'V' : 'N')) continue;
+      } else if (spelling(base,suffix) !== word && !verbVariant(base,suffix,word)
+        && !(base.endsWith('l') && doubles.has(base) && !requiresDoubling(base) && word === base + suffix)) continue;
       if (features === past && word.endsWith('eed') && headword(word,'V')) continue;
       // An independently listed noun can still be a comparative (thinner).
       // Avoid promoting rare comparative spellings over lexical verbs (trigger).
       if (pos === 'Adj' && (!gradable.has(base) || base === 'good' || base === 'bad'
         || !headword(word,'Adj') && headword(word,'V'))) continue;
-      if (features === past && irregularPast.has(base) && !/^(?:lie|fix|light|hang|shine|fit|forecast|dive|bless|speed|wake|knit|learn|spell|work)$/.test(base)) continue;
-      if (features === present && (base === 'be' || base === 'have' || ves.test(base))) continue;
-      if (features === plural && (blockedPlurals.has(base) || /^(?:child|ox)$/.test(base)
-        || blockedPlurals.has(splitCompound(base)?.right ?? ''))) continue;
+      if (features === past && irregularPast.has(base) && !/^(?:lie|fix|light|hang|shine|fit|forecast|dive|bless|speed|wake|knit|learn|spell|work|bet|output|quit|shit|wet)$/.test(base)) continue;
+      if (features === present && (base === 'be' || base === 'have')) continue;
+      if (features === plural && (blockedPlurals.has(base) || blockedPlurals.has(compoundHead(base) ?? ''))) continue;
       const surface = suffix === 's' && word.endsWith('es') && !base.endsWith('e') && !base.endsWith('f') ? 'es' : suffix;
       const edge = { base, from:pos, to:pos, affix:'-' + suffix, features, surface, weight:headword(base,pos) ? 10 : 4 };
       result.push(edge);
@@ -221,7 +254,11 @@ export function derivations(word: string, pos?: Category): Edge[] {
     const raw = word.slice(0,-suffix.length);
     const bases = new Set([raw, raw + 'e', raw.replace(/i$/,'y'), raw.replace(/bil$/,'ble'), raw.replace(/ic$/,'y')]);
     if (raw.at(-1) === raw.at(-2)) bases.add(raw.slice(0,-1));
-    if (suffix === 'ly') { bases.add(raw + 'le'); bases.add(raw.replace(/ical$/,'ic')); }
+    if (suffix === 'ly') {
+      if (raw.endsWith('l')) bases.add(raw + 'l');
+      bases.add(raw + 'le');
+      bases.add(raw.replace(/ical$/,'ic'));
+    }
     for (const base of bases) {
       if (base.length < 3 || base === word || spelling(base,suffix) !== word) continue;
       if (suffix === 'ly' && /(?:ly$|^(?:fast|good)$)/.test(base)) continue;

@@ -54,13 +54,16 @@ export default {
       const search = new URL(request.url).search;
       const locale = requestLocale(request.headers.get('Accept-Language'));
       const page = prerenderPath(pathname, locale, search);
-      const asset = await env.ASSETS.fetch(new Request(new URL(page || '/', request.url), { method: 'GET', headers }));
+      const asset = await env.ASSETS.fetch(new Request(new URL(page || '/', request.url), { method: request.method, headers }));
       if (!asset.ok) return asset;
-      // Only sealed public documents or the empty app shell are rendered.
-      const template = await asset.text();
-      if (template.length > (page ? 1024 * 1024 : 65536)) throw Error('HTML_SHELL_TOO_LARGE');
+      let html: string | null = null;
+      if (request.method === 'HEAD') await asset.body?.cancel().catch(() => {});
+      else {
+        const template = await asset.text();
+        if (template.length > (page ? 1024 * 1024 : 65536)) throw Error('HTML_SHELL_TOO_LARGE');
+        html = renderPageHtml(template, pathname, search, locale);
+      }
       const seo = pageSeo(pathname, search, locale);
-      const html = renderPageHtml(template, pathname, search, locale);
       const responseHeaders = new Headers(asset.headers);
       for (const key of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) responseHeaders.delete(key);
       responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
@@ -69,12 +72,17 @@ export default {
       responseHeaders.set('X-Lingfern-Version', env.CF_VERSION_METADATA.id);
       responseHeaders.set('X-Robots-Tag', seo.robots);
       responseHeaders.set('Cache-Control', search || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
-      return new Response(request.method === 'HEAD' ? null : html, { status: asset.status, headers: responseHeaders });
+      return new Response(html, { status: asset.status, headers: responseHeaders });
     }
     const response = await env.ASSETS.fetch(request);
     if (response.status !== 404 || !['GET', 'HEAD'].includes(request.method) || !/text\/html|application\/xhtml\+xml/.test(accept)) return response;
-    const page = await env.ASSETS.fetch(new Request(new URL('/404', request.url)));
-    if (!page.ok) return response;
+    const page = await env.ASSETS.fetch(new Request(new URL('/404', request.url), { method: request.method })).catch(() => undefined);
+    if (!page?.ok) {
+      await page?.body?.cancel().catch(() => {});
+      return response;
+    }
+    await response.body?.cancel().catch(() => {});
+    if (request.method === 'HEAD') await page.body?.cancel().catch(() => {});
     const headers = new Headers(page.headers);
     for (const key of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(key);
     headers.set('X-Robots-Tag', 'noindex, nofollow');

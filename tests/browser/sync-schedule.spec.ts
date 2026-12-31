@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { autoSyncFixture, connectSync, history, lookup, syncNow, syncState, synced } from './autoSyncFixture';
 import { languagePacks } from '../../src/locales';
 
@@ -320,18 +320,31 @@ test('two browser devices restore, merge and update all history kinds live witho
   try {
     await server.attach(one); await server.attach(two);
     const a = await one.newPage(), b = await two.newPage(); await a.clock.install(); await b.clock.install();
-    await connectSync(a); await synced(a); await lookup(a, 'apple'); await lookup(a, 'each / every', 'grammar'); await syncNow(a); await synced(a);
+    const poll = async (page: Page) => {
+      const { nextCheckAt } = await syncState(page);
+      await page.clock.fastForward(125000);
+      await expect.poll(async () => (await syncState(page))?.checkedAt).toBeGreaterThanOrEqual(nextCheckAt);
+      await synced(page);
+    };
+    await connectSync(a); await synced(a);
+    // Complete a round in the document whose automatic poll we exercise.
+    await a.goto('/library/history');
+    await lookup(a, 'apple'); await lookup(a, 'each / every', 'grammar'); await syncNow(a); await synced(a);
+    await expect(a.locator('.history')).toHaveCount(2);
     await b.goto('/today'); await lookup(b, 'i', 'ipa'); await connectSync(b); await synced(b);
     expect((await history(b)).map(row => row.term).sort()).toEqual(['apple', 'each / every', 'i']);
-    await a.goto('/library/history'); await expect(a.locator('.history')).toHaveCount(2);
-    await a.clock.fastForward(125000); await expect(a.locator('.history')).toHaveCount(3);
+    expect([...server.records.values()].flatMap(({ batch }) => batch.events)).toContainEqual(
+      expect.objectContaining({ type: 'lookup', payload: expect.objectContaining({ kind: 'ipa', term: 'i' }) }));
+    await poll(a);
+    expect(await history(a)).toEqual(await history(b));
+    await expect(a.locator('.history')).toHaveCount(3);
     await lookup(a, 'pear'); await lookup(b, 'since / for', 'grammar');
     await syncNow(a); await synced(a); await syncNow(b); await synced(b); await syncNow(a);
     await expect(a.locator('.history')).toHaveCount(5);
     expect((await history(a)).map(row => [row.kind, row.term, row.lookedUpAt, row.id]).sort()).toEqual((await history(b)).map(row => [row.kind, row.term, row.lookedUpAt, row.id]).sort());
     await synced(a);
-    const sent = server.uploads.length; await a.clock.fastForward(125000); await b.clock.fastForward(125000);
-    await synced(a); await synced(b); expect(server.uploads).toHaveLength(sent);
+    const sent = server.uploads.length; await poll(a); await poll(b);
+    expect(server.uploads).toHaveLength(sent);
     expect(await a.pageErrors()).toEqual([]); expect(await b.pageErrors()).toEqual([]);
   } finally { await one.close(); await two.close(); }
 });

@@ -174,6 +174,28 @@ test('checks both installed groups before use, reuses one worker and invalidates
   }
 });
 
+test.each([
+  ['light', 'tree-constituency', fallback],
+  ['standard', 'tree-stanza', '/tree-parser/stanza-v1.js'],
+  ['standard', 'tree-parser', '/tree-parser/stanza-v1.js'],
+] as const)('refreshes the %s worker and sentence cache when %s changes', async (mode, group, script) => {
+  const parser = createTreeParser(undefined, { mode });
+  try {
+    const draw = () => parser.parse(text, signal(), 'constituency');
+    expect((await draw())?.root).toBeTruthy();
+    await draw();
+    expect(opened).toEqual([script]);
+    expect(messages).toHaveLength(1);
+    offlineGroups.find(item => item.id === group)!.version = 'new';
+    expect((await draw())?.root).toBeTruthy();
+    expect(opened).toEqual([script, script]);
+    expect(ended).toEqual([script]);
+    expect(messages).toHaveLength(2);
+  } finally {
+    parser.dispose();
+  }
+});
+
 test('a catalogue update between the AJ and POS checks cannot combine two revisions', async () => {
   const parser = create();
   vi.mocked(offlineGroupReady).mockImplementation(async group => {

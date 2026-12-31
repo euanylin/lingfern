@@ -63,7 +63,7 @@ for (const testMode of [false, true]) test(`skipped history stays visible only w
     const data = await import('/src/data/db.ts' as string), { asTestLesson, questions } = await import('/src/shared/content.ts' as string);
     const session = await data.createSession(testMode ? asTestLesson(raw) : raw);
     await data.claimSession(session.id, 'history-skipped');
-    for (const item of questions(session.lesson)) await data.skipWorkspaceQuestion(session.id, 'history-skipped', item.question.id, true);
+    for (const item of questions(session.lesson).reverse()) await data.skipWorkspaceQuestion(session.id, 'history-skipped', item.question.id, true);
     await data.releaseSession(session.id, 'history-skipped'); return session.id;
   }, { raw, testMode });
   await page.goto('/progress'); await page.locator('.history-records-toggle').click();
@@ -76,6 +76,7 @@ for (const testMode of [false, true]) test(`skipped history stays visible only w
   }, id);
   await page.reload(); await page.locator('.history-records-toggle').click();
   await expect(details.locator('section')).toHaveCount(2);
+  await expect(details.locator('section h3')).toHaveText(raw.materials.flatMap((material: { questions: { prompt: string }[] }) => material.questions.map(question => question.prompt)));
   await expect(details).toContainText('已跳过（不计分）');
   await expect(details).not.toContainText('暂无已提交的作答。');
 });

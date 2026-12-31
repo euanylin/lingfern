@@ -50,6 +50,7 @@ export function invitedChannel(channels:AgentChannel[],invite:Invitation,allowNa
 function createDirectory(profileId:string) {
   const key='lingfern-mcp-agent:'+profileId;
   let preferred:string|undefined,group:string|undefined;
+  let clientToken=Symbol();
   let waiting:Invitation|undefined;
   let resuming:{feature?:ApiFeature}|undefined;
   let initialModel:string|undefined;
@@ -77,7 +78,10 @@ function createDirectory(profileId:string) {
     } catch { /* tab memory only */ }
   }
   function remember(id:string) {
-    if (id!==preferred) initialModel=undefined;
+    if (id!==preferred) {
+      initialModel=undefined;
+      clientToken=Symbol();
+    }
     preferred=id;
     try { sessionStorage.setItem(key,id ? JSON.stringify({id}) : ''); } catch { /* tab memory only */ }
   }
@@ -177,6 +181,7 @@ function createDirectory(profileId:string) {
   return {
     // A fresh settings visit should not query permissions or initiate pairing.
     known:()=>preferred!==undefined || !!group || !!waiting || hasAuthorization,
+    get clientToken(){return clientToken;},
     snapshot:()=>state,
     subscribe(notify:()=>void) {
       listeners.add(notify);
@@ -258,5 +263,5 @@ export function useAgentDiscovery(profileId:string,enabled:boolean,savedAgent:bo
   useEffect(()=>watching ? subscribe(overview) : undefined,[watching,subscribe,overview]);
   const refresh=store.refresh;
   const check=useCallback(()=>{void refresh();},[refresh]);
-  return {...(watching?state:empty),watching,check,choose:store.choose,invite:store.invite,disconnect:store.disconnect,reconnect:store.reconnect};
+  return {...(watching?state:empty),clientToken:store.clientToken,watching,check,choose:store.choose,invite:store.invite,disconnect:store.disconnect,reconnect:store.reconnect};
 }

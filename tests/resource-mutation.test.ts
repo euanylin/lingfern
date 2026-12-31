@@ -2,8 +2,11 @@ import Dexie from 'dexie';
 import { afterEach, expect, it, vi } from 'vitest';
 import { communityPacks, db } from '../src/data/db';
 import { mutateResourceCache } from '../src/data/resourceMutation';
-import { communityDictionary, communityDictionaryTerms } from '../src/data/communityInstall';
-import { offlineCacheName, offlineGroups, offlineGroupReady, offlineInventory, offlineMarker, removeOfflineResources, storedOfflineGroups } from '../src/data/offline';
+import { catalogueCacheName } from '../src/shared/resourceCatalogue';
+import { withStoredCatalogue } from './fixtures/installedPack';
+import { communityCacheName, communityDictionary, communityDictionaryTerms, communityMarker } from '../src/data/communityInstall';
+import { sourcePackInventory, sourcePacks, removeSourcePack } from '../src/data/sourcePacks';
+import { installOfflineResources, offlineCacheName, offlineGroups, offlineGroupReady, offlineInventory, offlineMarker, removeOfflineResources, storedOfflineGroups } from '../src/data/offline';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -89,6 +92,139 @@ it('removes reusable older versions before the current one and preserves another
   expect([...names]).toEqual([other, current + '-staged-123']);
 });
 
+it.each(['retry', 'unlocked', 'denied', 'cancelled', 'scanning', 'queued', 'corpus'])('recovers only abandoned stages under the download lock: %s', async scenario => {
+  const origin = 'https://lingfern.test';
+  const group = offlineGroups.find(item => item.id === (scenario === 'corpus' ? 'corpus' : 'tree-hol-ccg'))!;
+  const phase = scenario === 'corpus' ? 'retry' : scenario;
+  const name = offlineCacheName(group), prefix = name + '-staged-locked-';
+  const stale = prefix + crypto.randomUUID(), complete = prefix + crypto.randomUUID();
+  const retained = [name, complete, name + '-staged-' + crypto.randomUUID(), prefix + '123',
+    prefix + crypto.randomUUID() + '-extra', offlineCacheName({ ...group, version: 'older' }) + '-staged-locked-' + crypto.randomUUID()];
+  const caches = new Set([...retained, stale]);
+  const controller = new AbortController();
+  let held = false;
+  const request = vi.fn(async (key: string, options: LockOptions, work: () => Promise<boolean>) => {
+    if (key === catalogueCacheName) return work();
+    expect(key).toBe(name + ':download');
+    expect(options.mode ?? 'exclusive').toBe('exclusive');
+    if (phase === 'queued') controller.abort();
+    options.signal!.throwIfAborted();
+    held = true;
+    try { return await work(); } finally { held = false; }
+  });
+  const scanned: boolean[] = [], deleted: string[] = [];
+  const storage = {
+    keys: async () => {
+      scanned.push(held);
+      if (phase === 'denied') throw new DOMException('Synthetic denial', 'SecurityError');
+      if (phase === 'cancelled') controller.abort();
+      return [...caches];
+    },
+    has: async (key: string) => caches.has(key),
+    open: async (key: string) => {
+      caches.add(key);
+      return {
+        match: async (path: string) => key === name && path === offlineMarker(group) ? new Response(group.version) : undefined,
+        keys: async () => {
+          if (phase === 'scanning' && key === stale) controller.abort();
+          const paths = (key === name ? group.files : group.files.slice(0, 1)).map(file => file.path);
+          if (key === complete) paths.push(offlineMarker(group));
+          return paths.map(path => new Request(new URL(path, origin)));
+        },
+      };
+    },
+    delete: async (key: string) => { deleted.push(key); return caches.delete(key); },
+  };
+  const download = vi.fn(async () => { throw new Error('Synthetic interruption'); });
+  vi.stubGlobal('fetch', download);
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('caches', withStoredCatalogue(storage));
+  vi.stubGlobal('window', { caches: storage, dispatchEvent: vi.fn() });
+  vi.stubGlobal('navigator', { locks: phase === 'unlocked' ? undefined : { request },
+    serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });
+  const result = installOfflineResources(group.id, () => {}, controller.signal, true);
+  if (phase === 'cancelled' || phase === 'scanning' || phase === 'queued') {
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    expect(download).not.toHaveBeenCalled();
+    expect(deleted).toEqual([]);
+  } else {
+    await expect(result).rejects.toThrow('Synthetic interruption');
+    const own = expect.stringMatching(phase === 'unlocked' ? /^lingfern-public-.*-staged-[a-f0-9-]{36}$/ : new RegExp('^' + prefix + '[a-f0-9-]{36}$'));
+    expect(deleted).toEqual(phase === 'retry' ? [stale, own] : [own]);
+  }
+  expect(scanned).toEqual(phase === 'unlocked' || phase === 'queued' ? [] : [true]);
+  expect([...caches]).toEqual(phase === 'retry' ? retained : [...retained, stale]);
+  expect(await offlineGroupReady(group)).toBe(true);
+});
+
+it('shows and removes interrupted downloads without opening another tab’s stage or touching legacy files', async () => {
+  const origin = 'https://lingfern.test', group = offlineGroups.find(item => item.id === 'corpus')!;
+  const name = offlineCacheName(group), prefix = name + '-staged-locked-';
+  const abandoned = prefix + crypto.randomUUID(), other = prefix + crypto.randomUUID();
+  const legacy = name + '-staged-' + crypto.randomUUID();
+  const names = new Set([abandoned, other, legacy]);
+  const open = vi.fn(async (key: string) => ({
+    keys: async () => [new Request(new URL(key === other ? '/unrelated' : group.files[0].path, origin))],
+  }));
+  const storage = { keys: async () => [...names], has: async (key: string) => names.has(key), open,
+    match: async () => undefined, delete: vi.fn(async (key: string) => names.delete(key)) };
+  let busy = true;
+  const locks = { request: (key: string, options: LockOptions, work: (lock: object | null) => Promise<void>) => {
+    if (key === name + ':download') {
+      expect(options.ifAvailable).toBe(true);
+      return work(busy ? null : {});
+    }
+    return work({});
+  } };
+  vi.stubGlobal('navigator', { locks });
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('caches', storage);
+  vi.stubGlobal('window', { caches: storage, dispatchEvent: vi.fn() });
+  expect((await storedOfflineGroups()).stored.size).toBe(0);
+  await expect(removeOfflineResources(group.id)).rejects.toThrow('REMOVE_FAILED');
+  expect(open).not.toHaveBeenCalled();
+  expect(storage.delete).not.toHaveBeenCalled();
+  busy = false;
+  expect(await offlineInventory()).toEqual({ stored: new Set([group.id]), retained: new Set(), installed: new Set() });
+  await removeOfflineResources(group.id);
+  expect([...names]).toEqual([other, legacy]);
+  expect((await storedOfflineGroups()).stored.size).toBe(0);
+  names.add(abandoned);
+  vi.stubGlobal('navigator', {});
+  expect((await storedOfflineGroups()).stored.size).toBe(0);
+  await removeOfflineResources(group.id);
+  expect(names.has(abandoned)).toBe(true);
+});
+
+it('keeps damaged source packs removable and only loads this profile’s matching public records in pages', async () => {
+  const origin = 'https://lingfern.test', profileId = 'isolated-source-check', other = 'other-source-check';
+  const packs = sourcePacks.filter(pack => pack.skill === 'listening').slice(0, 27);
+  const record = (hash: string, owner = profileId) => ({ profileId: owner, hash, id: hash, lessons: [], sources: [],
+    installedAt: new Date().toISOString(), state: 'ready' as const });
+  const rows = packs.map(pack => record(pack.sha256));
+  const damaged = packs[0], healthy = packs[1];
+  const names = new Map(packs.map(pack => [communityCacheName(pack.sha256), pack.sha256]));
+  const storage = { has: async (key: string) => names.has(key), delete: async (key: string) => names.delete(key),
+    open: async (key: string) => ({ keys: async () => names.get(key) === damaged.sha256 ? [] :
+      [new Request(new URL(communityMarker(names.get(key)!), origin))] }) };
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('caches', storage);
+  vi.stubGlobal('window', { caches: storage, dispatchEvent: vi.fn() });
+  await communityPacks.bulkPut([...rows, record('custom'), record(healthy.sha256, other)]);
+  try {
+    const read = vi.spyOn(communityPacks, 'bulkGet');
+    const inventory = await sourcePackInventory(profileId);
+    expect(inventory.stored).toEqual(new Set(packs.map(pack => pack.id)));
+    expect(inventory.installed).toEqual(new Set(packs.slice(1).map(pack => pack.id)));
+    expect(read.mock.calls.map(([keys]) => keys.length)).toEqual([24, 3]);
+    expect(read.mock.calls.flatMap(([keys]) => keys).every(([owner, hash]) => owner === profileId && hash !== 'custom')).toBe(true);
+    await removeSourcePack(damaged.id, profileId);
+    expect(names.has(communityCacheName(damaged.sha256))).toBe(false);
+    expect((await sourcePackInventory(profileId)).stored.has(damaged.id)).toBe(false);
+    expect((await sourcePackInventory(other)).installed).toEqual(new Set([healthy.id]));
+  } finally { await communityPacks.where('profileId').anyOf([profileId, other]).delete(); }
+});
+
 it('uses the browser cache lock and passes cancellation through without running rejected work', async () => {
   const controller = new AbortController(), work = vi.fn(async () => true);
   const request = vi.fn(async (_name: string, options: LockOptions) => { controller.abort(); options.signal!.throwIfAborted(); });
@@ -111,8 +247,11 @@ it('serializes fallback mutations across independent IndexedDB connections and c
   try {
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(work).not.toHaveBeenCalled();
-    controller.abort(); release(); await first;
-    expect(await second).toMatchObject({ name: 'AbortError' });
+    const cancelled = vi.fn();
+    void second.then(cancelled);
+    controller.abort();
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledWith(expect.objectContaining({ name: 'AbortError' })));
+    release(); await first;
     expect(work).not.toHaveBeenCalled();
     expect(await mutateResourceCache('lingfern-resource-test', async () => 'recovered')).toBe('recovered');
   } finally { release(); await first; other.close(); }

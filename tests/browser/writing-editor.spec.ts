@@ -1,7 +1,9 @@
-import { openWritingPanels, replaceWritingText } from './writing-workspace';
+import { failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 
 const origin = 'http://127.0.0.1:8787';
+const leaveWarning = '离开后，系统可能继续保存，但未保存的修改可能丢失。确定离开吗？';
 
 async function openDocument(page: Page, viewport = { width: 1440, height: 900 }) {
   await page.setViewportSize(viewport);
@@ -130,6 +132,66 @@ test('the document title autosaves without blurring and Escape restores its orig
   await expect(row).toHaveText('保留标题');
 });
 
+test('holding Enter to apply a font size leaves the selected text intact', async ({ page }) => {
+  const editor = await openDocument(page);
+  await replaceWritingText(page, 'Keep this paragraph');
+  await editor.press('ControlOrMeta+a');
+  const size = page.locator('[data-kind=size]');
+  await size.fill('18.5');
+  await page.keyboard.down('Enter');
+  try {
+    await expect(editor).toBeFocused();
+    await expect(size).toHaveValue('18.5');
+    await page.keyboard.down('Enter');
+  } finally { await page.keyboard.up('Enter'); }
+  await expect(editor).toHaveText('Keep this paragraph');
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveCount(1);
+});
+
+test('holding Enter in the replacement field or on a button changes only the current match', async ({ page }) => {
+  const editor = await openDocument(page);
+  await replaceWritingText(page, 'cat cat cat');
+  await editor.press('ControlOrMeta+f');
+  const find = page.locator('.writing-find-bar');
+  const query = find.locator('input').first();
+  await query.fill('cat');
+  await expect(find.getByRole('status')).toHaveText('1/3');
+  await query.press('Enter');
+  await expect(query).toBeFocused();
+  await expect(find.getByRole('status')).toHaveText('2/3');
+  await query.press('Shift+Enter');
+  await expect(find.getByRole('status')).toHaveText('1/3');
+  const replacement = find.locator('input').last();
+  await replacement.fill('dog');
+  for (const [index, control] of [replacement, find.getByRole('button', { name: '替换', exact: true })].entries()) {
+    await control.focus();
+    await page.keyboard.down('Enter');
+    try {
+      await expect(find.getByRole('status')).toHaveText(index ? '1/1' : '1/2');
+      await page.keyboard.down('Enter');
+    } finally { await page.keyboard.up('Enter'); }
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe(index ? 'dog dog cat' : 'dog cat cat');
+    await expect(control).toBeFocused();
+  }
+  await replacement.press('Enter');
+  await expect(editor).toHaveText('dog dog dog');
+  await find.getByRole('button', { name: '关闭查找' }).focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(find).toHaveCount(0);
+    await page.keyboard.down('Enter');
+  } finally { await page.keyboard.up('Enter'); }
+  await expect(editor).toHaveText('dog dog dog');
+  await editor.press('ControlOrMeta+a');
+  await page.keyboard.type('First');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await page.keyboard.type('Last');
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveCount(3);
+});
+
 test('browser fullscreen shortcuts stay available in Word, the title, toolbar and assistant', async ({ page }) => {
   await openDocument(page);
   const check = async (selector: string) => {
@@ -149,22 +211,9 @@ test('browser fullscreen shortcuts stay available in Word, the title, toolbar an
   for (const selector of ['.writing-filename', '.writing-file-trigger', '.writing-chat-compose textarea', '#root .docx-pages']) await check(selector);
 });
 
-async function failNextDraftSave(page: Page) {
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) {
-      if (this.name === 'writingDocuments') {
-        IDBObjectStore.prototype.put = put;
-        throw new DOMException('Synthetic storage failure', 'QuotaExceededError');
-      }
-      return put.apply(this, args);
-    };
-  });
-}
-
 test('a failed save keeps the text and offers a recoverable package before retry', async ({ page }) => {
   const editor = await openDocument(page);
-  await failNextDraftSave(page);
+  await failNextDocumentWrite(page);
   await replaceWritingText(page, 'Draft kept after a failed save.');
   await expect(page.locator('.writing-main [role=alert]')).toContainText('保存失败');
   const pending = page.waitForEvent('download');
@@ -177,12 +226,93 @@ test('a failed save keeps the text and offers a recoverable package before retry
   await expect(editor).toHaveText('Draft kept after a failed save.');
 });
 
+for (const conflict of [false, true]) test('Word recovery includes typing during a pending ' + (conflict ? 'conflict' : 'write failure'), async ({ page }) => {
+  const editor = await openDocument(page);
+  const initial = await savedBody(page);
+  if (!conflict) await failNextDocumentWrite(page);
+  await page.evaluate(async conflict => {
+    const open = indexedDB.open('lingfern');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const store = db.transaction('writingDocuments', 'readwrite').objectStore('writingDocuments');
+    db.close();
+    if (conflict) {
+      const read = store.getAll();
+      read.onsuccess = () => store.put({ ...read.result[0], revision: crypto.randomUUID(), markdown: 'Peer version' });
+    }
+    // Hold the first commit after the editor has produced its package.
+    let held = true;
+    window.addEventListener('release-word-write', () => { held = false; }, { once: true });
+    const hold = () => { if (held) store.count().onsuccess = hold; };
+    hold();
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'writingDocuments') {
+        IDBObjectStore.prototype.get = get;
+        document.documentElement.dataset.wordWrite = 'pending';
+      }
+      return get.call(this, key);
+    };
+  }, conflict);
+  const latest = 'New draft 后续输入';
+  try {
+    await replaceWritingText(page, 'Earlier draft');
+    await expect(page.locator('html')).toHaveAttribute('data-word-write', 'pending');
+    await replaceWritingText(page, latest, false);
+  } finally { await page.evaluate(() => window.dispatchEvent(new Event('release-word-write'))); }
+  await expect(page.locator('.writing-paged [role=alert]')).toContainText(conflict ? '另一标签页' : '保存失败');
+  const download = page.waitForEvent('download');
+  await page.locator('.writing-paged').getByRole('button', { name: '另存为', exact: true }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await download).createReadStream()) chunks.push(Buffer.from(chunk));
+  const xml = strFromU8(unzipSync(Buffer.concat(chunks))['word/document.xml']);
+  expect(xml.replace(/<[^>]+>/g, '')).toContain(latest);
+  expect((await savedBody(page)).markdown).toBe(conflict ? 'Peer version' : initial.markdown);
+  await expect(editor).toHaveText(latest);
+});
+
+test('changing language in another tab keeps the Word draft and undo history', async ({ page }) => {
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('#root .docx-pages');
+  const navigation = page.locator('.writing-navigation-trigger');
+  await expect(navigation).toHaveAccessibleName('文档导航');
+  const original = await editor.elementHandle();
+  const settings = await page.context().newPage();
+  try {
+    await settings.goto('/settings');
+    await settings.locator('.settings-language .setting-trigger').click();
+    await replaceWritingText(page, 'Keep this draft');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('Keep this draft');
+    await failNextDocumentWrite(page);
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+b');
+    await page.keyboard.press('ControlOrMeta+s');
+    const failure = page.locator('.writing-main [role=alert]');
+    await expect(failure).toContainText('保存失败');
+    await settings.locator('.settings-language [role=option][data-value=en]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(navigation).toHaveAccessibleName('Document navigation');
+    await expect(failure).toContainText('Save failed');
+    expect(await original.evaluate(node => node.isConnected)).toBe(true);
+    await expect(editor).toHaveText('Keep this draft');
+    await page.locator('.writing-paged').getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('**Keep this draft**');
+    await editor.focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('Keep this draft');
+  } finally { await settings.close(); }
+});
+
 test('switching profiles in another tab cannot discard a failed Word save without confirmation', async ({ page }) => {
   await page.goto('/writing');
   await page.locator('.writing-empty-create').click();
   const editor = page.locator('#root .docx-pages');
   await expect(editor).toBeEditable();
-  await failNextDraftSave(page);
+  await failNextDocumentWrite(page);
   await replaceWritingText(page, 'Draft stays with its original profile.');
   await expect(page.locator('.writing-main [role=alert]')).toContainText('保存失败');
   const prompts: string[] = [];
@@ -199,7 +329,7 @@ test('switching profiles in another tab cannot discard a failed Word save withou
       await settings.put({ key: 'activeProfile', value: 'other' });
     });
   } finally { await other.close(); }
-  await expect.poll(() => prompts).toContain('放弃尚未保存的修改？');
+  await expect.poll(() => prompts).toContain(leaveWarning);
   await expect(editor).toHaveText('Draft stays with its original profile.');
   await page.locator('.writing-paged').getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
@@ -216,7 +346,7 @@ test('retrying a failed view refresh keeps the unsaved editor mounted', async ({
   await page.locator('.writing-empty-create').click();
   const editor = page.locator('#root .docx-pages');
   await expect(editor).toBeEditable();
-  await failNextDraftSave(page);
+  await failNextDocumentWrite(page);
   await replaceWritingText(page, 'Recover after a view read error.');
   await expect(page.locator('.writing-main [role=alert]')).toContainText('保存失败');
   await page.evaluate(async () => {
@@ -270,20 +400,56 @@ test('Save As reads a stored revision even while the editor displays the previou
   expect(Buffer.concat(chunks).toString()).toBe('Latest committed version');
 });
 
+test('browser Back warns before leaving and drains a queued title save', async ({ page }) => {
+  await page.goto(origin + '/today');
+  await page.locator('.desktop-nav a[href="/writing"]').click();
+  await page.locator('.writing-empty-create').click();
+  await expect(page.locator('#root .docx-pages')).toBeEditable();
+  const title = page.locator('.writing-document-name textarea');
+  const prompts: string[] = [];
+  page.on('dialog', async dialog => { prompts.push(dialog.message()); await dialog.accept(); });
+  await title.fill('Pending title');
+  await page.goBack();
+  await expect(page).toHaveURL(origin + '/today');
+  expect(prompts).toEqual([leaveWarning]);
+  await page.goForward();
+  await expect(title).toHaveValue('Pending title');
+});
+
+test('discarding a failed edit in the editor leaves the saved document unchanged', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('#root .docx-pages');
+  await expect(editor).toBeEditable();
+  const before = await savedBody(page);
+  await failNextDocumentWrite(page);
+  await replaceWritingText(page, 'Discard only this draft');
+  await expect(page.locator('.writing-main [role=alert]')).toContainText('保存失败');
+  const prompts: string[] = [];
+  page.on('dialog', async dialog => { prompts.push(dialog.message()); await dialog.accept(); });
+  await page.locator('.writing-paged').getByRole('button', { name: '取消', exact: true }).click();
+  await expect(editor).not.toContainText('Discard only this draft');
+  await expect(editor).toBeEditable();
+  expect(prompts).toEqual(['放弃尚未保存的修改？']);
+  await page.reload();
+  await expect(editor).toBeEditable();
+  expect(await savedBody(page)).toEqual(before);
+});
+
 test('browser Back keeps a failed draft available for retry when leaving is cancelled', async ({ page }) => {
   await page.goto(origin + '/today');
   await page.locator('.desktop-nav a[href="/writing"]').click();
   await page.locator('.writing-empty-create').click();
   const editor = page.locator('#root .docx-pages');
   await expect(editor).toBeEditable();
-  await failNextDraftSave(page);
+  await failNextDocumentWrite(page);
   await replaceWritingText(page, 'Keep this draft');
   await expect(page.locator('.writing-main [role=alert]')).toContainText('保存失败');
   const warnings: string[] = [];
   page.on('dialog', async dialog => { warnings.push(dialog.message()); await dialog.dismiss(); });
   await page.goBack();
   await expect(page).toHaveURL(origin + '/writing');
-  expect(warnings).toEqual(['放弃尚未保存的修改？']);
+  expect(warnings).toEqual([leaveWarning]);
   await expect(editor).toHaveText('Keep this draft');
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
@@ -314,7 +480,10 @@ test('font access is on demand and manual entry works after denial', async ({ pa
   await editor.press('ControlOrMeta+a');
   await expect(page.locator('body')).not.toHaveAttribute('data-queried');
   const font = page.locator('.writing-word-font');
+  await expect(font).not.toHaveAttribute('aria-controls');
   await font.click();
+  await expect(font).toHaveAttribute('aria-controls', /.+/);
+  expect(await font.evaluate(field => document.getElementById(field.getAttribute('aria-controls')!)?.getAttribute('role'))).toBe('listbox');
   await expect(page.locator('.writing-font-notice')).toHaveText('找不到字体？可直接输入字体名。');
   const options = page.locator('.writing-choices-font [role=option] bdi');
   const families = await options.allTextContents();
@@ -329,6 +498,7 @@ test('font access is on demand and manual entry works after denial', async ({ pa
   await expect(page.locator('.writing-choices-font [role=option] small')).toHaveText(['微软雅黑', '微软雅黑 UI']);
   await font.press('Enter');
   await expect(font).toHaveValue('Microsoft YaHei');
+  await expect(font).not.toHaveAttribute('aria-controls');
   await font.click();
   await font.fill('Custom Test Font');
   await expect(options).toHaveCount(0);

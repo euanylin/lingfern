@@ -3,89 +3,97 @@ title: "Préparation de supports d’écoute en anglais dans Colab"
 description: "Choisissez le traitement adapté à la source, préparez les enregistrements dans une session dédiée et vérifiez les conditions d’utilisation de corpus comme FLEURS."
 ---
 
-Utilisez le CLI Colab configuré et un runtime propriétaire de tâche autorisé. Respectez les [contraintes du corpus](../../../content/corpus/README.md#review-scope) pour les entrées publiques, la confidentialité, l'infrastructure et l'acceptation. Le [contenu communautaire](../../../community-content.md) gère l'emballage local. Vérifiez les hachages du manifeste et du code lors de l'interprétation des enregistrements de préparation.
+Utilisez la CLI Colab configurée et un environnement autorisé réservé à la tâche. Respectez les [contraintes du corpus](../../../content/corpus/README.md#review-scope) sur les données publiques, la confidentialité, le matériel et l’admission. Pour la création locale des paquets, consultez [Contenu communautaire](../../../community-content.md). Vérifiez les empreintes du manifeste et du code en lisant les journaux de préparation.
 
 ## Choisir le traitement adapté à chaque source {#choose-a-source-specific-pipeline}
 
-Lisez les manifestes d'entrée et les fichiers sources. Réutilisez les acquisitions correspondant aux octets et au portée nécessaires.
+Lisez les manifestes d’entrée et vérifiez quelles sources restent en attente. Ne réutilisez des données que si elles correspondent octet par octet et si le périmètre de collecte est identique.
 
-| Portée | Stages existants, dans l'ordre de dépendance |
+| Source | Ordre de traitement |
 |---|---|
-| LibriSpeech test-clean | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-candidates-colab.mjs` |
-| Corrigé les paires programme/audios officiels des agences | `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs` |
-| FLEURS Anglais | `fleurs-listening-allowlist.json` → `listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. L'acquisition conserve tous les candidats en attente |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`. Utilisez `--partition train-clean-360` pour les étapes de scale pertinentes |
-| LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
+| LibriSpeech test-clean et cinq émissions de la NOAA et de la NASA avec leurs enregistrements | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`. Exécutez ces étapes dans le même espace de travail. La dernière utilise les résultats des deux sources. Placez le script d’alignement dans `/content/spoken-align.py` et `spoken-listening-clips.mjs` dans le même dossier que `listening-candidates-colab.mjs`. |
+| FLEURS Anglais | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. L'acquisition conserve tous les candidats en attente |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`. Passez `--partition train-clean-360` lors de la sélection des extraits, de l’exportation et du contrôle local. |
+| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
 
-Conserver l'original FLAC, le transcript, les métadonnées, l'édition et la preuve des droits. Décoder complètement les originaux et garder les scripts avec leur hôte officiel fixe, leur extraction, leur identité et leurs garde-fous requis de source.
+Conservez l’intégralité des FLAC originaux, les transcriptions, les métadonnées, les informations sur l’édition et les justificatifs des droits. Décodez entièrement les originaux. Gardez les contrôles des scripts sur l’hôte officiel fixé, l’extraction, l’identité et les prérequis de la source.
 
-L'ASR indépendant est diagnostique. Enregistrez la révision du modèle et les hachages des fichiers, les dépendances, les paramètres et l'appareil. Conservez `word_timestamps=True`, le VAD désactivé et la taille de beam 1 dans le modèle existant sauf si une modification revue est accompagnée de preuves de comparaison nouvelles. Utiliser les diagnostics en mémoire uniquement lorsque les hachages du modèle, des options et de la source sont identiques. Choisir l'hardware en fonction du débit mesuré.
+La reconnaissance vocale indépendante (ASR) sert au diagnostic. Consignez la révision du modèle, les empreintes des fichiers, les dépendances, les réglages et l’appareil. Pour les traitements en volume, conservez `word_timestamps=True`, désactivez la détection d’activité vocale et réglez la largeur du faisceau sur 1. Toute modification nécessite un examen et de nouvelles données comparatives. Ne réutilisez les diagnostics en cache que si les empreintes du modèle, des options et de la source concordent. Choisissez le matériel selon le débit mesuré.
 
 ## Vérifier l’admissibilité des enregistrements préparés {#qualify-prepared-audio}
 
-Conserver les candidats privés et en attente par admission de source. Enregistrer le travail original et le texte exact, séparer les textes régionaux et les droits de diffusion, aligner le transcript continu/éléments de preuve, décodage complet, échantillon et frontières temporelles, marges techniques et contexte de source. Conserver des œuvres fortement religieuses et des contextes non résolus tels qu'ils sont tenus. Vérifier séparément les contenus musicaux et les voices tierces. Conserver les transcriptions brutes en majuscules et associer le texte affiché aux segments d'origine exacts. Éviter tout assemblage ou padding.
+Gardez les extraits privés et en attente jusqu’à l’admission de la source. Notez l’œuvre originale et le texte exact. Vérifiez séparément les droits sur le texte et sur l’enregistrement dans chaque région. Consignez l’alignement continu de la transcription avec les justificatifs, le décodage complet, les limites en échantillons et en temps, les marges techniques et le contexte. Suspendez l’usage des œuvres à forte teneur religieuse dans leur intégralité et des extraits au contexte incertain. Vérifiez séparément la musique des émissions des agences et les voix de tiers. Conservez les transcriptions brutes en majuscules et reliez le texte affiché aux passages exacts de l’original. Évitez les raccords et le remplissage.
 
-Vérifier les enseignants et les évaluations compatibles, les racines originales distinctes pour la même opération, et le téléchargement en mode hors ligne, recherche et sauvegarde/reprise. Enregistrer le dispositif réel et l'environnement de test. L'accord ASR, la décodage, la licence du dataset et la reproduction couvrent chacun leur propre champ. Conservez les métadonnées d'écoute et les titres sources. L'admission utilise les sources, les droits, les alignements, les supports sonores et les vérifications pédagogiques listés ici.
+Vérifiez l’aptitude à l’enseignement et à la notation ainsi que la diversité des œuvres d’origine pour un même exercice. Après installation, testez hors ligne la lecture, le déplacement dans l’audio, la sauvegarde et la restauration des réponses. Consignez l’appareil réel et l’environnement de test. La concordance avec l’ASR, le décodage, la licence du jeu de données et la lecture ne valent que pour leur volet respectif. Conservez les métadonnées d’écoute et les restrictions sur les sources. L’admission exige la vérification des sources, des droits, de l’alignement, des médias et de la pertinence pédagogique.
 
 ## Périmètre des données publiques de FLEURS en anglais {#fleurs-english-public-input-scope}
 
-La [liste publique autorisée](../../../scripts/fleurs-listening-allowlist.json) gère les opérations d’acquisition. Chaque article concerné doit avoir des droits d’auteur indépendants et des preuves de sa provenance. Il est nécessaire de distinguer les différents œuvres après avoir identifié leurs origines. Toutes les données en attente doivent être maintenues en attente. [Carte de source](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
+La [liste publique des sources autorisées](../../../scripts/fleurs-listening-allowlist.json) régit la collecte. Chaque article doit avoir ses propres justificatifs de provenance et de droits. Identifiez les originaux avant de compter les œuvres distinctes. Maintenez en attente toutes les lignes à examiner. [Fiche de la source](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
-Téléchargez uniquement la liste d'autorisation publique fixe et les scripts de traitement sur l'environnement de exécution propriétaire ; exécutez via le CLI Colab configuré, sans Drive ni entrées privées des apprenants :
+Pour une nouvelle tâche FLEURS, placez la liste autorisée, le script de collecte et `listening-scale-colab.py` dans `/content/lingfern-listening-diverse-20261011/processing-code/fleurs/`. Exécutez les commandes FLEURS dans ce dossier et conservez les fichiers intacts. La reconnaissance vocale nécessite aussi `listening-asr-colab.py` et un GPU A100. L’export nécessite `listening-scale-export.py`.
+
+Transférez uniquement la liste publique fixée et les scripts de traitement vers l’environnement réservé à la tâche. Utilisez la CLI Colab configurée, sans Drive ni données privées des apprenants.
 
 ```sh
 python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-Exiger les trois partitions et une conservation exacte des octets et des hachages. Conserver les archives sources, les métadonnées, les résultats complets de décodage, les hachages de fichiers et d'enregistrements, les exclusions, les hachages de code et les journaux des tâches. L'instance autorisée `listening-fleurs-asr-colab.py --stage run --workers 4` utilise des diagnostics de révision fixe après vérification des fichiers d'origine et des métadonnées. Son `--stage self-test` vérifie les limites locales. Conserver le modèle, les options, les dépendances, les liaisons de source, les échantillons préchauffés CPU/GPU, les échecs et les temps de traitement dans l'enregistrement d'exécution.
+Les trois partitions sont nécessaires et les octets comme les empreintes doivent correspondre exactement. Conservez les archives sources, les métadonnées, les résultats du décodage complet, les empreintes des fichiers et des enregistrements, les exclusions, les empreintes du code et les journaux des tâches. L’exécution de `python3 listening-fleurs-asr-colab.py --stage run --workers 4` nécessite une autorisation distincte. Après vérification des originaux et des métadonnées, le script réalise les diagnostics avec la révision prévue du modèle. L’option `--stage self-test` vérifie les limites locales. Consignez le modèle, les options, les dépendances, les liens avec les sources, les échantillons CPU et GPU après préchauffage, les échecs et les durées.
 
-Pour les diagnostics GPU, vérifiez les bibliothèques CUDA et cuDNN visibles par le runtime et enregistrez une phase de préchauffage à l'aide du modèle exact. [Requirements GPU publiés](https://github.com/SYSTRAN/faster-whisper#gpu)
+Pour le diagnostic du GPU, vérifiez que l’environnement a accès aux bibliothèques CUDA et cuDNN. Effectuez et consignez un préchauffage avec le modèle exact. [Configuration requise pour le GPU](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## Autocontrôle et justificatifs d’exécution dans le cloud {#self-check-and-cloud-evidence}
 
-Exécutez `listening-scale-colab.py --stage self-test` dans le cloud où les dépendances réelles de PyAV/frames complets sont disponibles. Gardez les phases d'acquisition, de texte/source, de reconnaissance vocale (ASR), d'encodage/décodage et de traitement sémantique/holding média séparées, chacune avec des chemins de code de traitement réels (SHA) et des temps d'exécution. Verrouillez le code de la phase de freeze avant l'export. Conserve les travaux interrompus et les sorties de phase immuables avec les exclusions appliquées à chacun.
+Exécutez `python3 listening-scale-colab.py --stage self-test` dans le cloud avec les dépendances nécessaires aux tests avec PyAV et au décodage de toutes les trames audio. Séparez la collecte, le texte et la source, l’ASR, l’encodage et le décodage, et la mise en attente liée au sens ou aux médias. Consignez pour chaque étape le chemin et l’empreinte SHA du code exécuté ainsi que la durée. Figez le code de chaque étape avant l’exportation. Conservez les travaux interrompus, les résultats immuables de chaque étape et les exclusions appliquées.
 
-Utilisez des aides de fond/transfer de type limité lorsque nécessaire, sans afficher l'état privé de la ligne de commande. Exportez l'archive originale complète ou les parties limitées par hachage, accompagnées des sorties traitées, des manifestes, des exclusions, des pages source/droits et des preuves diagnostiques. `--data-only` est un récupération incomplète de la source originale, et non une acceptation complète.
+Avant d’exporter LibriSpeech, créez `processing-code/phase-code-manifest.json` dans le répertoire de la tâche, `/content/lingfern-listening-scale-20261009` pour `train-clean-100` ou `/content/lingfern-listening-diverse-20261011/librispeech-360` pour `train-clean-360`. Pour chaque étape (`acquire`, `text`, `asr`, `candidates`), créez un objet JSON avec le chemin relatif du script exécuté dans `path`, commençant par `processing-code/`, et son empreinte en minuscules dans `sha256`. Le script principal de `train-clean-360` nécessite un GPU A100.
+
+Limitez les traitements en arrière-plan et les transferts si nécessaire, sans afficher l’état privé de la CLI. Exportez l’archive originale complète ou ses parties liées à leurs empreintes avec les résultats, manifestes, exclusions, pages de provenance et de droits et preuves de diagnostic.
+
+Pour FLEURS, exécutez `python3 listening-fleurs-export.py --stage export` dans Colab une fois les diagnostics des trois partitions disponibles.
 
 ## Vérifier les fichiers récupérés en local {#local-retrieval-verification}
 
-Pour l'archive de test-clean, utilisez Python 3.12+ et le ledger de test-clean correspondant :
+Remplacez les chemins d’exemple par des chemins privés et choisissez de nouveaux noms de sortie. Affectez à `FLEURS_MANIFEST_SHA256` et `SCALE_MANIFEST_SHA256` les empreintes des manifestes relevées séparément dans Colab pour chaque export.
+
+Le contrôle de test-clean exige l’archive commune contenant les enregistrements des cinq émissions de la NOAA et de la NASA. Utilisez Python 3.12+ et le registre test-clean correspondant.
 
 ```sh
 python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py <downloaded-zip> <manifest-json> <new-private-destination> <verification-json>
+python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
-Les exports d'agences nécessitent une vérification exacte de leur manifeste/membre/source/son/droits par rapport aux sorties du driver de l'agence ; ne pas exécuter le vérificateur fixe et net sur eux ni considérer l'intégrité générale de l'archive comme acceptation de la source.
+En cas d’export séparé des données de la NOAA ou de la NASA, comparez le manifeste, chaque fichier de l’archive, les sources, l’audio et les droits aux résultats des scripts de l’agence. N’utilisez pas le vérificateur de test-clean pour ces exports. L’intégrité de l’archive seule ne suffit pas à admettre la source.
 
-Pour FLEURS complètes, originaux et preuves :
+Vérifiez les originaux complets de FLEURS et les justificatifs avec les commandes suivantes.
 
 ```sh
 python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage export
-python3 scripts/listening-fleurs-export.py --stage check --parts <downloaded-parts> --destination <new-private-directory> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
-Si l'envoi en grande partie via CLI échoue, conservez les parties vérifiées. Récupérez les six octets officiels d'archive/TSV de la liste autorisée fixe, vérifiez les tailles cloud/official exactes et les SHA, puis transmettez `--original-sources <verified-original-directory>` à vérification. Ceci est une récupération identique au niveau des octets, pas un prétraitement de corpus de remplacement local. L'analyse vérifie tous les membres de preuve, chaque fichier original complet et chaque membre audio original, contre des métadonnées/diagnostic littérales, en conservant les racines non résolues et les retentions. Les originaux privés et les preuves cloud nécessitent un recouvrement séparé ; les snapshots de projet les excluent.
+Si la CLI ne parvient pas à transférer les gros volumes, conservez les parties vérifiées. Récupérez les six mêmes fichiers officiels (archives et TSV) de la liste autorisée. Vérifiez que tailles et empreintes SHA correspondent exactement aux copies dans le cloud. Passez `--original-sources private/fleurs-originals` à la commande de vérification. Récupérez des originaux identiques à l’octet près sans prétraiter localement un corpus de remplacement. Le contrôle confronte tous les justificatifs, chaque fichier original complet et chaque enregistrement aux métadonnées et diagnostics exacts. Conservez les fiches des sources restant à vérifier et maintenez les mises en attente. Les originaux privés et les justificatifs du cloud nécessitent une récupération séparée, car les instantanés du projet les excluent.
 
-Pour l'export des échelles :
+Utilisez les commandes suivantes pour vérifier l’exportation en volume.
 
 ```sh
 python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
+python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
-Pour train-clean-360, passer `--partition train-clean-360` aux candidats, exporter et vérification locale. Congéler l'acquisition réelle, le texte, le système de reconnaissance vocale et le code candidat, ainsi que tous les outils d'aide avant l'exportation, y compris toute phase reprise. Utilisez une destination nouvelle et vérifiez chaque composante, le ZIP reconstruit, chaque membre et le digest officiel d'origine. Un archive officielle identique au byte récupéré localement fournit une preuve d'origine. Enregistrer le résultat de chaque clip original et de chaque clip retenu en dehors des groupes finaux et des thèmes.
+Avec `--stage check`, `--data-only` permet de poursuivre si aucune archive originale n’est fournie et si le manifeste ne mentionne aucune partie exportée de l’original. Pour vérifier les parties de l’original exportées avec `--source-parts`, omettez `--original-archive` et son chemin. Si vous indiquez une archive, le script ignore ces parties. Si `completeSourceArchivePending` vaut `true` dans `scale-local-verification.json`, vérifiez l’archive originale et son contenu avant l’admission.
 
-Après avoir récupéré et vérifié les sorties requises, libérez uniquement le runtime inactif propre à la tâche. Enregistrez l'état réel de la tâche et libérez l'état. Publiez uniquement les sources validées via la procédure de packaging et de release approuvée.
+Pour train-clean-360, passez `--partition train-clean-360` lors de la sélection des extraits, de l’exportation et du contrôle local. Avant l’exportation, figez le code de collecte, de traitement du texte, d’ASR et de sélection ainsi que tous les scripts auxiliaires, y compris pour les étapes reprises. Utilisez une nouvelle destination et vérifiez chaque partie, le ZIP reconstitué, chaque fichier et l’empreinte officielle de l’original. Une archive officielle récupérée localement à l’octet près atteste la provenance. Consignez le résultat pour chaque original. Excluez les extraits en attente de la préparation finale et des groupes thématiques.
+
+Après récupération et vérification des résultats, libérez uniquement l’environnement de la tâche lorsqu’il est inactif. Consignez l’état réel du travail et la libération éventuelle de l’environnement. Ne publiez les sources admises que selon la procédure approuvée de création et de publication des paquets.
 
 ## Reprise du téléchargement et suivi de la provenance de FLORES {#download-recovery-and-flores-provenance-continuation}
 
-Conserver les parties avec hachage erroné et les originaux existants. Vérifier les hachages du pilote et du décodeur contre leur manifeste de lancement.
+Conservez les téléchargements partiels dont l’empreinte est incorrecte ainsi que les originaux existants. Comparez les empreintes du script de contrôle et du décodeur à celles du manifeste d’exécution.
 
-`listening-fleurs-provenance-colab.py --stage inspect` récupère l'archive officielle de FLORES et les documents de droits de commit corrigés, vérifie tous les membres du tar et conserve l'archive. Vérifiez l'en-tête des métadonnées avant `--stage map`, qui fusionne littéralement `rawTranscription` et conserve les lignes non correspondantes et ambigües.
+`python3 listening-fleurs-provenance-colab.py --stage inspect` récupère l’archive officielle de FLORES et les justificatifs des droits du commit fixé, vérifie chaque entrée du tar et conserve l’archive. Lisez l’en-tête des métadonnées avant `--stage map`. Cette étape relie les lignes sur la valeur exacte de `rawTranscription` et conserve les lignes sans correspondance ou avec plusieurs correspondances.
 
 ## Vérification des livres sources et des transferts {#original-book-and-transfer-checks}
 
-Exécutez `python3 scripts/listening-original-text-colab.py --self-test` avant de reprendre la préparation du livre interrompu. Conservez les sources échouées. Fournissez un hachage vérifié pour un récupération partielle et un manifeste SHA enregistré indépendamment pour des vérifications locales. `--data-only` laissé la vérification des membres d'origine en attente.
+Exécutez `python3 scripts/listening-original-text-colab.py --self-test` avant de reprendre la préparation interrompue d’un livre. Laissez en attente les sources en échec. Pour une reprise partielle, fournissez une somme de contrôle vérifiée. Pour le contrôle local d’un lot, fournissez l’empreinte SHA du manifeste relevée indépendamment.

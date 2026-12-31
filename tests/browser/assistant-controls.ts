@@ -5,6 +5,16 @@ export async function checkAssistantMenus(panel:Locator) {
   await page.emulateMedia({reducedMotion:'no-preference'});
   for(const [selector,menu] of [['.writing-chat-menu > button','.writing-chat-menu-list'],['.writing-skill-picker','.writing-skill-menu']]) {
     const trigger=panel.locator(selector),list=panel.locator(menu);
+    await trigger.focus();
+    await page.keyboard.down('Enter');
+    try {
+      await expect(list).toHaveCSS('opacity','1');
+      if (menu==='.writing-chat-menu-list') await expect(list.locator('button:enabled').first()).toBeFocused();
+      await page.keyboard.down('Enter');
+      await expect(trigger).toHaveAttribute('aria-expanded','true');
+    } finally {await page.keyboard.up('Enter');}
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
     await trigger.click();
     await expect(list).toHaveCSS('opacity','1');
     // Reverse the exit in the same interaction. The outgoing menu must

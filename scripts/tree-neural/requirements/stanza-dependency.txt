@@ -1,0 +1,5 @@
+# Use Python 3.13.
+stanza==1.15.1
+torch==2.15.0
+onnx==1.23.0
+numpy==2.5.5

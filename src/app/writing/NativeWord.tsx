@@ -1,15 +1,17 @@
+import { isImeKey } from '../ime';
 import { writingShortcut } from './shortcuts';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
-import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { closeModal, isBackdropClick, showModal } from '../modal';
 import type { DocxEditorInstance, Editor } from '@docx-editor.dev/core';
 import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useOpenFailure, useTranslation, useZoom, type DocxEditorImageInsertErrorDialogProps, type DocxEditorPopups } from '@docx-editor.dev/react';
-import type { TranslationKey, Translations } from '@docx-editor.dev/i18n';
+import type { TranslationKey } from '@docx-editor.dev/i18n';
 import '@docx-editor.dev/core/styles/editor.css';
 import './word-workspace.css';
 import type { Locale } from '../../shared/locale';
+import { wordMime } from '../../shared/writing';
 import { downloadBlob } from '../downloadTextFile';
 import { extendedImage, fileStem } from './files';
 import type { WritingCopy } from './copy';
@@ -19,13 +21,11 @@ import { FindBar } from './FindBar';
 import { WritingIcon } from './WritingIcon';
 import { WordFormatting, WordToolbarScroll } from './WordFormatting';
 import { applyFormat } from './wordFormatActions';
-import { orderedRange, passageRange, uniqueRange } from './offsets';
 import type { PageHandle } from './WordWorkspace';
 import type { ReportSelection } from './offsets';
-import { WordEditUnsupported, wordMime } from './wordRoundTrip';
+import { WordEditUnsupported } from './wordRoundTrip';
 import { clipboardPicture, insertWordImage, wordImageAccept } from './wordImages';
-
-export { wordLocale } from './wordLocale';
+import { wordLocale } from './wordLocale';
 
 const { Menu, Toolbar } = DocxEditor;
 const popups: DocxEditorPopups = {
@@ -149,13 +149,15 @@ function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onRe
 }
 
 type Props = {
-  bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; unsupported: () => void;
+  locate?: typeof import('./offsets').wordSelectionRange;
+  bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; title: string; t: WritingCopy; markdown: string; unsupported: () => void;
   readOnly: boolean; commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
   handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
 };
 
 export default function NativeWord(props: Props) {
-  return <LocaleProvider i18n={props.catalogue}>
+  const catalogue = useMemo(() => wordLocale(props.locale, props.t), [props.locale, props.t]);
+  return <LocaleProvider i18n={catalogue}>
     {props.readOnly ? <WordReader {...props}/> : <WordSession {...props}/>}
   </LocaleProvider>;
 }
@@ -199,7 +201,7 @@ function WordReader({ bytes, locale, t, onText, unsupported }: Props) {
   </>;
 }
 
-function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
+function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
   const { t: lookup } = useTranslation();
   const translate = useCallback((key: string, params?: Record<string, string | number>) => lookup(key as TranslationKey, params), [lookup]);
   const baseline = useRef<WordWriter>(null);
@@ -207,12 +209,13 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   const [ready, setReady] = useState(false);
   const [media, setMedia] = useState(false);
   const [recovery, setRecovery] = useState<Uint8Array<ArrayBuffer>>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'wordEditUnsupported' | 'conflict' | 'saveError'>();
   const [finding, setFinding] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
   const [navigation, setNavigation] = useState(false);
   const navButton = useRef<HTMLButtonElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
+  const commandEnter = useRef(false);
   const pages = useRef<HTMLDivElement>(null);
   const [paneWidth, setPaneWidth] = useState(0);
   useLayoutEffect(() => {
@@ -288,7 +291,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   const [showRuler, setShowRuler] = useState(false);
   const changes = useRef(0);
   const imagePicker = useRef<HTMLInputElement>(null);
-  const [imageError, setImageError] = useState('');
+  const [imageError, setImageError] = useState<TranslationKey>();
   const inserting = useRef<Promise<void> | null>(null);
   function insertPicture(file: File) {
     if (!editor || !ready || inserting.current) return;
@@ -297,8 +300,8 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     const range = JSON.stringify(editor.getSelectionRange());
     inserting.current = insertWordImage(editor, file, () => !!pages.current && editor.surface?.session.packageRevision() === revision
       && range === JSON.stringify(editor.getSelectionRange()))
-      .then(reason => { if (reason) setImageError(lookup(reason)); })
-      .catch(() => setImageError(lookup('imageInsert.errors.invalidSignature')))
+      .then(reason => { if (reason) setImageError(reason); })
+      .catch(() => setImageError('imageInsert.errors.invalidSignature'))
       .finally(() => { inserting.current = null; });
   }
   const stored = useRef(0);
@@ -326,11 +329,11 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   async function persist() {
     const verify = baseline.current;
     if (!editor || !verify) return false;
-    const target = changes.current;
+    let target = changes.current;
     setSaving(true);
     onState('saving');
     setRecovery(undefined);
-    setError('');
+    setError(undefined);
     let verified: Uint8Array<ArrayBuffer> | undefined;
     try {
       verified = verify(new Uint8Array(await editor.save()));
@@ -339,10 +342,20 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       if (target === changes.current) onState('saved');
       return true;
     } catch (failure) {
+      // Input can continue during a failed write. Refresh only the recovery copy.
+      try {
+        for (;;) {
+          if (inserting.current) await inserting.current;
+          editor.surface?.flushPendingInput();
+          if (target === changes.current) break;
+          target = changes.current;
+          verified = verify(new Uint8Array(await editor.save()));
+        }
+      } catch { verified = undefined; }
       onState('error');
       setRecovery(verified);
-      setError(failure instanceof WordEditUnsupported ? t.wordEditUnsupported
-        : failure instanceof Error && failure.message === 'WRITING_CONFLICT' ? t.conflict : t.saveError);
+      setError(failure instanceof WordEditUnsupported ? 'wordEditUnsupported'
+        : failure instanceof Error && failure.message === 'WRITING_CONFLICT' ? 'conflict' : 'saveError');
       return false;
     } finally {
       setSaving(false);
@@ -351,8 +364,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
 
   async function save() {
     if (inserting.current) await inserting.current;
-    // Flush queued IME commits before the dirty check. The page may already display the new
-    // text.
+    // A visible IME edit may still be queued when saving starts.
     editor?.surface?.flushPendingInput();
     clearTimeout(saveTimer.current);
     while (stored.current !== changes.current) {
@@ -388,10 +400,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       paragraph: paragraphs.findIndex(p => p.blockId === blockId), offset,
     });
     const word = { anchor: point(range.anchor), head: point(range.head), text };
-    const block = paragraphs[word.head.paragraph];
-    const selection = orderedRange(markdown, bodyBlocks, word) ?? (block && range.head.blockId === range.anchor.blockId
-      ? passageRange(markdown, block.acceptedText, text, Math.min(range.head.offset, range.anchor.offset))
-      : uniqueRange(markdown, text));
+    const selection = locate?.(markdown, bodyBlocks, word);
     report(selection ? { ...selection, source: markdown, word } : null);
   }
   useImperativeHandle(handle, () => ({
@@ -419,7 +428,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     const first = changes.current === stored.current;
     changes.current++;
     if (first || error) {
-      setError('');
+      setError(undefined);
       setRecovery(undefined);
       onState('saving');
     }
@@ -466,9 +475,9 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   }, [editor]);
 
   return <>
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <p className="error" role="alert">{t[error]}</p>}
     {error && changes.current !== stored.current && <div className="writing-actions">
-      {error !== t.conflict && <button className="button" type="button" onClick={() => void save()}>{t.retry}</button>}
+      {error !== 'conflict' && <button className="button" type="button" onClick={() => void save()}>{t.retry}</button>}
       {recovery && <button className="button" type="button" onClick={() => download(recovery)}>{t.fileSaveAs}</button>}
       <button className="button" type="button" onClick={() => {
         if (!window.confirm(t.wordDiscard)) return;
@@ -489,13 +498,21 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       }}
       onKeyDownCapture={event => {
         if (!event.currentTarget.contains(event.target as Node)) return;
-        // Prevent Enter from editing the restored selection.
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement &&
-          event.target.matches('.docx-toolbar__swatch-hex') && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-          event.preventDefault();
-          event.stopPropagation();
-          event.target.parentElement?.querySelector<HTMLButtonElement>('.docx-toolbar__swatch-apply:enabled')?.click();
-          return;
+        if (event.key === 'Enter' && !isImeKey(event.nativeEvent)) {
+          // Commands can restore the document selection before the key is released.
+          if (!event.repeat) commandEnter.current = event.target instanceof Element &&
+            !!event.target.closest('button, .writing-combo, .writing-find-bar, .docx-toolbar__swatch-hex');
+          else if (commandEnter.current) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          if (event.target instanceof HTMLInputElement && event.target.matches('.docx-toolbar__swatch-hex')) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.target.parentElement?.querySelector<HTMLButtonElement>('.docx-toolbar__swatch-apply:enabled')?.click();
+            return;
+          }
         }
         if (writingShortcut(event.nativeEvent, 'f')) {
           event.preventDefault();
@@ -511,7 +528,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
           event.currentTarget.value = '';
           if (file) insertPicture(file);
         }}/>
-        {imageError && <WordErrorDialog message={imageError} onClose={() => setImageError('')}/>}
+        {imageError && <WordErrorDialog message={lookup(imageError)} onClose={() => setImageError(undefined)}/>}
         {!ready && <OpenFailure unsupported={unsupported}/>}
         <DocxEditor.UnsupportedElement match={element => element.graphicKind === 'chart'}>
           {({ element }) => <WordChart drawingNodeId={element.nodeId}/>}
@@ -584,7 +601,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
             editor.surface?.flushPendingInput();
             const point = editor.positionAtPoint(event.clientX, event.clientY);
             if (!point || !editor.exec({ type:'setSelection', range:{ anchor:point, head:point } }).ok) {
-              setImageError(lookup('imageInsert.errors.refused'));
+              setImageError('imageInsert.errors.refused');
               return;
             }
             editor.focus();

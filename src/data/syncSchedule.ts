@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie';
 import { db, settings, syncClocks } from './db';
-import { prepareAutoSync, readSyncState, retryDeadline, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize } from './syncClient';
+import { receivedPurgeKey } from './sync';
+import { prepareAutoSync, readSyncState, retryDeadline, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize, syncRetryLimit } from './syncClient';
 import type { SessionSummary } from '../shared/auth';
 import { profileIdSchema } from '../shared/repository';
 
@@ -11,23 +12,31 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
   let debounce: ReturnType<typeof setTimeout> | undefined, dirtySince = 0;
   let deferredWake: ReturnType<typeof setTimeout> | undefined;
   let resubscribe: ReturnType<typeof setTimeout> | undefined;
-  // A startup count is not proof that a pending merge succeeded before reload.
-  let initialReceived: number | undefined, applied: number | undefined, merging: Promise<void> | undefined;
-  const received = () => db.table('syncBatches').where('[profileId+state]').equals([profileId, 'received']).count();
+  // A startup snapshot is not proof that a pending merge succeeded before reload.
+  let initialReceived: string | undefined, applied: string | undefined, merging: Promise<void> | undefined;
+  const batches = db.table('syncBatches');
+  const received = () => db.transaction('r', settings, batches, async () => {
+    const [count, purge] = await Promise.all([
+      batches.where('[profileId+state]').equals([profileId, 'received']).count(),
+      settings.get(receivedPurgeKey(profileId)),
+    ]);
+    return `${count}:${purge?.value ?? ''}`;
+  });
   const foreground = () => !stopped && !suspended && document.visibilityState === 'visible' && navigator.onLine;
   const defer = (when: number, wake = true) => {
     if (stopped) return;
     clearTimeout(deferredWake);
-    deferredWake = setTimeout(() => void run(wake), Math.max(0, when - Date.now()));
+    // A clock correction between reading and scheduling can overflow the browser timer.
+    deferredWake = setTimeout(() => void run(wake), Math.min(syncRetryLimit, Math.max(0, when - Date.now())));
   };
   const apply = async () => {
     if (merging) return merging;
     merging = (async () => {
       for (;;) {
-        const count = await received();
+        const snapshot = await received();
         // A profile change can stop this scheduler during the database read.
-        if (stopped || count === applied) return;
-        await onMerge(); applied = count;
+        if (stopped || snapshot === applied) return;
+        await onMerge(); applied = snapshot;
         if (stopped) return;
       }
     })().finally(() => { merging = undefined; });
@@ -40,8 +49,8 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
     let consent;
     try {
       if (initialReceived === undefined) {
-        const count = await received();
-        initialReceived ??= count;
+        const snapshot = await received();
+        initialReceived ??= snapshot;
       }
       if (await syncConfigurationPending(profileId) || !foreground()) return;
       consent = await prepareAutoSync(profileId, summary);

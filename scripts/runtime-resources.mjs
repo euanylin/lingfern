@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unzipSync } from 'fflate';
+import { graphemePrefix } from '../src/shared/graphemes.ts';
 import { resourceCatalogueSchema, catalogueMaxBytes, cataloguePath, resourceMaxBytes } from '../src/shared/resourceCatalogue.ts';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -23,7 +24,7 @@ function labelSourcePack(pack, bytes) {
   const prefix = label.split(' · ', 2).join(' · ') + ' · ';
   const limit = 200 - prefix.length;
   pack.title[locale] = prefix + (preview.length > limit
-   ? preview.slice(0, limit - 1).replace(/\s+\S*$/u, '') + '…'
+   ? graphemePrefix(preview, limit - 1).replace(/\s+\S*$/u, '') + '…'
    : preview);
  }
 }
@@ -40,12 +41,18 @@ export async function runtimeResources({ publicRoot = 'public', catalogueRoot = 
  resourceCatalogueSchema.parse(catalogue);
  const text = JSON.stringify(catalogue, null, 2) + '\n';
  if (Buffer.byteLength(text) > catalogueMaxBytes) throw Error('RESOURCE_CATALOGUE_LIMIT');
+ // The portable build omits the private source preparation pass.
+ const sourceDirectory = join(publicRoot, 'source-packs') + sep;
+ const sourcePaths = new Set(catalogue.sources.packs.map(pack => join(publicRoot, pack.path.slice(1))));
  let count = 0;
  const walk = async path => {
   for (const entry of await readdir(path, { withFileTypes: true })) {
    const pathname = join(path, entry.name);
    if (entry.isDirectory()) await walk(pathname);
    else if (entry.isFile()) {
+    if (pathname.startsWith(sourceDirectory) && /\.zip$/i.test(entry.name) && !sourcePaths.has(pathname)) {
+     throw Error('UNLISTED_SOURCE_ASSET: ' + pathname);
+    }
     count++;
     if ((await stat(pathname)).size > resourceMaxBytes) throw Error('RESOURCE_STATIC_ASSET_LIMIT: ' + pathname);
    } else throw Error('RESOURCE_STATIC_ASSET_TYPE: ' + pathname);

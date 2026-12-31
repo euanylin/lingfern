@@ -2,32 +2,44 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
-import { corpusSchema, corpusDefaultFocus, corpusLesson, corpusMaterial, corpusMaterialRoot, corpusApartments, corpusSpeakers, corpusRestoration, corpusSequence, corpusDates, corpusRequests, corpusRoleActions, corpusAttributionPairs, corpusEvaluation, corpusCondition, corpusActionSelection, corpusQualification, corpusAttribution, corpusAssignment, corpusConcession, corpusQualifiedCause, attributionMatchingPrompt, type Corpus } from '../src/core/corpus';
+import { corpusSchema, corpusCanFocus, corpusDefaultFocus, corpusLesson, corpusMaterial, corpusMaterialRoot, corpusApartments, corpusSpeakers, corpusRestoration, corpusSequence, corpusDates, corpusRequests, corpusRoleActions, corpusAttributionPairs, corpusEvaluation, corpusCondition, corpusActionSelection, corpusQualification, corpusAttribution, corpusAssignment, corpusConcession, corpusQualifiedCause, attributionMatchingPrompt, type Corpus } from '../src/core/corpus';
 import { reviewedReading } from '../src/data/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { score, type CorpusQuestionKind, type Lesson } from '../src/shared/content';
 
 const entries = (JSON.parse(readFileSync('content/source-packs.json','utf8')) as {packs:{id:string;path:string;sha256:string;skill:string}[]}).packs.filter(entry=>entry.skill==='reading');
 const targets = [
- {phase:0, task:(text:string,seed:number)=>corpusDates(text,seed), operation:'table:Complete each sentence with the year given in the passage.'},
- {phase:1, task:(text:string,seed:number)=>corpusAttributionPairs(text,seed), operation:`matching:${attributionMatchingPrompt}`},
- {phase:2, task:(text:string,seed:number)=>corpusEvaluation(text,seed)},
- {phase:3, task:(text:string,seed:number)=>corpusCondition(text,seed)},
- {phase:4, task:(text:string,seed:number)=>corpusActionSelection(text,seed), operation:'choice:conditional-action'},
- {phase:5, task:(text:string,seed:number)=>corpusQualification(text,seed)},
- {phase:6, task:(text:string,seed:number)=>corpusRequests(text,seed), operation:'matching:Match each action to what the request asks for or rules out.'},
- {phase:7, task:(text:string,seed:number)=>corpusRoleActions(text,seed), operation:'matching:In the paired statement, match each reliance to what needs it.'},
- {phase:8, task:(text:string,seed:number)=>corpusSequence(text,seed), operation:'sequence'},
- {phase:10, task:(text:string,seed:number)=>corpusAttribution(text,seed)},
- {phase:11, task:(text:string,seed:number)=>corpusAssignment(text,seed)},
- {phase:12, task:(text:string,seed:number)=>corpusConcession(text,seed)},
+ {task:(text:string,seed:number)=>corpusDates(text,seed), operation:'table:Complete each sentence with the year given in the passage.'},
+ {task:(text:string,seed:number)=>corpusAttributionPairs(text,seed), operation:`matching:${attributionMatchingPrompt}`},
+ {task:(text:string,seed:number)=>corpusEvaluation(text,seed)},
+ {task:(text:string,seed:number)=>corpusCondition(text,seed)},
+ {task:(text:string,seed:number)=>corpusActionSelection(text,seed), operation:'choice:conditional-action'},
+ {task:(text:string,seed:number)=>corpusQualification(text,seed)},
+ {task:(text:string,seed:number)=>corpusRequests(text,seed), operation:'matching:Match each action to what the request asks for or rules out.'},
+ {task:(text:string,seed:number)=>corpusRoleActions(text,seed), operation:'matching:In the paired statement, match each reliance to what needs it.'},
+ {task:(text:string,seed:number)=>corpusSequence(text,seed), operation:'sequence'},
+ {task:(text:string,seed:number)=>corpusAttribution(text,seed)},
+ {task:(text:string,seed:number)=>corpusAssignment(text,seed)},
+ {task:(text:string,seed:number)=>corpusConcession(text,seed)},
 ];
 type Candidate = { source: Corpus['records'][number]; passage: Corpus['records'][number]['passages'][number] };
 const familyOf = (item: Candidate) => item.source.id.split('-')[0];
-const ordinaryBank = (bank: Corpus): Corpus => ({ ...bank, records: bank.records.map(source => ({ ...source, passages: source.passages.filter(passage => !passage.quoteProvenance) })).filter(source => source.passages.length) });
-const hasQuotes = (bank: Corpus) => bank.records.some(source => source.passages.some(passage => passage.quoteProvenance));
-const freshSeed = (bank: Corpus, base: number, slot = 1) => hasQuotes(bank) ? base * 16 + slot : base;
-const availableOrdinaryRoots = (bank: Corpus) => new Set(ordinaryBank(bank).records.filter(source => source.passages.some(passage => !passage.startingPoints && passage.wordCount <= 700 && corpusMaterial({ source, passage }, 0, 'C2'))).map(source => source.rootId));
+function readingPool(bank: Corpus) {
+ const ordinary: Corpus = { ...bank, records: bank.records.map(source => ({
+  ...source, passages: source.passages.filter(passage => !passage.quoteProvenance),
+ })).filter(source => source.passages.length) };
+ const hasQuotes = bank.records.some(source => source.passages.some(passage => passage.quoteProvenance));
+ const freshSeed = (base: number, slot = 1) => hasQuotes ? base * 16 + slot : base;
+ const roots = new Set<string>();
+ for (const source of ordinary.records) {
+  if (roots.has(source.rootId)) continue;
+  if (source.passages.some(passage => !passage.startingPoints && passage.wordCount <= 700 && corpusMaterial({ source, passage }, 0, 'C2'))) {
+   roots.add(source.rootId);
+   if (roots.size === 2) break;
+  }
+ }
+ return { bank, ordinary, hasQuotes, freshSeed, hasPair: roots.size === 2 };
+}
 
 function checkMaterial(material: Lesson['materials'][number], bank: Corpus) {
  const source = bank.records.find(source => source.id === material.sourceId)!;
@@ -78,9 +90,22 @@ async function readBank(entry: typeof entries[number]) {
  return bank;
 }
 
+it('rechecks availability when the passage text changes and keeps task selection seeded', () => {
+ const original = 'The train arrived at the station. People stepped onto the platform. A bell sounded at the exit. The driver closed the doors.';
+ const passage = { id: 'a'.repeat(64), text: original, wordCount: 22 };
+ for (const seed of [0, 1, 2, 0xffffffff]) expect(corpusCanFocus(passage, seed, 'C2', 'sequence')).toBe(true);
+ expect(corpusSequence(passage.text, 0)).not.toEqual(corpusSequence(passage.text, 1));
+ expect(() => corpusCanFocus(passage, -1, 'C2', 'sequence')).toThrow('INVALID_CORPUS_SEQUENCE');
+ passage.text = 'Only one complete statement remains.';
+ expect(corpusCanFocus(passage, 1, 'C2', 'sequence')).toBe(false);
+ passage.text = original;
+ expect(corpusCanFocus(passage, 1, 'C2', 'sequence')).toBe(true);
+});
+
 // Scan each passage once per rule; bound generation by operations and source families.
-function verifyRepresentatives(bank: Corpus, supporting: Candidate[], operation?: string) {
+function verifyRepresentatives(pool: ReturnType<typeof readingPool>, supporting: Candidate[], operation?: string) {
  if (!supporting.length) return;
+ const { bank, ordinary, hasQuotes, freshSeed, hasPair } = pool;
  const focus = (operation?.split(':')[0] ?? 'evidence') as CorpusQuestionKind;
  // Check exact answers/evidence even when a quote lacks two roots for a fresh session.
 
@@ -91,15 +116,14 @@ function verifyRepresentatives(bank: Corpus, supporting: Candidate[], operation?
   else expect('kind' in material.questions[0] && material.questions[0].kind).toBe('evidence');
   checkMaterial(material, bank);
  }
- const ordinary = ordinaryBank(bank);
- if (availableOrdinaryRoots(bank).size < 2) {
+ if (!hasPair) {
   for (const seed of [0, 1, 16]) expect(corpusLesson(bank, new Set(), seed, 700, 'C2', [], focus, operation)).toBeUndefined();
   return;
  }
  supporting = supporting.filter(item => !item.passage.quoteProvenance);
  if (!supporting.length) {
   const baseline = corpusLesson(ordinary, new Set(), 0, 700, 'C2', [], focus, operation);
-  const fresh = corpusLesson(bank, new Set(), freshSeed(bank, 0), 700, 'C2', [], focus, operation);
+  const fresh = corpusLesson(bank, new Set(), freshSeed(0), 700, 'C2', [], focus, operation);
   expect(fresh?.materials).toEqual(baseline?.materials);
   if (fresh) for (const material of fresh.materials) checkMaterial(material, bank);
   return;
@@ -121,7 +145,7 @@ function verifyRepresentatives(bank: Corpus, supporting: Candidate[], operation?
   expect(selected).toBeDefined();
   const singleFamily = ordinary.records.every(source => familyOf({source, passage: source.passages[0]}) === families[0]);
   const seed = singleFamily ? pool.indexOf(selected) : sameFamily.indexOf(selected) * families.length + families.indexOf(familyOf(selected));
-  const lesson = corpusLesson(bank, seen, freshSeed(bank, seed), 700, 'C2', [], focus, operation)!;
+  const lesson = corpusLesson(bank, seen, freshSeed(seed), 700, 'C2', [], focus, operation)!;
   const distinctSupportingRoots = new Set(remaining.map(item => item.source.rootId));
   if (operation === `matching:${attributionMatchingPrompt}` && distinctSupportingRoots.size < 2) { expect(lesson, operation).toBeUndefined(); continue; }
   expect(lesson, operation).toBeDefined();
@@ -131,10 +155,10 @@ function verifyRepresentatives(bank: Corpus, supporting: Candidate[], operation?
   else expect('kind' in lesson.materials[0].questions[0] && lesson.materials[0].questions[0].kind).toBe('evidence');
   if (operation && distinctSupportingRoots.size >= 2) expect(corpusOperation(lesson.materials[1].questions[0])).toBe(operation);
   for (const material of lesson.materials) checkMaterial(material, bank);
-  if (hasQuotes(bank)) {
+  if (hasQuotes) {
    const baseline = corpusLesson(ordinary, seen, seed, 700, 'C2', [], focus, operation)!;
    expect(lesson.materials).toEqual(baseline.materials);
-   const quotaSlot = corpusLesson(bank, seen, freshSeed(bank, seed, 0), 700, 'C2', [], focus, operation)!;
+   const quotaSlot = corpusLesson(bank, seen, freshSeed(seed, 0), 700, 'C2', [], focus, operation)!;
    expect(quotaSlot.materials[0]).toEqual(baseline.materials[0]);
    expect(new Set(quotaSlot.materials.map(material => material.rootId)).size).toBe(2);
    for (const material of quotaSlot.materials) checkMaterial(material, bank);
@@ -169,25 +193,27 @@ it.each(entries)('validates every available adult operation in actual $id across
   for(const seed of [0,1,16])expect(corpusLesson(bank,new Set(),seed,700,'C2')).toBeUndefined();
   return;
  }
- for (const [operation, supporting] of pools) verifyRepresentatives(bank, supporting, operation);
- const ordinary = ordinaryBank(bank);
- if (availableOrdinaryRoots(bank).size < 2) {
+ const pool = readingPool(bank);
+ for (const [operation, supporting] of pools) verifyRepresentatives(pool, supporting, operation);
+ const { ordinary, hasQuotes, freshSeed, hasPair } = pool;
+ if (!hasPair) {
   for (const seed of [0, 1, 16]) expect(corpusLesson(bank, new Set(), seed, 700, 'C2')).toBeUndefined();
   return;
  }
  const ordinaryPools = new Map([...pools].map(([operation, items]) => [operation, items.filter(item => !item.passage.quoteProvenance)]));
- const eligibleIds = new Set([...ordinaryPools.values()].flat().map(item => item.passage.id));
- for (const target of [...targets, {phase: 9, task: (text:string, seed:number) => corpusRestoration(text, seed), operation: 'completion'}, {phase: 13, task: (text:string, seed:number) => corpusQualifiedCause(text, seed), operation: 'choice:qualified-cause'}]) {
-  const taskItem = [...ordinaryPools.values()].flat().find(item => target.task(item.passage.text, 0));
+ const candidates = [...ordinaryPools.values()].flat();
+ const eligibleIds = new Set(candidates.map(item => item.passage.id));
+ for (const target of [...targets, {task: (text:string, seed:number) => corpusRestoration(text, seed), operation: 'completion'}, {task: (text:string, seed:number) => corpusQualifiedCause(text, seed), operation: 'choice:qualified-cause'}]) {
+  const taskItem = candidates.find(item => target.task(item.passage.text, 0));
   if (!taskItem) continue;
   const task = target.task(taskItem.passage.text, 0)!;
   const operation = target.operation ?? ('prompt' in task ? `evidence:${task.prompt}` : undefined);
   const phase = Array.from({length:36},(_,index)=>index).find(index=>{const [kind,subtype]=corpusDefaultFocus(index,1,'C2');return kind===operation?.split(':')[0]&&(!subtype||subtype===operation);});
   expect(phase).toBeDefined();
   const baseSeed = eligibleIds.size * phase!;
-  const lesson = corpusLesson(bank, new Set(), freshSeed(bank, baseSeed), 700, 'C2')!;
+  const lesson = corpusLesson(bank, new Set(), freshSeed(baseSeed), 700, 'C2')!;
   expect(lesson).toBeDefined();
-  if (hasQuotes(bank)) expect(lesson.materials).toEqual(corpusLesson(ordinary, new Set(), baseSeed, 700, 'C2')!.materials);
+  if (hasQuotes) expect(lesson.materials).toEqual(corpusLesson(ordinary, new Set(), baseSeed, 700, 'C2')!.materials);
   const missingAttributionPartner = operation === `matching:${attributionMatchingPrompt}` && new Set(ordinaryPools.get(operation)!.map(item => item.source.rootId)).size < 2;
   if (missingAttributionPartner) expect(lesson.materials.map(material => corpusOperation(material.questions[0]))).toEqual(['completion', 'completion']);
   else expect(corpusOperation(lesson.materials[0].questions[0])).toBe(operation);
@@ -265,5 +291,5 @@ it.each(entries)('honours generic evidence focus in actual $id across distinct r
  const supporting = bank.records.flatMap(source => source.passages.filter(passage => !passage.startingPoints && !passage.task && passage.wordCount <= 700
   && (corpusQualification(passage.text, 0) || corpusAttribution(passage.text, 0) || corpusEvaluation(passage.text, 0) || corpusCondition(passage.text, 0)))
   .map(passage => ({source, passage})));
- verifyRepresentatives(bank, supporting);
+ verifyRepresentatives(readingPool(bank), supporting);
 });

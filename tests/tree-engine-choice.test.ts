@@ -6,7 +6,7 @@ import { treeForms, type TreeForm } from '../src/shared/tree-diagram';
 import { loadCachedRuntimeResources } from '../src/data/runtimeResources';
 import { offlineGroupReady } from '../src/data/offline';
 
-vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn() }));
+vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(), offlineGroups: [] }));
 vi.mock('../src/data/runtimeResources', () => ({ loadCachedRuntimeResources: vi.fn() }));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });

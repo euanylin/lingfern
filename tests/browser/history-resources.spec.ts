@@ -1,13 +1,117 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import type { Lesson } from '../../src/shared/content';
+import { signedNumberReading } from '../fixtures/workspace-lessons';
 import { showLearningPane } from './learning-pane';
 
-test('offline Worker history resolves split sources, shares installation and retains summaries', async ({ page, context }) => {
-  test.setTimeout(90_000);
-  const base = 'http://127.0.0.1:8787';
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto(base + '/today');
+for (const supported of [true, false]) test(`history rechecks a saved exercise against current scoring, supported=${supported}`, async ({ page }) => {
+  await page.goto('/today');
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  const previous = await page.evaluate(async ({ raw, supported }) => {
+    const { createSession, claimSession, saveWorkspaceDraft, submitWorkspace, sessions } = await import('/src/data/db.ts' as string);
+    const { sha256Hex } = await import('/src/shared/digest.ts' as string);
+    const { id, lesson } = await createSession(raw);
+    const [first, second] = lesson.materials;
+    const completion = first.questions[0];
+    await claimSession(id, 'owner');
+    await saveWorkspaceDraft(id, 'owner', completion.id, '-5.75');
+    await saveWorkspaceDraft(id, 'owner', second.questions[0].id, ['-$5', '+€6']);
+    await submitWorkspace(id, 'owner');
+    if (supported) completion.accepted.push('-5.75');
+    else first.blocks[0].text = completion.answer = completion.accepted[0] = '!!!!!!';
+    const contentHash = await sha256Hex(JSON.stringify(lesson));
+    await sessions.update(id, { lesson, contentHash, itemHashes: undefined });
+    return id;
+  }, { raw: signedNumberReading(true), supported });
+  await page.goto('/progress');
+  const history = page.locator('.history-grid .history');
+  await history.locator('.history-records-toggle').click();
+  await history.locator('.history-practice').click();
+  if (supported) {
+    await expect(page).toHaveURL(/\/learn\//);
+    expect(page.url()).not.toContain(previous);
+    await expect(page.locator('.completion-answer textarea')).toBeEmpty();
+  } else {
+    await expect(history.getByRole('alert')).toHaveText('材料不可用');
+    await expect(page).toHaveURL(/\/progress$/);
+  }
+});
+
+async function seedReadingPair(page: Page) {
+  await page.goto('/today');
+  const lesson = await page.evaluate(async () => {
+    const { sentencePolarityLesson } = await import('/src/core/beginnerListening.ts' as string);
+    const sources = await (await fetch('/audio/a1-sentences/SENTENCES.json')).json();
+    const saved: Lesson = sentencePolarityLesson(sources, new Set(), 1, 'reading');
+    const { syncEvents } = await import('/src/data/db.ts' as string);
+    const events = saved.materials.flatMap(({ rootId, title, questions: [question] }, index) => {
+      const event = { profileId: 'local-guest', deviceId: 'history-reader', occurredAt: '2026-11-18T11:48:00.000Z' };
+      const common = { sessionId: 'read-pair', recordId: 'read-' + index, questionId: question.id, rootId, contentHash: 'b'.repeat(64) };
+      return [
+        { ...event, id: 'read-question-' + index, type: 'completion', counter: index + 1,
+          payload: { ...common, goalId: saved.goalId, skill: saved.skill, level: saved.targetLevel, mode: 'practice', correct: false,
+            assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 } } },
+        { ...event, id: 'read-selection-' + index, type: 'submitted_answer', counter: index + 3,
+          payload: { ...common, title, prompt: question.prompt, answer: 0, selection: 'No' } },
+      ];
+    });
+    await syncEvents.bulkAdd(events);
+    return saved;
+  });
+  await page.goto('/progress');
+  const rows = page.locator('.history-grid > .history-summary');
+  await expect(rows).toHaveCount(2);
+  return { rows, lesson };
+}
+
+test('A1 reading summaries replay the saved question pair without a recording download', async ({ page }) => {
+  const { rows, lesson } = await seedReadingPair(page);
+  for (const material of lesson.materials) {
+    const entry = rows.filter({ hasText: material.title });
+    await entry.locator('.history-records-toggle').click();
+    await expect(entry.locator('.history-answer')).toHaveText('No');
+    await expect(entry.locator('.history-practice')).toBeEnabled();
+    await expect(entry.locator('.history-installed')).toHaveCount(0);
+  }
+  await rows.last().locator('.history-practice').click();
+  await expect(page).toHaveURL(/\/learn\//);
+  await expect(page.locator('.workspace-player-bar')).toHaveCount(0);
+  const prompts = await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const session = await sessions.get(location.pathname.split('/').at(-1));
+    return session.lesson.materials.map((m: { questions: { prompt: string }[] }) => m.questions[0].prompt);
+  });
+  expect(prompts.sort()).toEqual(lesson.materials.map(m => m.questions[0].prompt).sort());
+});
+
+test('only the last selected history summary can open a session while both lessons are loading', async ({ page }) => {
+  await page.route(/\/src\/data\/historyPractice\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+const regenerate = historyLesson;
+window.releases = [];
+historyLesson = async (...args) => {
+  await new Promise(resolve => window.releases.push(resolve));
+  return regenerate(...args);
+};` });
+  });
+  const { rows } = await seedReadingPair(page);
+  const buttons = rows.locator('.history-summary-label');
+  for (const i of [0, 1]) {
+    await expect(rows.nth(i).locator('.history-summary-label')).not.toHaveAttribute('aria-expanded', /.+/);
+    await buttons.nth(i).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { releases?: unknown[] }).releases?.length)).toBe(i + 1);
+  }
+  const release = (i: number) => page.evaluate(index => (window as unknown as { releases: (() => void)[] }).releases[index](), i);
+  await release(0);
+  await expect(buttons.first()).toBeEnabled();
+  await expect(page).toHaveURL(/\/progress$/);
+  expect(await page.evaluate(async () => (await import('/src/data/db.ts' as string)).sessions.count())).toBe(0);
+  await release(1);
+  await expect(page).toHaveURL(/\/learn\//);
+  expect(await page.evaluate(async () => (await import('/src/data/db.ts' as string)).sessions.count())).toBe(1);
+});
+
+async function seedHistory(page: Page) {
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('lingfern');
     open.onerror = () => reject(open.error);
@@ -55,6 +159,41 @@ test('offline Worker history resolves split sources, shares installation and ret
       tx.onerror = () => reject(tx.error);
     };
   }));
+}
+
+test('history retries a failed catalogue when the connection returns before the error', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.locator('.settings-page')).toBeVisible();
+  await seedHistory(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/resources/catalogue.json', async route => {
+    await pending.promise;
+    await route.abort('internetdisconnected');
+  }, { times: 1 });
+  const requested = page.waitForRequest('**/resources/catalogue.json');
+  await page.goto('/progress');
+  const book = page.locator('.history-grid>.history-summary').first();
+  try {
+    await book.locator('.history-summary-label').click();
+    await expect(book).toContainText('The Patchwork Girl of Oz');
+    await requested;
+    await page.evaluate(() => {
+      Reflect.deleteProperty(navigator, 'onLine');
+      window.dispatchEvent(new Event('online'));
+    });
+  } finally { pending.resolve(); }
+  await expect(book.locator('.history-download button')).toBeEnabled();
+});
+
+test('offline Worker history resolves split sources, shares installation and retains summaries', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const base = 'http://127.0.0.1:8787';
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(base + '/today');
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await seedHistory(page);
   await page.goto(base + '/progress');
   const rows = page.locator('.history-grid>.history-summary');
   const book = rows.first(), article = rows.nth(1);

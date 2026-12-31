@@ -1,6 +1,7 @@
+import { graphemePrefix } from '../../shared/graphemes';
 import { resolveSkills, type Skill } from '../../shared/assistant';
 import { messages } from '../../locales';
-import type { WritingExtension } from './extensionStore';
+import { isWritingGuidance, type WritingExtension } from '../../shared/writing';
 import { builtInSkills, selectBuiltInSkills } from './builtInSkills';
 import { researchReferences, researchSkills, researchWorkspace, selectResearchSkills } from './researchSkills';
 
@@ -9,6 +10,12 @@ type Selected = {
   research: typeof researchSkills;
   custom: WritingExtension[];
 };
+
+// An extension can change kind without changing its ID.
+export function retainedGuidance(previous: WritingExtension[], items: WritingExtension[]) {
+  return previous.flatMap(({ id, kind }) => items.filter(item =>
+    item.id === id && item.kind === kind && isWritingGuidance(item)));
+}
 
 export function writingSkillLabels(selected:Selected) {
   const labels = messages('writing').en.builtInSkills;
@@ -35,7 +42,7 @@ function initialSkills({builtIn,research,custom}:Selected, installed:Installed, 
 // Only explicitly chosen tasks have a default action. Imported rules and
 // automatic recommendations cannot initiate a request.
 export function writingSkillRun(chosen:Selected, installed:Installed, hasText:boolean, hasEvidence:boolean) {
-  if (!hasText && !hasEvidence) return;
+  if (!hasText && !hasEvidence || !chosen.custom.every(isWritingGuidance)) return;
   const {builtIn,research,custom} = chosen;
   if (!builtIn.length && !research.length && !custom.some(item=>item.kind==='skill')) return;
   const {skills,wholeWriting,wholeResearch}=initialSkills(chosen,installed);
@@ -68,9 +75,10 @@ function descriptor(item: WritingExtension, custom: boolean): Skill {
 
 export function writingSkills(chosen: Selected, installed: Installed, instruction: string) {
   // Only expose explicitly selected or previously opted-in custom material.
-  const pool = [...builtInSkills.filter(installed), ...researchSkills.filter(installed), ...chosen.custom];
-  const catalog = pool.map(item => descriptor(item,chosen.custom.includes(item)));
-  const {skills,wholeWriting,wholeResearch}=initialSkills(chosen,installed,instruction);
+  const custom = chosen.custom.filter(isWritingGuidance);
+  const pool = [...builtInSkills.filter(installed), ...researchSkills.filter(installed), ...custom];
+  const catalog = pool.map(item => descriptor(item,custom.includes(item)));
+  const {skills,wholeWriting,wholeResearch}=initialSkills({...chosen,custom},installed,instruction);
   const packs=[wholeWriting && 'writing',wholeResearch && 'apling'].filter(Boolean);
   const selected = [...skills.builtIn,...skills.custom,...skills.research];
   const ids = selected.map(item => item.id);
@@ -87,7 +95,7 @@ export function writingSkills(chosen: Selected, installed: Installed, instructio
       const item = pool.find(item => item.id === skill.id)!;
       const specialist = research.find(row => row.id === item.id);
       const references = specialist ? specialist === research[0] ? researchReferences(research,instruction) : []
-        : item.files.filter(file => /\.(md|txt|csv)$/i.test(file.path)).map(file => ({...file,text:file.text.slice(0,8000)}));
+        : item.files.filter(file => /\.(md|txt|csv)$/i.test(file.path)).map(file => ({...file,text:graphemePrefix(file.text, 8000)}));
       return { name:skill.name, content:skill.instructions(), references };
     });
     return { requestedSkills, ...(packs.length && {packs}), ...(!requested.length && {availableSkills}), ...(research.length && {researchWorkspace}) };

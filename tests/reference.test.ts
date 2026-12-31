@@ -10,7 +10,7 @@ import phonemeSources from '../content/ipa-phoneme-sources.json';
 import { ipaChartSchema, ipaSymbols } from '../src/app/ipaTables';
 import { fullVowels, fullPlaces, fullConsonants, otherSymbolRows, affricates, nonPulmonic, diacritics, suprasegmentals, toneGroups } from '../src/app/fullIpa';
 import { chartSounds, englishSamples, fullIpaAudioSchema, fullIpaSoundSymbols } from '../src/app/ipaFullAudio';
-import { ipaComparison, ipaInventory, isPhoneme, notation, simpleSection, sourceNotation } from '../src/app/ipaInventories';
+import { ipaComparison, ipaInventory, ipaQuerySymbol, isPhoneme, notation, simpleSection, sourceNotation } from '../src/app/ipaInventories';
 import { ipaLanguages, readIpaPreferences, selectLanguages } from '../src/app/useIpaPreferences';
 
 describe('IPA language inventories', () => {
@@ -55,6 +55,14 @@ describe('IPA language inventories', () => {
         for (const { index, entries } of profiles) expect(cells.filter(s => index.has(s)).sort()).toEqual(entries.map(row => row.ipa).sort());
       }
     }
+  });
+  it('restores canonical IPA spellings without folding modifiers or full-width letters', () => {
+    const symbols = new Set([...ipaComparison(ipaLanguages, english).cells, ...ipaComparison([], english).cells]);
+    for (const symbol of symbols) {
+      expect(ipaQuerySymbol(symbol.normalize('NFC'))).toBe(symbol);
+      expect(ipaQuerySymbol(symbol.normalize('NFD'))).toBe(symbol);
+    }
+    for (const value of ['ｐ', 'ph', 'pʰ', 'tʲ', 't͡s']) expect(ipaQuerySymbol(value)).toBe(value);
   });
   it('uses the same analysis for cached English transcriptions without altering the catalogue', () => {
     const old = english.map(entry => entry.example === 'father' ? { ...entry, transcription: '/ˈfɑðɚ/' } : entry.example === 'bird' ? { ...entry, transcription: '/bɝd/' } : entry);

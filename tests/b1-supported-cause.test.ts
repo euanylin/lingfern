@@ -1,27 +1,16 @@
-import {readFileSync} from 'node:fs';
-import {unzipSync} from 'fflate';
+import {readingSource} from './fixtures/readingSource';
 import {expect,it} from 'vitest';
-import catalogue from '../content/source-packs.json';
 import {corpusLesson,corpusQualifiedCause} from '../src/core/corpus';
 import {corpusOperation} from '../src/core/corpusPractice';
 import {reviewedExcerpts,reviewedReading} from '../src/data/corpus';
 import {asTestLesson,questions,score} from '../src/shared/content';
-import type {Corpus} from '../src/core/corpus';
-const records=new Map<string,Corpus['records'][number]>();
-function source(root:string){
- if(!records.size)for(const p of catalogue.packs.filter(p=>p.skill==='reading')){
-  const files=unzipSync(new Uint8Array(readFileSync('public'+p.path)),{filter:f=>f.name==='corpus.json'});
-  for(const r of (JSON.parse(new TextDecoder().decode(files['corpus.json'])) as Corpus).records)records.set(r.rootId,r);
- }
- return records.get(root)!;
-}
-function paragraph(root:string,needle:string){return source(root).passages.flatMap(p=>p.text.split('\n\n')).find(p=>p.includes(needle))!;}
+function paragraph(root:string,needle:string){return readingSource(root).passages.flatMap(p=>p.text.split('\n\n')).find(p=>p.includes(needle))!;}
 const cases=[
  ['openstax-book-us-history','this civilization declined'],
  ['frontiers-article-10.3389-frym.2024.1282740','the vaccine did not work consistently'],
 ] as const;
 it('generates and scores both inspected roots at 160 words, preserves Test and stops when both are seen',async()=>{
- const records=(await reviewedReading(cases.map(([root])=>source(root)),160)).map(r=>({...r,
+ const records=(await reviewedReading(cases.map(([root])=>readingSource(root)),160)).map(r=>({...r,
   passages:r.passages.filter(p=>p.text===paragraph(r.rootId,cases.find(([root])=>root===r.rootId)![1]))}));
  expect(records.map(r=>r.passages.length)).toEqual([1,1]);
  const bank={version:1 as const,records,failures:[]};
@@ -58,7 +47,7 @@ it('treats decade plurals as internal apostrophes while retaining real unmatched
  for(const damaged of ['1980’','1980‘s','1981’s',"'1980’s"])expect(corpusQualifiedCause(text.replace('1980’s',damaged),0)).toBeUndefined();
 });
 it('holds the exact prescriptive religious quotation while preserving neutral historical source text',async()=>{
- const r=source('wikipedia-article-7567080');expect(r.originalText).toBeTruthy();const text=r.originalText!;const start=text.indexOf('A piece of paper was later found on which Luther had written his last statement.');const end=text.indexOf('We are beggars: this is true.',start)+'We are beggars: this is true.'.length;expect(start).toBeGreaterThan(0);
+ const r=readingSource('wikipedia-article-7567080');expect(r.originalText).toBeTruthy();const text=r.originalText!;const start=text.indexOf('A piece of paper was later found on which Luther had written his last statement.');const end=text.indexOf('We are beggars: this is true.',start)+'We are beggars: this is true.'.length;expect(start).toBeGreaterThan(0);
  expect(await reviewedExcerpts(r,[{text:text.slice(start,end)}])).toEqual([]);
  const neutral=r.passages.find(p=>!p.text.includes('Holy Writers')&&!p.text.includes('divine Aeneid'))!;expect(await reviewedExcerpts(r,[neutral])).toEqual([neutral]);
 });

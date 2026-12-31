@@ -1,11 +1,12 @@
 import { corpusEvidence } from './corpusExercises';
+import { sentenceSegments } from './corpusSegments';
 
 export const spokenConditionPrompt = 'Which statement uses “if” or “unless” to state a condition and its outcome?';
 
 /** Preserve full quoted conditions without inferring necessity or unconditional truth. */
 export function spokenCondition(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_SPOKEN_CONDITION');
-  const candidates = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
+  const candidates = sentenceSegments(text, true)
     .map(part => part.segment.trim()).filter(sentence => sentence.length <= 240
       && (/^(?:If|Unless)\b.{10,}, .{10,}[.!]$/.test(sentence)
         // The comma separates the result from a following condition.

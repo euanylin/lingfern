@@ -3,44 +3,44 @@ title: "Bacaan dan kutipan Wikiquote dengan Colab CLI"
 description: "Olah petikan bacaan dan kutipan secara terpisah, batasi sampel data publik, dan periksa catatan sumber sebelum menggabungkan hasilnya."
 ---
 
-Ikuti [kendala korpus](../../../content/corpus/README.md#review-scope) terkait privasi, perangkat keras, pengambilan sampel, dan penerimaan. [Isi komunitas](../../../community-content.md) memiliki pengemasan lokal. Simpan manifest pengambilan data dari Wikiquote, hash sumber, dan keputusan pengecualian di bawah `private/wikiquote/`.
+Ikuti [ketentuan korpus](../../../content/corpus/README.md#review-scope) tentang privasi, perangkat keras, pengambilan sampel, dan kriteria penerimaan. Lihat [konten komunitas](../../../community-content.md) untuk pengemasan lokal. Simpan manifes pengambilan data Wikiquote, hash berkas sumber, dan keputusan pengecualian di `private/wikiquote/`.
 
 ## Menentukan cakupan pemrosesan data publik {#prepare-a-scoped-public-workload}
 
-1. Pilih data dari [rekaman sumber](../../../content/corpus/README.md#recovery-and-provenance) setelah memverifikasi hak akses dan penahanan. Jaga PG4710 yang dipegang. Unggah hanya input publik yang secara eksplisit diizinkan.
-2. Periksa input dan output pengguna. Wikiquote menggunakan bundle dan skrip run di bawah ini, daftar izin edisi dan kerja, serta pengecekan kesesuaian teks eksak. Gunakan `reading-expansion-colab.py`, `reading-expansion-additional-colab.py`, dan `reading-expansion-scope-colab.py` untuk pembacaan non-Wikiquote baru di mana daftar izin mereka sesuai.
-3. Buat bundle publik Wikiquote dan jalankan parser/path/manifest pemeriksaan lokalnya:
+1. Periksa hak penggunaan dan materi yang ditangguhkan sebelum memilih pekerjaan dari [catatan sumber](../../../content/corpus/README.md#recovery-and-provenance). Penggunaan PG4710 tetap ditangguhkan. Jangan mengunggahnya. Hanya unggah masukan publik yang tercantum secara tegas dalam daftar izin.
+2. Periksa masukan dan keluaran skrip pemrosesan. Untuk Wikiquote, gunakan skrip pengemasan dan eksekusi di bawah ini, daftar edisi dan karya yang diizinkan, serta alat pencocokan teks secara persis. Untuk materi bacaan baru di luar Wikiquote, gunakan `reading-expansion-colab.py`, `reading-expansion-additional-colab.py`, dan `reading-expansion-scope-colab.py` jika materinya tercakup dalam daftar izin masing-masing skrip.
+3. Perintah pertama memeriksa ZIP Wikiquote yang sudah ada. Jika berkas itu tidak ada, tambahkan `--inputs private/wikiquote/colab/inputs` di akhir perintah. Di direktori terpisah tersebut, pulihkan berkas `content/corpus/gutenberg.json` yang ditetapkan untuk 35 buku, `content/corpus/raw/` dan masukan di `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`) dari salinan terverifikasi. Biarkan korpus kerja tetap utuh. Pengujian lokal `--self-test` menggunakan ZIP sintetis untuk memeriksa jalur arsip, manifes, integritas berkas, dan pencegahan penimpaan hasil. Pengurai kutipan diuji di cloud.
 
 ```sh
 python3 scripts/wikiquote-colab-bundle.py
 python3 scripts/wikiquote-colab-run.py --self-test
 ```
 
-Bandikan hash bundle dan manifest yang dihasilkan dengan pin-driver. Jaga periksa lokal secara terpisah dari bukti eksekusi di cloud.
+Bandingkan hash paket dan manifes yang dihasilkan dengan nilai masing-masing yang ditetapkan dalam skrip eksekusi. Catat hasil pemeriksaan lokal secara terpisah dari bukti eksekusi di cloud.
 
 ## Menjalankan di lingkungan khusus tugas {#execute-on-a-task-owned-runtime}
 
-Gunakan Colab CLI yang dikonfigurasi dan file state pribadi `private/colab-cli/sessions.json`. Periksa bantuan CLI yang terinstal dan verifikasi kepemilikan serta state sebelum menetapkan `LINGFERN_COLAB_SESSION` ke identifikasi sesi tugas. Jaga kredensial tetap pribadi dan biarkan Drive tidak terpasang.
+Gunakan Colab CLI yang sudah dikonfigurasi dan berkas status privat `private/colab-cli/sessions.json`. Baca bantuan CLI yang terpasang. Pastikan lingkungan eksekusi ini milik tugas yang sedang dikerjakan dan periksa statusnya sebelum mengisi `LINGFERN_COLAB_SESSION` dengan ID sesi tugas tersebut. Rahasiakan kredensial dan jangan kaitkan Drive.
 
 ```sh
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" upload -s "$LINGFERN_COLAB_SESSION" private/wikiquote/colab/public-corpus-bundle.zip /content/public-corpus-bundle.zip
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" exec -s "$LINGFERN_COLAB_SESSION" -f scripts/wikiquote-colab-run.py --timeout 1800
 ```
 
-Jalankan integritas sumber daya lengkap, pengelompokan eksklusi, dan persiapan serta pemindaian materi agama-terkait di ruang kerja cloud yang sebenarnya. Pertahankan batas asli, akar karya/kutipan, bukti lisensi/edisi yang tepat, serta setiap hasil yang diterima/dihubungkan/diexklusikan oleh kandidat. Uji hasil semantik/hasil sumber secara terpisah; kandidat struktural tidak diterima sebagai kutipan.
+Di ruang kerja cloud yang sebenarnya, jalankan seluruh pemeriksaan integritas sumber, proses pengecualian, dan persiapan materi. Lakukan penyaringan materi keagamaan bila diperlukan. Pertahankan batas teks asli, sumber kutipan dan karya, serta bukti lisensi dan edisi yang tepat. Catat setiap kandidat sebagai diterima, ditangguhkan, atau dikecualikan. Tinjau makna dan sumber secara terpisah. Lolos pemeriksaan struktur saja belum cukup untuk menerima suatu kutipan.
 
-Untuk kegagalan transfer, simpan bagian yang telah diverifikasi dan bukti upaya gagal. Gunakan bantuan transfer terbatas untuk input dan output publik yang besar. Tetapkan cek integritas dan jalur, simpan output yang dihasilkan oleh cloud, dan biarkan proses aktif selesai sebelum mengubah perangkat keras.
+Jika transfer gagal, simpan bagian yang sudah diverifikasi dan bukti kegagalan. Untuk masukan dan keluaran publik berukuran besar, gunakan alat yang membatasi ukuran setiap transfer. Tetap periksa integritas dan jalur berkas serta simpan keluaran yang dihasilkan di cloud. Tunggu hingga pemrosesan selesai sebelum mengganti perangkat keras.
 
 ## Mengambil dan mengintegrasikan hasil, lalu melepaskan lingkungan eksekusi {#retrieve-integrate-and-release}
 
-Ambil arsip, daftar file per-file, hash kode, log pengecualian dan asal-usul, serta bukti eksekusi, perangkat, dan waktu melalui CLI. Verifikasi setiap bagian, arsip yang direkonstruksi, setiap anggota, dan checksum input resmi. Pastikan konservasi input/output dan simpan versi yang gagal dan ditahan.
+Melalui CLI, ambil arsip, manifes per berkas, hash kode, catatan pengecualian dan asal materi, serta bukti eksekusi, perangkat, dan waktu pemrosesan. Verifikasi setiap bagian, arsip yang disusun kembali, dan setiap berkas di dalamnya. Cocokkan pula checksum resmi masukan jika tersedia. Bandingkan masukan dan keluaran agar setiap materi memiliki hasil pemrosesan. Simpan berkas asli untuk materi yang gagal diproses atau ditangguhkan.
 
-Gunakan output yang diinspeksi dan mendukung hak akses dalam pipeline topik dan sumber. Verifikasi eksekusi di cloud, kemudian jalankan periksa sumber, paket, generator, skor, terinstal/offline, dan pemulihan yang relevan. Pertahankan kapasitas Wikiquote tingkat sesi dalam generasi biasa.
+Masukkan ke alur pengolahan topik dan sumber daya yang ada hanya hasil yang telah diperiksa dan memiliki bukti hak penggunaan. Pastikan pemrosesan berlangsung di cloud, lalu jalankan pemeriksaan yang relevan atas sumber, paket, generator, penilaian, penggunaan setelah pemasangan, penggunaan luring, dan pemulihan. Saat membuat latihan biasa, pertahankan batas penggunaan Wikiquote per sesi.
 
-Setelah output yang dibutuhkan telah aman diambil/verifikasi dan runtime yang dimiliki berada dalam keadaan idle, lepaskan hanya runtime tersebut:
+Setelah mengambil dan memverifikasi semua keluaran yang dibutuhkan, pastikan lingkungan eksekusi khusus tugas ini sudah tidak aktif memproses data. Lepaskan hanya lingkungan tersebut.
 
 ```sh
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" stop -s "$LINGFERN_COLAB_SESSION"
 ```
 
-Catat eksekusi, pengambilan, dan pengeluaran runtime secara bersamaan dalam jurnal pribadi yang diberi tanggal. Terapkan hak akses dan penerimaan produk secara terpisah sebelum publikasi yang diizinkan.
+Catat pelaksanaan tugas, pengambilan hasil, dan pelepasan lingkungan eksekusi dalam jurnal privat bertanggal. Sebelum publikasi, selesaikan pemeriksaan hak penggunaan dan uji penerimaan produk secara terpisah serta dapatkan izin publikasi.

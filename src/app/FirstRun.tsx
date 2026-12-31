@@ -14,7 +14,7 @@ const purposes = ['daily-life', 'study', 'work', 'travel', 'pleasure'] as const;
 const themes = topicSchema.options;
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 const lastStep = 3;
-export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, onSaved, onComplete }: { profileId: string; initial?: Preferences; locale: Locale; followBrowser: boolean; onLocale: (locale: string) => Promise<void>; onSaved: (value: Preferences) => void; onComplete: (keyboard: boolean) => void }) {
+export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, onSaved, onComplete }: { profileId: string; initial?: Preferences; locale: Locale; followBrowser: boolean; onLocale: (locale: string) => Promise<void>; onSaved: (value: Preferences, open: boolean) => void; onComplete: (keyboard: boolean) => void }) {
   const [value, setValue] = useState<Preferences>(() => {
     if (!initial) return initialPreferences;
     // Legacy unfinished drafts can point to the retired trial step.
@@ -23,6 +23,7 @@ export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, 
     const step = edit?.profileId === profileId && Number.isInteger(edit.step) && edit.step >= 0 && edit.step <= lastStep ? edit.step : 0;
     return { ...initial, step };
   });
+  const before = useRef(value), languageChanged = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [stepChanged, setStepChanged] = useState(false);
@@ -39,7 +40,7 @@ export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, 
   async function changeLocale(locale: string) {
     localeFocus.current = heading.current?.closest('.first-run')?.querySelector<HTMLElement>('.setting-trigger') ?? null;
     setBusy(true); setFailed(false);
-    try { await onLocale(locale); } catch { setFailed(true); } finally { setBusy(false); }
+    try { await onLocale(locale); languageChanged.current = true; } catch { setFailed(true); } finally { setBusy(false); }
   }
   async function move(step: number, skip = false, keyboard = false) {
     setBusy(true); setFailed(false);
@@ -49,13 +50,17 @@ export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, 
     if (skip && value.step === 2) next.interests = [];
     if (skip && value.step === 3) { delete next.reading; delete next.listening; }
     try {
-      const saved = await savePreferences(profileId, next.completed ? { ...next, step: lastStep } : next, locale, followBrowser);
-      // Keep the save, but do not undo navigation after this flow has closed.
+      const saved = await savePreferences(profileId, next.completed ? { ...next, step: lastStep } : next, locale, followBrowser,
+        { before: before.current, skip, language: languageChanged.current });
+      languageChanged.current = false;
+      onSaved(saved, live.current);
+      // A late save must not undo navigation away from setup.
       if (!live.current) return;
-      if (value.completed) {
+      if (saved.completed) {
         replacePageHistory({ ...history.state, firstRunEdit: finished ? null : { profileId, step: next.step } }, location.href);
       }
-      setStepChanged(true); setValue(next); onSaved(saved);
+      before.current = { ...saved, step: next.step };
+      setStepChanged(true); setValue(before.current);
       if (finished) onComplete(keyboard);
     } catch { if (live.current) setFailed(true); } finally { if (live.current) setBusy(false); }
   }

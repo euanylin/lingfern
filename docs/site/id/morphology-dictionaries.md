@@ -7,9 +7,9 @@ Lingfern mendistribusikan data hasil kompilasi ketiga belas bahasa ini dengan li
 
 ## Wikikamus bahasa Inggris {#english-wiktionary}
 
-© [Kontributor Wiktionary Bahasa Inggris](https://en.wiktionary.org/wiki/Wiktionary:Copyrights), digunakan di bawah CC BY-SA 4.0. Untuk penghargaan terhadap entri gunakan kata inti di [Wiktionary Bahasa Inggris](https://en.wiktionary.org/wiki/Special:Search), bagian bahasa, dan tab **Sejarah Perubahan**. Alamatnya adalah `https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE` dengan kata inti yang dienkod URL dan spasi diganti dengan garis bawah. Untuk bentuk yang terinfleksi dan ejaan alternatif, kunjungi lemma terkait dan entri untuk ejaan lengkapnya. [Contoh entri](https://en.wiktionary.org/wiki/学校#Japanese) dan [sejarah perubahan](https://en.wiktionary.org/w/index.php?title=学校&action=history).
+© [Kontributor Wiktionary bahasa Inggris](https://en.wiktionary.org/wiki/Wiktionary:Copyrights). Data digunakan berdasarkan CC BY-SA 4.0. Untuk melihat atribusi suatu entri, cari lema di [Wiktionary bahasa Inggris](https://en.wiktionary.org/wiki/Special:Search), pilih bagian bahasanya, lalu buka tab **View history**. Gunakan alamat `https://en.wiktionary.org/wiki/HEADWORD#LANGUAGE`. Ganti spasi dengan garis bawah dan gunakan pengodean URL untuk lema. Untuk bentuk infleksi dan ejaan alternatif, periksa entri lema terkait dan entri bentuk yang Anda cari. Lihat [contoh entri](https://en.wiktionary.org/wiki/学校#Japanese) dan [riwayatnya](https://en.wiktionary.org/w/index.php?title=学校&action=history).
 
-File bahasa ini diproses secara pasca-ekstraksi [kaikki.org](https://kaikki.org/dictionary/) dari ekstraksi dump Wiktionary bahasa Inggris 2026-10-01, diekstraksi pada 2026-10-30 menggunakan [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) dan [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109). Kredit untuk Tatu Ylonen dan kontributor alat ekstraksi. URL sumber di bawah mungkin menyediakan snapshot terbaru.
+Berkas tiap bahasa berasal dari hasil ekstraksi yang telah diolah oleh [kaikki.org](https://kaikki.org/dictionary/). Sumbernya adalah salinan Wiktionary bahasa Inggris bertanggal 2026-10-01. Data diekstrak pada 2026-10-30 dengan [Wiktextract](https://github.com/tatuylonen/wiktextract/tree/19f9a3006a405fb7bfb40193dca41c7117a009a5) dan [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor/tree/6f96ddf5f3466707f1869fe6618390fd77dfd109). Kredit untuk Tatu Ylonen dan para kontributor alat ekstraksi. Tautan di bawah ini mungkin sudah mengarah ke data yang lebih baru.
 
 - [Tagalog](https://kaikki.org/dictionary/Tagalog/kaikki.org-dictionary-Tagalog.jsonl.gz) · `tl`
 - [Swahili](https://kaikki.org/dictionary/Swahili/kaikki.org-dictionary-Swahili.jsonl.gz) · `sw`
@@ -25,28 +25,28 @@ File bahasa ini diproses secara pasca-ekstraksi [kaikki.org](https://kaikki.org/
 - [Tionghoa](https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl.gz) · `zh`
 - [Arab](https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz) · `ar`
 
-Lingfern menyaring entri berdasarkan bahasa, script, dan kelas leksikal yang dapat digunakan, menyempurnakan penulisan, memilih infleksi dan informasi komponen terstruktur seperti afiks dan reduplikasi, menggabungkan catatan yang duplikat, dan mengkomprimasi data. Paket Cina juga mencakup perhitungan posisi karakter dan korespondensi varian. Paket Urdu mengintegrasikan ejaan Urdu yang eksplisit dari kata awal bahasa Hindi. Paket Arab menggunakan bacaan kata fungsi tambahan. Indeks mengabaikan definisi dan contoh. Struktur dan peringkat yang diusulkan dihasilkan oleh Lingfern.
+Lingfern menyaring entri menurut bahasa, aksara, dan kelas kata, menormalkan ejaan, serta memilih bentuk infleksi dan informasi terstruktur tentang pemajemukan, imbuhan, dan reduplikasi. Entri ganda digabungkan sebelum data dimampatkan. Paket bahasa Tionghoa mencakup frekuensi karakter menurut posisi dan padanan variannya. Paket bahasa Urdu memuat ejaan Urdu yang dinyatakan dalam entri Hindi. Paket bahasa Arab menambahkan tafsiran kata tugas. Indeks tidak memuat definisi atau contoh. Lingfern menentukan struktur dan peringkat.
 
 ## Bahasa Jepang {#japanese}
 
 Aplikasi ini menggunakan [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project), hak cipta James William Breen dan Electronic Dictionary Research and Development Group, di bawah [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Lihat [pernyataan lisensi EDRDG](https://www.edrdg.org/edrdg/licence.html), [salinan lokal dalam format HTML](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt) dan [dokumentasi proyek lokal dalam format wiki](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt).
 
-Edisi bahasa Inggris diubah menjadi JSON oleh [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) dalam [release 3.6.2+20261215195728](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip). Lingfern memilih bentuk tertulis, pembacaan, kelas kata, bentuk umum, serta kelas kata kerja dan kata sifat, lalu menggabungkannya dengan data Wiktionary bahasa Jepang. Tidak mendistribusikan makna JMdict.
+Lingfern memakai [data JSON JMdict berbahasa Inggris](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) dari [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified). Ejaan, cara baca, kelas kata, bentuk umum, serta kelas verba dan adjektiva digabungkan dengan data bahasa Jepang dari Wikikamus. Glos JMdict tidak disertakan.
 
 ## Bahasa Arab baku modern {#modern-standard-arabic}
 
-[Camel Morph MSA v1.0](https://github.com/CAMeL-Lab/camel_morph) © 2024 oleh [New York University Abu Dhabi](https://nyuad.nyu.edu) diizinkan di bawah [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Teks izin lokal](../../../public/licenses/lingfern/CC-BY-4.0.txt).
+[Camel Morph MSA](https://github.com/CAMeL-Lab/camel_morph) © 2024 oleh [New York University Abu Dhabi](https://nyuad.nyu.edu) diizinkan di bawah [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Teks izin lokal](../../../public/licenses/lingfern/CC-BY-4.0.txt).
 
 Christian Khairallah, Salam Khalifa, Reham Marzouk, Mayar Mohamadein Nassar and Nizar Habash (2024). [Camel Morph MSA. A Large-Scale Open-Source Morphological Analyzer for Modern Standard Arabic](https://aclanthology.org/2024.lrec-main.240/). LREC-COLING 2024.
 
-Lingfern memilih dan mengkomprimikan stemp, ejaan lemma, akar, pola yang diverifikasi, fitur gramatikal, catatan klink, tabel kompatibilitas, dan bobot leksikal dari [database resmi](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db). Ini mengabaikan kelas nama khusus, entri backoff, dan gloss. Aplikasi ini menyediakan kode pencocokan, realisasi, dan peringkat sendiri. Paket data yang dikombinasikan mencakup bacaan tambahan dari Wiktionary yang disebutkan di atas.
+Lingfern memilih dan memampatkan pangkal, ejaan lema, akar, pola terverifikasi, ciri gramatikal, klitik, tabel kompatibilitas, dan bobot leksikal dari [basis data resmi](https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db). Kelas nama diri, entri cadangan, dan glos dikecualikan. Aplikasi menangani pencocokan, pembentukan kata, dan pemeringkatan. Paket gabungan juga menyertakan tafsiran tambahan dari Wikikamus yang disebutkan di atas.
 
 ## Mengulangi proses build {#reproduction}
 
-Nama file asli, alamat sumber dan digest SHA-256 terdapat di `scripts/morphology-dictionaries-sources.json` dalam distribusi sumber Lingfern. Simpan file asli di luar aplikasi. Ekstrak file JMdict bahasa Inggris yang diikat sebagai `jmdict-eng.json`. Dari akar repositori, Node 24 dapat memproduksi dan memeriksa data yang dipakai secara offline.
+`scripts/morphology-dictionaries-sources.json` memuat nama berkas asli, alamat sumber, dan hash SHA-256. Simpan berkas asli di luar aplikasi. Ekstrak berkas JMdict berbahasa Inggris yang ditentukan dengan nama `jmdict-eng.json`. Dari direktori utama repositori, jalankan perintah berikut di lingkungan Node.js proyek untuk menyusun ulang dan memeriksa paket secara luring.
 
 ```sh
 node scripts/morphology-dictionaries.mjs /path/to/sources --check
 ```
 
-Pembangunan aplikasi biasa dan analis lokal tidak melakukan permintaan ke layanan sumber.
+Proses build biasa dan pengurai morfologi lokal tidak mengirim permintaan ke layanan sumber.

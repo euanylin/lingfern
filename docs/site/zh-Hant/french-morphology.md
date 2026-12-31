@@ -5,26 +5,26 @@ description: "說明如何將法語 MorphyNet 等詞彙資料轉成本機索引�
 
 ## 來源與使用條款 {#sources-and-terms}
 
-Lingfern 將其改編的法語索引發布在 `content/morphology-fr.json` 中，採用 [CC BY-SA 3.0 通用版](https://creativecommons.org/licenses/by-sa/3.0/) 許可。[許可文字](../../../public/ipa/CC-BY-SA-3.0.txt) 可離線獲取。請註明原始專案、維基詞典貢獻者和 Lingfern 貢獻者，說明修改內容，並保留改編資料的共享 alike 條款。
+Lingfern 改編的法語索引 `content/morphology-fr.json` 依 [CC BY-SA 3.0 通用版](https://creativecommons.org/licenses/by-sa/3.0/) 授權釋出。[授權條款全文](../../../public/ipa/CC-BY-SA-3.0.txt) 可離線查閱。請註明原始專案、維基詞典貢獻者和 Lingfern 貢獻者，說明所作變更，並在改編資料時遵守適用的「相同方式分享」條款。
 
-- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)，[French v1](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/fra)。[源許可](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license) 包含來自維基詞典的詞對、分類、詞形變化和分詞內容。
-- Khuyagbaatar Batsuren · [SIGMORPHON 2022 共享任務團隊](https://aclanthology.org/2022.sigmorphon-1.11/)，[法語單詞訓練資料劃分](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/fra.word.train.tsv)，[CC BY-SA 3.0](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)。該任務基於 Wiktionary、MorphyNet、UniMorph 和 Universal Dependencies。Lingfern 使用此劃分用於複合詞邊界、整體單詞以及重複詞幹的證據。
-- [UniMorph 貢獻者，法語詞形變化](https://github.com/unimorph/fra/tree/f672f8cceb2d5f5a1e2241b5622c8845f8274635), [CC BY-SA 3.0](https://github.com/unimorph/fra/blob/f672f8cceb2d5f5a1e2241b5622c8845f8274635/README.md)。Lingfern 保留了在詞形變化詞典中被記錄的動詞的缺失單元格。
-- Lingfern 向 [English analyzer](../../../public/licenses/english-morphology/README.md) 提供了廣度優先遍歷的父節點連結，該實現源自 Avinash Bhojanapalli 的 [Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)。該改編遵循 [MIT 通知](../../../public/licenses/english-morphology/Crosstem-MIT.txt)。
+- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)，[法語資料](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a/fra)。[原始資料授權](https://github.com/kbatsuren/MorphyNet/blob/378144f64df58c78db5245af19d16a511ccecf3a/README.md#license)涵蓋來自維基詞典的詞對、詞類、屈折形式和切分資訊。
+- Khuyagbaatar Batsuren，[SIGMORPHON 2022 共享任務團隊](https://aclanthology.org/2022.sigmorphon-1.11/)，[法語單詞切分訓練集](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/data/fra.word.train.tsv)，[CC BY-SA 3.0](https://github.com/sigmorphon/2022SegmentationST/blob/ac161e1107e423577e922b05f8c43c6ebad6722a/README.md#license)。這項任務的資料來自 Wiktionary、MorphyNet、UniMorph 和 Universal Dependencies。Lingfern 用訓練集辨識複合詞內部的邊界、整詞和反覆出現的詞幹。
+- [UniMorph 貢獻者提供的法語屈折範式](https://github.com/unimorph/fra/tree/f672f8cceb2d5f5a1e2241b5622c8845f8274635)，[CC BY-SA 3.0](https://github.com/unimorph/fra/blob/f672f8cceb2d5f5a1e2241b5622c8845f8274635/README.md)。Lingfern 僅為屈折詞典已收錄的動詞補齊缺少的變位形式。
+- 法語和[英語分析器](../../../public/licenses/english-morphology/README.md)都沿父節點連結做廣度優先搜尋。該方法改編自 Avinash Bhojanapalli 的 [Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)，改編部分適用 [MIT 授權聲明](../../../public/licenses/english-morphology/Crosstem-MIT.txt)。
 
-Lingfern 對 Unicode 進行歸一化，對映語法特徵，過濾衝突條目和模糊分析，補充不規則形式，記錄表面拼寫變化，並按詞形變化體系對授權重寫進行分組。分析器重建句法樹並在裝置上對備選方案進行排序。推斷關係和歧義讀法需要稽核。不同詞形、拼寫、文體和分析結果的覆蓋情況存在差異。
+Lingfern 統一 Unicode 編碼形式，映射語法特徵，濾除相互衝突的詞條和構詞關係不明確的分析，補充不規則詞形，記錄表層拼寫變化，並按屈折範式歸納允許的改寫規則。分析器在本機還原結構樹並對候選結果排序。推斷出的關係和有歧義的分析需要人工核對。收錄範圍隨詞元、拼寫、語體和分析方式而異。
 
 ## 復現構建結果 {#reproduction}
 
-將這四個檔案放在倉庫外部。編譯器在使用前會驗證每個 SHA-256。
+將這四個檔案放在儲存庫外的同一個目錄。編譯器在使用前會核對各檔案的 SHA-256 雜湊值。
 
 - [fra.derivational.v1.tsv](https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/fra/fra.derivational.v1.tsv)
 - [fra.inflectional.v1.tsv](https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/fra/fra.inflectional.v1.tsv)
 - [fra.word.train.tsv](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/fra.word.train.tsv)
 - [fra](https://raw.githubusercontent.com/unimorph/fra/f672f8cceb2d5f5a1e2241b5622c8845f8274635/fra)
 
-從專案根目錄執行 `node scripts/morphology-french.mjs /path/to/files --check` 以逐位元組比較索引。省略 `--check` 將重新生成它。應用程式和普通構建會使用編譯後的資料，而不會接觸原始碼。
+從專案根目錄執行 `node scripts/morphology-french.mjs /path/to/files --check` 以逐位元組比較索引。移除 `--check` 即可重新產生索引。應用程式執行與一般建置直接使用已編譯的資料，無須連線到上游資料來源。
 
 ## 評估 {#evaluation}
 
-執行 `node scripts/morphology-french-benchmark.mjs` 以處理本地迴歸集，或新增 `--index` 以在捆綁的索引中進行結構和拼寫檢查。對於單獨的分詞診斷，傳遞原始 [法語測試標籤](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/fra.word.test.gold.tsv) 檔案的路徑。編譯器不會讀取該檔案。分段標籤僅覆蓋葉序列。它們與索引共享底層來源，不評估附著順序或讀音選擇。
+執行 `node scripts/morphology-french-benchmark.mjs` 進行本機迴歸測試。加上 `--index` 則改為檢查整個內建索引的結構和拼寫。若要單獨檢查語素切分結果，請在指令後附上原始[法語測試標籤](https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/fra.word.test.gold.tsv)檔案的路徑。編譯器不會讀取該檔案。切分標籤只標示葉節點的序列，與索引有共同的資料來源，無法據此評估詞綴的附著順序或判斷哪種詞形分析較合適。

@@ -2,10 +2,35 @@ import { beforeEach, expect, it } from 'vitest';
 import { db, profiles } from '../src/data/db';
 import { saveSense, removeSense } from '../src/data/memory';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
-import { appendSyncEvent, confirmSyncUpload, nextSyncUpload, pendingSyncBatch, confirmSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
+import { appendSyncEvent, confirmSyncUpload, nextSyncUpload, pendingSyncBatch, confirmSyncBatch, readSyncEvents, receiveSyncBatch, receiveSyncPage } from '../src/data/sync';
 import { projectSyncEvents, validateSyncBatch, type SyncEvent } from '../src/shared/sync';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
+
+it('restores the named tree snapshot without exporting later board edits, unnamed drafts or chats', async () => {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const { drawTree } = await import('../src/shared/tree');
+  const { recordTree, findSavedTree } = await import('../src/data/lookupHistory');
+  const { readTreeDraft, readTreeWorks, saveTreeDraft } = await import('../src/data/treeDraft');
+  await profiles.add({ id: 'p', name: 'Local', createdAt: new Date().toISOString() });
+  const diagram = drawTree('[S [NP Birds] [VP sing]]');
+  const snapshotId = await recordTree('p', 'Birds', diagram);
+  const draft = { workId: crypto.randomUUID(), form: 'constituency' as const, generated: false,
+    source: 'Later draft', diagram: drawTree('[S [NP Leaves] [VP fall]]') };
+  await saveTreeDraft('p', { ...draft, title: 'Birds', snapshotId, chatId: crypto.randomUUID(),
+    chat: [{ role: 'user', content: 'Private chat' }] }, [{ ...draft, workId: crypto.randomUUID(), source: 'Unnamed draft' }]);
+
+  const zip = await exportBackup('p');
+  const files = unzipSync(zip);
+  const manifest = JSON.parse(strFromU8(files['manifest.json']));
+  expect(manifest.files['syncEvents.json'].count).toBeGreaterThan(0);
+  const text = Object.values(files).map(file => strFromU8(file)).join('\n');
+  expect(text).not.toMatch(/Later draft|Unnamed draft|Leaves|Private chat/);
+  const restored = await importBackup(await inspectBackup(zip));
+  expect(await findSavedTree(restored, 'Birds')).toMatchObject({ id: snapshotId, diagram });
+  expect(await readTreeDraft(restored)).toBeUndefined();
+  expect(await readTreeWorks(restored)).toEqual([]);
+});
 
 it('preserves old mixed sync batches and backups without sealing retired installation choices into new batches', async () => {
   const saved: SyncEvent = { id: 'saved', deviceId: 'old-device', counter: 1, occurredAt: '2026-11-18T00:00:00.000Z', type: 'saved_item', payload: { memoryId: 'sense', saved: true } };
@@ -55,6 +80,21 @@ it('can seal inherited unbatched events without changing their original device o
   const next = (await pendingSyncBatch(restored))!;
   expect(next.deviceId).not.toBe(inherited.deviceId);
   expect(next.batch.events).toHaveLength(1);
+});
+
+it('does not reseal restored events once the original device has uploaded them', async () => {
+  await saveSense('p', 'sense', 'word', 'definition');
+  const zip = await exportBackup('p');
+  const { batch, hash, deviceId, batchId } = (await pendingSyncBatch('p'))!;
+  const restored = await importBackup(await inspectBackup(zip));
+  const scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  const blobSha = 'b'.repeat(40);
+  await receiveSyncPage(restored, { scope, commit: 'c'.repeat(40), cursor: 'first', total: 1,
+    files: [{ deviceId, batchId, blobSha, bytes: 2000 }], batches: [{ batch, hash, blobSha }] }, db, scope);
+  expect(await nextSyncUpload(restored, scope)).toBeUndefined();
+  expect((await nextSyncUpload(restored, { ...scope, bindingVersion: 'd'.repeat(43) }))?.batch).toEqual(batch);
+  await removeSense(restored, 'sense');
+  expect((await nextSyncUpload(restored, scope))?.batch.events).toHaveLength(1);
 });
 
 it('keeps canonical task identity when an interrupted local session is restored twice', async () => {

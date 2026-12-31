@@ -1,38 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
+import { drawTree, treeForms } from '../src/shared/tree';
 import { inflectionCases } from './fixtures/tree-inflection-cases';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
+import { lookup, shape } from './fixtures/treeWordNet';
 
-// Checklist 1–66 covers inflection and word formation that affect syntactic structure.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, forms);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
-function shape(diagram: TreeDiagram) {
-  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const walk = (id: string): string => {
-    const node = byId.get(id)!;
-    return node.children.length ? `(${node.label} ${node.children.map(walk).join(' ')})` : node.label;
-  };
-  return walk(diagram.root);
-}
-
-it('draws every inflection and word-formation structure in the checklist', () => {
-  const failures: string[] = [];
-  for (const item of inflectionCases) {
-    try {
-      drawTree(item.sentence, 'constituency', lookup);
-      for (const form of treeForms) drawTree(item.sentence, form, lookup);
-    } catch { failures.push(`${item.id} ${item.label}: ${item.sentence}`); }
+it.each(treeForms)('draws the %s view for every inflection and word-formation example', form => {
+  for (const { id, sentence } of inflectionCases) {
+    const diagram = drawTree(sentence, form, lookup);
+    expect(diagram.form ?? 'constituency', `${id} ${sentence}`).toBe(form);
   }
-  expect(failures, failures.join('\n')).toEqual([]);
 });
 
 it('reads each inflected or derived form correctly', () => {

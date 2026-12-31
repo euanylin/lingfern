@@ -43,9 +43,9 @@ for (const engine of ['chromium', 'webkit'] as const) test(`full-row group optio
   const context = await (alternate ?? browser).newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: 'dark' });
   const page = await context.newPage();
   try {
-    await page.goto('http://127.0.0.1:5173/library');
+    await page.goto('/library');
     await stableRow(page, page.locator('.offline-source-group-toggle[aria-controls$=business]').first());
-    await page.goto('http://127.0.0.1:5173/today');
+    await page.goto('/today');
     await page.locator('.reading-task .topic-picker .setting-trigger').first().click();
     await expect(page.locator('.practice-options-dialog')).toHaveAttribute('data-open', 'true');
     await expect(page.locator('.practice-options-dialog')).toHaveCSS('opacity', '1');

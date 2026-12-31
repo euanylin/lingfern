@@ -1,4 +1,5 @@
 import { containsCredential, envelope } from '../../shared/assistant';
+import { graphemePrefix } from '../../shared/graphemes';
 import { planningContext, toolPlan, type McpTool, type CompletedCall, type PlanningContext } from '../../shared/writingMcp';
 
 export type Reviewed = {args:string;result:string};
@@ -25,7 +26,7 @@ function fitResult(raw:string,budget:number) {
   if (JSON.stringify(raw).length<=budget) return raw;
   let length=Math.floor(budget/2);
   while (length>0) {
-    const excerpt=raw.slice(0,length).replace(/[\uD800-\uDBFF]$/,'');
+    const excerpt=graphemePrefix(raw,length).replace(/[\uD800-\uDBFF]$/,'');
     const value=JSON.stringify({truncated:true,originalLength:raw.length,excerpt});
     if (JSON.stringify(value).length<=budget) return value;
     length=Math.floor(length*.8);

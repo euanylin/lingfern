@@ -108,6 +108,21 @@ it('caps rich whole sources at twelve points without increasing quantity for har
   expect(readingQuestionPlan(repeated, 'C2').useful).toBe(1);
 });
 
+it('uses only calendar years for supplemental tables in imported material', () => {
+  const lesson = structuredClone(reading);
+  lesson.communityPackageId = 'a'.repeat(64);
+  for (const material of lesson.materials) {
+    const text = 'The race distance increased from 1500 m to 5000 m. The museum added around 1200 seats. The hall opened in 1991. The theatre opened in 2014.';
+    material.blocks.push({ id: material.id + '-events', text }, { id: material.id + '-context', text: 'Other context '.repeat(170) });
+  }
+  const ready = organizePractice(lesson, [], ['choice', 'table']);
+  for (const material of ready.materials) {
+    const question = material.questions.find(q => 'rows' in q)!;
+    expect('rows' in question && question.rows.map(row => row.answer)).toEqual(['1991', '2014']);
+    expect(score(question, ['1991', '2014']).correct).toBe(true);
+  }
+});
+
 it('does not retest dates already used as additional objective evidence in another block', () => {
   const lesson = structuredClone(reading), material = lesson.materials[0];
   const text = 'The library opened in 1991. The hall was rebuilt in 2013. The museum closed in 2020.';

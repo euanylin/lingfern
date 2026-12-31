@@ -36,19 +36,21 @@ export function groupedListening() {
   return lesson;
 }
 
-export function signedNumberReading(): Lesson {
+export function signedNumberReading(currency = false): Lesson {
   const lesson = JSON.parse(readFileSync(new URL('./content/a1-reading.json', import.meta.url), 'utf8')) as Lesson;
   lesson.organization = 'material-v1';
   for (const [index, material] of lesson.materials.entries()) {
     const { id, blockId, hints } = material.questions[0];
-    const text = index === 0 ? '-5' : '-5 and +6';
+    const amount = currency ? '-£5.75' : '-5';
+    const negative = currency ? '-$5' : '-5', positive = currency ? '+€6' : '+6';
+    const text = index === 0 ? amount : `${negative} and ${positive}`;
     const common = { id, blockId, hints, prompt: 'Enter the recorded value.', explanation: lesson.goal, evidence: { start: 0, end: text.length } };
     material.blocks = [{ id: blockId, text }];
     material.questions = [index === 0
-      ? { ...common, kind: 'completion', answer: '-5', accepted: ['-5'] }
+      ? { ...common, kind: 'completion', answer: amount, accepted: [amount] }
       : { ...common, kind: 'gap-fill', passage: '{{g1}} and {{g2}}', gaps: [
-          { id: 'g1', answer: '-5', accepted: ['-5'], maxWords: 1, evidence: { start: 0, end: 2 } },
-          { id: 'g2', answer: '+6', accepted: ['+6'], maxWords: 1, evidence: { start: 7, end: 9 } },
+          { id: 'g1', answer: negative, accepted: [negative], maxWords: 1, evidence: { start: 0, end: negative.length } },
+          { id: 'g2', answer: positive, accepted: [positive], maxWords: 1, evidence: { start: text.length - positive.length, end: text.length } },
         ] }];
   }
   return lesson;

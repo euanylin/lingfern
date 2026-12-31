@@ -1,4 +1,34 @@
+import { referenceJson } from '../shared/referenceJson';
 import { useEffect, useState } from 'react';
+
+// A request can fail just after the connection returns. Retry once per reconnect.
+export function readWithReconnect<T>(read: (retry: boolean) => Promise<T>, ready: (value: T) => void, failed?: () => void) {
+  let active = true, waiting = false, reconnected = false;
+  const reconnect = () => {
+    if (waiting) start(true);
+    else reconnected = true;
+  };
+  const stop = () => {
+    active = false;
+    window.removeEventListener('online', reconnect);
+  };
+  function start(retry: boolean) {
+    waiting = reconnected = false;
+    void read(retry).then(value => {
+      if (!active) return;
+      stop();
+      ready(value);
+    }, () => {
+      if (!active) return;
+      if (reconnected) return start(true);
+      waiting = true;
+      failed?.();
+    });
+  }
+  window.addEventListener('online', reconnect);
+  start(false);
+  return stop;
+}
 
 // Coalesce a fast restore, then expose the controls if the reference request is slow.
 export function useBriefReferenceWait(pending: boolean) {
@@ -18,27 +48,17 @@ export function useReferenceData<T>(url: string, schema: { parse: (input: unknow
   useEffect(() => {
     if (initial !== undefined) return;
     const controller = new AbortController();
-    async function load() {
-      try {
-        const response = await fetch(url, { signal: controller.signal, cache: attempt ? 'reload' : 'default' });
-        if (!response.ok) throw new Error('REFERENCE_UNAVAILABLE');
-        const result = schema.parse(await response.json());
-        if (!controller.signal.aborted) setData(result);
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      }
-    }
-    void load();
-    return () => controller.abort();
+    const stop = readWithReconnect(async retry => {
+      if (retry) setFailed(false);
+      return schema.parse(await referenceJson(url, 'REFERENCE_UNAVAILABLE', {
+        signal: controller.signal, cache: retry || attempt ? 'reload' : 'default',
+      }));
+    }, setData, () => setFailed(true));
+    return () => { stop(); controller.abort(); };
   }, [url, schema, initial, attempt]);
   function retry() {
     setFailed(false);
     setAttempt(previous => previous + 1);
   }
-  useEffect(() => {
-    if (!failed) return;
-    window.addEventListener('online', retry, { once: true });
-    return () => window.removeEventListener('online', retry);
-  }, [failed]);
   return { data, failed, retry };
 }

@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense } from 'react';
+import { memo, Suspense } from 'react';
 import type { WritingRevision } from '../../shared/writing';
 import type { WritingFormat, WordPatches } from '../../shared/wordAssistant';
 import type { WritingCopy } from './copy';
@@ -6,6 +6,7 @@ import type { DocumentSelection } from './offsets';
 import type { WritingDiffProps } from './WritingDiff';
 import { downloadTextFile } from '../downloadTextFile';
 import { fileStem } from './files';
+import { lazyPreview } from './lazyPreview';
 import { ChangeDetails, ChangeReceipt } from './ChatControls';
 import { AssistantMark } from './AssistantMark';
 import { WritingIcon } from './WritingIcon';
@@ -15,9 +16,8 @@ export type Proposal = {
   wordPatches?: WordPatches; format?: WritingFormat; word?: DocumentSelection['word']; start?:number; end?:number; alternative?:boolean; summary?:string;
 };
 
-const WritingDiff = memo(lazy(() => import('./WritingDiff').catch(() => ({
-  default: (props: WritingDiffProps) => <pre>{'text' in props ? props.text : props.change.before+'\n\n'+props.change.after}</pre>,
-}))));
+const WritingDiff = memo(lazyPreview<WritingDiffProps>(() => import('./WritingDiff'), props =>
+  <pre>{'text' in props ? props.text : props.change.before+'\n\n'+props.change.after}</pre>));
 
 export function ProposalHistory({title,text}: {title:string; text:string}) {
   return <ChangeDetails label={title} fallback={text}>

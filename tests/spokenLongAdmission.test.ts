@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { zipSync, unzipSync } from 'fflate';
+import { sha256, rewriteFixture } from './fixtures/corpusEvidence';
 import { expect, it } from 'vitest';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
@@ -9,16 +8,9 @@ import { corpusOperation } from '../src/core/corpusPractice';
 import { asTestLesson, questions, score } from '../src/shared/content';
 const files = ['history', 'seo'].map(name => new Uint8Array(readFileSync(`tests/fixtures/long-reference-${name}.zip`)));
 const hashes = ['5e2c7f25dfbea0ad5722ba2f41cd62bbe45f4d982208be32d1afb8404034fac9', '9f3cc12ffe375ff5a455a889d13a21e0553de5a120e461023aaa77781e19a18f'];
-const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 async function banks() { return Promise.all(files.map(bytes => inspectCommunityPack(bytes))); }
-function rewrite(bytes: Uint8Array, edit: (entries: Record<string, Uint8Array>) => void) {
-  const entries = unzipSync(bytes); edit(entries);
-  const manifest = JSON.parse(new TextDecoder().decode(entries['manifest.json']));
-  manifest.files = Object.fromEntries(Object.entries(entries).filter(([name]) => name !== 'manifest.json').map(([name, data]) => [name, { bytes: data.length, sha256: sha(data) }]));
-  entries['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); return zipSync(entries);
-}
 it('pins real source/media packages, derives the same reference operation across two original works, and preserves Test snapshots', async () => {
-  expect(files.map(sha)).toEqual(hashes);
+  expect(files.map(sha256)).toEqual(hashes);
   const packs = await banks();
   expect(packs.every(pack => !pack.lessons.length)).toBe(true);
   const [primary, application] = packs.map(pack => pack.spoken!);
@@ -68,9 +60,9 @@ it('rejects forged long identities/text/times/media/creator/rights and changed o
     (b: typeof bank) => { b.records[0].rootId = 'wikipedia-article-1'; },
     (b: typeof bank) => { b.records[0].licence = 'Public domain'; },
   ]) { const broken = structuredClone(bank); edit(broken); expect(spokenCorpusSchema.safeParse(broken).success).toBe(false); }
-  await expect(inspectCommunityPack(rewrite(files[0], entries => { delete entries['long-listening-CC-BY-SA-4.0.txt']; }))).rejects.toThrow('COMMUNITY_SOURCE');
-  await expect(inspectCommunityPack(rewrite(files[0], entries => { entries['long-listening-NOTICE.md'] = new TextEncoder().encode('Forged notice.'); }))).rejects.toThrow('COMMUNITY_SOURCE');
-  await expect(inspectCommunityPack(rewrite(files[0], entries => {
+  await expect(inspectCommunityPack(rewriteFixture(files[0], entries => { delete entries['long-listening-CC-BY-SA-4.0.txt']; }))).rejects.toThrow('COMMUNITY_SOURCE');
+  await expect(inspectCommunityPack(rewriteFixture(files[0], entries => { entries['long-listening-NOTICE.md'] = new TextEncoder().encode('Forged notice.'); }))).rejects.toThrow('COMMUNITY_SOURCE');
+  await expect(inspectCommunityPack(rewriteFixture(files[0], entries => {
     const s = JSON.parse(new TextDecoder().decode(entries['spoken.json'])); s.records[0].originalText += ' Forged source.'; entries['spoken.json'] = new TextEncoder().encode(JSON.stringify(s));
   }))).rejects.toThrow('COMMUNITY_SOURCE');
 });

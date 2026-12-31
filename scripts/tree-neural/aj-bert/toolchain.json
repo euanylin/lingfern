@@ -1,0 +1,11 @@
+{
+  "platform": "macOS arm64",
+  "python": "3.13.14",
+  "torch": "2.13.0",
+  "numpy": "2.5.1",
+  "tokenizers": "0.21.4",
+  "appleClang": "21.0.0",
+  "clangBuild": "2100.5.3.3",
+  "zig": "0.14.1",
+  "node": "24.24.0"
+}

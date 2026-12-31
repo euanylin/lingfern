@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { chatEvents, chatPrefix, chatQueueKey, parseLocal, queueChat, type ChatScope, type Conversation } from './assistantChats';
+import { chatPrefix, chatQueueKey, chatRemovals, indexChatEvents, parseLocal, queueChat, sameConversation, type ChatIndex, type ChatScope, type Conversation } from './assistantChats';
 import { db, settings, syncClocks, syncEvents } from './db';
 import { readLookupHistory } from './lookupHistory';
-import { readTreeDraft, readTreeWorks, savedSnapshot, type TreeDraft } from './treeDraft';
+import { readTreeDraft, readTreeWorks, savedSnapshot, treeChat, type TreeDraft } from './treeDraft';
 import { identifier } from '../growth/appearance';
 import { readWritingDocument } from './writing';
 import { queueWriting } from './writingSync';
@@ -13,9 +13,9 @@ import { chatFragments, chatPartLimit } from '../shared/sync';
 
 async function pendingLocalChats(profileId: string) {
   const prefix = `profile:${profileId}:assistant:`;
-  const [rows, active, works, history] = await Promise.all([
+  const [rows, active, works, history, removed] = await Promise.all([
     settings.where('key').startsWith(prefix).toArray(), readTreeDraft(profileId, () => {}), readTreeWorks(profileId),
-    readLookupHistory(profileId),
+    readLookupHistory(profileId), chatRemovals(profileId, true),
   ]);
   const pending = new Map<string, { scope: ChatScope; chat: Conversation }>();
   const snapshots = history.filter(row => row.kind === 'tree');
@@ -25,10 +25,10 @@ async function pendingLocalChats(profileId: string) {
     const snapshot = savedSnapshot(work, snapshots);
     if (!snapshot) return;
     trees.set(work.workId, snapshot);
-    if (work.chat?.length) {
+    const chat = treeChat(work);
+    if (chat) {
       const scope: ChatScope = { profileId, area: 'tree', target: work.workId, snapshotId: snapshot };
-      const chat = { id: work.chatId ?? work.workId, updated: work.chatUpdated ?? work.updated ?? 0, messages: work.chat };
-      pending.set(chatPrefix(scope) + chat.id, { scope, chat });
+      if (!removed.has(scope, chat.id)) pending.set(chatPrefix(scope) + chat.id, { scope, chat });
     }
   }
   works.forEach(collectTree);
@@ -38,45 +38,51 @@ async function pendingLocalChats(profileId: string) {
     if (area !== 'tree' && area !== 'writing' && area !== 'growth') continue;
     if (area === 'growth' ? !identifier.safeParse(id).success : !(area === 'writing' && id === 'empty') && !z.uuid().safeParse(id).success) continue;
     const target = area === 'writing' && id === 'empty' ? undefined : id;
-    const snapshotId = area === 'tree' ? trees.get(id) : undefined;
+    const snapshotId = area === 'tree' ? trees.get(id) : area === 'growth' ? removed.growth?.get(id)?.deletion : undefined;
     if (area === 'tree' && !snapshotId) continue;
     const scope = { profileId, area, target, snapshotId } satisfies ChatScope;
     const item = parseLocal(area, row.value);
     if (!item || row.key !== chatPrefix(scope) + item.chat.id) continue;
+    if (removed.clearedLocal(scope, item.chat.id, item.snapshotId)) {
+      pending.delete(row.key);
+      continue;
+    }
     const current = pending.get(row.key);
-    if (current && current.chat.updated > item.chat.updated) continue;
-    if (item.queued === (snapshotId ?? id)) pending.delete(row.key);
+    // A queued copy is the last sent revision. A changed board transcript
+    // can have the same or an earlier timestamp after a clock correction.
+    if (current && (current.chat.updated > item.chat.updated || item.queued && !sameConversation(current.chat, item.chat))) continue;
+    if (item.queued === (area === 'tree' ? snapshotId : id)) pending.delete(row.key);
     else pending.set(row.key, { scope, chat: item.chat });
   }
-  return pending;
+  return { pending, changes: removed.changes };
 }
 
-// Copy guest chats on the first local transfer. Exclude them from ZIPs and cross-account
-// transfers.
+// Copy only guest chats, never chats linked to another account.
 export async function copyGuestChats(source: string, profileId: string) {
   if (await settings.get(`profile:${source}:syncAccount`)) return;
-  for (const { scope, chat } of (await pendingLocalChats(source)).values()) {
-    const target = scope.snapshotId ?? scope.target;
+  for (const { scope, chat } of (await pendingLocalChats(source)).pending.values()) {
+    const target = scope.area === 'tree' ? scope.snapshotId : scope.target;
     if (scope.area === 'tree' && !z.uuid().safeParse(target).success) continue;
     if (scope.area === 'writing' && target && !await readWritingDocument(profileId, target)) continue;
     const key = chatPrefix({ ...scope, profileId, target }) + chat.id;
-    await settings.put({ key, value: JSON.stringify(chat) });
+    await settings.put({ key, value: JSON.stringify({ ...chat, ...(scope.area === 'growth' && { snapshotId: scope.snapshotId }) }) });
   }
 }
 
 export async function prepareChatUploads(profileId: string, consentId: string) {
   const marker = chatQueueKey(profileId);
+  const complete = `complete:${consentId}`;
   const checkpoint = (await settings.get(marker))?.value;
-  if (checkpoint === consentId || checkpoint === `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}`) return;
+  if (checkpoint === complete || checkpoint === `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}`) return;
   await db.transaction('rw', [settings, syncClocks, syncEvents, db.table('writingDocuments'), db.table('writingSyncBase')], async () => {
     const consent = await readSyncConsent(profileId);
     if (consent?.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
     if (!await syncClocks.get(profileId)) await syncClocks.add({
       profileId, deviceId: crypto.randomUUID(), logicalProfileId: consent.scope.profileId, counter: 0,
     });
-    const [pending, events] = await Promise.all([pendingLocalChats(profileId), chatEvents(profileId)]);
-    // Seed the first revision so peers use the same document ID for chats. Skip trash and leave
-    // conflicts unresolved.
+    const { pending, changes } = await pendingLocalChats(profileId);
+    let events: ChatIndex | undefined;
+    // Seed missing documents for peers without overwriting conflicts or restoring trash.
     const documents = new Set<string>();
     let partial = false;
     for (const { scope, chat } of pending.values()) {
@@ -96,9 +102,10 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
         }
         documents.add(doc.id);
       }
+      events ??= await indexChatEvents(profileId, changes, pending.values());
       await queueChat(scope, chat, events);
     }
     await settings.put({ key: marker, value: partial
-      ? `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}` : consentId });
+      ? `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}` : complete });
   });
 }

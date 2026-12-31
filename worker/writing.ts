@@ -1,4 +1,5 @@
 import { assistantProtocol } from './assistant';
+import { graphemePrefix } from '../src/shared/graphemes';
 import { replyBufferLimit, assistantTools, containsCredential, type AssistantPath } from '../src/shared/assistant';
 import { z } from 'zod';
 import { planningHistory, planningProtocol, responsesTools } from './toolPlanning';
@@ -198,13 +199,14 @@ function modelEntries(input: WritingModelListRequest, payload: unknown) {
     const raw = input.provider === 'google' && typeof value.name === 'string' ? value.name.replace(/^models\//, '') : value.id??(input.provider==='custom'?value.name:undefined);
     if (typeof raw !== 'string' || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(raw) || sensitive(raw) || entries.has(raw)) continue;
     // These fields are visible in Settings or saved outside the encrypted vault.
-    const label = value.displayName ?? value.display_name;
+    const displayName = value.displayName ?? value.display_name;
+    const label = typeof displayName === 'string' && !sensitive(displayName) ? graphemePrefix(displayName,200) : '';
     const effort = modelEffort(input.provider, value);
     const fast = fastTier(input.provider,value);
     const limit = anthropicMaxTokens.safeParse(input.provider === 'anthropic' ? value.max_tokens : undefined);
     entries.set(raw, { id: raw,
       ...(limit.success && limit.data && { anthropicMaxTokens:limit.data }),
-      ...(typeof label === 'string' && label && !sensitive(label) && { label: label.slice(0,200) }),
+      ...(label && { label }),
       ...(effort && !sensitive(JSON.stringify(effort)) && { effort }),
       ...(fast && {fast}),
     });

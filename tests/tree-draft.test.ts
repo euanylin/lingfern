@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
-import { readTreeArrows, readTreeStyle, readTreeDraft, readTreeWorks, saveTreeDraft, type DraftRecovery } from '../src/data/treeDraft';
+import { removeChat } from '../src/data/assistantChats';
+import { readTreeArrows, readTreeStyle, readTreeDraft, readTreeWorks, saveTreeDraft, saveTreeSelection, type DraftRecovery, type TreeDraftCursor } from '../src/data/treeDraft';
 import { defaultTreeStyle } from '../src/shared/tree-theory';
 import { blankTree, drawTree, treeForms } from '../src/shared/tree';
+import { savedTreeWork } from '../src/app/structure/savedTreeWork';
 
 const draft = { diagram: drawTree('(Root (A) (B))'), source: '(Root (A) (B))', form: 'constituency' as const, generated: false };
 beforeEach(async () => {
@@ -18,6 +20,99 @@ it('keeps the latest complete draft per profile without adding history events', 
   expect(await readTreeDraft('p')).toEqual({ ...draft, source: 'new text', sourceState: 'input' });
   expect(await readTreeDraft('other')).toEqual({ ...draft, source: 'unfinished sentence' });
   expect(await readTreeDraft('missing')).toBeUndefined();
+  expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('reuses an exact local snapshot with an intact phonetic title and pending input', async () => {
+  const work = { ...draft, workId: crypto.randomUUID(), snapshotId: 'saved', title: 'pʰ tʲ', source: 'Unsubmitted sentence' };
+  await saveTreeDraft('p', { ...draft, workId: crypto.randomUUID() }, [work]);
+  await saveTreeDraft('other', { ...draft, workId: crypto.randomUUID() }, [{ ...work, workId: crypto.randomUUID() }]);
+  const works = await readTreeWorks('p');
+  const before = structuredClone(works);
+  const same = savedTreeWork(works, 'saved', 'ph tj', structuredClone(draft.diagram));
+  expect(same).toEqual(work);
+  expect(same?.workId).not.toBe((await readTreeWorks('other'))[0].workId);
+  expect(works).toEqual(before);
+  expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('rejects ambiguous titles, different snapshots and non-phonetic compatibility folds', () => {
+  const work = { ...draft, workId: crypto.randomUUID(), snapshotId: 'saved', title: 'pʰ' };
+  const other = { ...work, workId: crypto.randomUUID(), title: 'ᵖh' };
+  const edited = structuredClone(work.diagram);
+  edited.nodes.at(-1)!.label = 'Edited';
+  expect(savedTreeWork([work], 'saved', 'pʰ', work.diagram)).toBe(work);
+  expect(savedTreeWork([work, other], 'saved', 'ph', work.diagram)).toBeUndefined();
+  expect(savedTreeWork([work], 'saved', 'ph', edited)).toBeUndefined();
+  expect(savedTreeWork([work], 'different', 'ph', work.diagram)).toBeUndefined();
+  expect(savedTreeWork([work], 'different', 'pʰ', work.diagram)).toBeUndefined();
+  expect(savedTreeWork([{ ...work, snapshotId: undefined }], 'saved', 'ph', work.diagram)).toBeUndefined();
+  for (const title of ['pʰ½', 'ｐｈ', 'ffﬀ', '2½', 't²']) {
+    expect(savedTreeWork([{ ...work, title }], 'saved', title.normalize('NFKC'), work.diagram)).toBeUndefined();
+  }
+});
+
+it('prevents stale board saves from replacing newer input, history, checkpoints and appearance', async () => {
+  const cursor: TreeDraftCursor = {};
+  const initial = { ...draft, workId: crypto.randomUUID(), updated: 15 };
+  const checkpoint = { ...draft, workId: crypto.randomUUID() };
+  await saveTreeDraft('p', initial, [checkpoint], undefined, true, defaultTreeStyle);
+  await readTreeDraft('p', undefined, cursor);
+  const latest = { ...initial, source: 'new input', past: [{ ...draft, selected: draft.diagram.root, sourceState: 'input' as const }] };
+  await saveTreeDraft('p', latest);
+  await expect(saveTreeDraft('p', checkpoint, [initial], undefined, false, { ...defaultTreeStyle, live: true }, cursor))
+    .rejects.toThrow('TREE_DRAFT_CHANGED');
+  expect(await readTreeDraft('p')).toEqual(latest);
+  expect(await readTreeWorks('p')).toEqual([checkpoint]);
+  expect(await readTreeArrows('p')).toBe(true);
+  expect(await readTreeStyle('p')).toEqual(defaultTreeStyle);
+  expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('guards a missing and a cleared board, then allows queued edits and a retry after rollback', async () => {
+  const cursor: TreeDraftCursor = {};
+  const write = (source: string) => saveTreeDraft('p', { ...draft, source }, [], undefined, undefined, undefined, cursor);
+  expect(await readTreeDraft('p', undefined, cursor)).toBeUndefined();
+  await saveTreeDraft('p', { ...draft, source: '', diagram: blankTree() });
+  await expect(write('stale')).rejects.toThrow('TREE_DRAFT_CHANGED');
+  expect(await readTreeDraft('p', undefined, cursor)).toBeUndefined();
+  await Promise.all(['a', 'ab', 'abc', 'abcd'].map(write));
+  expect((await readTreeDraft('p'))?.source).toBe('abcd');
+  vi.spyOn(settings, 'put').mockRejectedValueOnce(new Error('QUOTA'));
+  await expect(write('unfinished')).rejects.toThrow('QUOTA');
+  await write('retried');
+  expect((await readTreeDraft('p'))?.source).toBe('retried');
+});
+
+it('stores selection without invalidating another editor or restoring an outdated board', async () => {
+  const active = { ...draft, workId: crypto.randomUUID(), updated: 15 };
+  const first: TreeDraftCursor = {}, other: TreeDraftCursor = {};
+  await saveTreeDraft('p', active);
+  await readTreeDraft('p', undefined, first);
+  await readTreeDraft('p', undefined, other);
+  const selected = draft.diagram.nodes[1].id;
+  await saveTreeSelection('p', first, active.workId, selected);
+  expect(await readTreeDraft('p')).toEqual({ ...active, selected });
+  const latest = { ...active, source: 'new input' };
+  await saveTreeDraft('p', latest, [], undefined, undefined, undefined, other);
+  await saveTreeSelection('p', first, active.workId, draft.diagram.root);
+  expect(await readTreeDraft('p')).toEqual(latest);
+  await expect(saveTreeDraft('p', active, [], undefined, undefined, undefined, first)).rejects.toThrow('TREE_DRAFT_CHANGED');
+});
+
+it('continues from the committed board after a deleted conversation is stripped', async () => {
+  const cursor: TreeDraftCursor = {};
+  const workId = crypto.randomUUID(), chatId = crypto.randomUUID();
+  const active = { ...draft, workId, chatId, chat: [{ role: 'user' as const, content: 'Removed question' }] };
+  await saveTreeDraft('p', active);
+  await readTreeDraft('p', undefined, cursor);
+  await removeChat({ profileId: 'p', area: 'tree', target: workId }, chatId);
+  for (const source of ['first', 'second']) {
+    await saveTreeDraft('p', { ...active, source }, [], undefined, undefined, undefined, cursor);
+    const saved = await readTreeDraft('p');
+    expect(saved?.source).toBe(source);
+    expect(saved?.chat).toBeUndefined();
+  }
   expect(await db.table('syncEvents').count()).toBe(0);
 });
 
@@ -101,16 +196,17 @@ it('recovers a validated board and chat from a broken undo cache and saves the o
   const value = JSON.stringify({ ...draft, chat, past: [{ diagram: {} }] });
   await settings.put({ key, value });
   let original: DraftRecovery | undefined;
-  expect(await readTreeDraft('p', row => { original = row; })).toEqual({ ...draft, chat });
+  const cursor: TreeDraftCursor = {};
+  expect(await readTreeDraft('p', row => { original = row; }, cursor)).toEqual({ ...draft, chat });
   expect(original?.value).toBe(value);
   expect((await settings.get(key))?.value).toBe(value);
   const archived = key + ':recovery:' + original?.id;
   vi.spyOn(settings, 'put').mockRejectedValueOnce(new Error('QUOTA'));
-  await expect(saveTreeDraft('p', draft, [], original)).rejects.toThrow('QUOTA');
+  await expect(saveTreeDraft('p', draft, [], original, undefined, undefined, cursor)).rejects.toThrow('QUOTA');
   expect(await settings.get(archived)).toBeUndefined();
   expect((await settings.get(key))?.value).toBe(value);
-  await saveTreeDraft('p', draft, [], original);
-  await saveTreeDraft('p', { ...draft, source: 'edit' }, [], original);
+  await saveTreeDraft('p', draft, [], original, undefined, undefined, cursor);
+  await saveTreeDraft('p', { ...draft, source: 'edit' }, [], original, undefined, undefined, cursor);
   expect((await settings.get(archived))?.value).toBe(value);
   expect((await readTreeDraft('p'))?.source).toBe('edit');
   expect(await readTreeWorks('p')).toEqual([]);

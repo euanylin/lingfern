@@ -1,3 +1,4 @@
+import { internalPlurals } from './english-spelling';
 import { asBase, attach, combine, part, root, searchMorphology, zero, type Candidate, type Category, type Part, type Step, type WordOptions, type WordRules } from './morphology-engine';
 import { analyzeMorphology } from './morphology-input';
 import { freeRoot, headword, inDictionary, parents, partsOfSpeech, productiveBase, splitCompound, suffixForms, supportsInflection } from './morphology-lexicon';
@@ -107,7 +108,8 @@ function english(input: string, explicit: boolean): Candidate[] {
     if (outer.some(edge=>edge.operation && edge.base !== word) && !links.length && !outer.some(edge=>edge.base === word)) {
       for (const category of partsOfSpeech) {
         // A dictionary also indexes many ordinary participles as adjectives.
-        if (category === 'Adj' && outer.some(edge=>edge.features === pastParticiple)) continue;
+        if (category === 'Adj' && outer.some(edge=>edge.features === pastParticiple)
+          && !/^(?:mown|proven|shaven|stuck)$/.test(word)) continue;
         if (headword(word,category)) finish(part(word,{form:word,pos:category}),0,true);
       }
     }
@@ -170,10 +172,20 @@ function segmentForms(tokens: string[]) {
   for (const next of tokens.slice(1)) {
     const candidates = new Set<string>();
     for (const base of forms) {
-      for (const form of suffixForms(base,next)) candidates.add(form);
+      const literal = base + next, regular = spelling(base,next);
+      const indexed = [...suffixForms(base,next)];
+      if (next !== 's') {
+        // A surface stem may belong to a different word (hop + -ing vs hope).
+        if (/^(?:ed|ing|er|est)$/.test(next) && regular === base + base.at(-1) + next
+          && !indexed.includes(literal) && !inflections(literal).some(edge => edge.base === base)) candidates.add(regular);
+        // Prefer a dictionary spelling over an unlisted variant or a speculative join.
+        if (!inDictionary(literal)) for (const form of indexed) if (inDictionary(form)) candidates.add(form);
+        candidates.add(literal);
+      }
+      for (const form of indexed) candidates.add(form);
       if (base === 'in' && /^[bmlpr]/.test(next)) candidates.add((/^[bpm]/.test(next) ? 'im' : 'i' + next[0]) + next);
-      candidates.add(spelling(base,next));
-      candidates.add(base + next);
+      candidates.add(regular);
+      if (next === 's') candidates.add(literal);
     }
     forms = new Set([...candidates].slice(0,8));
   }
@@ -225,10 +237,21 @@ function rank(word: string, parts: Candidate[], options: WordOptions) {
 }
 
 const englishRules: WordRules = {
-  language:'en', accepts:word => /^[a-z'’-]+$/.test(word), analyze:english, rank, segmentForms,
+  language:'en', accepts:word => /^[a-z'’-]+$/.test(word), analyze:english, rank, segmentForms, allowHyphenatedSegments:true,
 };
 export function analyzeEnglishWord(input: string, options: WordOptions = {convention:'standard'}) {
-  return analyzeMorphology(input,options,englishRules);
+  let prefer = input.includes('+');
+  if (/\+\s*-?s\s*$/i.test(input)) {
+    // The plural may be inside the compound. Do not draw a suffix on its last word.
+    const base = /^([a-z]+(?:-[a-z]+)*)\s*\+\s*-?s$/i.exec(input.trim())?.[1].toLowerCase();
+    const form = base && internalPlurals.get(base);
+    if (form) return analyzeMorphology(form,options,englishRules);
+    // A literal join such as leafs can be a verb even if a noun was requested.
+    const hint = options.pos?.trim().toLowerCase();
+    prefer = hint === 'n' || hint === 'noun' || hint === '名词' ||
+      !hint && /plural|two|many|several|复数|複數/iu.test(options.context ?? '');
+  }
+  return analyzeMorphology(input,options,prefer ? {...englishRules,preferSegmentForms:true} : englishRules);
 }
 
 // In auto mode a literal join can be a non-word in both lexicons. Only a

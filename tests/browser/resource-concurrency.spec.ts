@@ -16,6 +16,54 @@ type ResourceState = {
 };
 declare global { interface Window { resourceState: ResourceState } }
 
+for (const mode of ['one storage denial', 'no broadcast']) test(`catalogue refresh survives a clock rollback with ${mode}`, async ({ page, context }) => {
+  const data = (version: string) => ({
+    version: 1, offline: { version, groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] },
+  });
+  await context.route('**/__resource-concurrency-test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Catalogue</title>' }));
+  const other = await context.newPage();
+  const held = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const refresh = (tab: Page) => tab.evaluate(async () =>
+    (await (await import('/src/data/runtimeResources.ts' as string)).loadRuntimeResources('verify')).offline.version);
+  try {
+    await Promise.all([page, other].map(async (tab, index) => {
+      await tab.goto('/__resource-concurrency-test');
+      await tab.evaluate(async ({ initial, index, mode }) => {
+        if (mode === 'no broadcast') {
+          Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
+          Object.defineProperty(navigator, 'locks', { value: undefined });
+        } else if (index) {
+          Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Denied', 'SecurityError'); } });
+        }
+        const catalogue = await import('/src/data/runtimeResources.ts' as string);
+        const current = catalogue.applyRuntimeCatalogue(initial);
+        catalogue.watchResourceChanges(() => { document.title = current.offline.version; });
+        const now = Date.now();
+        Date.now = () => now + (index ? -86400000 : 86400000);
+      }, { initial: data('initial'), index, mode });
+    }));
+    await page.route('**/resources/catalogue.json', async route => {
+      held.resolve();
+      await release.promise;
+      await route.fulfill({ json: data('stale') });
+    });
+    await other.route('**/resources/catalogue.json', route => route.fulfill({ json: data('current') }));
+    const slow = refresh(page);
+    await held.promise;
+    expect(await refresh(other)).toBe('current');
+    await expect(page).toHaveTitle('current');
+    release.resolve();
+    expect(await slow).toBe('current');
+    expect(await other.evaluate(async () => {
+      const { catalogueCacheName, cataloguePath } = await import('/src/data/runtimeResources.ts' as string);
+      return (await caches.match(cataloguePath, { cacheName: catalogueCacheName }))?.json();
+    })).toEqual(data('current'));
+  } finally {
+    release.resolve();
+    await other.close();
+  }
+});
+
 async function prepare(page: Page, fallback: boolean, hash: string, profileId: string, holdMarker: boolean) {
   await page.goto('/__resource-concurrency-test');
   await page.evaluate(async ({ fallback, hash, profileId, holdMarker }) => {

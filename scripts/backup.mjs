@@ -10,30 +10,67 @@ const safePath = name => typeof name === 'string' && name.length > 0 && !path.is
 const limit = 30;
 const snapshotName = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/;
 
+async function readManifest(backupRoot, name) {
+  const source = path.join(backupRoot, name, 'manifest.json');
+  if (await realpath(source) !== source || !(await lstat(source)).isFile()) throw new Error(`Invalid backup manifest: ${name}`);
+  const manifest = JSON.parse(await readFile(source, 'utf8'));
+  if (!Array.isArray(manifest?.files) || ![undefined, 'full', 'incremental'].includes(manifest.kind)
+      || (manifest.kind === 'incremental'
+        ? typeof manifest.parent !== 'string' || !Array.isArray(manifest.deleted)
+        : manifest.parent != null || manifest.deleted !== undefined && (!Array.isArray(manifest.deleted) || manifest.deleted.length))) {
+    throw new Error(`Invalid manifest: ${name}`);
+  }
+  return manifest;
+}
+
 async function chain(backupRoot, name) {
   const snapshots = [];
   const seen = new Set();
   do {
     if (!snapshotName.test(name) || seen.has(name)) throw new Error(`Invalid backup chain: ${name}`);
     seen.add(name);
-    const manifest = JSON.parse(await readFile(path.join(backupRoot, name, 'manifest.json'), 'utf8'));
-    if (!Array.isArray(manifest.files) || ![undefined, 'full', 'incremental'].includes(manifest.kind) || (manifest.kind === 'incremental' && (typeof manifest.parent !== 'string' || !Array.isArray(manifest.deleted)))) throw new Error(`Invalid manifest: ${name}`);
+    const manifest = await readManifest(backupRoot, name);
     snapshots.unshift({ name, manifest });
     name = manifest.kind === 'incremental' ? manifest.parent : undefined;
   } while (name !== undefined);
   const state = new Map();
   for (const { name: snapshot, manifest } of snapshots) {
     if (manifest.kind !== 'incremental') state.clear();
-    for (const name of manifest.deleted ?? []) { if (!safePath(name)) throw new Error(`Unsafe backup path: ${name}`); state.delete(name); }
+    const changed = new Set();
+    for (const name of manifest.deleted ?? []) {
+      if (!safePath(name) || changed.has(name)) throw new Error(`Unsafe backup path: ${name}`);
+      changed.add(name);
+      state.delete(name);
+    }
     for (const file of manifest.files) {
-      if (!safePath(file.path) || !/^[a-f0-9]{64}$/.test(file.sha256)) throw new Error(`Unsafe backup file: ${file.path}`);
+      if (!safePath(file?.path) || changed.has(file.path) || !/^[a-f0-9]{64}$/.test(file.sha256))
+        throw new Error(`Unsafe backup file: ${file?.path}`);
+      changed.add(file.path);
       if (!file.path.split(path.sep).some(omit)) state.set(file.path, { ...file, snapshot });
     }
   }
   return { snapshots, state };
 }
 
-// Inspect capacity without creating a lock, hashing the project or reading every manifest twice.
+async function matchesFile(source, sha256) {
+  try {
+    return (await lstat(source)).isFile() && await realpath(source) === source && hash(await readFile(source)) === sha256;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw error;
+  }
+}
+
+const storedPath = (directory, file) => path.join(directory, file.snapshot, 'project', file.path);
+
+async function verifyFiles(directory, state) {
+  for (const file of state.values()) {
+    if (!await matchesFile(storedPath(directory, file), file.sha256))
+      throw new Error(`Corrupt backup: ${file.snapshot}/${file.path}`);
+  }
+}
+
+// Inspect capacity without creating a lock or hashing the project.
 async function inventory(root) {
   const backupRoot = path.join(root, 'backup');
   let entries;
@@ -72,8 +109,7 @@ async function publish(folder, manifest) {
   await rename(temporary, path.join(folder, 'manifest.json'));
 }
 
-// Make the second snapshot self-contained in place. Add inherited files before swapping its
-// manifest.
+// Complete the second snapshot before replacing its manifest.
 async function prepareRotation(backupRoot, names, snapshots) {
   const [oldest, next] = names;
   const resumed = names.length === limit + 1 && snapshots[0].manifest.promotedFrom === oldest;
@@ -88,7 +124,7 @@ async function prepareRotation(backupRoot, names, snapshots) {
     const target = path.join(folder, 'project', relative);
     if (snapshot === oldest) {
       const source = path.join(backupRoot, oldest, 'project', relative);
-      if (await realpath(source) !== source || !(await lstat(source)).isFile() || hash(await readFile(source)) !== sha256) {
+      if (!await matchesFile(source, sha256)) {
         throw new Error(`Corrupt backup: ${oldest}/${relative}`);
       }
       await mkdir(path.dirname(target), { recursive: true });
@@ -96,7 +132,7 @@ async function prepareRotation(backupRoot, names, snapshots) {
       try { await copyFile(source, target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE); }
       catch (error) { if (error.code !== 'EEXIST') throw error; } // Interrupted promotion, verify below.
     }
-    if (await realpath(target) !== target || !(await lstat(target)).isFile() || hash(await readFile(target)) !== sha256) {
+    if (!await matchesFile(target, sha256)) {
       throw new Error(`Corrupt backup: ${next}/${relative}`);
     }
     files.push({ path: relative, sha256, bytes });
@@ -112,9 +148,8 @@ async function prepareRotation(backupRoot, names, snapshots) {
 
 async function backupUnlocked(root) {
   const backupRoot = await realpath(path.join(root, 'backup'));
-  const { names, incomplete } = await inventory(root);
+  const { names } = await inventory(root);
   const previous = names.at(-1);
-  if (incomplete && !previous) throw new Error('No complete backup baseline');
   const { state: prior, snapshots } = previous ? await chain(backupRoot, previous) : { state: new Map(), snapshots: [] };
   // Retry a rotation interrupted after committing the new snapshot.
   if (names.length > limit) {
@@ -127,6 +162,7 @@ async function backupUnlocked(root) {
     for (const entry of (await readdir(path.join(root, relative))).sort()) {
       if (omit(entry) || entry === 'backups' || /\.(bak|old|orig|swp|swo)$/i.test(entry) || entry.endsWith('~')) continue;
       const name = path.join(relative, entry);
+      if (!safePath(name)) throw new Error(`Unsafe backup path: ${name}`);
       const stat = await lstat(path.join(root, name));
       if (stat.isSymbolicLink()) throw new Error(`Refusing symlink: ${name}`);
       if (stat.isDirectory()) await scan(name);
@@ -135,7 +171,13 @@ async function backupUnlocked(root) {
     }
   }
   await scan();
-  const files = [...current.values()].filter(file => prior.get(file.path)?.sha256 !== file.sha256);
+  // Never reuse a missing or damaged copy just because its manifest matches.
+  const files = [];
+  for (const file of current.values()) {
+    const inherited = prior.get(file.path);
+    if (inherited?.sha256 !== file.sha256 || !await matchesFile(storedPath(backupRoot, inherited), file.sha256))
+      files.push(file);
+  }
   const deleted = [...prior.keys()].filter(name => !current.has(name));
   if (previous && !files.length && !deleted.length) return path.join(backupRoot, previous);
   const rotate = names.length === limit ? await prepareRotation(backupRoot, names, snapshots) : undefined;
@@ -147,20 +189,21 @@ async function backupUnlocked(root) {
     await copyFile(source, target);
     if (hash(await readFile(target)) !== file.sha256 || hash(await readFile(source)) !== file.sha256) throw new Error(`File changed during backup: ${file.path}`);
   }
-  // Write manifests last so interrupted backups cannot appear complete.
+  // Publish only after every file has been verified.
   await publish(destination, { createdAt, kind: previous ? 'incremental' : 'full', ...(previous && { parent: previous }), scope: 'Changed project files; excludes secrets, private/, git history, generated dist/, caches and nested backups. Not browser or production data.', files, deleted });
   await rotate?.();
   return destination;
 }
 
 async function restoreUnlocked(root, snapshot, target) {
-  const { state } = await chain(path.join(root, 'backup'), snapshot);
+  const backupRoot = await realpath(path.join(root, 'backup'));
+  const { state } = await chain(backupRoot, snapshot);
+  await verifyFiles(backupRoot, state);
   await mkdir(target); // Never overwrite existing files.
-  // Materialize the final tree; replaying deleted directories can block replacement files.
+  // Materialize only the final tree so a file can replace a directory.
   for (const file of state.values()) {
-    const source = path.join(root, 'backup', file.snapshot, 'project', file.path);
+    const source = storedPath(backupRoot, file);
     const targetFile = path.join(target, file.path);
-    if (hash(await readFile(source)) !== file.sha256) throw new Error(`Corrupt backup: ${file.snapshot}/${file.path}`);
     await mkdir(path.dirname(targetFile), { recursive: true });
     await copyFile(source, targetFile);
     if (hash(await readFile(targetFile)) !== file.sha256) throw new Error(`Restore failed: ${file.path}`);
@@ -168,22 +211,24 @@ async function restoreUnlocked(root, snapshot, target) {
   return target;
 }
 
-/** Verify a standalone baseline before explicitly consolidating the old chain. */
 async function compactUnlocked(root) {
-  const backupRoot = path.join(root, 'backup');
-  const old = (await readdir(backupRoot, { withFileTypes: true })).filter(entry => entry.isDirectory() && snapshotName.test(entry.name)).map(entry => entry.name).sort();
-  let latest;
-  for (const name of [...old].reverse()) {
-    try { await readFile(path.join(backupRoot, name, 'manifest.json')); latest = name; break; }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
+  const backupRoot = await realpath(path.join(root, 'backup'));
+  const { names } = await inventory(root);
+  const latest = names.at(-1);
   if (!latest) throw new Error('No backup to compact');
-  const { state } = await chain(backupRoot, latest);
+  const { state, snapshots } = await chain(backupRoot, latest);
+  const retiring = new Set(snapshots.map(({ name }) => name));
+  for (const name of names) {
+    if (retiring.has(name)) continue;
+    const manifest = await readManifest(backupRoot, name);
+    if (manifest.kind === 'incremental' && retiring.has(manifest.parent))
+      throw new Error('Cannot consolidate snapshots shared with another backup chain');
+  }
+  await verifyFiles(backupRoot, state);
   const { createdAt, destination } = await createSnapshot(backupRoot, latest);
   const files = [];
   for (const file of state.values()) {
-    const source = path.join(backupRoot, file.snapshot, 'project', file.path);
-    if (!(await lstat(source)).isFile() || hash(await readFile(source)) !== file.sha256) throw new Error(`Corrupt backup: ${file.snapshot}/${file.path}`);
+    const source = storedPath(backupRoot, file);
     const target = path.join(destination, 'project', file.path);
     await mkdir(path.dirname(target), { recursive: true });
     await copyFile(source, target);
@@ -193,8 +238,8 @@ async function compactUnlocked(root) {
   await publish(destination, { createdAt, kind: 'full', scope: 'Verified consolidated project baseline; excludes secrets, private data, generated output and caches.', files, deleted: [] });
   const verified = await chain(backupRoot, path.basename(destination));
   if (verified.snapshots.length !== 1 || verified.state.size !== files.length) throw new Error('Invalid consolidated baseline');
-  // Remove only captured old directories during explicit consolidation.
-  for (const name of old) await rm(path.join(backupRoot, name), { recursive: true });
+  // Retire children first so an interruption leaves their parents restorable.
+  for (const { name } of snapshots.toReversed()) await rm(path.join(backupRoot, name), { recursive: true });
   return destination;
 }
 
@@ -223,7 +268,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { previous, complete, incomplete, remaining } = await backupStatus(root);
     const summary = `Snapshots: ${complete}/${limit}, ${remaining} available, ${incomplete} incomplete. Latest: ${previous ?? 'none'}`;
     if (action) console.log(summary);
-    else if (remaining < 2) console.warn(summary);
+    else if (incomplete || remaining < 2) console.warn(summary);
     if (!remaining) console.warn('At capacity, the next changed backup retires the oldest snapshot. See docs/project-backups.md.');
   }
   else if (action === '--compact' && process.argv.length === 3) console.log(await compact(root));

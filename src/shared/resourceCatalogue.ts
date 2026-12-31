@@ -4,6 +4,7 @@ export const cataloguePath = '/resources/catalogue.json';
 export const catalogueCacheName = 'lingfern-resource-catalogue';
 export const catalogueMaxBytes = 2 * 1024 * 1024;
 export const resourceMaxBytes = 25 * 1024 * 1024;
+export const resourcePackLimits = { maxCompressed: 20 * 1024 * 1024, maxExpanded: 40 * 1024 * 1024, maxFiles: 2000 } as const;
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,127}$/);
 const version = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
 const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -21,10 +22,10 @@ const sourcePack = z.object({
   id, topic: id, title: z.object({ 'zh-Hans': z.string().min(1).max(200), 'zh-Hant': z.string().min(1).max(200), en: z.string().min(1).max(200) }).strict(),
   skill: z.enum(['reading', 'listening']), bytes: bytes.max(resourceMaxBytes), sha256: hash, roots: bytes,
   clips: bytes.optional(), passages: bytes.optional(), sourceFamilies: z.array(id).min(1).max(100), path: publicResourcePathSchema,
-  minWords: bytes.nullable(), minSeconds: z.number().finite().nonnegative().nullable(),
-  expandedBytes: bytes, mediaBytes: bytes, metadataBytes: bytes, audioSeconds: z.number().finite().nonnegative(),
+  minWords: bytes.nullable(), minSeconds: z.number().nonnegative().nullable(),
+  expandedBytes: bytes, mediaBytes: bytes, metadataBytes: bytes, audioSeconds: z.number().nonnegative(),
 }).strict();
-const download = z.object({ id, version, path: publicResourcePathSchema, bytes: bytes.max(resourceMaxBytes), sha256: hash }).strict();
+const download = z.object({ id, version, path: publicResourcePathSchema, bytes: bytes.max(resourcePackLimits.maxCompressed), sha256: hash }).strict();
 export const resourceCatalogueSchema = z.object({
   version: z.literal(1), offline: z.object({ version, groups: z.array(group).max(10000) }).strict(),
   sources: z.object({ version: z.literal(1), packs: z.array(sourcePack).max(10000) }).strict(),

@@ -30,6 +30,18 @@ it('derives dense linked relationships across complete contexts and rejects ever
   for (const seed of [-1, .5, 0x100000000, NaN]) expect(() => corpusInformationDensity(scopes.reading[0].text, seed)).toThrow('INVALID_INFORMATION_DENSITY');
   expect(corpusInformationDensity('Would you mind opening the window?', 0)).toBeUndefined();
 });
+it('balances the three relationships across every outline without revealing the answer by repetition', () => {
+  for (const scope of [...scopes.reading, ...scopes.listening]) for (let seed = 0; seed < 16; seed++) {
+    const { options, answer } = corpusInformationDensity(scope.text, seed)!;
+    const parts = options.map(option => option.split(/(?<=\.) (?=[A-Z])/));
+    expect(parts.every(row => row.length === 3)).toBe(true);
+    for (const [i, clause] of parts[answer].entries()) {
+      expect(parts.filter(row => row[i] === clause)).toHaveLength(2);
+      expect(new Set(parts.map(row => row[i])).size).toBe(2);
+    }
+  }
+});
+
 it('uses intact native paragraphs and original rights, rather than stitching the old source fragments', async () => {
   expectOriginalPassages(await bank(), scopes.reading);
 });

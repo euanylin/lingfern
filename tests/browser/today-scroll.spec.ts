@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { trackResizeErrors } from './resize';
 
 const catalogue = JSON.parse(readFileSync('content/daily-quotes-runtime.json', 'utf8')) as { quotes: { id: string; text: string }[] };
 const index = JSON.parse(readFileSync('content/daily-quote-index.json', 'utf8')) as { id: string; pageTitle: string; eligible: boolean }[];
@@ -69,8 +70,8 @@ test('the daily quote keeps a short linked credit even when the locator contains
     await expect(source).toHaveCSS('text-wrap-style', 'balance');
     await expect(page.locator('#daily-quote-text')).toHaveCSS('text-wrap-style', 'balance');
     const fern = page.locator('.today-hero .fern');
-    // Finish switching between mobile and desktop navigation before measuring the quote toggle.
-    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect.poll(() => page.locator('#root > header').evaluate(header =>
+      header instanceof HTMLElement && getComputedStyle(header.parentElement!).paddingTop === header.offsetHeight + 'px')).toBe(true);
     const before = await fern.boundingBox();
     const expand = page.locator('.daily-quote .update-action');
     await expand.click();
@@ -86,15 +87,7 @@ test.describe('large text on a narrow screen', () => {
   test.use({ locale: 'ru', viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
   test('Today actions wrap and an expanded quotation follows the reader’s text size', async ({ page }) => {
     await recordedQuote(page, quote => quote.text.length > 1500);
-    const resizeErrors: string[] = [];
-    await page.exposeFunction('reportQuoteResize', (message: string) => { resizeErrors.push(message); });
-    await page.addInitScript(() => {
-      window.addEventListener('error', event => {
-        if (event.message.includes('ResizeObserver loop')) {
-          void (window as unknown as { reportQuoteResize: (s: string) => Promise<void> }).reportQuoteResize(event.message);
-        }
-      });
-    });
+    const resizeErrors = await trackResizeErrors(page);
     await page.goto('/today');
     const expand = page.locator('.daily-quote .update-action');
     await expand.click();

@@ -6,6 +6,7 @@ import { writingModelIdentity } from '../../shared/writingAi';
 import { SettingsPicker } from '../SettingsPicker';
 import { SettingsHeading } from '../SettingsNavigation';
 import { copy } from '../i18n';
+import { preventRepeatedEnter } from '../ime';
 import { McpSettingsCard } from './AssistantMcp';
 import { ModelSettings } from './ModelSettings';
 import { chooseApiModel, credentialName, modelOption, saveApiModels, useApiSettings } from './useApiSettings';
@@ -52,7 +53,7 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
       <p className="writing-model-note">{labels.summary.choose}</p>}
   </div>;
 
-  return <section className="settings-page api-settings api-fields">
+  return <section className="settings-page api-settings api-fields" onKeyDownCapture={preventRepeatedEnter}>
     <SettingsHeading locale={locale} title={t.assistant}/>
     {(error || api.error) && <p role="alert" className="error">{t.error}</p>}
     {api.unavailable && <p role="alert" className="error">{labels.unavailableKeys}</p>}

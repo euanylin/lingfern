@@ -3,26 +3,80 @@ import { afterEach, expect, it, vi } from 'vitest';
 import retained from '../content/corpus/retained-listening-packs.json';
 import admissions from '../content/corpus/topic-expansion-short-listening.json';
 import { spokenCorpusSchema } from '../src/core/spokenSchema';
-import { installedSourcePacks, isSourcePack, installSourcePack, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
+import { completeListeningPack, installedSourcePacks, isSourcePack, installSourcePack, listeningSourcePack, pendingListening, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
 import { communityPacks, db } from '../src/data/db';
 import { communityPackageReady, installCommunityPack } from '../src/data/communityInstall';
 import { inspectCommunityPack } from '../src/data/communityPack';
+import { notifyResourceChange } from '../src/data/resourceChanges';
 import { corpusLesson } from '../src/core/corpus';
+vi.mock('../src/data/resourceChanges', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/data/resourceChanges')>(), notifyResourceChange: vi.fn(),
+}));
 vi.mock('../src/data/communityInstall', () => ({ installCommunityPack: vi.fn(), communityPackageReady: vi.fn(), communityCacheName: (hash: string) => `lingfern-community-${hash}` }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 const entry = sourcePacks.find(pack => pack.skill === 'reading')!;
 const bytes = new Uint8Array(readFileSync('public' + entry.path));
 it('installs the real source-only package through the existing validated installer', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(bytes)));
-  await installSourcePack(entry.id, 'isolated-profile');
-  expect(installCommunityPack).toHaveBeenCalledWith(expect.objectContaining({ hash: entry.sha256, lessons: [], corpus: expect.any(Object) }), 'isolated-profile', undefined);
+  const { signal } = new AbortController(), preparing = vi.fn();
+  await installSourcePack(entry.id, 'isolated-profile', signal, vi.fn(), preparing);
+  expect(notifyResourceChange).toHaveBeenCalledOnce();
+  expect(installCommunityPack).toHaveBeenCalledWith(expect.objectContaining({ hash: entry.sha256, lessons: [], corpus: expect.any(Object) }),
+    'isolated-profile', signal, { previewToken: undefined, onPrepare: preparing });
+});
+
+it('keeps the downloaded edition without reporting a different source pack as ready', async () => {
+  const index = sourcePacks.indexOf(entry);
+  const fetcher = vi.fn().mockResolvedValue(new Response(bytes));
+  vi.stubGlobal('fetch', fetcher);
+  vi.mocked(installCommunityPack).mockImplementationOnce(async () => {
+    sourcePacks[index] = { ...entry, sha256: 'e'.repeat(64) };
+  });
+  try {
+    await expect(installSourcePack(entry, 'isolated-profile')).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    await expect(installSourcePack(entry, 'isolated-profile')).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(installCommunityPack).toHaveBeenCalledOnce();
+    expect(notifyResourceChange).toHaveBeenCalledOnce();
+    expect(vi.mocked(installCommunityPack).mock.calls[0][0].hash).toBe(entry.sha256);
+  } finally {
+    sourcePacks[index] = entry;
+  }
+});
+
+it('shares byte and worker progress when the library joins a listening download', async () => {
+  const pack = sourcePacks.find(item => item.skill === 'listening')!;
+  const owner = 'shared-listening', controller = new AbortController();
+  const received = vi.fn(), preparing = vi.fn(), fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  let report!: (bytes: number) => void, finish!: () => void;
+  completeListeningPack(pack, owner, 'preview', controller, update => new Promise(resolve => {
+    report = update;
+    finish = () => resolve(new Uint8Array(readFileSync('public' + pack.path)));
+  }));
+  vi.mocked(installCommunityPack).mockImplementationOnce(async (_, profileId, signal, options) => {
+    expect([profileId, signal, options?.previewToken]).toEqual([owner, controller.signal, 'preview']);
+    options?.onPrepare?.(.5);
+    options?.onPrepare?.();
+  });
+  const joined = installSourcePack(pack.id, owner, undefined, received, preparing);
+  await vi.waitFor(() => {
+    report(1024);
+    expect(received).toHaveBeenCalledWith(1024);
+  });
+  finish();
+  expect((await joined).hash).toBe(pack.sha256);
+  expect(preparing.mock.calls).toEqual([[.5], [undefined]]);
+  expect(pendingListening(owner)).toBeUndefined();
+  expect(notifyResourceChange).toHaveBeenCalledOnce();
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it('starts a large verifier during the download, releases it on cancellation and never installs a late result', async () => {
   const large = sourcePacks.find(pack => pack.skill === 'listening' && pack.bytes >= 512 * 1024)!;
   const started = vi.fn(), stopped = vi.fn(), controller = new AbortController();
-  vi.stubGlobal('Worker', class {
-    constructor() { started(); }
+  vi.stubGlobal('Worker', class extends EventTarget {
+    constructor() { super(); started(); }
     postMessage(value: Uint8Array) {
       expect(value.byteLength).toBe(large.bytes);
       controller.abort();
@@ -42,22 +96,26 @@ it('recovers a blocked module worker with the same verifier but never retries a 
   const input = readFileSync('public' + large.path);
   vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(input))));
   const stopped = vi.fn();
-  let blocked = true;
-  vi.stubGlobal('Worker', class {
+  let failure = 'blocked';
+  vi.stubGlobal('Worker', class extends EventTarget {
     onerror?: (event: Event) => void;
     onmessage?: (event: MessageEvent) => void;
     postMessage() {
-      if (blocked) this.onerror?.(new Event('error'));
+      if (failure === 'blocked') this.onerror?.(new Event('error'));
+      else if (failure === 'reply') this.dispatchEvent(new Event('messageerror'));
+      else if (failure === 'input') this.onmessage?.(new MessageEvent('message', { data: { error: 'PACKAGE_MESSAGE' } }));
       else this.onmessage?.(new MessageEvent('message', { data: { error: 'COMMUNITY_INTEGRITY' } }));
     }
     terminate = stopped;
   });
-  const installed = await installSourcePack(large.id, 'isolated-download');
-  expect(installed.hash).toBe(large.sha256);
-  blocked = false;
+  for (failure of ['blocked', 'reply', 'input']) {
+    const installed = await installSourcePack(large.id, 'isolated-download');
+    expect(installed.hash).toBe(large.sha256);
+  }
+  failure = 'invalid';
   await expect(installSourcePack(large.id, 'isolated-download')).rejects.toThrow('COMMUNITY_INTEGRITY');
-  expect(stopped).toHaveBeenCalledTimes(2);
-  expect(installCommunityPack).toHaveBeenCalledTimes(1);
+  expect(stopped).toHaveBeenCalledTimes(4);
+  expect(installCommunityPack).toHaveBeenCalledTimes(3);
 });
 it('rejects missing, truncated, oversized and altered source downloads before installation', async () => {
   const altered = bytes.slice(); altered[100] ^= 1;
@@ -122,6 +180,9 @@ it('binds each metadata-only listening replacement to its exact previous recordi
   expect(prior).toHaveLength(2);
   for (const row of prior) {
     const current = sourcePacks.find(item => item.sha256 === row.replacementSha256)!;
+    expect(listeningSourcePack(row.sha256)).toBe(current);
+    expect(listeningSourcePack(current.sha256)).toBe(current);
+    expect(listeningSourcePack()).toBeUndefined();
     expect(isSourcePack(row.sha256)).toBe(true);
     const pack = await inspectCommunityPack(readFileSync('public' + current.path));
     expect(pack.hash).toBe(current.sha256);

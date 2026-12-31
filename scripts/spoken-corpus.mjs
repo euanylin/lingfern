@@ -111,7 +111,7 @@ async function main() {
   await mkdir(new URL('audio/', directory), { recursive: true });
   await mkdir(new URL('articles/', directory), { recursive: true });
   const indexFile = new URL('index.json', directory);
-  let state = await readFile(indexFile, 'utf8').then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return { files: [], records: [], indexed: false }; throw error; });
+  const state = await readFile(indexFile, 'utf8').then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return { files: [], records: [], indexed: false }; throw error; });
   const failures = [];
   let writes = Promise.resolve();
   const checkpoint = () => {

@@ -57,10 +57,10 @@ try {
     assert.equal(await page.locator('.github-identity + .mcp-settings').count(), 1);
     assert.equal(await page.locator('a[href="/settings/ai"]').count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    if (width === 320) await page.screenshot({ path: '/tmp/lingfern-mcp-320.png', fullPage: true });
+    if (width === 320) await page.screenshot({ path: 'output/playwright/mcp-320.png', fullPage: true });
     await page.goto('http://127.0.0.1:8787/library');
     await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
-    if (width === 320) await page.screenshot({ path: '/tmp/lingfern-downloads-320.png', fullPage: true });
+    if (width === 320) await page.screenshot({ path: 'output/playwright/downloads-320.png', fullPage: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   }
   await page.goto('http://127.0.0.1:8787/settings/about');

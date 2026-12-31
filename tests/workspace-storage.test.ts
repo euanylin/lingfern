@@ -1,8 +1,8 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
 import { organizePractice } from '../src/core/practiceOrganization';
 import { lessonSchema, questions, type Question, type Answer } from '../src/shared/content';
-import { attempts, claimSession, createSession, db, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, submitWorkspace } from '../src/data/db';
+import { attempts, claimSession, createSession, db, revealHint, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, submitWorkspace } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { quantityFixture } from './fixtures/quantity-lessons';
 import { questionSlots } from '../src/shared/practiceQuantity';
@@ -36,6 +36,23 @@ it('leaves old snapshots intact and saves independent response parts transaction
   expect(archive.records.sessions.find(s => s.id === frozen.id)!.lesson).toEqual(old);
   expect(archive.records.sessions.find(s => s.id === current.id)!.lesson).toEqual(prepared);
 });
+it('timestamps a batch once even when scoring spans multiple milliseconds', async () => {
+  const lesson = organizePractice(lessonSchema.parse(raw));
+  const session = await createSession(lesson, 'p');
+  await claimSession(session.id, 'owner');
+  for (const { question } of questions(lesson)) await saveWorkspaceDraft(session.id, 'owner', question.id, answerFor(question));
+  let time = Date.now();
+  vi.stubGlobal('Date', new Proxy(Date, {
+    construct(target, args) { return Reflect.construct(target, args.length ? args : [time++]); },
+  }));
+  try {
+    const { attempts } = await submitWorkspace(session.id, 'owner');
+    expect(attempts.length).toBeGreaterThan(1);
+    expect(new Set(attempts.map(attempt => attempt.submittedAt)).size).toBe(1);
+    expect((await submitWorkspace(session.id, 'owner')).attempts).toEqual(attempts);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('stores drafts out of order, restores an isolated backup, and commits once without changing the snapshot', async () => {
   const lesson = organizePractice(lessonSchema.parse(raw)), current = await createSession(lesson, 'p');
   await claimSession(current.id, 'owner');
@@ -94,7 +111,7 @@ it('submits after a suspended tab resumes and rejects a former owner after takeo
 
 it('keeps strict checks concealed until started, saves drafts and commits all answers atomically', async () => {
   const { default: check } = await import('./fixtures/content/a1-check-reading.json');
-  const { beginCheck, revealHint, recordDictionaryUse } = await import('../src/data/db');
+  const { beginCheck, recordDictionaryUse } = await import('../src/data/db');
   const current = await createSession(check, 'p'); await claimSession(current.id, 'owner');
   const all = questions(current.lesson), first = all[0].question;
   await expect(saveWorkspaceDraft(current.id, 'owner', first.id, answerFor(first))).rejects.toThrow('CONFLICT');
@@ -172,7 +189,7 @@ it('shares completed playback only between exact recordings while preserving gro
   const changed = await selectWorkspaceQuestion(current.id, 'owner', second.questions[0].id);
   expect(changed.assistance).toMatchObject({ playbackRequests: 1, audioCompleted: false, hintLevel: 0 });
   await recordPlayback(current.id, 'owner', second.questions[0].id, true);
-  await expect(submitWorkspace(current.id, 'owner')).rejects.toThrow('NO_AUDIO');
+  await expect(submitWorkspace(current.id, 'owner')).rejects.toMatchObject({ message: 'NO_AUDIO', questionId: other.questions[0].id });
   expect(await attempts.count()).toBe(0);
   const back = await selectWorkspaceQuestion(current.id, 'owner', first.questions[0].id);
   expect(back.assistance).toMatchObject({ playbackRequests: 1, audioCompleted: true, teachingProvided: true });
@@ -282,4 +299,42 @@ it('records a delayed finished clip on its previous recording without completing
     const previous = await selectWorkspaceQuestion(run.id, 'owner', first.questions[0].id);
     expect(previous.assistance).toMatchObject({ playbackRequests: 1, audioCompleted: true });
   }
+});
+
+it.each([false, true])('persists hint levels per question and only counts shown support (organized=%s)', async organized => {
+  const lesson = lessonSchema.parse(raw);
+  if (organized) lesson.organization = 'material-v1';
+  const [other, target] = lesson.materials[1].questions;
+  if (!organized) delete other.hints;
+  const { id } = await createSession(lessonSchema.parse(lesson), 'p');
+  await claimSession(id, 'owner');
+  await selectWorkspaceQuestion(id, 'owner', other.id);
+  const first = { questionId: target.id, level: 1 };
+  await expect(revealHint(id, 'peer', first)).rejects.toThrow('BUSY');
+  await revealHint(id, 'owner', first);
+  await selectWorkspaceQuestion(id, 'owner', lesson.materials[0].questions[0].id);
+  await selectWorkspaceQuestion(id, 'owner', target.id);
+  await revealHint(id, 'owner', first);
+  expect((await sessions.get(id))!.assistance.hintLevel).toBe(1);
+  const backup = (await inspectBackup(await exportBackup('p'))).records.sessions[0];
+  expect(backup.assistance.hintLevel).toBe(1);
+  await revealHint(id, 'owner', { ...first, level: 2 });
+  for (const { question } of questions(lesson)) await saveWorkspaceDraft(id, 'owner', question.id, answerFor(question));
+  const result = await submitWorkspace(id, 'owner');
+  expect(result.attempts.map(row => row.assistance.hintLevel)).toEqual([0, 0, 0, 2]);
+  await expect(revealHint(id, 'owner', { ...first, level: 3 })).rejects.toThrow('CONFLICT');
+  expect((await sessions.get(id))!.assistance.hintLevel).toBe(2);
+  const restored = (await inspectBackup(await exportBackup('p'))).records.attempts;
+  expect(restored.find(row => row.questionId === target.id)?.assistance.hintLevel).toBe(2);
+  expect(restored.find(row => row.questionId === other.id)?.assistance.hintLevel).toBe(0);
+});
+
+it('retains material-level help when a restored draft has no question details', async () => {
+  const lesson = lessonSchema.parse(raw);
+  const { id } = await createSession(lesson, 'p');
+  await claimSession(id, 'owner');
+  await revealHint(id, 'owner');
+  await revealHint(id, 'owner', { questionId: lesson.materials[0].questions[1].id, level: 1 });
+  for (const { question } of questions(lesson)) await saveWorkspaceDraft(id, 'owner', question.id, answerFor(question));
+  expect((await submitWorkspace(id, 'owner')).attempts.map(row => row.assistance.hintLevel)).toEqual([1, 1, 0, 0]);
 });

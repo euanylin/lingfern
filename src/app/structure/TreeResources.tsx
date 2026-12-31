@@ -8,7 +8,7 @@ import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import type { TreeForm } from '../../shared/tree-diagram';
 import { closeModal, isBackdropClick, showModal } from '../modal';
-import { downloadError, downloadResource, resourceSize, useDownloadFocus } from '../resourceDownload';
+import { catalogueChanged, downloadError, resourceSize, transferMeter, useDownloadFocus, useResourceDownload } from '../resourceDownload';
 
 type Props = {
   locale: Locale; profileId: string; form: TreeForm; hidden: boolean; disabled: boolean;
@@ -31,6 +31,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
   const [installed, setInstalled] = useState(installedGroups);
   const [selection, setSelection] = useState<Set<string>>();
   const [transfer, setTransfer] = useState<Transfer>();
+  const { preparing, downloadResource } = useResourceDownload();
   const captureDownloadFocus = useDownloadFocus(dialog, !!transfer);
   const [notice, setNotice] = useState<'ready' | 'cancelled' | ReturnType<typeof downloadError>>();
 
@@ -113,17 +114,13 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
     select(selected);
     let completed = 0, last = 0;
     try {
-      // Revalidate before installing or repairing. Cancelling stops this
-      // download without aborting a catalogue request shared with other views.
       setTransfer({ id: targets[0].id, progress: 0, total });
-      await Promise.race([
-        loadRuntimeResources('verify'),
-        new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })),
-      ]);
-      for (const { id, bytes: size } of targets) {
+      await loadRuntimeResources('verify', controller.signal);
+      for (const target of targets) {
+        const { id, bytes: size } = target;
         controller.signal.throwIfAborted();
         setTransfer({ id, progress: completed, total });
-        await downloadResource(id, profileId, controller.signal, current => {
+        await downloadResource(target, profileId, controller.signal, current => {
           if (performance.now() - last < 100) return;
           last = performance.now();
           setTransfer({ id, progress: completed + current, total });
@@ -135,7 +132,8 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
       if (targets.some(item => item.id.startsWith('tree-'))) onRetry();
       setNotice('ready');
     } catch (cause) {
-      setNotice(controller.signal.aborted ? 'cancelled' : downloadError(cause));
+      if (!controller.signal.aborted && catalogueChanged(cause)) setState(current => current === 'closed' ? current : 'failed');
+      else setNotice(controller.signal.aborted ? 'cancelled' : downloadError(cause));
     } finally {
       request.current = null;
       setTransfer(undefined);
@@ -143,6 +141,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
   }
 
   if (hidden && !transfer && !open) return null;
+  const meter = transfer && transferMeter(t, preparing, transfer.progress, transfer.total);
   return <>
     <button type="button" className="button tree-resources-trigger" ref={trigger} disabled={disabled}
       aria-haspopup="dialog" aria-busy={opening || undefined} onClick={show} title={english ? reason : ui.resources}
@@ -155,7 +154,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
         </svg>}
-      {transfer && <bdi dir="ltr">{Math.floor(100 * transfer.progress / transfer.total)}%</bdi>}
+      {meter && <bdi dir="ltr">{meter.percent}</bdi>}
       {english && alert && !transfer && <span className="tree-engine-alert" role="status">!<span className="sr-only">{t.engine[alert]}</span></span>}
     </button>
     {visible && createPortal(<dialog ref={dialog} className="offline-remove-dialog tree-resources-dialog" aria-labelledby="tree-resources-title"
@@ -191,9 +190,9 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
           } } : undefined}/>
       </div>
       {state === 'ready' && <>
-        {transfer ? <div className="offline-download-progress">
-          <p role="status"><span>{t.installing} {name(transfer.id)}</span><bdi dir="ltr">{resourceSize(transfer.progress)} / {resourceSize(transfer.total)}</bdi></p>
-          <progress max={transfer.total} value={transfer.progress} aria-label={t.installing}/>
+        {transfer && meter ? <div className="offline-download-progress">
+          <p role="status"><span>{meter.label} {name(transfer.id)}</span><bdi dir="ltr">{meter.amount}</bdi></p>
+          <progress max={meter.max} value={meter.value} aria-label={meter.label}/>
           <button className="button" type="button" onClick={() => request.current?.abort()}>{t.cancel}</button>
         </div> : <>
           {notice && (notice === 'ready' || notice === 'cancelled'

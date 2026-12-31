@@ -91,6 +91,24 @@ for (const locale of localeSchema.options) {
   });
 }
 
+test('the catalogue and task detail keep an untranslated beginner goal in English', async ({ page }) => {
+  await page.route(/\/tests\/fixtures\/catalogue\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+      catalogue[0] = { ...catalogue[0], goal: { ...catalogue[0].goal, en: 'Read the campus timetable.' } };` });
+  });
+  await page.goto('/settings');
+  await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, 'ja');
+  await page.goto('/today');
+  await page.locator('.task-search textarea').fill('  TIMETABLE   campus ');
+  const row = page.locator('.task-catalogue-list .task-row');
+  await expect(row).toHaveCount(1);
+  const goal = page.getByText('Read the campus timetable.', { exact: true });
+  await expect(row.locator(goal)).toHaveAttribute('lang', 'en');
+  await row.getByRole('button').click();
+  await expect(page.locator('.task-detail').locator(goal)).toHaveAttribute('lang', 'en');
+});
+
 for (const locale of ['ja', 'ko', 'fr', 'es', 'de', 'pt', 'it', 'ru', 'ar', 'hi', 'id'] as const) {
   test(`${locale} keeps English sources and advanced instruction while localizing actions`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });

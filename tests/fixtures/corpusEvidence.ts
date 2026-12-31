@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { unzipSync, zipSync } from 'fflate';
 import { expect } from 'vitest';
 import type { Corpus } from '../../src/core/corpus';
+import type { pairedInterpretation } from '../../src/core/pairedInterpretation';
 import { spokenCorpusSchema, type SpokenCorpus } from '../../src/core/spokenCorpus';
 import { admittedLongClip } from '../../src/core/spokenLongAdmission';
 import { inspectCommunityPack } from '../../src/data/communityPack';
@@ -16,6 +17,36 @@ type ReadingScope = {
 type Review = { rootId: string; excludedSpans: { start: number; end: number; sha256: string }[] };
 
 export const sha256 = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
+
+export function expectPairedInterpretations(text: string, generate: (text: string, seed: number) => ReturnType<typeof pairedInterpretation>) {
+  const prompts = new Set<string>(), variants = new Set<string>(), keys = [0, 0, 0, 0];
+  // Six quotation pairs, four distractor combinations and four rotations.
+  for (let seed = 0; seed < 96; seed++) {
+    const q = generate(text, seed)!;
+    prompts.add(q.prompt);
+    variants.add(JSON.stringify(q.options));
+    keys[q.answer]++;
+    expect(new Set(q.options).size).toBe(4);
+    expect(q.options.every(value => value.startsWith('A: ') && value.includes(' B: '))).toBe(true);
+    const halves = q.options.map(option => option.split(' B: '));
+    for (const side of [0, 1]) {
+      const choices = halves.map(pair => pair[side]);
+      expect(new Set(choices).size).toBe(2);
+      expect(choices.filter(value => value === choices[0])).toHaveLength(2);
+    }
+    expect(q.explanations).toHaveLength(4);
+    for (const { start, end } of [q.evidence, ...q.additionalEvidence]) {
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(end).toBeGreaterThan(start);
+      expect(end).toBeLessThanOrEqual(text.length);
+      expect(text.slice(start, end).trim().length).toBeGreaterThan(0);
+    }
+    for (const explanation of q.explanations) expect(explanation.en.trim().length).toBeGreaterThan(80);
+  }
+  expect(prompts.size).toBe(6);
+  expect(keys).toEqual([24, 24, 24, 24]);
+  expect(variants.size).toBe(96);
+}
 
 async function checkedPack(path: string, hash: string) {
   const bytes = new Uint8Array(readFileSync(path));
@@ -31,15 +62,20 @@ export async function readingFixture(path: string, hash: string, maxWords: numbe
   return { ...corpus, records: await reviewedReading(corpus.records, maxWords) };
 }
 
-export function listeningFixtures(inputs: ListeningInputs) {
+export function listeningPacks(inputs: ListeningInputs) {
   return Promise.all(inputs.map(async ([path, hash]) => {
-    const { spoken } = await checkedPack(path, hash);
+    const pack = await checkedPack(path, hash);
+    const { spoken } = pack;
     if (!spoken) throw new Error(`Missing listening corpus in ${path}`);
     const records = await Promise.all(spoken.records.map(async source => ({
       ...source, clips: await reviewedExcerpts(source, source.clips),
     })));
-    return { ...spoken, records };
+    return { ...pack, spoken: { ...spoken, records } };
   }));
+}
+
+export async function listeningFixtures(inputs: ListeningInputs) {
+  return (await listeningPacks(inputs)).map(pack => pack.spoken);
 }
 
 export function expectOriginalPassages(corpus: Corpus, scopes: ReadingScope[]) {
@@ -101,6 +137,33 @@ export async function expectTranscriptBindings(banks: SpokenCorpus[], reviews: R
   }
 }
 
+export function rewriteFixture(bytes: Uint8Array, edit: (files: Record<string, Uint8Array>) => void) {
+  const files = unzipSync(bytes);
+  edit(files);
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  manifest.files = Object.fromEntries(Object.entries(files)
+    .filter(([name]) => name !== 'manifest.json')
+    .map(([name, data]) => [name, { bytes: data.length, sha256: sha256(data) }]));
+  files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
+  return zipSync(files);
+}
+
+function changeOriginal(files: Record<string, Uint8Array>, suffix: string) {
+  const spoken = JSON.parse(new TextDecoder().decode(files['spoken.json']));
+  spoken.records[0].originalText += suffix;
+  files['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken));
+}
+
+export async function expectSourceAndNoticeRequired(bytes: Uint8Array, notice: string, suffix = ' Changed.') {
+  const missing = rewriteFixture(bytes, files => {
+    expect(files[notice]).toBeDefined();
+    delete files[notice];
+  });
+  await expect(inspectCommunityPack(missing)).rejects.toThrow('COMMUNITY_SOURCE');
+  const changed = rewriteFixture(bytes, files => changeOriginal(files, suffix));
+  await expect(inspectCommunityPack(changed)).rejects.toThrow('COMMUNITY_SOURCE');
+}
+
 export async function expectSourceChangeRejected(inputs: ListeningInputs) {
   const suffix = ' Changed outside the selected context.';
   for (const bank of await listeningFixtures(inputs)) {
@@ -109,9 +172,7 @@ export async function expectSourceChangeRejected(inputs: ListeningInputs) {
   }
   for (const [path] of inputs) {
     const files = unzipSync(new Uint8Array(readFileSync(path)));
-    const spoken = JSON.parse(new TextDecoder().decode(files['spoken.json']));
-    spoken.records[0].originalText += suffix;
-    files['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken));
+    changeOriginal(files, suffix);
     const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
     manifest.files['spoken.json'] = { bytes: files['spoken.json'].length, sha256: sha256(files['spoken.json']) };
     files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));

@@ -1,4 +1,4 @@
-import { isImeKey } from '../SingleLineField';
+import { isImeKey } from '../ime';
 
 // Control + Command + F belongs to macOS, even in an editable document.
 export function writingShortcut(event: KeyboardEvent, key: string) {

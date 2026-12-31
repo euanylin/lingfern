@@ -1,83 +1,187 @@
+import lemmaGroups from './corpusLemmaGroups';
 import type { z } from 'zod';
 import type { corpusLanguageSchema } from './corpusSchema';
-import { nameEnding, sentenceSegments } from './corpusSegments';
+import { nameEnding, questionLabel, sentenceSegments, sequenceSegments } from './corpusSegments';
 import { qualificationPrompt, outcomePrompt } from './corpusPractice';
 import { english, local } from './corpusText';
 
-// These exercises are also used for short recordings.
+// Keep source-specific holds when re-tokenizing material without its NLP metadata.
+export const excludedRestorationTargets: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['wikipedia-article-10427125', new Set(['barratt', 'barrat'])],
+  ['wikipedia-article-4523684', new Set(['dave', 'brown', 'bollo', 'joey', 'moose', 'julian', 'barratt', 'howard', 'moon', 'croydon', 'noel', 'fielding', 'vince', 'noir', 'sky', 'sports', 'west', 'ham', 'united'])],
+  ['wikipedia-article-712580', new Set(['stature'])],
+]);
 
-/** Restore exact source words without claiming comprehension or independent item review. */
-export function* restorationWords(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
+// Two UTF-16 units cover an adjacent supplementary character.
+function wholeWord(text: string, start: number, end: number) {
+  return !/[\p{L}\p{M}\p{N}\p{Pc}'’‐‑\u00ad\u200b-\u200d\u2060\ufeff-]$/u.test(text.slice(Math.max(0, start - 2), start))
+    && !/^[\p{L}\p{M}\p{N}\p{Pc}'’‐‑\u00ad\u200b-\u200d\u2060\ufeff-]/u.test(text.slice(end, end + 2));
+}
+
+// Printed tables can join the previous row's amount to the next year's label.
+const tableLeader = /\.{6,}|^\s*[£$]\s*\d[^\r\n]*\.{3,}/;
+
+export function* restorationWords(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false, rootId?: string) {
   if (text.length > 12000) throw new Error('INVALID_CORPUS_GENERATION');
+  const excluded = rootId ? excludedRestorationTargets.get(rootId) : undefined;
+  const fragments = text.includes('...') ? sentenceSegments(text).filter(part => tableLeader.test(part.segment)) : [];
+  const usable = (word: string, start: number) => !excluded?.has(word.toLowerCase()) && wholeWord(text, start, start + word.length)
+    && !fragments.some(part => start >= part.index && start < part.index + part.segment.length);
   if (language) {
     for (const token of language.tokens) {
-      if (!/['’-]/.test(text[token.start - 1] ?? '') && !/['’-]/.test(text[token.end] ?? '')) yield { word: text.slice(token.start, token.end), index: token.start };
+      const word = text.slice(token.start, token.end);
+      if (usable(word, token.start)) yield { word, index: token.start };
     }
   } else {
     for (const match of text.matchAll(beginner ? /\b[a-z]{3,8}\b/g : /\b[a-z]{6,14}\b/g)) {
-      if (!/['’-]/.test(text[match.index - 1] ?? '') && !/['’-]/.test(text[match.index + match[0].length] ?? '')) yield { word: match[0], index: match.index };
+      if (usable(match[0], match.index)) yield { word: match[0], index: match.index };
     }
   }
 }
-export function hasRestoration(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
-  return !restorationWords(text, language, beginner).next().done;
+export function hasRestoration(text: string, language?: z.infer<typeof corpusLanguageSchema>, beginner = false, rootId?: string) {
+  return !restorationWords(text, language, beginner, rootId).next().done;
 }
-export function corpusRestoration(text: string, seed: number, language?: z.infer<typeof corpusLanguageSchema>, beginner = false) {
+export function corpusRestoration(text: string, seed: number, language?: z.infer<typeof corpusLanguageSchema>, beginner = false, rootId?: string) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_GENERATION');
-  const words = [...restorationWords(text, language, beginner)];
+  const words = [...restorationWords(text, language, beginner, rootId)];
   if (!words.length) return;
   return restoreWord(text, words[seed % words.length], language);
 }
 
-export function restoreWord(text: string, word: { index: number; word: string }, language?: z.infer<typeof corpusLanguageSchema>) {
-  const base = language?.tokens.find(token => token.start === word.index)?.lemma;
-  const lemma = base && base !== word.word.toLowerCase() ? base : undefined;
-  return { prompt: 'Fill in the missing word.', text: text.slice(0, word.index) + '________' + text.slice(word.index + word.word.length), answer: word.word, lemma, evidence: { start: word.index, end: word.index + word.word.length } };
+const lemmaIndex = new Map<string, Set<string>>();
+
+// A suffix group lists exact observed forms, never a general spelling rule.
+function checkedLemma(word: string, token?: z.infer<typeof corpusLanguageSchema>['tokens'][number]) {
+  if (!token || token.lemma === word || !/^[a-z]+$/.test(word)) return;
+  const { lemma, pos } = token;
+  const suffix = word.startsWith(lemma) ? word.slice(lemma.length) : '';
+  const key = suffix ? pos + ' ' + suffix : pos;
+  const list = lemmaGroups[key];
+  if (!list) return;
+  let known = lemmaIndex.get(key);
+  if (!known) lemmaIndex.set(key, known = new Set(list.split(' ')));
+  if (known.has(suffix ? lemma : word + ':' + lemma)) return lemma;
 }
 
+export function restoreWord(text: string, word: { index: number; word: string }, language?: z.infer<typeof corpusLanguageSchema>) {
+  const start = word.index, end = start + word.word.length;
+  const token = language?.tokens.find(row => row.start === start && row.end === end);
+  return {
+    prompt: 'Fill in the missing word.', text: text.slice(0, start) + '________' + text.slice(end),
+    answer: word.word, lemma: checkedLemma(word.word, token), evidence: { start, end },
+  };
+}
+
+const sentenceEnd = /(?<=[.!?]["'”’)]*)$/;
+const paragraphEnd = /(?<=\r?\n[\t ]*\r?\n[\t ]*)$/;
+
 export function hasSentenceBoundaries(text: string, start: number, sentence: string) {
+  if (tableLeader.test(sentence) || !sentenceEnd.test(sentence) || nameEnding.test(sentence)) return false;
   const before = text.slice(0, start), previous = before.trimEnd();
-  return (!previous || /\r?\n[\t ]*\r?\n[\t ]*$/.test(before) || /[.!?]["'”’)]*$/.test(previous) && !nameEnding.test(previous))
-    && /[.!?]["'”’)]*$/.test(sentence) && !nameEnding.test(sentence);
+  return !previous || paragraphEnd.test(before) || sentenceEnd.test(previous) && !nameEnding.test(previous);
+}
+
+// Repetitions are safe only when every occurrence preserves the same order.
+export function corpusSentenceOrder(labels: readonly string[]) {
+  const first = new Map<string, number>(), last = new Map<string, number>();
+  labels.forEach((label, index) => {
+    if (!first.has(label)) first.set(label, index);
+    last.set(label, index);
+  });
+  return (a: string, b: string, c: string) => last.get(a)! < first.get(b)! && last.get(b)! < first.get(c)!;
 }
 
 /** Restore source order without inventing chronology or rewriting sentences. */
-export function corpusSequence(text: string, seed: number) {
+export function corpusSequence(text: string, seed: number, sourceOrder?: ReturnType<typeof corpusSentenceOrder>) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_SEQUENCE');
-  const sentences = sentenceSegments(text);
-  const candidates = sentences.flatMap((_, index) => {
-    const parts = sentences.slice(index, index + 3);
-    const ordered = parts.map(part => part.segment.trim());
-    return parts.length === 3 && new Set(ordered).size === 3 && ordered.every((sentence, i) => sentence.length >= 20 && sentence.length <= 160 && hasSentenceBoundaries(text, parts[i].index, sentence) && !malformedSourceMarker.test(sentence))
-      ? [{ ordered, evidence: { start: parts[0].index, end: parts[2].index + parts[2].segment.length } }] : [];
-  });
-  if (!candidates.length) return;
-  const selected = candidates[seed % candidates.length];
+  const original = sentenceSegments(text), merged = sequenceSegments(original);
+  if (merged.length < 3) return;
+  const previous = merged === original ? undefined : selectSequence(text, seed, original, sourceOrder);
+  const selected = selectSequence(text, seed, merged, sourceOrder, previous?.evidence);
+  if (!selected) return;
   const rotation = 1 + seed % 2;
   return { steps: [...selected.ordered.slice(rotation), ...selected.ordered.slice(0, rotation)], acceptedOrders: [selected.ordered], evidence: selected.evidence };
 }
+
+function selectSequence(text: string, seed: number, sentences: ReturnType<typeof sentenceSegments>,
+  sourceOrder?: ReturnType<typeof corpusSentenceOrder>, previous?: { start: number; end: number }) {
+  const labels = sentences.map(({ segment }) => questionLabel(segment));
+  const inOrder = sourceOrder ?? corpusSentenceOrder(labels);
+  const usable = sentences.map(({ segment, index }) => {
+    const sentence = segment.trim();
+    return sentence.length >= 20 && sentence.length <= 160 && !malformedSourceMarker.test(sentence)
+      && hasSentenceBoundaries(text, index, sentence) ? sentence : undefined;
+  });
+  const candidates = sentences.flatMap(({ index: start }, index) => {
+    const first = usable[index], second = usable[index + 1], third = usable[index + 2];
+    if (!first || !second || !third) return [];
+    const a = labels[index], b = labels[index + 1], c = labels[index + 2];
+    if (a === b || b === c || a === c) return [];
+    const last = sentences[index + 2];
+    return [{ unique: inOrder(a, b, c), ordered: [first, second, third], evidence: { start, end: last.index + last.segment.length } }];
+  });
+  if (!candidates.length) return;
+  // Keep the seeded choice when it was already unambiguous.
+  if (previous) {
+    const retained = candidates.find(candidate => candidate.unique && candidate.evidence.start === previous.start && candidate.evidence.end === previous.end);
+    if (retained) return retained;
+  }
+  let selected = candidates[seed % candidates.length];
+  if (!selected.unique) {
+    const valid = candidates.filter(candidate => candidate.unique);
+    if (!valid.length) return;
+    selected = valid[seed % valid.length];
+  }
+  return selected;
+}
+const printedYear = /\b(?:1[0-9]{3}|20[0-9]{2})\b/;
+
+const measurement = /^(?:\s+|[-‐‑])(?:years?|months?|weeks?|days?|hours?|hrs?|minutes?|seconds?|UTC|GMT|per\s*cent|people|locations?|(?:kilo|centi|milli)?met(?:er|re)s?|light[\s-]+years?|miles?|feet|foot|yards?|kilograms?|ton(?:ne)?s?|pounds?|km|cm|mm|kg|m)\b/i;
+const countedItems = /^\s+(?:cases|children|adults|patients|residents|students|words|movies|shows\s+(?:and|or)|stops|seats|passengers|visitors|books|homes|workers|vehicles)\b/i;
+
+export function conflictingYearPrompts(sentences: readonly { text: string }[]) {
+  const answers = new Map<string, string>(), conflicts = new Set<string>();
+  for (const { text } of sentences) {
+    const year = printedYear.exec(text);
+    if (!year) continue;
+    const key = questionLabel(text.replace(printedYear, '________'));
+    if (answers.has(key) && answers.get(key) !== year[0]) conflicts.add(key);
+    answers.set(key, year[0]);
+  }
+  return conflicts;
+}
+
 /** Extract a printed year without inferring dates or chronology. */
-export function corpusDateFacts(text: string) {
-  if (!/\b(?:1[0-9]{3}|20[0-9]{2})\b/.test(text)) return [];
+export function corpusDateFacts(text: string, conflicts?: ReadonlySet<string>) {
+  if (!printedYear.test(text)) return [];
   const statements = sentenceSegments(text).flatMap(part => {
     const sentence = part.segment.trim(), start = part.index + part.segment.indexOf(sentence);
-    return nameEnding.test(sentence) ? [] : [{ sentence, start }];
+    return nameEnding.test(sentence) || tableLeader.test(sentence) ? [] : [{ sentence, start }];
   });
-  return statements.flatMap(({ sentence, start }) => {
-    const years = [...sentence.matchAll(/\b(?:1[0-9]{3}|20[0-9]{2})\b/g)];
-    if (years.length !== 1 || sentence.length < 20 || sentence.length > 180 || !/[.!?]$/.test(sentence)
+  const counts = new Map<string, number>();
+  const facts = statements.flatMap(({ sentence, start }) => {
+    const year = printedYear.exec(sentence);
+    // A title ending in ! or ? can leave a lowercase continuation without its subject.
+    if (!year || /^[a-z]+\s/.test(sentence) || !/[.!?]$/.test(sentence)
       || (sentence.match(/"/g)?.length ?? 0) % 2 !== 0
       || (sentence.match(/“/g)?.length ?? 0) !== (sentence.match(/”/g)?.length ?? 0)
-      || /\b(?:BC|BCE|AD|CE)\b/i.test(sentence) || text.indexOf(sentence) !== text.lastIndexOf(sentence)) return [];
-    const year = years[0];
-    if (!/\b(?:in|by|since|during|before|after|until|around|from)\s+$/i.test(sentence.slice(0, year.index))
-      || /^\s+(?:years?|days?|hours?|people|metres?|meters?|miles?|feet|km|kg)\b/i.test(sentence.slice(year.index + 4))) return [];
-    return [{ label: sentence.slice(0, year.index) + '________' + sentence.slice(year.index + 4), answer: year[0], accepted: [year[0]], evidence: { start, end: start + sentence.length } }];
+      || /\b(?:BC|BCE|AD|CE)\b/i.test(sentence)) return [];
+    const before = sentence.slice(0, year.index), after = sentence.slice(year.index + 4);
+    if (printedYear.test(after) || !/\b(?:in|by|since|during|before|after|until|around|from)\s+$/i.test(before)
+      || /^(?:[.,]\d|\s*[%‰])/.test(after) || measurement.test(after)) return [];
+    // "Around" and ratios also introduce counts. Keep verbs in phrases like "a report from 2020 shows".
+    if (/\b(?:around|(?:\d+|one)\s+in)\s+$/i.test(before) && countedItems.test(after)) return [];
+    // Repeated sentences can still compete with a different year in the same blank.
+    const label = before + '________' + after, key = questionLabel(label);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (conflicts?.has(key) || sentence.length < 20 || sentence.length > 180 || text.indexOf(sentence) !== text.lastIndexOf(sentence)) return [];
+    return [{ label, answer: year[0], accepted: [year[0]], evidence: { start, end: start + sentence.length } }];
   });
+  return facts.filter(fact => counts.get(questionLabel(fact.label)) === 1);
 }
-export function corpusDates(text: string, seed: number) {
+export function corpusDates(text: string, seed: number, conflicts?: ReadonlySet<string>) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_DATES');
-  const facts = corpusDateFacts(text);
+  const facts = corpusDateFacts(text, conflicts);
   if (facts.length < 2) return;
   const offset = seed % facts.length;
   // Reserve an unused teaching fact when available; never invent rows.
@@ -93,18 +197,21 @@ export function corpusEvidence(text: string, task: { prompt: string; evidenceTex
   const start = text.indexOf(task.evidenceText);
   if (start < 0 || start !== text.lastIndexOf(task.evidenceText)) throw new Error('INVALID_CORPUS_EVIDENCE');
   const target = { start, end: start + task.evidenceText.length, text: task.evidenceText };
-  const alternatives = sentenceSegments(text).map(part => {
+  const alternatives = sentenceSegments(text, true).map(part => {
     const sentence = part.segment.trim();
     const begin = part.index + part.segment.indexOf(sentence);
     return { start: begin, end: begin + sentence.length, text: sentence };
   }).filter(part => part.text.length >= 20 && part.text.length <= 240 && (part.end <= target.start || part.start >= target.end) && !nameEnding.test(part.text) && !malformedSourceMarker.test(part.text)
+    && /[.!?]["”’')\]]*$/.test(part.text)
+    && (part.text.match(/\[/g)?.length ?? 0) === (part.text.match(/\]/g)?.length ?? 0)
     && (part.text.match(/"/g)?.length ?? 0) % 2 === 0
     && (part.text.match(/“/g)?.length ?? 0) === (part.text.match(/”/g)?.length ?? 0)
     && !excludeAlternative?.(part.text));
-  const texts = new Set<string>();
+  const texts = new Set([questionLabel(target.text)]);
   const unique = alternatives.filter(span => {
-    if (texts.has(span.text)) return false;
-    texts.add(span.text); return true;
+    const label = questionLabel(span.text);
+    if (texts.has(label)) return false;
+    texts.add(label); return true;
   });
   if (unique.length < 2) throw new Error('INSUFFICIENT_SOURCE_SPANS');
   const spans = [target, ...unique.slice(0, 2)];
@@ -113,11 +220,42 @@ export function corpusEvidence(text: string, task: { prompt: string; evidenceTex
   return { spans: shuffled, accepted: [shuffled.indexOf(target)], evidence: { start: target.start, end: target.end } };
 }
 
+// A sentence break inside a parenthetical abbreviation can leave two fragments.
+export function balancedParentheses(text: string) {
+  let depth = 0;
+  for (const character of text) {
+    if (character === '(') depth++;
+    if (character === ')') depth--;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+// Preserve the original seeded target when another statement is excluded.
+export function completeStatements<T extends { evidenceText: string }>(statements: T[], seed?: number, exclude?: RegExp) {
+  const complete = statements.filter(({ evidenceText }) => balancedParentheses(evidenceText) && !exclude?.test(evidenceText));
+  if (seed === undefined || complete.length === statements.length) return complete;
+  const original = complete.indexOf(statements[seed % statements.length]);
+  if (original >= 0) {
+    const target = seed % complete.length;
+    [complete[target], complete[original]] = [complete[original], complete[target]];
+  }
+  return complete;
+}
+
+function hypotheticalPast(sentence: string, cue: string) {
+  if (!/^(?:may|might) have been$/i.test(cue)) return false;
+  return /\b(?:if|but for|otherwise|wish(?:es|ed|ing)?(?: that)? \w+ might have been)\b/i.test(sentence.replace(/\bas if\b/gi, ''))
+    || /\bhad (?:I|we|you|she|he|it|they|the)\b/i.test(sentence.slice(sentence.indexOf(cue) + cue.length));
+}
+
 /** Follow explicit wording without inferring the author's unstated position. */
-export function corpusQualificationStatements(text: string) {
+export function corpusQualificationStatements(text: string, seed?: number) {
   const existing = corpusMarkedStatements(text, /\b(?:(?:is|are|was|were) (?:(?:thought|believed|likely) to|(?:thought|believed|suspected) that)|(?:appears?|seems?) to be|(?:may|might) have been)\b/i).filter(statement =>
-    // Do not turn counterfactuals or clipped quotes into unconditional claims.
-    !/^[\s_“"‘']*(?:Had|Were|If)\b/i.test(statement.evidenceText)
+    /[.!]["”’')\]]*$/.test(statement.evidenceText)
+    && !/\b(?:to|must) (?:appear|seem) to be\b/i.test(statement.evidenceText)
+    && !hypotheticalPast(statement.evidenceText, statement.cue)
+    && !/^[\s_“"‘']*(?:Had|Were|If)\b/i.test(statement.evidenceText)
     && corpusBalancedQuotes(statement.evidenceText.replace(/\p{L}s['’](?=\s+\p{L})/gu, ''))
     && corpusBalancedQuotes(text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, '')));
   const scientific = corpusMarkedStatements(text, /^(?:Scientists estimate that|Research suggests(?:, however,)? that)\b/).filter(statement => {
@@ -128,26 +266,45 @@ export function corpusQualificationStatements(text: string) {
       && !corpusQuoteMarkers(statement.evidenceText).length
       && corpusBalancedQuotes(text.slice(0, statement.evidence.start));
   });
-  return [...existing, ...scientific];
+  const statements = completeStatements([...existing, ...scientific], seed);
+  if (statements.length) return statements;
+  return corpusMarkedStatements(text, /^(?:It seemed to (?:him|her|me|us|them) that|(?:[A-Z][a-z]+, )?[Ff]rom what (?:I|we) (?:heard|saw|read) it seemed as though)\b/).filter(({ evidence, evidenceText, cue }) => {
+    const claim = evidenceText.slice(cue.length).trim();
+    return /^[A-Za-z][^.!?;:"“”()[\]]+\.$/.test(claim) && claim.split(/\s+/).length >= 3
+      && !corpusQuoteMarkers(evidenceText).length && corpusBalancedQuotes(text.slice(0, evidence.start));
+  });
 }
 export function corpusMarkedStatements(text: string, cue: RegExp, maxLength = 240) {
   // Sentence-initial cues may occur mid-passage.
   if (!new RegExp(cue.source.replace(/^\^/, ''), cue.flags).test(text)) return [];
-  return sentenceSegments(text).flatMap(part => {
+  return sentenceSegments(text, true).flatMap(part => {
     const evidenceText = part.segment.trim(), match = cue.exec(evidenceText);
     if (!match || nameEnding.test(evidenceText) || malformedSourceMarker.test(evidenceText) || evidenceText.length < 20 || evidenceText.length > maxLength || text.indexOf(evidenceText) !== text.lastIndexOf(evidenceText)) return [];
     const start = part.index + part.segment.indexOf(evidenceText);
     return [{ evidenceText, cue: match[0], evidence: { start, end: start + evidenceText.length } }];
   });
 }
+const uncertainWording = [
+  /\b(?:may|might|could|would|can|perhaps|maybe|perchance|possib\w*|(?:im)?probab\w*|potential\w*|presum\w*|apparently|evidently|plausib\w*|tentativ\w*|(?:un)?likely)\b/i,
+  /\b(?:seem\w*|appear\w*|suggest\w*|believ\w*|beliefs? (?:is |was |are |were )?that|infer(?:s|red|ring|ences?)?|thought|alleg\w*|estimat\w*|report\w*)\b/i,
+  /\b(?:uncertain|unclear|unknown|debate|disput\w*|controvers\w*|assum\w*|hypothe(?:s|t)\w*|speculat\w*|suspect\w*|suppositions?)\b/i,
+  /\b(?:thinks?|thinking)(?! (?:only )?(?:about|of|back|over)\b)\b|\b(?:supposes?|supposed(?! to\b)|reckons?|guess(?:es|ed)?)\b/i,
+  /\b(?:expected|predicted|projected|rumou?red) (?:to|that)\b|\b(?:evidence|propos(?:e[sd]?|ing)|conclud(?:e[sd]?|ing)) that\b/i,
+  /\bin (?:my|your|his|her|our|their) (?:view|opinion),|\bit (?:is|was) expected,|\b(?:is|are|was|were) understood to\b/i,
+  /\b(?:look(?:s|ed)? as (?:if|though)|(?:is|are|was|were) said to|concluded from)\b/i,
+  /\b(?:indicates?|indicated|must have|must be (?:more|less|nearly|almost|about|over|at least))\b|\bbeliefs? [“"‘]/i,
+];
+
+function competingQualification(text: string) {
+  return !balancedParentheses(text) || uncertainWording.some(pattern => pattern.test(text));
+}
+
 export function corpusQualification(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_QUALIFICATION');
-  // Lexical exclusions cannot resolve all ambiguous readings.
-  const uncertain = /\b(?:may|might|could|would|can|perhaps|maybe|possib\w*|probab\w*|potential\w*|presum\w*|apparently|plausib\w*|tentativ\w*|likely|seem\w*|appear\w*|suggest\w*|believ\w*|thought|alleg\w*|estimat\w*|report\w*|uncertain|unclear|unknown|debate|disput\w*|controvers\w*|assum\w*|hypothes\w*|speculat\w*|suspect\w*)\b/i;
-  const candidates = corpusQualificationStatements(text).flatMap(({ evidenceText, cue }) => {
+  const candidates = corpusQualificationStatements(text, seed).flatMap(({ evidenceText, cue }) => {
     const task = { prompt: qualificationPrompt, evidenceText,
       explanation: `“${cue}” presents the claim as a belief, inference or possibility rather than directly establishing it. Preserve the time and context, including a reported past belief where relevant.` };
-    try { return [{ ...corpusEvidence(text, task, seed, alternative => uncertain.test(alternative)), prompt: task.prompt, explanation: task.explanation }]; }
+    try { return [{ ...corpusEvidence(text, task, seed, competingQualification), prompt: task.prompt, explanation: task.explanation }]; }
     catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
   });
   return candidates[seed % candidates.length];
@@ -156,7 +313,7 @@ export function corpusQualification(text: string, seed: number) {
 export const conditionPrompt = 'Which sentence states a required condition for an action or outcome?';
 
 /** Preserve necessary conditions without turning them into sufficient permission. */
-export function corpusConditionStatements(text: string) {
+export function corpusConditionStatements(text: string, seed?: number) {
   const existing = corpusMarkedStatements(text, /\bonly (?:if|when)\b|\b(?:is|are|was|were) (?:only (?:issued|given|granted) to|(?:issued|given|granted) only to|open only to)\b/i).filter(statement =>
     !/\bif and only if\b/i.test(statement.evidenceText)
     && !/^[“"‘']\s*Only if\b/i.test(statement.evidenceText)
@@ -183,16 +340,16 @@ export function corpusConditionStatements(text: string) {
       && !/\b(?:not|never|no|none|without|if|when|unless|whether|can|may|might|could|would|must|should|perhaps|apparently|probably|presumably|reportedly|allegedly|likely|seems?|appears?|suggests?|claims?|believes?|said|says|reports?)\b|n['’]t\b/i.test(previous)
       && !corpusQuoteMarkers(previous).length && new RegExp(`\\b${referent}\\b`).test(previous);
   });
-  return [...existing, ...purpose];
+  return completeStatements([...existing, ...purpose], seed, /\bnot\s+only\s+(?:if|when)\b/i);
 }
 export function corpusCondition(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_CONDITION');
   if (!/\bonly (?:if|when|issued|given|granted|to)\b|\bmust be (?:pushed through|designed with enough strength to withstand)\b/i.test(text)) return;
   const conditional = /\b(?:if|when|unless|until|provided|providing|whenever|while|before|after|upon|by|without|against|that|where|once|can|may|could|would|might|must|should|require\w*|need\w*|depend\w*|condition\w*|necessary|only|cannot|can't|penali\w*|demand\w*|want\w*|permit\w*|eligib\w*|admi\w*|register\w*|grant\w*|issued|restrict\w*|prohibit\w*|prevent\w*|limit\w*)\b/i;
-  const candidates = corpusConditionStatements(text).flatMap(statement => {
+  const candidates = corpusConditionStatements(text, seed).flatMap(statement => {
     const explanation = `“${statement.cue}” limits the action or outcome to a stated condition. Keep the complete condition and any qualifications such as “normally”; do not turn a qualified practice into a universal rule. Meeting it alone does not guarantee the outcome or remove other restrictions in the passage.`;
     try { return [{ ...corpusEvidence(text, { prompt: conditionPrompt, evidenceText: statement.evidenceText, explanation }, seed,
-      alternative => conditional.test(alternative) || /\b[A-Z]\.\s+$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.\s*$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:no more than|at most|at least)\b/i.test(alternative) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.$/.test(alternative) || /\.{2}|[\[\]]|:\s*$/.test(alternative)
+      alternative => conditional.test(alternative) || !balancedParentheses(alternative) || /\b[A-Z]\.\s+$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.\s*$/.test(text.slice(0, text.indexOf(alternative))) || /\b(?:no more than|at most|at least)\b/i.test(alternative) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co)\.$/.test(alternative) || /\.{2}|[\[\]]|:\s*$/.test(alternative)
         || (alternative.match(/"/g)?.length ?? 0) % 2 !== 0
         || (alternative.match(/“/g)?.length ?? 0) !== (alternative.match(/”/g)?.length ?? 0)),
       prompt: conditionPrompt, explanation }]; }
@@ -205,18 +362,18 @@ export const concessionPrompt = 'Which sentence uses “although” or “even t
 /** Locate explicit concessions; leave relationship interpretation unscored. */
 export function corpusConcession(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_CONCESSION');
-  const candidates = corpusMarkedStatements(text, /\b(?:although|even though)\b/i).filter(statement =>
+  const candidates = completeStatements(corpusMarkedStatements(text, /\b(?:although|even though)\b/i).filter(statement =>
     (/^(?:Although|Even though) .{15,}, .{10,}[.!]$/.test(statement.evidenceText)
       || /^.{15,}, (?:although|even though) .{10,}[.!]$/.test(statement.evidenceText)
         && !/["“”():;]/.test(statement.evidenceText)
         && (statement.evidenceText.match(/\b(?:although|even though)\b/gi)?.length ?? 0) === 1) && !/[\[\]]/.test(statement.evidenceText)
     && (statement.evidenceText.match(/"/g)?.length ?? 0) % 2 === 0
-    && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0));
+    && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0)), seed);
   // A cue alone does not establish how the clauses are related.
   const contrasting = /\b(?:although|though|despite|however|but|yet|nevertheless|nonetheless|whereas|while|contrast|notwithstanding)\b/i;
   const tasks = candidates.flatMap(statement => {
     const explanation = 'The concessive cue connects two contrasting ideas. Keep both complete clauses, their time, attribution and qualifications; this does not establish the writer’s overall attitude or the truth of either claim.';
-    try { return [{ ...corpusEvidence(text, { prompt: concessionPrompt, evidenceText: statement.evidenceText, explanation }, seed, alternative => contrasting.test(alternative)), prompt: concessionPrompt, explanation }]; }
+    try { return [{ ...corpusEvidence(text, { prompt: concessionPrompt, evidenceText: statement.evidenceText, explanation }, seed, alternative => contrasting.test(alternative) || !balancedParentheses(alternative)), prompt: concessionPrompt, explanation }]; }
     catch (error) { if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return []; throw error; }
   });
   return tasks[seed % tasks.length];
@@ -346,13 +503,13 @@ export function corpusEvaluation(text: string, seed: number) {
   return candidates[seed % candidates.length];
 }
 
-export function completionExample(text: string, answer: string, seed: number, beginner: boolean, listening: boolean, overlaps: (start: number, end: number) => boolean) {
+export function completionExample(text: string, answer: string, seed: number, beginner: boolean, listening: boolean, overlaps: (start: number, end: number) => boolean, rootId?: string) {
   const exampleText = beginner ? local : english;
   const candidates = sentenceSegments(text).flatMap(part => {
     const sentence = part.segment.trim();
     if (sentence.length < 20 || sentence.length > 180 || overlaps(part.index, part.index + part.segment.length)
       || sentence.toLowerCase().includes(answer.toLowerCase())) return [];
-    const task = corpusRestoration(sentence, seed, undefined, beginner);
+    const task = corpusRestoration(sentence, seed, undefined, beginner, rootId);
     return task ? [{ sentence, task }] : [];
   });
   const example = candidates[seed % candidates.length];

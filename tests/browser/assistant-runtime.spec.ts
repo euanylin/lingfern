@@ -239,6 +239,26 @@ test('persists Responses and custom authentication across reload and tests the s
   await expect(savedProtocol).toBeFocused();
   await expect(rename.getByRole('button',{name:/^HTTP: api-key/})).toBeVisible();
   await expect(rename.locator('[name="authHeader"]')).toHaveValue('api-key');
+  const destination=rename.locator('input[name="baseUrl"]');
+  await destination.fill('https://elsewhere.example/proxy/v1');
+  // Count each implicit or explicit submit. Keep the synthetic destination unsaved even on failure.
+  await rename.evaluate(form=>{
+    let count=0;
+    form.addEventListener('submit',event=>{
+      form.setAttribute('data-submits',String(++count));
+      if(count>1){event.preventDefault();event.stopPropagation();}
+    });
+  });
+  for(const target of [destination,rename.locator('button[type=submit]')]){
+    await target.focus();
+    await page.keyboard.down('Enter');
+    try {
+      await expect(rename.getByRole('alert')).toContainText('elsewhere.example');
+      await page.keyboard.down('Enter');
+    } finally {await page.keyboard.up('Enter');}
+    await expect(rename).toHaveAttribute('data-submits',target===destination?'1':'2');
+  }
+  await rename.getByRole('button',{name:'取消',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   expect(errors).toEqual([]);
 });
@@ -288,9 +308,15 @@ test('a shared MCP endpoint can be edited, disabled and removed without retainin
   await expect(page.locator('.api-tools > summary')).toContainText('已启用 1 / 1');
   await page.locator('.api-tools > summary').press('Enter');
   await expect(card.locator('.mcp-server small')).toHaveText(endpoint+'-2');
-  await control('移除').click();
+  await control('移除').focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(control('确认')).toBeFocused();
+    await page.keyboard.down('Enter');
+  } finally {await page.keyboard.up('Enter');}
+  await expect(control('确认')).toBeEnabled();
   await expect(card.locator('.mcp-server')).toHaveCount(1);
-  await control('确认').click();
+  await control('确认').press('Enter');
   await expect(card.locator('.mcp-server')).toHaveCount(0);
   expect(requests).toEqual(['server/discover','server/discover','tools/list']);
 });

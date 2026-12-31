@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { zipSync, strToU8 } from 'fflate';
 import { template } from '../../src/growth/instructions';
 import { builtins } from '../../src/growth/catalogue';
+import { languagePacks } from '../../src/locales';
+import { selectPicker } from './picker';
 import { seedLegacyAnswers } from './workspace';
 import { checkJumpToLatest, expandChanges } from './assistant-controls';
 
@@ -144,6 +146,53 @@ test('both wing roots sit inside the torso from hatching through winter',async({
   }
 });
 
+test('ZIP keeps assets inline when separate paths would exceed the extraction limit',async({page})=>{
+  await page.goto('/today');
+  const results=await page.evaluate(async()=>{
+    const {importWork,exportPackage}=await import('/src/growth/exchange.ts' as string);
+    const {archive}=await import('/src/growth/archive.ts' as string);
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
+    const {work}=await importWork(svg,'plant','Leaf');
+    const key='a'.repeat(48),src=work.assets.image;
+    const parts=Array.from({length:3},(_,i)=>({id:'p'+i,paths:Array.from({length:82},()=>({d:'M0 0L1 1',fill:'#123456'}))}));
+    const value={...work,name:'a',assets:{[key]:src},parts:[{id:'image',asset:key},...parts]};
+    const size=(text:string)=>new TextEncoder().encode(text).length;
+    const overhead=size('assets/'+key+'.svg')+size(src)-size(JSON.stringify(src))+2;
+    let room=2_000_000-overhead-size(JSON.stringify(value));
+    for(const path of parts.flatMap(p=>p.paths)){
+      const count=Math.min(room,8192-path.d.length);
+      path.d+=' '.repeat(count);room-=count;
+    }
+    const results=[];
+    for(const name of ['a','ab']){
+      const original=(await importWork(JSON.stringify({...value,name}),'plant','Leaf')).work;
+      const blob=await exportPackage(original);
+      const files=archive({unpack:new Uint8Array(await blob.arrayBuffer())});
+      const restored=(await importWork(new File([blob],'leaf.zip'),'plant','Leaf')).work;
+      results.push({files:Object.keys(files).length,same:JSON.stringify(restored)===JSON.stringify(original)});
+    }
+    return results;
+  });
+  expect(results).toEqual([{files:2,same:true},{files:1,same:true}]);
+});
+
+test('changing language keeps a verified import announcement screen-reader only',async({page,context})=>{
+  await open(page);await tab(page,'importTab');
+  await studio(page).locator('.growth-paste textarea').fill(svg);
+  await button(page,'校验并预览').click();
+  const status=studio(page).locator('.growth-bottom [role=status]');
+  await expect(status).toHaveText(languagePacks['zh-Hans'].growth.changes);
+  await expect(status).toHaveClass('sr-only');
+  const settings=await context.newPage();
+  try {
+    await settings.goto('/settings');
+    await selectPicker(settings,languagePacks['zh-Hans'].app.language,'en');
+    await expect(status).toHaveText(languagePacks.en.growth.changes);
+    await expect(status).toHaveClass('sr-only');
+    await expect(studio(page).locator('.growth-preview linearGradient')).toHaveCount(1);
+  }finally{await settings.close();}
+});
+
 test('SVG, ZIP, JSON and static raster roundtrips, real asset integrity, isolation, update, clone and delete',async({page})=>{
   await page.goto('/today');await open(page);await tab(page,'importTab');
   await expect(studio(page).locator('.growth-exchange summary')).toHaveCount(0);
@@ -154,7 +203,17 @@ test('SVG, ZIP, JSON and static raster roundtrips, real asset integrity, isolati
   await expect(studio(page).locator('.growth-preview linearGradient')).toHaveCount(1);
   await expect(studio(page).locator('.growth-preview input[type=range]')).toHaveCount(0);
   const name=studio(page).getByLabel('重命名');
+  for(const invalid of ['', '   ']){
+    await name.fill(invalid);
+    await expect(button(page,'导出 JSON')).toBeDisabled();
+    await expect(button(page,'导出 ZIP')).toBeDisabled();
+  }
   await name.fill('Green leaf');
+  const [json]=await Promise.all([page.waitForEvent('download'),button(page,'导出 JSON').click()]);
+  await name.fill('Temporary name');
+  await load.setInputFiles({name:json.suggestedFilename(),mimeType:'application/json',buffer:await readFile(await json.path())});
+  await expect(name).toHaveValue('Green leaf');
+  await expect(studio(page).locator('.growth-exchange [role=alert]')).toHaveCount(0);
   const [zip]=await Promise.all([page.waitForEvent('download'),button(page,'导出 ZIP').click()]);
   await apply(page);
   await expect(art(page).locator('linearGradient')).toHaveCount(1);
@@ -185,8 +244,14 @@ test('SVG, ZIP, JSON and static raster roundtrips, real asset integrity, isolati
   await page.reload();await expect(art(page)).toHaveAttribute('aria-label',/Revised leaf/);
   await open(page);await button(page,'复制').click();await name.fill('New leaf');await apply(page);
   await expect(art(page)).not.toHaveAttribute('data-art',id!);
-  await open(page);await button(page,'删除').click();
+  await open(page);await button(page,'删除').focus();
   const cancel=studio(page).locator('.growth-bottom button').first();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(cancel).toBeFocused();
+    await page.keyboard.down('Enter');
+  }finally{await page.keyboard.up('Enter');}
+  await expect(studio(page).locator('.growth-confirm')).toContainText('关联的创作对话');
   await expect(cancel).toBeFocused();
   await cancel.press('Escape');
   await expect(button(page,'删除')).toBeFocused();
@@ -196,13 +261,15 @@ test('SVG, ZIP, JSON and static raster roundtrips, real asset integrity, isolati
   await page.goto('/today');
   await expect(art(page)).toHaveAttribute('data-art','boston-fern');
   await open(page);await tab(page,'importTab');
-  for(const type of ['png','webp','jpeg']){
+  const prefix='葉'.repeat(63);
+  for(const [type,stem,expected] of [['png',prefix+'🌱',prefix],['webp',prefix+'e\u0301',prefix],['jpeg','plant','plant']]){
     const data=await page.evaluate(type=>{
       const canvas=document.createElement('canvas');canvas.width=40;canvas.height=40;
       const context=canvas.getContext('2d')!;context.fillStyle='green';context.fillRect(5,5,30,25);
       return canvas.toDataURL('image/'+type).split(',')[1];
     },type);
-    await load.setInputFiles({name:'plant.'+type,mimeType:'image/'+type,buffer:Buffer.from(data,'base64')});
+    await load.setInputFiles({name:stem+'.'+type,mimeType:'image/'+type,buffer:Buffer.from(data,'base64')});
+    await expect(name).toHaveValue(expected);
     await expect(studio(page).locator('.growth-preview image')).toHaveAttribute('href',new RegExp('^data:image/'+type));
     await expect(studio(page).locator('.growth-preview input[type=range]')).toHaveCount(0);
   }
@@ -358,8 +425,15 @@ test('existing provider and revision-scoped repair, local edits, undo, cancellat
   await page.setViewportSize(viewport);
   await button(page,'撤销 · AI 助手').click();await expect(changed).toHaveCount(0);
   expect(await saved(page)).toBe('boston-fern');
-  await input.fill('Do not keep this');await button(page,'发送给服务商').click();
-  await expect.poll(()=>pending.length).toBe(1);
+  await input.fill('Do not keep this');
+  await button(page,'发送给服务商').focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect.poll(()=>pending.length).toBe(1);
+    await expect(button(page,'停止')).toBeFocused();
+    await page.keyboard.down('Enter');
+  } finally { await page.keyboard.up('Enter'); }
+  await expect(button(page,'停止')).toBeEnabled();
   await expect(input).toBeEditable();
   await expect(input).toHaveValue('');
   await expect(studio(page).getByRole('log')).toContainText('Do not keep this');
@@ -367,6 +441,14 @@ test('existing provider and revision-scoped repair, local edits, undo, cancellat
   await expect(studio(page).locator('.growth-preview')).toContainText('Sprig');
   await expect(studio(page).locator('.writing-feedback')).toContainText('已停止');
   await expect(input).toHaveValue('Do not keep this');
+  await button(page,'修改请求').focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(input).toBeFocused();
+    await page.keyboard.down('Enter');
+  } finally { await page.keyboard.up('Enter'); }
+  await expect(input).toHaveValue('Do not keep this');
+  expect(pending).toHaveLength(1);
   await expect(button(page,'重新生成')).toHaveCount(0);
   await button(page,'重试').click();await expect.poll(()=>pending.length).toBe(2);
   expect(requests[4].messages).toEqual(requests[3].messages);
@@ -443,6 +525,68 @@ test('clarifications accept a reply or delegation and leave the draft untouched 
   expect(requests[3]).toContain('只改叶子的颜色');expect(requests[3]).toContain('雾蓝');
   await button(page,'撤销').click();
   await expect(log).not.toContainText('雾蓝');await expect(log).toContainText('你看着办');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('a blank design can discuss colors and composition before creating the first draft', async ({page})=>{
+  const requests:{intent?:string;messages:{content:string}[]}[]=[];
+  await page.route('**/api/ai/growth',route=>{
+    requests.push(route.request().postDataJSON());
+    if(requests.length===1)return send(route,{answer:'可以用浅绿色。'});
+    if(requests.length===2)return send(route,{answer:'叶片可以居中。'});
+    return send(route,{...template,name:'浅绿色的芽'});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const input=studio(page).locator('.growth-create textarea');
+  const log=studio(page).getByRole('log');
+  await input.fill('先讨论一下配色');await input.press('Enter');
+  await expect(log).toContainText('可以用浅绿色。');
+  await input.fill('那构图呢？');await input.press('Enter');
+  await expect(log).toContainText('叶片可以居中。');
+  await expect(button(page,'撤销')).toBeDisabled();
+  expect(requests.map(row=>row.intent)).toEqual(['ask','ask']);
+  expect(JSON.stringify(requests[1].messages)).toContain('浅绿色');
+  for (const {messages} of requests) expect(messages.at(-1)?.content).not.toContain('"current":');
+  await input.fill('按这个方案画一株芽');await input.press('Enter');
+  await expect(studio(page).locator('.growth-title')).toHaveText('浅绿色的芽');
+  expect(requests[2].intent).not.toBe('ask');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('a read-only clarification preserves the conversation and blocks a later artwork change',async({page})=>{
+  const requests:{intent?:string;messages:{content:string}[]}[]=[];
+  await page.route('**/api/ai/growth',route=>{
+    requests.push(route.request().postDataJSON());
+    if(requests.length===1)return send(route,{question:'Which leaf?'});
+    if(requests.length===2)return send(route,{answer:'Both leaves are green.'});
+    return send(route,{edits:[{path:['name'],value:'Unrequested'}]});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'importTab');
+  await page.getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify(template));
+  await button(page,'校验并预览').click();await tab(page,'create');
+  const input=studio(page).locator('.growth-create textarea');
+  const log=studio(page).getByRole('log');
+  await input.fill('Adjust the leaves');await input.press('Enter');
+  await expect(log).toContainText('Which leaf?');
+  await input.fill('Do not edit. Describe the colors.');await input.press('Enter');
+  await expect(log).toContainText('Both leaves are green.');
+  await expect(log).toContainText('Which leaf?');
+  expect(requests[1].intent).toBe('ask');
+  await input.fill('Modifier uniquement le composant left');await input.press('Enter');
+  await expect(studio(page).getByRole('alert')).toContainText('scope');
+  expect(requests[2].messages.at(-1)?.content).toContain('"scope":"left"');
+  for (const text of ['只给我修改建议。', 'Only suggest changes.']) {
+    const count = requests.length;
+    await input.fill(text);
+    await input.press('Enter');
+    await expect.poll(() => requests.length).toBe(count + 1);
+    expect(requests.at(-1)?.intent).toBe('ask');
+    await expect(input).toHaveValue(text);
+    await expect(studio(page).getByRole('alert')).toBeVisible();
+  }
+  await expect(studio(page).locator('.growth-title')).toHaveText(template.name);
   expect(await saved(page)).toBe('boston-fern');
 });
 
@@ -609,7 +753,7 @@ test('repeated repair resolves the pasted source, and undo invalidates a later f
   expect(await saved(page)).toBe('boston-fern');
 });
 
-test('deleting a companion conversation preserves the saved artwork',async({page})=>{
+async function savedCompanionChat(page:Page){
   await open(page);
   await tab(page,'importTab');
   await page.getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify(template));
@@ -617,18 +761,122 @@ test('deleting a companion conversation preserves the saved artwork',async({page
   await button(page,'保存到我的作品').click();
   const artwork=studio(page).locator('[data-work=tiny-shoot]');
   await expect(artwork).toHaveAttribute('aria-pressed','true');
-  await page.evaluate(async()=>{
+  const id=await page.evaluate(async()=>{
     const {saveChat}=await import('/src/data/assistantChats.ts' as string);
     const {settings}=await import('/src/data/db.ts' as string);
     const profileId=(await settings.get('activeProfile'))?.value ?? 'local-guest';
+    const id=crypto.randomUUID();
     await saveChat({profileId,area:'growth',target:'tiny-shoot'},{
-      id:crypto.randomUUID(),updated:Date.now(),messages:[{role:'user',content:'Synthetic leaf'}],
+      id,updated:Date.now(),messages:[{role:'user',content:'Synthetic leaf'}],
     });
+    return id;
   });
   await tab(page,'create');
   await button(page,'对话历史').click();
   await studio(page).locator('.writing-conversation').click();
   await expect(studio(page).getByRole('log')).toContainText('Synthetic leaf');
+  return {artwork,id};
+}
+
+async function changeRecipient(page:Page,change:'model'|'key'|'label'){
+  await page.evaluate(async ({profile,change})=>{
+    const {listAiKeys,saveAiKey,renameAiKey}=await import('/src/data/aiVault.ts' as string);
+    const {writeApiSettings}=await import('/src/data/apiSettings.ts' as string);
+    const [row]=await listAiKeys(profile);
+    if(change==='label')return renameAiKey(profile,row.id,'Renamed');
+    if(change==='key')return saveAiKey(profile,{...row,key:'replacement-synthetic-key'});
+    const model={provider:'openai',model:'painter',credentialId:row.id};
+    await writeApiSettings(profile,(current:{models:unknown[]})=>({...current,models:[...current.models,model],
+      choices:{writing:'openai/painter#'+row.id}}));
+  },{profile:base,change});
+}
+
+test('a saved clarification survives a label edit but not a key replacement',async({page})=>{
+  const calls:string[]=[];
+  await page.route('**/api/ai/growth',route=>{
+    calls.push(JSON.stringify(route.request().postDataJSON().messages));
+    return send(route,calls.length===1?{question:'Which shade of blue?'}:{answer:'Soft green.'});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const input=studio(page).locator('.writing-chat-compose textarea');
+  const log=studio(page).getByRole('log');
+  await input.fill('Draw a blue flower');await button(page,'发送给服务商').click();
+  await expect(log).toContainText('Which shade of blue?');
+  await tab(page,'appearance');await changeRecipient(page,'label');await tab(page,'create');
+  await expect(log).toContainText('Which shade of blue?');
+  await tab(page,'appearance');await changeRecipient(page,'key');await tab(page,'create');
+  await expect(button(page,'你看着办')).toHaveCount(0);
+  await input.fill('Which green works best?');await button(page,'发送给服务商').click();
+  await expect(log).toContainText('Soft green.');
+  expect(calls[1]).not.toMatch(/blue flower|shade of blue/);
+});
+
+for(const change of ['model','key'] as const)test('companion history stays with its recipient across tool changes: '+change,async({page})=>{
+  const calls:string[]=[];
+  await page.route('**/api/ai/growth',route=>{
+    calls.push(JSON.stringify(route.request().postDataJSON().messages));
+    return send(route,{answer:'Design suggestion '+calls.length});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await savedCompanionChat(page);
+  const log=studio(page).getByRole('log');
+  const input=studio(page).locator('.writing-chat-compose textarea');
+  async function ask(text:string,n:number){
+    await input.fill(text);await button(page,'发送给服务商').click();
+    await expect(log).toContainText('Design suggestion '+n);
+  }
+  await ask('What is the private palette?',1);
+  expect(calls[0]).toContain('private palette');
+  if(change==='key')await tab(page,'appearance');
+  await changeRecipient(page,change);
+  if(change==='model'){
+    await expect(studio(page).locator('.growth-agent-bar .setting-trigger')).toHaveText(/painter/);
+    await tab(page,'appearance');
+  }
+  await tab(page,'create');
+  await expect(log).toContainText('Design suggestion 1');
+  await ask('What would you recommend?',2);
+  expect(calls[1]).not.toMatch(/Synthetic leaf|private palette|Design suggestion 1/);
+  await tab(page,'appearance');await tab(page,'create');
+  await ask('Can you explain?',3);
+  expect(calls[2]).toContain('Design suggestion 2');
+  expect(calls[2]).not.toMatch(/Synthetic leaf|private palette|Design suggestion 1/);
+});
+
+test('a blank discussion never offers to clear the saved artwork chat',async({page})=>{
+  await page.route('**/api/ai/growth',route=>send(route,{answer:'Independent color advice.'}));
+  await page.goto('/today');
+  await expect(art(page)).toBeVisible();
+  await syntheticModel(page);
+  await savedCompanionChat(page);
+  await button(page,'从零制作').click();
+  const input=studio(page).locator('.writing-chat-compose textarea');
+  await input.fill('What colors would work?');
+  await input.press('Enter');
+  const log=studio(page).locator('.growth-chat'), clear=button(page,'清空对话');
+  await expect(log).toContainText('Independent color advice.');
+  await expect(log).not.toContainText('Synthetic leaf');
+  await expect(clear).toHaveCount(0);
+  await button(page,'基于当前作品').click();
+  await expect(log).toContainText('Synthetic leaf');
+  await expect(log).not.toContainText('Independent color advice.');
+  const dialog=page.getByRole('alertdialog',{name:'删除对话'});
+  await clear.click();
+  await expect(dialog).toContainText('Synthetic leaf');
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(log).toContainText('Synthetic leaf');
+  await clear.click();
+  await dialog.getByRole('button',{name:'确认删除'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(log).toBeEmpty();
+  await button(page,'对话历史').click();
+  await expect(studio(page).locator('.writing-conversations')).toContainText('暂无对话记录');
+});
+
+test('deleting a companion conversation preserves the saved artwork',async({page})=>{
+  const {artwork}=await savedCompanionChat(page);
   await button(page,'对话历史').click();
   await button(page,'删除对话 · Synthetic leaf').click();
   const dialog=page.getByRole('alertdialog',{name:'删除对话'});
@@ -638,6 +886,54 @@ test('deleting a companion conversation preserves the saved artwork',async({page
   await expect(studio(page).locator('.growth-chat')).toBeEmpty();
   await tab(page,'gallery');
   await expect(artwork).toHaveAttribute('aria-pressed','true');
+});
+
+for(const blank of [false,true])test('deleting a companion chat in another tab '+(blank?'keeps a blank creation running':'blocks a late edit'),async({page,context})=>{
+  const pending:Route[]=[];
+  await page.route('**/api/ai/growth',route=>{pending.push(route);});
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  const {artwork,id}=await savedCompanionChat(page);
+  if(blank)await button(page,'从零制作').click();
+  const input=studio(page).locator('.writing-chat-compose textarea');
+  const ask=async(text:string)=>{
+    await input.fill(text);await button(page,'发送给服务商').click();
+    await expect.poll(()=>pending.length).toBe(1);
+    return pending.shift()!;
+  };
+  const edit=await ask(blank?'Draw a new plant':'Make the leaves green');
+  await input.fill('A newer brief');
+  const other=await context.newPage();
+  await other.goto('/settings');
+  await other.evaluate(async id=>{
+    const {removeChat}=await import('/src/data/assistantChats.ts' as string);
+    await removeChat({profileId:'local-guest',area:'growth',target:'tiny-shoot'},id);
+  },id);
+  await expect(button(page,'清空对话')).toHaveCount(0);
+  await send(edit,blank?{...template,name:'Independent plant'}:{edits:[{path:['colors','leaf'],value:'#719c46'}]}).catch(()=>{});
+  await expect(input).toHaveValue('A newer brief');
+  const log=studio(page).locator('.growth-chat');
+  await expect(log).not.toContainText('Synthetic leaf');
+  if(blank){
+    await expect(studio(page).locator('.growth-preview')).toContainText('Independent plant');
+    await button(page,'撤销').click();
+    await expect(studio(page).locator('.growth-preview [data-art=tiny-shoot]').first()).toBeVisible();
+    await expect(log).toBeEmpty();
+    await expect(button(page,'清空对话')).toHaveCount(0);
+    return;
+  }
+  await expect(log).toBeEmpty();
+  await expect(button(page,'重新生成')).toHaveCount(0);
+  const next=await ask('How can I improve this plant?');
+  expect(next.request().postData()).not.toMatch(/Synthetic leaf|Make the leaves green/);
+  await send(next,{answer:'Independent advice'});
+  await expect(log).toContainText('Independent advice');
+  await expect(studio(page).locator('.growth-preview [fill="#719c46"]')).toHaveCount(0);
+  await button(page,'保存').click();
+  await expect(artwork).toHaveAttribute('aria-pressed','true');
+  await tab(page,'create');await button(page,'对话历史').click();
+  const row=studio(page).locator('.writing-conversation');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Independent advice');
 });
 
 test('raw edits stay gated across tabs, and an edited colour overrides the saved look',async({page})=>{
@@ -689,6 +985,9 @@ test('creator preserves the unsent brief and retries the same base without growi
   // inserts a line break until there is an active model to send to.
   await expect(studio(page).locator('.growth-agent-bar .setting-trigger')).toHaveText(/illustrator/);
   await expect(button(page,'发送给服务商')).toBeEnabled();
+  const accepted=await description.evaluate(node=>[{}, {shiftKey:true}, {isComposing:true}].map(modifiers=>
+    node.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,repeat:true,...modifiers}))));
+  expect(accepted).toEqual([false,true,true]);
   await description.press('Shift+Enter');expect(calls).toHaveLength(0);
   await description.press('Enter');await expect(button(page,'重试')).toBeInViewport();
   await button(page,'重试').click();

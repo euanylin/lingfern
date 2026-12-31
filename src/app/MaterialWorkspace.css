@@ -253,6 +253,10 @@
 .workspace-review .evidence-source{display:block;font-style:normal;margin:0 0 4px}
 
 .workspace-question-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
+.workspace-draft-options{margin-top:12px}
+.workspace-draft-options summary{color:var(--accent);font-weight:600}
+.workspace-draft-options p{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+.workspace-card button[data-alternative=true]{text-decoration:underline;text-underline-offset:.18em}
  .workspace-card button[data-skipped=true]::after{width:8px;height:2px;border-radius:1px}
 
 .workspace-skip-status{margin:8px 0}

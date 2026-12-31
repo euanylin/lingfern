@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { sha256 as sha, expectSourceAndNoticeRequired } from './fixtures/corpusEvidence';
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { corpusDiscourseOrganization, discourseOrganizationOperation } from '../src/core/corpusDiscourseOrganization';
@@ -12,7 +12,6 @@ import { inspectCommunityPack } from '../src/data/communityPack';
 import { asTestLesson, questionSchema, lessonSchema, practiceLocale, score } from '../src/shared/content';
 import scopes from '../content/corpus/c1-discourse-organization-scopes.json';
 import admission from '../content/corpus/long-listening-admission.json';
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 async function reading() {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')));
   const records = corpus.records.filter(r => scopes.reading.some(s => s.rootId === r.rootId)).map(r => ({ ...r, passages: r.passages.filter(p => scopes.reading.some(s => s.passageId === p.id)) }));
@@ -122,11 +121,8 @@ it('keeps discourse-organization retries at C1 and clears that incompatible focu
   }
 });
 it('rejects a changed listening source, credit, creator, original or required notice even when a package manifest is recomputed', async () => {
-  const { unzipSync, zipSync } = await import('fflate');
   const bytes = new Uint8Array(readFileSync('tests/fixtures/c1-discourse-173253389.zip'));
-  const rewrite = (edit: (entries: Record<string, Uint8Array>) => void) => { const entries = unzipSync(bytes); edit(entries); const manifest = JSON.parse(new TextDecoder().decode(entries['manifest.json'])); manifest.files = Object.fromEntries(Object.entries(entries).filter(([name]) => name !== 'manifest.json').map(([name, data]) => [name, { bytes: data.length, sha256: sha(data) }])); entries['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); return zipSync(entries); };
-  await expect(inspectCommunityPack(rewrite(entries => { delete entries['c1-discourse-listening-NOTICE.md']; }))).rejects.toThrow('COMMUNITY_SOURCE');
-  await expect(inspectCommunityPack(rewrite(entries => { const spoken = JSON.parse(new TextDecoder().decode(entries['spoken.json'])); spoken.records[0].originalText += ' Changed source.'; entries['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken)); }))).rejects.toThrow('COMMUNITY_SOURCE');
+  await expectSourceAndNoticeRequired(bytes, 'c1-discourse-listening-NOTICE.md', ' Changed source.');
   const banks = await listening();
   for (const edit of [
     (b: typeof banks[number]) => { b.records[0].sourceHash = 'f'.repeat(64); },

@@ -36,6 +36,35 @@ test('a partly ordered A2 response survives leaving and reopening', async ({ pag
   await expect(page.locator('.sequence-order li').first()).toContainText(steps[1]);
 });
 
+test('holding Enter cannot activate the next sequence control after focus moves', async ({ page }) => {
+  const { id, lesson } = await openSnapshot(page, 'a2-reading');
+  const section = await focusQuestion(page, lesson, 3);
+  const choices = section.locator('.sequence-choices button'), rows = section.locator('.sequence-order li');
+  const holdEnter = async () => {
+    await page.keyboard.down('Enter');
+    try { await page.keyboard.down('Enter'); }
+    finally { await page.keyboard.up('Enter'); }
+  };
+  await choices.first().focus();
+  await holdEnter();
+  await expect(rows).toHaveCount(1);
+  await expect(choices.first()).toBeFocused();
+  const first = await rows.first().locator(':scope > span').innerText();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(2);
+  const second = await rows.last().locator(':scope > span').innerText();
+  await rows.last().locator('[data-move=up]').focus();
+  await holdEnter();
+  await expect(rows.first().locator('[data-move=down]')).toBeFocused();
+  await expect(rows.locator(':scope > span')).toHaveText([second, first]);
+  await rows.first().getByRole('button').last().focus();
+  await holdEnter();
+  await expect(rows).toHaveCount(1);
+  await expect(choices.first()).toBeFocused();
+  await expect.poll(() => page.evaluate(async id =>
+    (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.drafts?.['studio-thursday-plan'], id)).toEqual([first]);
+});
+
 test('keyboard users can add, reorder and remove sequence steps without leaving the question', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const { lesson } = await openSnapshot(page, 'a2-reading');

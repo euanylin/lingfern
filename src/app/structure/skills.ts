@@ -1,6 +1,7 @@
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import type { TreeTask } from '../../shared/tree-agent';
+import { assistantQuestion, editSuggestionsOnly } from '../../shared/writingAi';
 import { resolveSkills, type Skill } from '../../shared/assistant';
 import { treeView, type TreeForm } from '../../shared/tree-diagram';
 import { boardRules, lexicalMerge, treeNotation } from '../../shared/tree-instructions';
@@ -140,7 +141,7 @@ export function treeSkillTask(mode: Mode, active: string[], prompt: string): Tre
     if (active[0] === 'fix-'+mode && !prompt.trim()) return 'fix';
     if (['explain','tests'].some(id => active[0] === id+'-'+mode)) return 'ask';
   }
-  return 'auto';
+  return editSuggestionsOnly(prompt) && !assistantQuestion(prompt) ? 'review' : 'auto';
 }
 
 export function treeSkillContext(theory:TreeTheory,task:TreeTask,active:string[],guidance:TreeGuidance,requested:string[]=[],

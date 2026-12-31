@@ -5,15 +5,15 @@ description: "위키미디어 공용에 Dvortygirl이 올린 단어별 Ogg 원�
 
 [Lingfern](https://lingfern.com)
 
-[Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl)에 의해 제작된 녹음, 위키미디어 공용에서 제공. 선택된 라이센스: [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). [지역 라이센스 텍스트](../../../public/audio/a1-words/CC-BY-SA-3.0.txt). 암시적인 추천은 없습니다.
+[Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl)이 위키미디어 공용에 올린 녹음을 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)에 따라 사용합니다. [로컬 라이선스 전문](../../../public/audio/a1-words/CC-BY-SA-3.0.txt). 녹음 사용이 제공자의 Lingfern 추천을 의미하지는 않습니다.
 
-원본 Ogg 파일은 변경되지 않고 보관됩니다. Lingfern은 플레이백 호환성을 위해 FFmpeg를 사용하여 Ogg 파일을 MP3로 변환했습니다. 이 과정에서 자르기, 톤 조절 또는 속도 변경은 이루어지지 않았습니다. MP3 복사본은 CC BY-SA 3.0 라이선스를 유지합니다. 이 라이선스는 녹음에 적용되며 전체 애플리케이션에 적용되지는 않습니다.
+원본 Ogg 파일은 그대로 보존합니다. Lingfern은 재생 호환성을 위해 FFmpeg로 MP3 사본을 만들었으며 녹음을 자르거나 음높이와 재생 속도를 바꾸지 않았습니다. MP3 사본에도 CC BY-SA 3.0이 적용됩니다. 이 라이선스의 적용 범위는 해당 녹음으로 한정됩니다.
 
-| Word | 원본 소스 | 로컬 원본 | 재생 복사본 |
+| 영어 단어 | 출처 페이지 | 로컬 원본 | 재생용 사본 |
 |---|---|---|---|
-| 바그 | [En-us-bag.ogg](https://commons.wikimedia.org/wiki/File:En-us-bag.ogg) | [En-us-bag.ogg](../../../public/audio/a1-words/En-us-bag.ogg) | [MP3](../../../public/audio/a1-words/word-3.mp3) |
-| 책 | [En-us-book.ogg](https://commons.wikimedia.org/wiki/File:En-us-book.ogg) | [En-us-book.ogg](../../../public/audio/a1-words/En-us-book.ogg) | [MP3](../../../public/audio/a1-words/word-1.mp3) |
-| 컵 | [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) | [En-us-cup.ogg](../../../public/audio/a1-words/En-us-cup.ogg) | [MP3](../../../public/audio/a1-words/word-4.mp3) |
-| 펜 | [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) | [En-us-pen.ogg](../../../public/audio/a1-words/En-us-pen.ogg) | [MP3](../../../public/audio/a1-words/word-2.mp3) |
+| bag | [En-us-bag.ogg](https://commons.wikimedia.org/wiki/File:En-us-bag.ogg) | [En-us-bag.ogg](../../../public/audio/a1-words/En-us-bag.ogg) | [MP3](../../../public/audio/a1-words/word-3.mp3) |
+| book | [En-us-book.ogg](https://commons.wikimedia.org/wiki/File:En-us-book.ogg) | [En-us-book.ogg](../../../public/audio/a1-words/En-us-book.ogg) | [MP3](../../../public/audio/a1-words/word-1.mp3) |
+| cup | [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) | [En-us-cup.ogg](../../../public/audio/a1-words/En-us-cup.ogg) | [MP3](../../../public/audio/a1-words/word-4.mp3) |
+| pen | [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) | [En-us-pen.ogg](../../../public/audio/a1-words/En-us-pen.ogg) | [MP3](../../../public/audio/a1-words/word-2.mp3) |
 
-SHA-1, SHA-256 및 지속 시간 기록은 [`content/audio-sources.json`](../../../content/audio-sources.json)에 있습니다. 소스 설명은 말한 단어를 식별합니다. 이러한 파일들은 단어 인식에 지원되지만, 문장 이해나 CEFR 분류를 자체로 확립하는 데는 사용되지 않습니다.
+SHA-1, SHA-256과 재생 시간은 [`content/audio-sources.json`](../../../content/audio-sources.json)에 기록되어 있습니다. 출처 페이지의 설명에서 녹음된 단어를 확인할 수 있습니다. 이 파일은 단어 듣기 연습에 쓰이며, 녹음만으로 문장 이해도나 CEFR 수준을 판정할 수 없습니다.

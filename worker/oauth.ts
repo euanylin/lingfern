@@ -5,6 +5,7 @@ import { mcpFetch } from './mcp';
 import { consentCopy } from '../src/locales/consent';
 import { localeDirection, requestLocale, type Locale } from '../src/shared/locale';
 import { shareIdSchema } from '../src/shared/sharing';
+import { graphemePrefix } from '../src/shared/graphemes';
 import { sharingLimit, type SharingEnv } from './sharing';
 import { publicTeachingCatalogue } from './catalogue';
 
@@ -82,8 +83,9 @@ async function consent(request: Request, env: OAuthEnv) {
   const client = await oauth.lookupClient(approved.request.clientId);
   if (!client) throw new ApiError('MCP_CLIENT', 400);
   const id = crypto.randomUUID();
+  const name = graphemePrefix(client.clientName?.trim() || client.clientId, 120);
   // Recheck the website session after client lookup.
-  const inserted = await db.prepare('INSERT INTO mcp_connections(id,account_id,client_id,name,created_at,expires_at,contexts_read,materials_read) SELECT ?,?,?,?,unixepoch(),unixepoch()+?,?,? WHERE EXISTS(SELECT 1 FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND accounts.id=? AND accounts.revoked=0 AND sessions.expires_at>unixepoch() AND sessions.absolute_expires_at>unixepoch()) AND (SELECT count(*) FROM mcp_connections WHERE account_id=? AND revoked=0 AND expires_at>unixepoch())<100 RETURNING id').bind(id, session.id, approved.request.clientId, (client.clientName?.trim() || client.clientId).slice(0, 120), scope.includes('offline_access') ? 30 * 86400 : 3600, Number(scope.includes('contexts:read')), Number(scope.includes('materials:read')), session.hash, session.id, session.id).first();
+  const inserted = await db.prepare('INSERT INTO mcp_connections(id,account_id,client_id,name,created_at,expires_at,contexts_read,materials_read) SELECT ?,?,?,?,unixepoch(),unixepoch()+?,?,? WHERE EXISTS(SELECT 1 FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND accounts.id=? AND accounts.revoked=0 AND sessions.expires_at>unixepoch() AND sessions.absolute_expires_at>unixepoch()) AND (SELECT count(*) FROM mcp_connections WHERE account_id=? AND revoked=0 AND expires_at>unixepoch())<100 RETURNING id').bind(id, session.id, approved.request.clientId, name, scope.includes('offline_access') ? 30 * 86400 : 3600, Number(scope.includes('contexts:read')), Number(scope.includes('materials:read')), session.hash, session.id, session.id).first();
   if (!inserted) throw new ApiError('MCP_APPROVAL_CHANGED_OR_FULL', 409);
   try {
     const result = await oauth.completeAuthorization({ request: approved.request, userId: String(session.id), metadata: { connectionId: id }, scope, props: { accountId: session.id, connectionId: id }, revokeExistingGrants: false });

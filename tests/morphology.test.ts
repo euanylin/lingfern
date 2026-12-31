@@ -168,6 +168,23 @@ it('handles irregular compound heads, spelling variants and real hyphens', () =>
   expect(first('non-replicable').analysis?.uncertain).toBe(true);
 });
 
+it('distinguishes irregular compound plurals from regular nouns and homographic verbs', () => {
+  const readings = (word: string) => analyzeWord(word, { language: 'en', convention: 'standard' });
+  for (const word of ['schoolchilds','grandchilds','stepchilds','ex-servicemans','ex-servicewomans','spokesmans','spokeswomans','dormouses','forefoots','walkmen','staymen']) {
+    expect(readings(word).some(tree => tree.nodes[0].morph?.features === 'Number=Plur'),word).toBe(false);
+  }
+  for (const [word,base] of [['spokesmen','spokesman'],['spokeswomen','spokeswoman'],['schoolchildren','schoolchild'],
+    ['ex-servicewomen','ex-servicewoman'],['g-men','g-man'],['t-women','t-woman'],['fieldmice','fieldmouse'],
+    ['walkmans','walkman'],['staymans','stayman'],['humans','human'],['lowlifes','lowlife'],
+    ['lowlives','lowlife'],['scarves','scarf'],['scarfs','scarf'],['hooves','hoof'],['hoofs','hoof']]) {
+    const plurals = readings(word).filter(tree => tree.nodes[0].morph?.features === 'Number=Plur');
+    expect(plurals.map(tree => tree.nodes[1].label),word).toEqual([base]);
+  }
+  for (const word of ['mans','chairmans','knifes','wolfs','leafs','loafs']) {
+    expect(readings(word)[0].nodes[0].morph,word).toMatchObject({ pos:'V', features:'Person=3 Number=Sing Tense=Pres' });
+  }
+});
+
 it('uses the category of a compound head and distinguishes homographic suffixes', () => {
   expect(treeSource(first('hardworking'))).toBe('[Adj [Adv hard] [Adj [V work] [Suffix -ing]]]');
   expect(first('backslide').nodes[0].morph).toMatchObject({operation:'compound',pos:'V'});

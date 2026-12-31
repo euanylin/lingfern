@@ -1,15 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { readWithReconnect } from './useReferenceData';
 import { messages } from '../locales';
 import { copy } from './i18n';
 import { materialPackageId, type Lesson, type Locale } from '../shared/content';
 import { offlineGroups } from '../data/offline';
 import { sourcePacks } from '../data/sourcePacks';
-import { notifyResourceChange } from '../data/resourceChanges';
-import { downloadError, downloadResource, resourceSize } from './resourceDownload';
+import { catalogueRevision, loadRuntimeResources } from '../data/runtimeResources';
+import { catalogueChanged, downloadError, resourceSize, useResourceDownload, type DownloadTarget as Resource } from './resourceDownload';
 
 type Lookup = typeof import('../data/historySources').historySource;
-type Resource = { id: string; bytes: number };
-type Props = { locale: Locale; profileId: string; online: boolean; installed?: Set<string>; onInstalled: () => Promise<void>; onPractice: (lesson: Lesson) => Promise<void>; children: ReactNode };
+type Props = { locale: Locale; profileId: string; online: boolean; installed?: Set<string>; onInstalled: () => Promise<void>; onPractice: (resolve: () => Promise<Lesson | undefined>) => Promise<void>; children: ReactNode };
 type Transfer = { id: string; progress: number; error?: ReturnType<typeof downloadError> };
 
 const Sources = createContext<Lookup>(() => undefined);
@@ -19,7 +19,7 @@ type Inventory = Pick<Props, 'locale' | 'installed'> & { resources: Map<string, 
 // Collapsed summaries need replay availability, never individual progress ticks.
 const Practice = createContext<Inventory & Pick<Props, 'onPractice'> | null>(null);
 const Downloads = createContext<Inventory & {
-  online: boolean;
+  online: boolean; preparing?: number;
   transfer?: Transfer; start: (resource: Resource) => Promise<void>; cancel: () => void;
 } | null>(null);
 
@@ -27,13 +27,11 @@ const Downloads = createContext<Inventory & {
 export function HistoryResources({ locale, profileId, online, installed, onInstalled, onPractice, children }: Props) {
   const [lookup, setLookup] = useState<Lookup>(() => () => undefined);
   const [transfer, setTransfer] = useState<Transfer>();
+  const { preparing, downloadResource } = useResourceDownload();
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    let live = true;
-    void import('../data/historySources').then(module => {
-      if (live) setLookup(() => module.historySource);
-    }).catch(() => { /* Keep the original records usable if an offline chunk is missing. */ });
-    return () => { live = false; request.current?.abort(); };
+    const stop = readWithReconnect(() => import('../data/historySources'), module => setLookup(() => module.historySource));
+    return () => { stop(); request.current?.abort(); };
   }, []);
   const resources = useMemo(() => {
     const result = new Map<string, Resource>();
@@ -42,30 +40,39 @@ export function HistoryResources({ locale, profileId, online, installed, onInsta
       for (const group of offlineGroups) result.set(group.id, group);
     }
     return result;
-  }, [installed]);
+  }, [installed, catalogueRevision]);
+  const resolveSource = useMemo<Lookup>(() => (skill, root, id, pack) => lookup(skill, root, id, pack, hash => {
+    const resource = resources.get(hash);
+    return !!resource && !!installed?.has(resource.id);
+  }), [lookup, installed, resources]);
 
-  async function start({ id, bytes }: Resource) {
+  async function start(resource: Resource) {
+    const { id, bytes } = resource;
     if (request.current || !online || installed?.has(id)) return;
     const controller = new AbortController();
+    const revision = catalogueRevision;
     request.current = controller;
     setTransfer({ id, progress: 0 });
     let last = 0;
     try {
-      await downloadResource(id, profileId, controller.signal, current => {
+      await downloadResource(resource, profileId, controller.signal, current => {
         if (current < bytes && performance.now() - last < 100) return;
         last = performance.now();
         setTransfer({ id, progress: Math.floor(current / bytes * 100) });
       });
-      notifyResourceChange();
       await onInstalled();
       setTransfer(undefined);
     } catch (cause) {
+      // Refresh the next offer without starting a replacement download.
+      if (!controller.signal.aborted && catalogueChanged(cause) && revision === catalogueRevision) {
+        await loadRuntimeResources('verify', controller.signal).catch(() => {});
+      }
       setTransfer(controller.signal.aborted ? undefined : { id, progress: 0, error: downloadError(cause) });
     } finally { request.current = null; }
   }
   const practice = useMemo(() => ({ locale, installed, resources, onPractice }), [locale, installed, resources, onPractice]);
-  return <Sources.Provider value={lookup}><Practice.Provider value={practice}>
-    <Downloads.Provider value={{ locale, online, installed, resources, transfer, start, cancel: () => request.current?.abort() }}>
+  return <Sources.Provider value={resolveSource}><Practice.Provider value={practice}>
+    <Downloads.Provider value={{ locale, online, installed, resources, transfer, preparing, start, cancel: () => request.current?.abort() }}>
       {children}
     </Downloads.Provider>
   </Practice.Provider></Sources.Provider>;
@@ -84,11 +91,14 @@ export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, p
     setBusy(true); setError('');
     let lesson: Lesson | undefined;
     try {
-      lesson = await resolve();
-      if (!lesson) throw new Error('MISSING_LESSON');
-      if (mounted.current) await context.onPractice(lesson);
-    } catch {
-      setError(lesson ? copy[context.locale].saveError : messages('practiceOptions')[context.locale].unavailable);
+      await context.onPractice(async () => {
+        lesson = await resolve();
+        if (!lesson) throw new Error('MISSING_LESSON');
+        return mounted.current ? lesson : undefined;
+      });
+    } catch (cause) {
+      const unavailable = !lesson || cause instanceof Error && (cause.message === 'MISSING_LESSON' || cause.message === 'MISSING_MEDIA');
+      setError(unavailable ? messages('practiceOptions')[context.locale].unavailable : copy[context.locale].saveError);
     } finally { setBusy(false); }
   }
   const resource = pack && context?.resources.get(pack);
@@ -107,7 +117,7 @@ export function HistoryDownload({ pack, title, showTitle = false }: { pack: stri
   const context = useContext(Downloads);
   const resource = context?.resources.get(pack);
   if (!context || !resource) return null;
-  const { locale, installed, transfer, online, start, cancel } = context;
+  const { locale, installed, transfer, preparing, online, start, cancel } = context;
   const t = messages('offlineInstall')[locale], download = messages('offlineInstall_libraryLabels')[locale].downloadAction;
   const current = transfer?.id === resource.id ? transfer : undefined;
   const active = current && !current.error;
@@ -117,7 +127,9 @@ export function HistoryDownload({ pack, title, showTitle = false }: { pack: stri
       aria-label={`${active ? t.cancel : download}: ${title}`} onClick={() => active ? cancel() : void start(resource)}>
       {active ? t.cancel : <><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>{download} <bdi dir="ltr">{resourceSize(resource.bytes)}</bdi></>}
     </button>
-    {(active || !online || showTitle) && <span className="muted" role="status">{active ? `${t.installing} ${current.progress}%` : !online ? t.online : <bdi>{title}</bdi>}</span>}
+    {(active || !online || showTitle) && <span className="muted" role="status">{active
+      ? preparing === undefined ? `${t.installing} ${current.progress}%` : `${t.preparing} ${Math.floor(preparing * 100)}%`
+      : !online ? t.online : <bdi>{title}</bdi>}</span>}
     {current?.error && <p role="alert" className="error">{t[current.error]}</p>}
   </div>;
 }

@@ -1,6 +1,6 @@
 import { pushPageHistory, replacePageHistory } from './pageHistory';
 import { isBackdropClick, showModal } from './modal';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { cardInteraction } from './cardInteraction';
 
 const nativeEntrance = typeof CSSStartingStyleRule !== 'undefined';
@@ -37,11 +37,22 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     closing.current = true;
     if (window.history.state?.[historyKey] === id) window.history.back(); else dismiss();
   }
+  const back = useEffectEvent(() => {
+    if (closing.current || !onRequestClose) return dismiss();
+    onRequestClose();
+    // A pending settings save can defer dismissal or fail. Keep Back scoped
+    // to the dialog until the same close request succeeds.
+    if (!closing.current) pushPageHistory({ ...window.history.state, [historyKey]: id }, location.href);
+  });
   useLayoutEffect(() => {
-    const previous = window.history.state;
-    pushPageHistory({ ...previous, [historyKey]: id }, location.href);
-    window.addEventListener('popstate', dismiss);
-    return () => { window.removeEventListener('popstate', dismiss); if (window.history.state?.[historyKey] === id) replacePageHistory(previous, location.href); };
+    const previous = window.history.state, address = location.href;
+    pushPageHistory({ ...previous, [historyKey]: id }, address);
+    const popped = () => {
+      if (location.href === address && window.history.state?.lingfernPosition === previous?.lingfernPosition) back();
+      else dismiss();
+    };
+    window.addEventListener('popstate', popped);
+    return () => { window.removeEventListener('popstate', popped); if (window.history.state?.[historyKey] === id) replacePageHistory(previous, location.href); };
   }, [id, historyKey]);
   useLayoutEffect(() => {
     // Inherit the opening gesture before a stationary mouse re-hits the panel.

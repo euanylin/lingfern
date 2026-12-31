@@ -23,10 +23,11 @@ const targets = {
 };
 export const uiTargets = Object.fromEntries(Object.entries(targets).map(([name, tests]) => ['src/app/' + name, tests]));
 uiTargets['public/ui-tokens.css'] = controls;
-const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts', 'tests/pressable-controls.test.ts'];
+const uiTestFiles = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts', 'tests/pressable-controls.test.ts'];
+// Check translated controls without narrowing changes to the docs suite itself.
+const unitTargets = [...uiTestFiles, 'tests/docs.test.ts'];
 const browserTargets = new Set([...Object.values(uiTargets).flat(), ...browser('locales')]);
-// Only instructions and archived evidence stay out of public pages. Guides and translations
-// ship.
+// Guides and translations ship with the site.
 const document = name => name === 'AGENTS.md' || (name.startsWith('docs/history/') && name.endsWith('.md'));
 export const full = () => ({ kind: 'full', browser: [], units: [] });
 const validPath = name => typeof name === 'string' && !name.includes('\\') && ![...name].some(char => char < ' ')
@@ -45,7 +46,7 @@ export async function classifyChanges(files, read = async () => { throw Error('M
     if (Object.hasOwn(uiTargets, name)) { uiTargets[name].forEach(test => selected.add(test)); continue; }
     if (/^src\/locales\/[\w-]+\/(messages|teaching)\.json$/.test(name)) { browser('locales').forEach(test => selected.add(test)); continue; }
     if (browserTargets.has(name)) { selected.add(name); continue; }
-    if (unitTargets.includes(name)) continue;
+    if (uiTestFiles.includes(name)) continue;
     return full();
   }
   for (const name of versions) {

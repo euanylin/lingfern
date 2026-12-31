@@ -2,11 +2,12 @@ import type { ResourceCatalogue } from '../../src/shared/resourceCatalogue';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { unzipSync, zipSync } from 'fflate';
-const resources = JSON.parse(await readFile('/tmp/lingfern-offline-fixtures-resources/content/offline-resources.json', 'utf8')) as ResourceCatalogue['offline'];
+import { offlineFixtures } from '../../scripts/fixture-paths';
+const resources = JSON.parse(await readFile(offlineFixtures + '/content/offline-resources.json', 'utf8')) as ResourceCatalogue['offline'];
 
 const pack = (id: string) => {
   const group = resources.groups.find(item => item.id === id)!;
-  return `/tmp/lingfern-offline-fixtures-resources/public/packs/${id}-${group.version}.zip`;
+  return `${offlineFixtures}/public/packs/${id}-${group.version}.zip`;
 };
 
 test('prepared Library state follows installs and removals in another tab', async ({ page, context }) => {
@@ -24,10 +25,26 @@ test('prepared Library state follows installs and removals in another tab', asyn
   const row = page.locator('.package-row').filter({ hasText: '英语用法词典' });
   await expect(row).toContainText('已安装');
   await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
+  // Finish the cache read after the panel mounts, with the network still pending.
+  await page.addInitScript(() => {
+    const ready = new Promise<void>(resolve => window.addEventListener('read-catalogue', () => resolve(), { once: true }));
+    const match = Cache.prototype.match;
+    Cache.prototype.match = async function (...args) {
+      if (args[0] === '/resources/catalogue.json') await ready;
+      return match.apply(this, args);
+    };
+  });
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => window.dispatchEvent(new Event('read-catalogue')));
   await expect(row).toContainText('已安装');
   await expect(row.locator('input')).toBeEnabled();
   release(); await page.unrouteAll({ behavior: 'wait' });
+  // The network can also finish first on the next load.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(row.locator('input')).toBeEnabled();
+  await expect(row).toContainText('已安装');
+  await page.evaluate(() => window.dispatchEvent(new Event('read-catalogue')));
   await otherRow.locator('input').check();
   await other.getByRole('button', { name: '删除所选资源', exact: true }).click();
   await other.getByRole('alertdialog').getByRole('button', { name: '删除所选资源', exact: true }).click();
@@ -38,11 +55,16 @@ test('prepared Library state follows installs and removals in another tab', asyn
 
 test('imports a verified ZIP offline and leaves an existing package intact after a bad ZIP', async ({ page, context }) => {
   await page.goto('/library');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  const importStatus = page.locator('.community-import').getByRole('status');
   await page.locator('.package-row').filter({ hasText: '英语用法词典' }).locator('input').check();
   await page.locator('.resource-pack-tools > summary').click();
   await expect(page.getByRole('link', { name: '英语用法词典 · 下载 ZIP' })).toHaveAttribute('href', `/packs/grammar-${resources.groups.find(group => group.id === 'grammar')!.version}.zip`);
   await page.getByLabel('导入 ZIP').setInputFiles(pack('grammar'));
-  await expect(page.getByRole('status')).toContainText('资源已安装');
+  await expect(importStatus).toContainText('资源已安装');
   await expect(page.locator('.package-row').filter({ hasText: '英语用法词典' })).toContainText('已安装');
   const events = await page.evaluate(() => new Promise<{ type: string }[]>((resolve, reject) => {
     const request = indexedDB.open('lingfern');
@@ -53,10 +75,9 @@ test('imports a verified ZIP offline and leaves an existing package intact after
   const corrupted = unzipSync(await readFile(pack('audio-a1')));
   corrupted['audio/a1-words/word-1.mp3'][0] ^= 1;
   await page.getByLabel('导入 ZIP').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(corrupted)) });
-  await expect(page.getByRole('status').filter({ hasText: '资源包无效' })).toContainText('资源包无效');
+  await expect(importStatus).toContainText('资源包无效');
   await expect(page.locator('.package-row').filter({ hasText: '英语用法词典' })).toContainText('已安装');
   await expect(page.locator('.package-row').filter({ hasText: 'A1 单词与对话录音' })).not.toContainText('已安装');
-  await context.setOffline(true);
   await page.goto('/library/grammar');
   await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('条件句');
   await expect.poll(() => page.locator('.grammar-results details').count()).toBeGreaterThanOrEqual(2);
@@ -164,6 +185,26 @@ test('imports the full dictionary ZIP and serves an unvisited entry after going 
   await page.getByRole('textbox', { name: '查询单词或短语' }).fill('zebra');
   await page.getByLabel('查询单词或短语').press('Enter');
   await expect(page.locator('.dictionary-results h3')).toHaveText('zebra');
+  await page.getByLabel('查询单词或短语').fill('24/');
+  await page.getByRole('option', { name: '24/7', exact: true }).click();
+  await expect(page.locator('.dictionary-results h3')).toHaveText('24/7');
+  await expect(page.locator('.dictionary-results .sense-definition').first()).toBeVisible();
+  const query = page.getByLabel('查询单词或短语');
+  const results = page.locator('.dictionary-results');
+  for (const [form, lemma] of [['tallest', 'tall'], ['schoolchildren', 'schoolchild'], ['singed', 'singe']]) {
+    await query.fill(form);
+    await query.press('Enter');
+    await expect(results.locator('h3')).toHaveText(form);
+    await expect(results.locator(':scope > p > span[lang="en"]')).toHaveText(lemma);
+    await expect(results.locator('.sense-definition').first()).toBeVisible();
+  }
+  const star = results.locator('.sense-star').first();
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/library/saved');
+  await expect(page.locator('.saved-word-heading h2')).toHaveText('singe');
+  await page.goto('/library/history');
+  await expect(page.locator('.lookup-history a[href="/library/dictionary?q=singed"]')).toBeVisible();
 });
 
 test('imports both complete reading ZIPs within the unchanged expansion limit and reopens their files offline', async ({ page, context }) => {

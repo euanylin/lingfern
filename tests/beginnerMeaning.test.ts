@@ -5,7 +5,16 @@ import fc from 'fast-check';
 import sources from '../public/audio/a1-sentences/MEANING.json';
 import { sentenceMeaningLesson } from '../src/core/beginnerListening';
 import { corpusOperation } from '../src/core/corpusPractice';
+import { historySource } from '../src/data/historySources';
 import { asTestLesson, score, practiceLocale } from '../src/shared/content';
+
+it('recommends the pack containing the lesson path when another pack has identical audio', () => {
+  const lesson = sentenceMeaningLesson(sources.location, new Set(), 0, 'location')!;
+  const material = lesson.materials.find(item => item.audio?.src === '/audio/a1-sentences/voa-room-activity.mp3')!;
+  expect(historySource('listening', material.rootId, material.questions[0].id)).toMatchObject({
+    title: 'Where Are You?', pack: 'audio-beginner',
+  });
+});
 
 for (const kind of ['location', 'instruction', 'verification'] as const) {
   it(`generates exact-source ${kind} meaning and unfamiliar application without leaking an example answer`, () => {

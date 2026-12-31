@@ -6,6 +6,41 @@ const hash = 'a'.repeat(64);
 const fixture = () => ({ version: 1, offline: { version: 'r1', groups: [{ id: 'future-dictionary', version: 'v1', bytes: 5, files: [{ path: '/resources/new-book.txt', bytes: 5, sha256: hash }] }] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [{ id: 'future-dictionary', version: 'v1', path: '/packs/future-v1.zip', bytes: 4, sha256: hash }] } });
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 describe('runtime resource catalogue trust boundary', () => {
+  it.each([true, false])('checks a ZIP against a read-only catalogue when online is %s', async online => {
+    const { inspectResourcePack } = await import('../src/data/resourcePack');
+    const put = vi.fn();
+    const match = vi.fn(async () => Response.json(fixture()));
+    const open = vi.fn(async () => ({ put, match }));
+    vi.stubGlobal('caches', { has: async () => true, open });
+    vi.stubGlobal('fetch', async () => {
+      if (!online) throw new TypeError('Offline');
+      return Response.json(fixture());
+    });
+    await expect(inspectResourcePack(new Uint8Array(4))).rejects.toThrow('PACKAGE_INTEGRITY');
+    expect(put).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(online ? 0 : 1);
+    expect(match).toHaveBeenCalledTimes(online ? 0 : 1);
+  });
+  it('rechecks the Worker catalogue before installation even after a successful write', async () => {
+    const { loadRuntimeResources, ensureOfflineCatalogue } = await import('../src/data/runtimeResources');
+    let saved: Response | undefined;
+    const put = vi.fn(async (_path: string, value: Response) => { saved = value; });
+    const cache = { match: async () => saved?.clone(), put };
+    vi.stubGlobal('caches', { has: async () => true, open: async () => cache });
+    vi.stubGlobal('fetch', async () => Response.json(fixture()));
+    const group = (await loadRuntimeResources(true)).offline.groups[0];
+    expect(put).toHaveBeenCalledOnce();
+    saved = undefined;
+    await ensureOfflineCatalogue(group);
+    expect(put).toHaveBeenCalledTimes(2);
+    await ensureOfflineCatalogue(group);
+    expect(put).toHaveBeenCalledTimes(2);
+    const other = fixture();
+    other.offline.groups[0].version = other.downloads.packs[0].version = 'v2';
+    saved = Response.json(other);
+    await expect(ensureOfflineCatalogue(group)).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    expect(await saved.json()).toEqual(other);
+  });
   it('defers the tree catalogue on an empty device but still verifies packages installed later', async () => {
     const names = ['workbox-precache'];
     const origin = 'https://lingfern.test';
@@ -196,7 +231,7 @@ describe('runtime resource catalogue trust boundary', () => {
   });
   it('bounds stalled requests, retries after a cold timeout and keeps a loaded catalogue without storage', async () => {
     const signal = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal.signal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(signal.signal);
     try {
       vi.stubGlobal('caches', undefined);
       vi.stubGlobal('fetch', (_path: string, init: RequestInit) => new Promise((_resolve, reject) => {
@@ -213,14 +248,38 @@ describe('runtime resource catalogue trust boundary', () => {
       expect((await module.loadRuntimeResources(true)).offline.version).toBe('r1');
     } finally { timeout.mockRestore(); }
   });
+  it.each(['headers', 'body'])('retries a catalogue after an ignored timeout during %s', async phase => {
+    vi.stubGlobal('caches', undefined);
+    const { loadRuntimeResources } = await import('../src/data/runtimeResources');
+    const deadline = new AbortController(), pending = Promise.withResolvers<Response>(), cancel = vi.fn();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
+    const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array([123])); }, cancel });
+    const read = vi.fn(async () => Response.json(fixture())).mockReturnValueOnce(pending.promise);
+    vi.stubGlobal('fetch', read);
+    try {
+      const first = loadRuntimeResources();
+      const done = expect(first).rejects.toThrow('RESOURCE_CATALOGUE_TIMEOUT');
+      if (phase === 'body') {
+        pending.resolve(new Response(body));
+        await vi.waitFor(() => expect(body.locked).toBe(true));
+      }
+      deadline.abort(new DOMException('Timed out', 'TimeoutError'));
+      await done;
+      expect((await loadRuntimeResources()).offline.version).toBe('r1');
+      if (phase === 'headers') pending.resolve(new Response(body));
+      await vi.waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+      expect(body.locked).toBe(false);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally { timeout.mockRestore(); }
+  });
   it('reads an installed community corpus after a cold catalogue timeout and still rejects invalid online metadata', async () => {
     const { loadReadingCorpus } = await import('../src/data/corpus');
     const { communityPacks } = await import('../src/data/db');
-    const { inspectCommunityPack } = await import('../src/data/communityPack');
-    const pack = await inspectCommunityPack(new Uint8Array(readSourcePackFixture('wikipedia-reading-001')));
+    const { installedPack } = await import('./fixtures/installedPack');
+    const pack = await installedPack(readSourcePackFixture('wikipedia-reading-001'));
     const profileId = 'installed-reading-without-catalogue';
     const deadline = new AbortController(), requested = Promise.withResolvers<void>();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
     try {
       await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: new Date().toISOString() });
       vi.stubGlobal('caches', undefined);
@@ -259,6 +318,76 @@ describe('runtime resource catalogue trust boundary', () => {
     const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
     expect((await module.loadRuntimeResources(true)).offline.version).toBe('r2');
     expect(cache.match).not.toHaveBeenCalled();
+  });
+  it.each(['download', 'ZIP'])('requires a recoverable Worker catalogue before publishing a %s after a failed write', async method => {
+    const { catalogueCacheName, cataloguePath, loadRuntimeResources } = await import('../src/data/runtimeResources');
+    const { installOfflineResources, offlineCacheName, offlineGroupReady } = await import('../src/data/offline');
+    const { installResourcePack } = await import('../src/data/installImportedPack');
+    const { resourceDigest } = await import('../src/data/resourceBytes');
+    const data = fixture(), [group] = data.offline.groups, [file] = group.files;
+    const body = new TextEncoder().encode('hello');
+    file.sha256 = await resourceDigest(body);
+    const origin = 'https://lingfern.test', stores = new Map<string, Map<string, Response>>();
+    const quota = new DOMException('No space', 'QuotaExceededError');
+    let full = true;
+    const storage = {
+      has: async (name: string) => stores.has(name),
+      delete: async (name: string) => stores.delete(name),
+      open: async (name: string) => {
+        const entries = stores.get(name) ?? new Map<string, Response>();
+        stores.set(name, entries);
+        return {
+          match: async (path: string) => entries.get(path)?.clone(),
+          keys: async () => [...entries.keys()].map(path => new Request(new URL(path, origin))),
+          put: async (path: string, response: Response) => {
+            if (path === cataloguePath && full) throw quota;
+            entries.set(path, response.clone());
+          },
+        };
+      },
+    };
+    const postMessage = vi.fn(), registration = { active: { state: 'activated' } };
+    vi.stubGlobal('location', { origin });
+    vi.stubGlobal('window', { caches: storage, dispatchEvent: vi.fn() });
+    vi.stubGlobal('caches', storage);
+    vi.stubGlobal('navigator', { onLine: true, serviceWorker: { controller: { postMessage },
+      getRegistration: async () => registration, ready: Promise.resolve(registration) } });
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === cataloguePath ? Response.json(data)
+      : Object.defineProperty(new Response(body), 'type', { value: 'basic' })));
+    const install = () => method === 'download'
+      ? installOfflineResources(group.id, () => {}, new AbortController().signal)
+      : installResourcePack({ id: group.id, version: group.version, files: { [file.path.slice(1)]: body } });
+    expect(await loadRuntimeResources('verify')).toEqual(data);
+    await expect(install()).rejects.toBe(quota);
+    expect(stores.has(offlineCacheName(group))).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
+    full = false;
+    const other = fixture(), catalogue = stores.get(catalogueCacheName)!;
+    other.offline.version = 'r2';
+    other.offline.groups[0].version = other.downloads.packs[0].version = 'v2';
+    catalogue.set(cataloguePath, Response.json(other));
+    await expect(install()).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    expect(await catalogue.get(cataloguePath)!.clone().json()).toEqual(other);
+    expect(stores.has(offlineCacheName(group))).toBe(false);
+    catalogue.delete(cataloguePath);
+    await install();
+    expect(await offlineGroupReady(group)).toBe(true);
+    expect(await stores.get(catalogueCacheName)?.get(cataloguePath)?.json()).toEqual(data);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'RESOURCES_CATALOGUE_UPDATED' });
+  });
+  it('uses a compatible stored group without replacing another tab’s catalogue when storage is full', async () => {
+    const saved = fixture(), data = fixture();
+    saved.offline.version = 'another-edition';
+    const put = vi.fn(async () => { throw new DOMException('No space', 'QuotaExceededError'); });
+    const request = vi.fn(async (_name: string, _options: unknown, work: () => Promise<void>) => work());
+    vi.stubGlobal('navigator', { locks: { request } });
+    vi.stubGlobal('caches', { open: async () => ({ match: async () => Response.json(saved), put }) });
+    vi.stubGlobal('fetch', async () => Response.json(data));
+    const { loadRuntimeResources, ensureOfflineCatalogue, catalogueCacheName } = await import('../src/data/runtimeResources');
+    const current = await loadRuntimeResources(true);
+    await ensureOfflineCatalogue(current.offline.groups[0]);
+    expect(put).toHaveBeenCalledOnce();
+    expect(request.mock.calls.map(([name]) => name)).toEqual([catalogueCacheName, catalogueCacheName]);
   });
   it.each([
     [{ status: 503 }, 'RESOURCE_CATALOGUE_HTTP'],

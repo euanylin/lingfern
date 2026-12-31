@@ -10,7 +10,7 @@ description: "Urungkan perubahan terbaru atau pulihkan versi yang sudah disimpan
 
 ## Pengelompokan perubahan dalam versi {#check}
 
-Satu titik penyimpanan dapat mencakup beberapa perubahan. Pemulihan bisa tidak tersedia saat menyimpan. Jika gagal, coba lagi atau simpan salinan melalui area pemulihan.
+Satu titik penyimpanan dapat mencakup beberapa perubahan. Pemulihan bisa tidak tersedia saat menyimpan. Jika penyimpanan gagal, biarkan tab tetap terbuka. Pilih **Coba lagi** jika tersedia. Gunakan opsi pemulihan yang muncul bersama pesan kesalahan. **Simpan sebagai** menyimpan berkas Word, sedangkan **Unduh** menyimpan salinan Markdown.
 
 Sebelum berganti perangkat, periksa [cakupan pencadangan dan sinkronisasi profil](doc:backup-sync).
 

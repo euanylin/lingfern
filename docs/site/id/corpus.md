@@ -5,19 +5,19 @@ description: "Telusuri sumber teks dan rekaman serta tinjau syarat penerimaan da
 
 [Keputusan persiapan](../../../content/corpus/runtime-audit.json) · [Tujuan pembelajaran](../../../docs/teaching-coverage-matrix.md) · [Paket yang dapat diinstal](../../../public/resources/catalogue.json)
 
-Hitung artikel, ekskripsi, rekaman, tujuan, dan ZIP secara terpisah. Dalam katalog, `sources.packs` mencantumkan paket topik untuk membaca dan mendengarkan. `offline.groups` menjelaskan file-file dalam setiap sumber daya offline, dan `downloads.packs` mencantumkan mana dari sumber daya tersebut yang memiliki ZIP. Untuk jalur instalasi dan cara melanjutkan batch, lihat [Menginstal ZIP](../../../community-content.md#installing-a-zip).
+Hitung artikel, kutipan teks, rekaman, tujuan belajar, dan berkas ZIP secara terpisah. Dalam katalog, `sources.packs` mencantumkan paket bacaan dan materi simakan berdasarkan topik. `offline.groups` menjelaskan isi setiap sumber daya luring, sedangkan `downloads.packs` mencantumkan sumber daya yang tersedia dalam format ZIP. Lihat [Memasang berkas ZIP](../../../community-content.md#installing-a-zip) untuk mengetahui lokasi pemasangan dan cara melanjutkan proses yang terhenti.
 
 ## Cakupan peninjauan {#review-scope}
 
-Keputusan pengaturan hak akses pada waktu pengumpulan mewakili materi yang tidak berubah. Sumber baru, edisi yang berubah, istilah, dan bukti yang saling bertentangan membutuhkan pemeriksaan ulang. Hak akses atau konteks yang belum diselesaikan tetap ditunda. Catat peninjau, cakupan, hash, dan pengecualian. Pemeriksaan dengan bantuan AI diterima. Audition adalah opsional. Kesepakatan ASR sendiri tidak menjamin keterkaitan sumber atau kecocokan untuk pembelajaran. Untuk percakapan awal, rekaman sintetik membutuhkan hak keluaran terpisah, penandaan, dan asal-usul.
+Jika materi tidak berubah, keputusan tentang hak penggunaan saat pengumpulan tetap berlaku. Tinjau sumber, edisi, atau ketentuan penggunaan yang baru atau berubah, serta bukti yang saling bertentangan. Tunda penggunaan materi jika hak atau konteksnya belum jelas. Catat peninjau, cakupan, hash, dan materi yang dikecualikan. AI boleh membantu peninjauan. Mendengarkan rekaman bersifat opsional. Kecocokan hasil pengenalan ucapan otomatis (ASR) saja belum membuktikan bahwa rekaman sesuai dengan teks sumber atau cocok untuk pembelajaran. Untuk suara sintetis tingkat pemula, periksa hak penggunaan hasilnya secara terpisah, beri label suara sintetis, dan catat asalnya.
 
-Pengambilan massal menggunakan runtime CLI Colab yang dimiliki dengan data dan kode publik yang telah disetel secara eksplisit. Tidak ada penggunaan Drive, kredensial, atau input pribadi. Pemilihan perangkat keras tergantung pada throughput yang diukur dan biaya. Ambil dan verifikasi hasil sebelum melepaskan runtime tersebut. Potongan non-Wikiquote yang layak baru harus lebih banyak daripada potongan Wikiquote yang layak dalam batch pengambilan. English Wikiquote adalah satu-satunya sumber kutipan harian. Pertahankan pengecualian untuk Kitab Suci dan materi yang sangat bersifat agama.
+Untuk pengumpulan massal, gunakan lingkungan Colab CLI yang Anda kelola sendiri. Hanya gunakan data dan kode publik yang diizinkan secara eksplisit. Jangan hubungkan Drive atau berikan kredensial maupun data pribadi. Pilih perangkat keras berdasarkan laju pemrosesan yang terukur dan biayanya. Unduh dan periksa hasilnya sebelum melepaskan sumber daya komputasi. Dalam setiap kelompok pengumpulan, jumlah kutipan baru yang memenuhi syarat dari sumber lain harus melebihi jumlah kutipan yang memenuhi syarat dari Wikiquote. Kutipan harian hanya bersumber dari Wikiquote bahasa Inggris. Tetap kecualikan ayat Alkitab dan materi yang sangat kental dengan unsur keagamaan.
 
 ## Pemulihan dan pelacakan asal data {#recovery-and-provenance}
 
-Backup `private/corpus/spoken/` secara terpisah saat memindahkan workspace. Simpan indeks yang dapat dipulihkan, rekaman, HTML murni, dan pengakuan bersama. [Laporan pengumpulan](../../../content/corpus/spoken-report.json)
+Saat memindahkan ruang kerja, buat cadangan `private/corpus/spoken/` secara terpisah. Simpan indeks untuk melanjutkan proses bersama rekaman, HTML asli, dan keterangan atribusi. [Laporan pengumpulan](../../../content/corpus/spoken-report.json)
 
-Jalankan satu [prosesor](../../../scripts/spoken-process.mjs) secara berturut-turut. Pulihkan pekerjaan yang terputus dari checkpoint-nya. [Uji pemulihan](../../../tests/spoken-process-batch.test.mjs)
+Jalankan hanya satu [program pemrosesan](../../../scripts/spoken-process.mjs) pada satu waktu. Jika terhenti, lanjutkan dari titik pemeriksaan terakhir. [Uji pemulihan](../../../tests/spoken-process-batch.test.mjs)
 
 ## Referensi sumber {#source-references}
 
@@ -27,12 +27,12 @@ Jalankan satu [prosesor](../../../scripts/spoken-process.mjs) secara berturut-tu
 - <https://api.wikimedia.org/core/v1/wikipedia/en/revision/82457296/html> (respon revisi lengkap yang diverifikasi)
 - <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use>
 
-Jaga lisensi perekaman individu tetap tidak berubah. Hak cipta terhadap teks dan pengakuan hak cipta merupakan hal yang terpisah dari hak cipta audio; konten CC BY-SA tetap mempertahankan syarat share-alike. Lisensi proyek umum tidak boleh menggantikan ketentuan tersebut.
+Pertahankan lisensi setiap rekaman. Periksa hak dan kewajiban atribusi teks secara terpisah dari hak atas audio. Materi berlisensi CC BY-SA tetap tunduk pada ketentuan BerbagiSerupa. Lisensi umum proyek tidak menggantikan ketentuan ini.
 
 ## Diagnostik dan pembaruan opsional {#optional-diagnostics-and-refresh}
 
-Untuk diagnosis berlapis, jalankan `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` dengan transkrip mlx-audio-notes yang terinstal dan model yang di-cache. Bandingkan pasangan yang tersedia dengan jumlah aktual yang diaudit dalam laporan audit [audit report](../../../content/corpus/spoken-audit-report.json). Python dan bobot model milik lingkungan persiapan.
+Untuk memeriksa sampel tertentu, jalankan `HF_HUB_OFFLINE=1 "$HOME/.local/share/uv/tools/mlx-whisper/bin/python" scripts/spoken-audit.py 1000` dengan alat transkripsi mlx-audio-notes yang terpasang dan model yang sudah tersimpan di tembolok. Bandingkan jumlah pasangan yang tersedia dengan jumlah yang benar-benar diperiksa dalam [laporan audit](../../../content/corpus/spoken-audit-report.json). Python dan bobot model hanya diperlukan di lingkungan penyiapan.
 
-Segarkan metadata hanya untuk cakupan yang diminta setelah memeriksa pengumpul aktif. Pertahankan byte asli, revisi, dan pengecualian. Rekaman yang lebih tua dengan lisensi CC BY/CC BY-SA tetap mempertahankan aturan penghargaan dan syarat berbagi. Metadata direktori yang diperbarui tidak boleh menerima rekaman yang ditolak.
+Periksa proses pengumpulan yang sedang berjalan, lalu perbarui metadata hanya untuk cakupan yang diminta. Pertahankan berkas asli, revisi, dan daftar pengecualian. Rekaman yang sudah ada tetap mengikuti ketentuan atribusi dan, jika berlaku, BerbagiSerupa dalam lisensi CC BY atau CC BY-SA masing-masing. Pembaruan katalog tidak boleh memasukkan kembali rekaman yang sudah ditolak.
 
-Gunakan alur [baca dan Wikiquote](../../../scripts/wikiquote-colab-cli.md) dan alur [dengar](../../../scripts/listening-colab.md) untuk persiapan cloud. Lihat [paket topik](../../../community-content.md) untuk paket lokal dan [buku panduan rilis](../../../docs/release-runbook.md) untuk pemeriksaan publikasi.
+Untuk penyiapan di cloud, lihat panduan [bacaan dan Wikiquote](../../../scripts/wikiquote-colab-cli.md) serta [materi simakan](../../../scripts/listening-colab.md). Untuk paket lokal, lihat [pengemasan berdasarkan topik](../../../community-content.md). Pemeriksaan sebelum penerbitan dijelaskan dalam [panduan penerbitan](../../../docs/release-runbook.md).

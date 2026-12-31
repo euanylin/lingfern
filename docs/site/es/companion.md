@@ -12,7 +12,7 @@ description: "Elige un compañero, ajusta sus colores y su fondo y previsualiza 
 
 ## Actividades que cuentan para el crecimiento {#check}
 
-El crecimiento depende de las respuestas a los ejercicios y las consultas al diccionario guardadas en tu perfil. Tocar al compañero, reproducir la vista previa o cambiar de compañero no altera el progreso.
+Las respuestas a los ejercicios cuentan para el crecimiento una vez que las envías. También cuentan las consultas al diccionario. Los borradores, los toques, las vistas previas y los cambios de compañero no alteran el progreso.
 
 Para diseñar tu propio compañero, consulta [el formato y los requisitos de importación](doc:growth).
 

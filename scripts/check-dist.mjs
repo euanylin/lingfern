@@ -25,11 +25,8 @@ export async function checkDist(directory = 'dist', source = 'public') {
   const files = await buildManifest(directory);
   for (const { path } of files) checkBuildPaths(path, await readFile(join(directory, path)));
   const scripts = files.filter(file => /^assets\/.*\.m?js$/.test(file.path));
-  // These load for a diagram fence and stay precached. ELK is replaced by a stub; Graphviz is the DOT engine.
-  const diagramCaps = [[/^assets\/diagram-layout-[\w-]+\.js$/, 600_000], [/^assets\/diagram-parser-[\w-]+\.js$/, 680_000], [/^assets\/diagram-graphviz-[\w-]+\.js$/, 850_000]];
   for (const { path, bytes } of scripts) {
-    const cap = diagramCaps.find(([pattern]) => pattern.test(path))?.[1] ?? 500_000;
-    assert(bytes <= cap, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
+    assert(bytes <= 500_000, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
   }
   const byPath = new Map(files.map(file => [file.path, file]));
   for (const name of ['index.html', '404.html', 'sw.js', 'manifest.webmanifest', 'appearance.js']) {
@@ -54,6 +51,7 @@ export async function checkDist(directory = 'dist', source = 'public') {
   assert.equal(entries.find(item => item.url === 'index.html')?.revision, byPath.get('index.html').sha256,
     'Service Worker shell does not match index.html');
   const cached = new Set(entries.map(item => item.url));
+  assert.equal(cached.size, entries.length, 'Duplicate precache URL');
   const notices = entries.find(item => item.notices)?.notices;
   if (notices) {
     const path = 'assets/notices-' + notices.sha256 + '.json';
@@ -66,9 +64,11 @@ export async function checkDist(directory = 'dist', source = 'public') {
     }
   }
   for (const { url, refs, integrity } of entries) {
-    if (!refs && !integrity && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
     const file = byPath.get(url);
-    assert(file && integrity === 'sha256-' + Buffer.from(file.sha256, 'hex').toString('base64'), 'Invalid chunk integrity: ' + url);
+    assert(file, 'Missing precache asset: ' + url);
+    assert(file.bytes, 'Empty precache asset: ' + url);
+    if (!refs && !integrity && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
+    assert(integrity === 'sha256-' + Buffer.from(file.sha256, 'hex').toString('base64'), 'Invalid chunk integrity: ' + url);
     if (!refs) continue;
     assert(Array.isArray(refs) && refs.every(index => Number.isInteger(index) && entries[index]?.url.startsWith('assets/')),
       'Invalid chunk references: ' + url);

@@ -5,6 +5,7 @@ import Dexie from 'dexie';
 import { pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { bootstrapSyncEvents } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
+import { drawTree } from '../src/shared/tree';
 
 beforeEach(async () => { vi.restoreAllMocks(); await Promise.all(db.tables.map(table => table.clear())); });
 
@@ -21,6 +22,15 @@ it('keeps recent unique lookups per profile and preserves concurrent additions',
   await clearLookupHistory('p');
   expect(await readLookupCount('p')).toBe(0);
   expect(await readLookupCount('other')).toBe(1);
+});
+
+it('orders lookup history by the recorded instant across UTC precisions', async () => {
+  const times = ['2026-12-01T00:00:00Z', '2026-12-01T00:00:00.01Z', '2026-12-01T00:00:00.0101Z'];
+  await db.table('syncEvents').bulkAdd(times.map((occurredAt, index) => ({
+    profileId: 'p', id: 'lookup-' + index, deviceId: 'peer', counter: index + 1, occurredAt, type: 'lookup',
+    payload: { kind: 'dictionary', term: ['first', 'next', 'last'][index], lookedUpAt: occurredAt },
+  })));
+  expect((await readLookupHistory('p')).map(row => row.lookedUpAt)).toEqual(times.toReversed());
 });
 
 it('preserves IPA modifiers and whole sequences in history and deep links', async () => {
@@ -109,12 +119,70 @@ it('merges two devices, propagates deletes and clears, and preserves concurrent 
   } finally { await other.delete(); }
 });
 
+it('splits lookup removals and clears across observed devices without hiding newer lookups', async () => {
+  const occurredAt = '2026-12-01T00:00:00.000Z';
+  const events = Array.from({ length: 257 }, (_, i) => ({
+    profileId: 'p', id: 'lookup-' + i, deviceId: i ? 'peer-' + i : '__proto__', counter: 1, occurredAt, type: 'lookup', batchId: 'received',
+    payload: { kind: 'dictionary', term: 'shared', lookedUpAt: occurredAt },
+  }));
+  await db.table('syncEvents').bulkAdd(events);
+  await db.table('syncClocks').put({ profileId: 'p', deviceId: 'this-tab', counter: 1 });
+  await recordLookup('p', 'grammar', 'each');
+  const shared = (await readLookupHistory('p')).find(row => row.term === 'shared')!;
+  await removeLookup('p', shared.id);
+  expect((await readLookupHistory('p')).map(row => row.term)).toEqual(['each']);
+  await clearLookupHistory('p');
+  expect(await readLookupHistory('p')).toEqual([]);
+  const changes = (await pendingSyncBatch('p'))!.batch.events
+    .filter(event => event.type === 'lookup_remove' || event.type === 'lookup_clear');
+  for (const type of ['lookup_remove', 'lookup_clear']) {
+    const parts = changes.filter(event => event.type === type);
+    expect(parts.map(event => Object.keys(event.payload.seen).length)).toEqual([256, 2]);
+    expect(parts.some(event => Object.hasOwn(event.payload.seen, '__proto__'))).toBe(true);
+  }
+  await recordLookup('p', 'dictionary', 'shared');
+  expect((await readLookupHistory('p')).map(row => row.term)).toEqual(['shared']);
+});
+
 it('keeps lookup IDs and source/time fields through actual ZIP restore', async () => {
   await db.table('profiles').put({ id: 'p', name: 'Local', createdAt: new Date().toISOString() });
   await recordLookup('p', 'dictionary', 'apple'); await recordLookup('p', 'grammar', 'each / every'); await recordLookup('p', 'ipa', 'æ');
   const original = await readLookupHistory('p');
   const restored = await importBackup(await inspectBackup(await exportBackup('p')));
   expect(await readLookupHistory(restored)).toEqual(original);
+});
+
+it('offers distinct live tree copies without relinking drafts or reviving older saves and removals', async () => {
+  const occurredAt = '2026-12-01T00:00:00.000Z';
+  await db.table('profiles').put({ id: 'p', name: 'Local', createdAt: occurredAt });
+  await db.table('syncClocks').put({ profileId: 'p', deviceId: 'here', counter: 8 });
+  const tree = (deviceId: string, counter: number, word: string, profileId = 'p') => ({
+    profileId, id: deviceId + counter, deviceId, counter, occurredAt, type: 'lookup',
+    payload: { kind: 'tree', term: 'Same title', lookedUpAt: occurredAt, diagram: drawTree('(N ' + word + ')') },
+  });
+  const primary = tree('a', 8, 'fox'), earlier = tree('b', 5, 'cat');
+  await db.table('syncEvents').bulkAdd([
+    primary, tree('a', 1, 'bird'), earlier, tree('b', 2, 'pup'), tree('c', 3, 'cat'),
+    tree('d', 4, 'fox'), tree('e', 2, 'private', 'other'),
+  ]);
+  const display = (id = 'p') => readLookupHistory(id, db, true);
+  expect(await readLookupCount('p')).toBe(1);
+  expect(await readLookupHistory('p')).toEqual([{ ...primary.payload, id: primary.id }]);
+  const [row] = await display();
+  expect(row.copies).toEqual([{ id: earlier.id, lookedUpAt: occurredAt, diagram: earlier.payload.diagram }]);
+  expect(await display(await importBackup(await inspectBackup(await exportBackup('p'))))).toEqual([row]);
+  await settings.put({ key: 'activeProfile', value: 'p' });
+  await db.table('syncEvents').add(tree('f', 7, 'owl'));
+  await expect(removeLookup('p', row)).rejects.toThrow('CONFLICT');
+  const [updated] = await display();
+  expect(updated.copies?.map(copy => copy.id)).toEqual(['f7', 'b5']);
+  await removeLookup('p', updated);
+  expect(await display()).toEqual([]);
+  await db.table('syncEvents').bulkAdd([tree('c', 4, 'new'), tree('d', 7, 'newer')]);
+  expect((await display())[0].copies?.map(copy => copy.id)).toEqual(['c4']);
+  await clearLookupHistory('p');
+  expect(await display()).toEqual([]);
+  expect(await display('other')).toHaveLength(1);
 });
 
 it('upgrades a DB9 history in place without changing learning rows or existing preferences', async () => {

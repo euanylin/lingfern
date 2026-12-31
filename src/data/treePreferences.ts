@@ -1,3 +1,4 @@
+import { sha256Hex } from '../shared/digest';
 import Dexie from 'dexie';
 import { z } from 'zod';
 import { canonicalJson } from '../shared/sync';
@@ -17,9 +18,13 @@ export type TreePreferences = Omit<z.infer<typeof localSchema>,'presets'> & {pre
 export const emptyPreferences: TreePreferences = {presets:[],disabled:[]};
 type Configuration = z.infer<typeof treeConfiguration>;
 
-// Compare the serialized settings, ignoring property order and omitted optional values.
+// Match persisted settings regardless of key order or omitted optional fields.
+function settingsKey(value:Configuration | SavedPreset | TreePreferences) {
+  return canonicalJson(JSON.parse(JSON.stringify(value)));
+}
+
 export function presetConfigKey({theory,display,language}:Configuration) {
-  return canonicalJson(JSON.parse(JSON.stringify({theory,display,language})));
+  return settingsKey({theory,display,language});
 }
 export function matchingPreset(presets:SavedPreset[],config:Configuration) {
   const key = presetConfigKey(config);
@@ -32,9 +37,7 @@ function presetScope({theory}:Configuration) {
 const key = (profileId:string,mode:Mode) => 'profile:'+profileId+':treeTheory:'+mode;
 
 async function legacyPreset(preset:z.infer<typeof localSchema>['presets'][number]) {
-  const bytes = new TextEncoder().encode(canonicalJson(preset));
-  const digest = await crypto.subtle.digest('SHA-256',bytes);
-  return {...preset,id:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')};
+  return { ...preset, id: await sha256Hex(canonicalJson(preset)) };
 }
 
 async function load(profileId:string,mode:Mode) {
@@ -72,7 +75,7 @@ async function store(profileId:string,mode:Mode,previous:Awaited<ReturnType<type
     if (ids.has(id) || !old.has(id) && previous.recorded.has(id)) throw Error('TREE_DRAFT_CHANGED');
     ids.add(presetId.parse(id));
     const prior = old.get(id);
-    const unchanged = prior && JSON.stringify(prior)===JSON.stringify({...preset,id});
+    const unchanged = prior && settingsKey(prior)===settingsKey({...preset,id});
     if (unchanged && previous.recorded.has(id)) continue;
     // Never migrate a credential-like legacy name. It remains editable on this device.
     if (unchanged && !presetName.safeParse(preset.name).success) {
@@ -95,7 +98,7 @@ export async function writePreferences(profileId:string,mode:Mode,before:TreePre
   return db.transaction('rw',[settings,'profiles',syncEvents,syncClocks],async () => {
     if (!await db.table('profiles').get(profileId)) throw Error('TREE_DRAFT_SCOPE_CHANGED');
     const previous = await load(profileId,mode);
-    if (JSON.stringify(previous.preferences) !== JSON.stringify(before)) throw Error('TREE_DRAFT_CHANGED');
+    if (settingsKey(previous.preferences) !== settingsKey(before)) throw Error('TREE_DRAFT_CHANGED');
     await store(profileId,mode,previous,JSON.parse(JSON.stringify(after)));
     return (await load(profileId,mode)).preferences;
   });

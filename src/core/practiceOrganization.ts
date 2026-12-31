@@ -1,10 +1,11 @@
 import { english } from './corpusText';
 import type { Lesson, Question, CorpusQuestionKind } from '../shared/content';
-import { englishWords, quantityBudget, readingBody } from '../shared/practiceQuantity';
-import { corpusCondition, corpusConcession, corpusEvaluation, corpusQualification, corpusDates, corpusOutcome, hasRestoration, restoreWord, corpusSequence, restorationWords } from './corpusExercises';
-import { sentenceSegments } from './corpusSegments';
+import { englishWords, quantityBudget, readingBody, readingParagraphs } from '../shared/practiceQuantity';
+import { corpusCondition, corpusConcession, corpusEvaluation, corpusQualification, corpusDates, conflictingYearPrompts, corpusOutcome, hasRestoration, restoreWord, corpusSequence, corpusSentenceOrder, restorationWords } from './corpusExercises';
+import { yearTablePrompts } from './corpusPractice';
+import { gapCue, questionLabel, sentenceSegments, sequenceSegments } from './corpusSegments';
 import type { SpokenCorpus } from './spokenCorpus';
-import { assemblePractice, choose, spread, type Alignment } from './practiceAssembly';
+import { assemblePractice, choose, spread, type Alignment, type SavedPrompts } from './practiceAssembly';
 export { listeningAnswerSpans, listeningSpacingValid } from './practiceAssembly';
 
 type Material = Lesson['materials'][number];
@@ -16,23 +17,37 @@ export function readingQuestionPlan(material: Material, level: Lesson['targetLev
   const relations = (text.match(/\b(?:because|however|although|therefore|whereas|unless|according)\b/gi) ?? []).length;
   const facts = (text.match(/\b\d+(?:\.\d+)?\b/g) ?? []).length;
   const genre = /dialogue|conversation|story|novel|tale/i.test(material.title) ? 'narrative' : /report|research|science|study/i.test(material.title) || themes.some(theme => ['science', 'technology', 'history', 'environment', 'nature'].includes(theme)) ? 'expository' : 'general';
-  const useful = new Set(sentenceSegments(text).filter(sentence => sentence.segment.length <= 600 && hasRestoration(sentence.segment, undefined, level === 'A1' || level === 'A2')).map(sentence => sentence.segment.trim().toLowerCase())).size;
+  const useful = new Set(sentenceSegments(text).filter(sentence => sentence.segment.length <= 600 && hasRestoration(sentence.segment, undefined, level === 'A1' || level === 'A2', material.rootId)).map(sentence => sentence.segment.trim().toLowerCase())).size;
   const budget = quantityBudget('reading', tokens.length);
   return { words: tokens.length, paragraphs: body.length, complexity, relations, facts, genre, useful, minutes: level === 'A1' || level === 'A2' ? 12 : 30, ...budget, target: budget.baseline };
 }
 
-function candidates(material: Material, level: Lesson['targetLevel'], seed: number, kinds: readonly CorpusQuestionKind[]) {
-  const result: Question[] = [], body = readingBody(material), allowed = (kind: CorpusQuestionKind) => !kinds.length || kinds.includes(kind);
+function candidates(material: Material, level: Lesson['targetLevel'], seed: number, kinds: readonly CorpusQuestionKind[], prompts?: SavedPrompts) {
+  const result: Question[] = [], allowed = (kind: CorpusQuestionKind) => !kinds.length || kinds.includes(kind);
+  const completion = allowed('completion'), paragraphs = readingParagraphs(material);
   const frequencies = new Map<string, number>();
-  const sentences = body.flatMap(part => sentenceSegments(part.text).map(sentence => ({ blockId: part.blockId, start: part.start + sentence.index, text: sentence.segment })));
+  // Repeated paragraphs can change a gap's location or a sequence's order.
+  const checkOrder = allowed('sequence') && paragraphs.length > 1;
+  const collectLines = completion || checkOrder;
+  const lines: string[] = [], orderLines: string[] = [];
+  const sentences = paragraphs.flatMap(part => {
+    if (part.repeated && !collectLines) return [];
+    const segments = sentenceSegments(part.text);
+    if (checkOrder) for (const entry of sequenceSegments(segments)) orderLines.push(questionLabel(entry.segment));
+    const rows = segments.map(({ index, segment }) => ({
+      blockId: part.blockId, start: part.start + index, text: segment,
+      line: completion ? lines.push(questionLabel(segment)) - 1 : -1,
+    }));
+    return part.repeated ? [] : rows;
+  });
   const sampled = spread(sentences, 160);
   const words = new Map<typeof sentences[number], { index: number; word: string }[]>();
-  if (allowed('completion')) {
+  if (completion) {
     for (const sentence of sampled) if (sentence.text.length <= 600) words.set(sentence, []);
     // Count the complete source, retaining tokens only for sentences we can actually ask about.
     for (const sentence of sentences) if (sentence.text.length <= 12000) {
       const keep = words.get(sentence);
-      for (const word of restorationWords(sentence.text, undefined, level === 'A1' || level === 'A2')) {
+      for (const word of restorationWords(sentence.text, undefined, level === 'A1' || level === 'A2', material.rootId)) {
         frequencies.set(word.word, (frequencies.get(word.word) ?? 0) + 1);
         keep?.push(word);
       }
@@ -41,18 +56,29 @@ function candidates(material: Material, level: Lesson['targetLevel'], seed: numb
   for (const sentence of sampled) {
     if (sentence.text.length > 600 || !englishWords(sentence.text).length) continue;
     const id = `${material.id.slice(0, 40)}-extra-${material.blocks.findIndex(block => block.id === sentence.blockId)}-${sentence.start}`;
-    if (allowed('completion')) {
+    if (completion) {
       const eligible = words.get(sentence)!.filter(word => frequencies.get(word.word) === 1);
-      const word = eligible[(seed + sentence.start) % eligible.length];
+      const prompt = prompts?.get(id);
+      // Listening adds its own instructions and timing after the gap is chosen.
+      const saved = prompt && eligible.find(candidate => {
+        const gap = restoreWord(sentence.text, candidate);
+        return gap && prompt.endsWith('\n' + gap.text.trim());
+      });
+      const word = saved || eligible[(seed + sentence.start) % eligible.length];
       const gap = word && restoreWord(sentence.text, word);
-      if (gap) result.push({ kind: 'completion', id, blockId: sentence.blockId, prompt: `Complete with one word from the passage.\n${gap.text.trim()}`, answer: gap.answer, accepted: [gap.answer], evidence: { start: sentence.start + gap.evidence.start, end: sentence.start + gap.evidence.end }, hints: support, explanation: english('The answer is taken exactly from this source sentence. This checks wording in context, not an inferred comprehension score.') });
+      if (gap) {
+        const cue = gapCue(lines, sentence.line, gap.text);
+        result.push({ kind: 'completion', id, blockId: sentence.blockId, prompt: `${cue}Complete with one word from the passage.\n${gap.text.trim()}`, answer: gap.answer, accepted: [gap.answer], evidence: { start: sentence.start + gap.evidence.start, end: sentence.start + gap.evidence.end }, hints: support, explanation: english('The answer is taken exactly from this source sentence. This checks wording in context, not an inferred comprehension score.') });
+      }
     }
     if (allowed('choice')) {
       const choice = corpusOutcome(sentence.text, seed);
       if (choice) result.push({ id: `${id}-choice`, blockId: sentence.blockId, prompt: choice.prompt, options: choice.options, answer: choice.answer, evidence: { start: sentence.start + choice.evidence.start, end: sentence.start + choice.evidence.end }, hints: support, explanations: choice.explanations.map(english) });
     }
   }
-  for (const part of spread(body, 40)) {
+  const order = checkOrder ? corpusSentenceOrder(orderLines) : undefined;
+  const conflicts = allowed('table') && paragraphs.length > 1 ? conflictingYearPrompts(sentences) : undefined;
+  for (const part of spread(paragraphs.filter(part => !part.repeated), 40)) {
     if (part.text.length > 12000) continue;
     const blockIndex = material.blocks.findIndex(block => block.id === part.blockId);
     if (allowed('evidence')) for (const [index, generate] of [corpusCondition, corpusConcession, corpusEvaluation, corpusQualification].entries()) {
@@ -60,14 +86,14 @@ function candidates(material: Material, level: Lesson['targetLevel'], seed: numb
       if (task) result.push({ kind: 'evidence', id: `${material.id.slice(0, 40)}-meaning-${blockIndex}-${part.start}-${index}`, blockId: part.blockId, prompt: task.prompt, spans: task.spans.map(span => ({ ...span, blockId: part.blockId, start: part.start + span.start, end: part.start + span.end })), accepted: task.accepted, evidence: { start: part.start + task.evidence.start, end: part.start + task.evidence.end }, hints: support, explanation: english(task.explanation) });
     }
     if (allowed('table')) {
-      const dates = corpusDates(part.text, seed);
+      const dates = corpusDates(part.text, seed, conflicts);
       if (dates) {
         const points = dates.rows.map((row, index) => ({ row, span: [dates.evidence, ...dates.otherEvidence][index] })).sort((a, b) => a.span.start - b.span.start);
-        result.push({ kind: 'table', id: `${material.id.slice(0, 40)}-dates-${blockIndex}-${part.start}`, blockId: part.blockId, prompt: 'Complete each event with its stated year. Keep the timing qualifications.', rows: points.map(point => point.row), evidence: { start: part.start + points[0].span.start, end: part.start + points[0].span.end }, additionalEvidence: points.slice(1).map(point => ({ blockId: part.blockId, start: part.start + point.span.start, end: part.start + point.span.end })), hints: support, explanation: english('Each year belongs to its quoted event. Preserve words such as before, around and until.') });
+        result.push({ kind: 'table', id: `${material.id.slice(0, 40)}-dates-${blockIndex}-${part.start}`, blockId: part.blockId, prompt: yearTablePrompts.supplement, rows: points.map(point => point.row), evidence: { start: part.start + points[0].span.start, end: part.start + points[0].span.end }, additionalEvidence: points.slice(1).map(point => ({ blockId: part.blockId, start: part.start + point.span.start, end: part.start + point.span.end })), hints: support, explanation: english('Each year belongs to its quoted event. Preserve words such as before, around and until.') });
       }
     }
     if (allowed('sequence')) {
-      const sequence = corpusSequence(part.text, seed);
+      const sequence = corpusSequence(part.text, seed, order);
       if (sequence) result.push({ kind: 'sequence', id: `${material.id.slice(0, 40)}-order-${blockIndex}-${part.start}`, blockId: part.blockId, prompt: 'Arrange these sentences in their source order.', steps: sequence.steps, acceptedOrders: sequence.acceptedOrders, evidence: { start: part.start + sequence.evidence.start, end: part.start + sequence.evidence.end }, hints: support, explanation: english('The complete source presents these sentences in this order.') });
     }
   }
@@ -86,6 +112,6 @@ export function alignedGapQuestion(material: Material, segments: readonly Alignm
   for (const gap of [...gaps].reverse()) passage = passage.slice(0, gap.evidence.start - start) + `{{${gap.id}}}` + passage.slice(gap.evidence.end - start);
   return { kind: 'gap-fill', id: `${material.id.slice(0, 60)}-gaps`, blockId: material.blocks[0].id, prompt: 'Complete the recording extract. Write ONE WORD in each gap.', passage, gaps, evidence: { start, end, audioStart: gaps[0].evidence.audioStart, audioEnd: gaps.at(-1)!.evidence.audioEnd }, hints: support, explanation: english('Each answer occurs in a different source sentence. Approximate time ranges are labelled as estimates.') };
 }
-export function organizePractice(raw: Lesson, banks: readonly SpokenCorpus[] = [], kinds: readonly CorpusQuestionKind[] = []): Lesson {
-  return assemblePractice(candidates, raw, banks, kinds);
+export function organizePractice(raw: Lesson, banks: readonly SpokenCorpus[] = [], kinds: readonly CorpusQuestionKind[] = [], prompts?: SavedPrompts): Lesson {
+  return assemblePractice(candidates, raw, banks, kinds, prompts);
 }

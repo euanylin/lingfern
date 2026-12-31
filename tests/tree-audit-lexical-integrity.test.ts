@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawTree, treeText } from '../src/shared/tree';
 import { fallbackPos, finiteClauseVerbs, objectInfinitiveVerbs } from '../src/shared/tree-lexicon';
 import { lemmaCandidates, posLookup, resolvePos } from '../src/shared/wordnet-pos';
+import { buckets, forms } from './fixtures/treeWordNet';
 
-const dictionary = 'public/dictionary/oewn-2025';
-const buckets = new Map([...'abcdefghijklmnopqrstuvwxyz0'].map(letter =>
-  [letter, JSON.parse(readFileSync(`${dictionary}/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync(`${dictionary}/forms.json`, 'utf8')) as Record<string, string[]>;
 const installed = posLookup(buckets, forms);
 
 it('limits inherited parts of speech without filtering directly attested surface readings', () => {

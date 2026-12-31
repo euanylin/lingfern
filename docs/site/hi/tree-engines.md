@@ -3,30 +3,24 @@ title: "अंग्रेज़ी वाक्यविन्यास के 
 description: "घटक, निर्भरता और CCG वृक्ष के विश्लेषकों की तुलना करें। हर मॉडल की आवश्यक फ़ाइलें और स्वतः चयन का क्रम देखें।"
 ---
 
-अंग्रेजी निर्भर संपादक अपने अपने उपयोग में UDPipe का उपयोग कर सकता है या [Stanza निर्भर पैकेज](../../../public/resources/tree-dependency-v1/README.md) के साथ। [Stanza निर्भर पैकेज](../../../public/resources/tree-stanza-v1/README.md) और AJ-BERT पर्सर दोनों UDPipe का उपयोग करते हैं। इन्हें बदलते समय साझा पैकेज को बनाए रखें। मॉडल डाउनलोड के बिना बिल्ट-इन नियम सभ के लिए उपलब्ध रहते हैं।
+अंग्रेज़ी के निर्भरता वृक्षों के लिए संपादक पहले [Stanza का निर्भरता मॉडल](../../../public/resources/tree-dependency-v1/README.md) और फिर UDPipe आज़माता है। Stanza के दोनों मॉडलों और AJ-BERT के लिए UDPipe ज़रूरी है। इसे इंस्टॉल रहने दें। CCG व्युत्पत्ति के लिए [Hol-CCG](../../../public/resources/tree-hol-ccg-v1/README.md) का उपयोग होता है। अंतर्निहित नियम बिना कोई मॉडल डाउनलोड किए भी काम करते हैं।
 
 ## AJ-BERT {#aj-bert}
 
-समर्थित डिवाइस पर, ऑटोमैटिक सेलेक्शन के द्वारा अंग्रेजी कंस्टिट्यूएंट ट्री के लिए AJ-BERT इंस्टॉलेशन को पहला प्राथमिकता दी जाती है। अन्य पैर्सर का उपयोग करने के लिए, एडिटर में उसे सेलेक्ट करें। इस सेटिंग के बदलाव से आपके मौजूदा ट्री को बचाया जाता है। पुराने निर्माण निर्देश [मूल बैक रेकॉर्ड](../../../public/resources/tree-aj-bert-v1/README.md) में, जब पैक तैयार किया गया था, तब उस समय मैनुअल चयन का उल्लेख किया गया था।
+अंग्रेज़ी के घटक वृक्षों के लिए संपादक [AJ-BERT](../../../public/resources/tree-aj-bert-v1/README.md), [Stanza का घटक मॉडल](../../../public/resources/tree-stanza-v1/README.md) और [Charniak](../../../public/resources/tree-constituency-v1/README.md) में से इसी क्रम में पहला संगत और तैयार मॉडल अपने आप चुनता है। अगर AJ-BERT चुना गया और उससे मान्य विश्लेषण नहीं मिला, तो संपादक उसी वाक्य के लिए Stanza को छोड़कर इंस्टॉल किया हुआ Charniak आज़माता है। ज़रूरत पड़ने पर वह अंतर्निहित नियम लागू करता है। पार्सर बदलने पर मौजूदा वृक्ष बना रहता है।
 
-पार्सर, [काइयू यांग एवं जिया डेंग के ‘अटैच-जक्सटैपोज़ मॉडल’](https://github.com/princeton-vl/attach-juxtapose-parser) एवं गूगल के [बर्ट एन्क्रिप्टर](https://huggingface.co/google-bert/bert-large-uncased) का उपयोग स्थानीय सीपीयू पर करता है। [रूपांतरण संबंधी जानकारी](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [पार्सर लाइसेंस](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [बर्ट लाइसेंस](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
+पार्सर स्थानीय CPU पर विश्लेषण करने के लिए [Kaiyu Yang और Jia Deng के attach-juxtapose मॉडल](https://github.com/princeton-vl/attach-juxtapose-parser) और [Google के BERT एन्कोडर](https://huggingface.co/google-bert/bert-large-uncased) का इस्तेमाल करता है। [मॉडल की सूचनाएँ](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [पार्सर का लाइसेंस](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERT का लाइसेंस](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 
 ## वृक्ष का लेआउट और संपादन {#tree-layout-and-editing}
 
-प्रारूप एडिटर सभी बच्चों के व्यवस्थापन और एक नोड के माता-पिता के बदलाव के लिए [Hierplane](https://github.com/allenai/hierplane) (Apache-2.0) का उपयोग करता है। लेआउट माइकल वॉंग के [JavaScript पोर्ट](https://github.com/stetrevor/non-layered-tidy-tree-layout) के लिए उपयोग किया गया है, जो A.J. वैं डर प्लोग के [प्रकाशित जावा एल्गोरिथ्म](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) के लिए उपयोग किया गया है। [पोर्ट लाइसेंस](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE)
+एक ही पैरेंट के अंतर्गत नोड का क्रम बदलने और किसी नोड का पैरेंट बदलने की सुविधा [Hierplane](https://github.com/allenai/hierplane) (Apache-2.0) पर आधारित है। वृक्ष के विन्यास के लिए Michael Wong का [JavaScript कार्यान्वयन](https://github.com/stetrevor/non-layered-tidy-tree-layout) इस्तेमाल होता है, जो A.J. van der Ploeg के [सार्वजनिक डोमेन वाले Java एल्गोरिदम](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) पर आधारित है। [कार्यान्वयन का लाइसेंस](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE)
 
 ## UDPipe बिल्ड करना {#building-udpipe}
 
-UDPipe 1.3.1 एवं Embind ब्रिज, [Mozilla Public License 2.0](../../../public/tree-parser/LICENSE-engine.txt) के तहत वितरित किए गए हैं। [UFAL UDPipe v1.3.1](https://github.com/ufal/udpipe/tree/v1.3.1) से पूरा इंजन स्रोत प्राप्त किया जा सकता है। इसमें शामिल बाइंडिंग विधि, [udpipe-wasm](https://github.com/exp-ouroborous/udpipe-wasm/tree/d4cc8b12b2f591c860e74b2e925ebd82dca872b6) से अपरिवर्तित ही है। Lingfern एक विशिष्ट वर्कर के लिए ES मॉड्यूल के रूप में कंपाइल करता है और डायनामिक जावास्क्रिप्ट अनुलोगन को बंद कर देता है।
+[UDPipe इंजन](https://github.com/ufal/udpipe/tree/v1.3.1) और [udpipe-wasm](https://github.com/exp-ouroborous/udpipe-wasm/tree/d4cc8b12b2f591c860e74b2e925ebd82dca872b6) से लिया गया [Embind ब्रिज](../../../public/tree-parser/binding.cpp), दोनों [Mozilla Public License](../../../public/tree-parser/LICENSE-engine.txt) के तहत उपलब्ध हैं। वर्कर ऐसा ES मॉड्यूल लोड करता है जिसमें कोड का डायनेमिक मूल्यांकन बंद है।
 
-एक डायरेक्टरी में जहां `udpipe-1.3.1` स्रोत और [binding.cpp](../../../public/tree-parser/binding.cpp) का एक्सट्रेक्ट किया गया है, 6.0.1, का उपयोग करें:
+प्रोजेक्ट की रूट डायरेक्टरी से [बिल्ड स्क्रिप्ट](../../../scripts/build-udpipe.mjs) चलाएँ और निकाले गए सोर्स कोड की डायरेक्टरी का पथ दें। स्क्रिप्ट दोनों फ़ाइलों वाली अस्थायी डायरेक्टरी का पथ दिखाती है। [मॉडल और श्रेय संबंधी जानकारी](../../../public/resources/tree-parser-v1/README.md) अलग से उपलब्ध हैं।
 
 ```sh
-make -C udpipe-1.3.1/src_lib_only udpipe.cpp
-em++ -Oz -std=c++17 udpipe-1.3.1/src_lib_only/udpipe.cpp binding.cpp -Iudpipe-1.3.1/src_lib_only --bind \
-  -s MODULARIZE=1 -s EXPORT_ES6=1 -s EXPORT_NAME=createUDPipe -s ENVIRONMENT=worker \
-  -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=268435456 -s FORCE_FILESYSTEM=1 -s INVOKE_RUN=0 \
-  -s DYNAMIC_EXECUTION=0 -s 'EXPORTED_RUNTIME_METHODS=["FS"]' -o udpipe.js
+node scripts/build-udpipe.mjs /path/to/udpipe
 ```
-
-दो आउटपुट को `tree-parser/udpipe-v1.js` और `resources/tree-parser-v1/udpipe.wasm` के रूप में इंस्टॉल करें। [मॉडल और इसका अधिकार](../../../public/resources/tree-parser-v1/README.md) अलग-अलग उपलब्ध हैं।

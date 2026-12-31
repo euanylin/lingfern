@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import type { Lesson } from './content';
+import { communityMaterialLimit, workspaceMaterialIdSchema } from './practiceWorkspace';
 
 const readingAnnotationSchema = z.object({
-  materialId: z.string().min(1).max(160),
+  materialId: workspaceMaterialIdSchema,
   note: z.string().max(4000),
-  highlights: z.array(z.object({ blockId: z.string().min(1).max(160), start: z.number().int().nonnegative(), end: z.number().int().positive(), text: z.string().min(1).max(4000) }).strict()).max(50),
+  // Authored block IDs are checked against the exact source block below.
+  highlights: z.array(z.object({ blockId: z.string().min(1), start: z.number().int().nonnegative(), end: z.number().int().positive(), text: z.string().min(1).max(4000) }).strict()).max(50),
 }).strict();
-export const readingAnnotationsSchema = z.array(readingAnnotationSchema).max(20);
+export const readingAnnotationsSchema = z.array(readingAnnotationSchema).max(communityMaterialLimit);
 export type ReadingAnnotation = z.infer<typeof readingAnnotationSchema>;
 export function readingHighlightsOverlap(left: ReadingAnnotation['highlights'][number], right: ReadingAnnotation['highlights'][number]) {
   return left.blockId === right.blockId && left.start < right.end && right.start < left.end;

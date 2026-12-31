@@ -1,41 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
+import { drawTree, treeForms } from '../src/shared/tree';
 import { grammarCases } from './fixtures/tree-grammar-cases';
-import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
-
-// The installed Open English WordNet buckets, read the way the page reads them.
-const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
-const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
-const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
-const parts: WordNetPos[] = ['noun', 'verb', 'adjective', 'adverb'];
-const lookup = (word: string) => {
-  const counts = resolvePos(word, buckets, forms);
-  const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-  return ordered.length ? ordered : undefined;
-};
-
-function shape(diagram: TreeDiagram) {
-  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const walk = (id: string): string => {
-    const node = byId.get(id)!;
-    return node.children.length ? `(${node.label} ${node.children.map(walk).join(' ')})` : node.label;
-  };
-  return walk(diagram.root);
-}
+import { lookup, shape } from './fixtures/treeWordNet';
 
 const draw = (sentence: string) => shape(drawTree(sentence, 'constituency', lookup));
 
-// Draw each grammar family in nine views and check the reviewed fragments.
-it('draws one representative sentence for every structure family in the checklist', () => {
-  const failures: string[] = [];
+it.each(treeForms)('draws the %s view for every representative sentence', form => {
   for (const { id, sentence } of grammarCases) {
-    try {
-      drawTree(sentence, 'constituency', lookup);
-      for (const form of treeForms) drawTree(sentence, form, lookup);
-    } catch { failures.push(`${id} ${sentence}`); }
+    const diagram = drawTree(sentence, form, lookup);
+    expect(diagram.form ?? 'constituency', `${id} ${sentence}`).toBe(form);
   }
-  expect(failures, failures.join('\n')).toEqual([]);
 });
 
 it('keeps the reviewed clause, phrase and morphology frames', () => {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { paragraphOffsets, sha } from '../scripts/open-reading-corpus.mjs';
+import { beginnerOffsets, paragraphOffsets, sha } from '../scripts/open-reading-corpus.mjs';
 import { recoveredWordSegments } from '../scripts/recovered-listening.mjs';
 
 // Run portable guards in CI and private source evidence in the local suite.
@@ -33,7 +33,7 @@ test('word alignment keeps source typography and actual per-word bounds, rejects
 test('a changed expansion source review cannot reach raw sources or publication', async () => {
  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises');
  const { tmpdir } = await import('node:os');
- const { join, resolve } = await import('node:path');
+ const { join } = await import('node:path');
  const { spawnSync } = await import('node:child_process');
  const directory = await mkdtemp(join(tmpdir(), 'lingfern-expansion-negative-'));
  try {
@@ -41,7 +41,7 @@ test('a changed expansion source review cannot reach raw sources or publication'
   await mkdir(join(directory, 'public/corpus'), { recursive: true });
   await writeFile(join(directory, 'content/corpus/reading-expansion-source-review.json'), JSON.stringify({ version: 1, reviewer: 'Codex/AI', sources: [] }));
   await writeFile(join(directory, 'public/corpus/additional.json'), 'unchanged');
-  const script = `import {prepareReadingExpansion} from ${JSON.stringify(new URL('file://' + resolve('scripts/reading-expansion.mjs')).href)};await prepareReadingExpansion({},{});`;
+  const script = `import {prepareReadingExpansion} from ${JSON.stringify(new URL('../scripts/reading-expansion.mjs', import.meta.url).href)};await prepareReadingExpansion({},{});`;
   const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: directory, encoding: 'utf8' });
   assert.notEqual(child.status, 0); assert.match(child.stderr, /READING_EXPANSION_REVIEW/);
   assert.equal(await readFile(join(directory, 'public/corpus/additional.json'), 'utf8'), 'unchanged');
@@ -55,15 +55,28 @@ test('converts codepoint offsets without splitting or joining complete paragraph
  const start = Array.from(first + '\n\n').length;
  const row = { start, end:start+Array.from(text).length, paragraphIndex:1,text,textSha256:sha(text),wordCount:text.split(/\s+/).length };
  assert.deepEqual(paragraphOffsets(canonical,row),{sourceStart:first.length+2,sourceEnd:canonical.length});
- for(const bad of [{start:start+1},{end:row.end-1},{paragraphIndex:0},{textSha256:sha('wrong')},{wordCount:119}]) assert.throws(()=>paragraphOffsets(canonical,{...row,...bad}));
+ for(const bad of [{start:start+1},{end:row.end-1},{paragraphIndex:0},{paragraphIndex:'1'},{textSha256:sha('wrong')},{wordCount:119}]) {
+  assert.throws(()=>paragraphOffsets(canonical,{...row,...bad}),/OPEN_READING_PARAGRAPH/);
+ }
  const joined=first+'\n\n'+text;
  assert.throws(()=>paragraphOffsets(canonical,{...row,start:0,end:Array.from(canonical).length,text:joined,textSha256:sha(joined),wordCount:joined.split(/\s+/).length}));
+});
+
+test('beginner excerpts use integer offsets at complete paragraph boundaries', () => {
+ const prefix = 'Title 😀\n\n', text = 'Read this.\n\nRead that 😀.', canonical = prefix + text + '\n\nAnother sentence.';
+ const source = { paragraphIndex: 1, sourceStart: prefix.length, sourceEnd: prefix.length + text.length,
+  codePointStart: Array.from(prefix).length, codePointEnd: Array.from(prefix + text).length, textSha256: sha(text) };
+ const excerpt = changes => beginnerOffsets(canonical, { startingPoints: ['A1'], wordCount: 5, sourceProvenance: { ...source, ...changes } });
+ assert.equal(excerpt({}), text);
+ for (const sourceEnd of [source.sourceEnd + .5, String(source.sourceEnd), source.sourceEnd - 1]) {
+  assert.throws(() => excerpt({ sourceEnd }), /OPEN_READING_BEGINNER_SCOPE/);
+ }
 });
 
 test('changed beginner source-review bytes cannot reach source loading or publication', async () => {
  const { mkdtemp,mkdir,writeFile,readFile,rm }=await import('node:fs/promises');
  const { tmpdir }=await import('node:os');
- const { join,resolve }=await import('node:path');
+ const { join }=await import('node:path');
  const { spawnSync }=await import('node:child_process');
  const directory=await mkdtemp(join(tmpdir(),'lingfern-beginner-review-negative-'));
  try {
@@ -71,7 +84,7 @@ test('changed beginner source-review bytes cannot reach source loading or public
   await mkdir(join(directory,'public/corpus'),{recursive:true});
   await writeFile(join(directory,'public/corpus/open-reading.json'),'unchanged');
   const original=JSON.parse(await readFile('content/corpus/open-reading-beginner-source-review.json','utf8'));
-  const script=`import {prepareOpenReadingBeginner} from ${JSON.stringify(new URL('file://'+resolve('scripts/open-reading-corpus.mjs')).href)};await prepareOpenReadingBeginner({});`;
+  const script=`import {prepareOpenReadingBeginner} from ${JSON.stringify(new URL('../scripts/open-reading-corpus.mjs', import.meta.url).href)};await prepareOpenReadingBeginner({});`;
   for(const field of ['manifestSha256','reviewer','sourceHash','scopes']) {
    const bad=structuredClone(original);bad[field]=field==='scopes'?[]:'altered';
    await writeFile(join(directory,'content/corpus/open-reading-beginner-source-review.json'),JSON.stringify(bad));
@@ -83,18 +96,21 @@ test('changed beginner source-review bytes cannot reach source loading or public
 });
 
 test('tampered preparation and approval cannot write public files', async () => {
- const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises');
+ const { mkdtemp, mkdir, writeFile, readFile, copyFile, rm } = await import('node:fs/promises');
  const { tmpdir } = await import('node:os');
- const { join, resolve } = await import('node:path');
+ const { join } = await import('node:path');
  const { spawnSync } = await import('node:child_process');
- const directory=await mkdtemp(join(tmpdir(),'lingfern-open-reading-negative-'));
+ const directory=await mkdtemp(join(tmpdir(),'lingfern-open-reading-#%2F-'));
  try {
+  for (const script of ['open-reading-corpus.mjs', 'reading-source.mjs', 'bccampus-reading-corpus.mjs']) {
+   await copyFile(new URL('../scripts/' + script, import.meta.url), join(directory, script));
+  }
   await mkdir(join(directory,'content/corpus'),{recursive:true});
   await mkdir(join(directory,'public/corpus'),{recursive:true});
   await writeFile(join(directory,'public/corpus/open-reading.json'),'existing exact corpus');
   for(const mutation of ['changed-prepared-and-manifest','unknown-book','modern-commit','changed-license','wrong-boundary','dirty-source-id']) {
    await writeFile(join(directory,'content/corpus/open-reading-source-manifest.json'),JSON.stringify({version:1,sourceReview:'Codex/AI',unjoinedParagraphs:true,mutation}));
-   const child=spawnSync(process.execPath,[resolve('scripts/open-reading-corpus.mjs')],{cwd:directory,encoding:'utf8'});
+   const child=spawnSync(process.execPath,['open-reading-corpus.mjs'],{cwd:directory,encoding:'utf8'});
    assert.notEqual(child.status,0);assert.match(child.stderr,/OPEN_READING_UNFROZEN/);
    assert.equal(await readFile(join(directory,'public/corpus/open-reading.json'),'utf8'),'existing exact corpus');
   }
@@ -117,6 +133,44 @@ test('source bytes and rewritten manifest remain bound to the frozen manifest di
   await assert.rejects(readFrozenSources(base,sha(manifest)),/OPEN_READING_SOURCE_MANIFEST/);
  } finally { await rm(base,{recursive:true,force:true}); }
  function expectMap(map,bytes) { assert.deepEqual(map.get('prepared.json'),bytes); }
+});
+
+test('Wikiquote replay verifies the frozen ZIP before touching an expanded reading corpus', async t => {
+  const { zipSync } = await import('fflate');
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-quote-replay-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const scripts = join(root, 'scripts'), output = join(root, 'private/wikiquote/colab');
+  await mkdir(scripts);
+  await mkdir(join(root, 'content/corpus'), { recursive: true });
+  const corpus = join(root, 'content/corpus/gutenberg.json');
+  const current = JSON.stringify({ records: Array(38).fill({}) });
+  await writeFile(corpus, current);
+  const builder = 'wikiquote-colab-bundle.py', runner = 'wikiquote-colab-run.py';
+  await writeFile(join(scripts, builder), await readFile(join('scripts', builder)));
+  const files = Array.from({ length: 83 }, (_, i) => ({ path: i + '.txt', bytes: 1, sha256: sha('x') }));
+  const manifest = Buffer.from(JSON.stringify({ version: 1, files }));
+  const zip = zipSync({ 'manifest.json': manifest, ...Object.fromEntries(files.map(f => [f.path, Buffer.from('x')])) });
+  const driver = (await readFile(join('scripts', runner), 'utf8'))
+    .replace(/^BUNDLE_SHA256 = .+$/m, `BUNDLE_SHA256 = '${sha(zip)}'`)
+    .replace(/^MANIFEST_SHA256 = .+$/m, `MANIFEST_SHA256 = '${sha(manifest)}'`);
+  await writeFile(join(scripts, runner), driver);
+  const run = (...args) => spawnSync('python3', ['-I', '-B', join(scripts, builder), ...args], { cwd: root, encoding: 'utf8' });
+  const missing = run();
+  if (missing.error?.code === 'ENOENT') return t.skip('Python unavailable');
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /--inputs.*35-book/);
+  await assert.rejects(readdir(output), { code: 'ENOENT' });
+  await mkdir(output, { recursive: true });
+  const path = join(output, 'public-corpus-bundle.zip');
+  await writeFile(path, zip);
+  const verified = run();
+  assert.equal(verified.status, 0, verified.stderr);
+  assert.equal(JSON.parse(verified.stdout).sha256, sha(zip));
+  assert.deepEqual(await readFile(join(output, 'public-corpus-bundle-manifest.json')), manifest);
+  await writeFile(path, 'changed');
+  assert.match(run().stderr, /bundle-sha256-mismatch/);
+  assert.equal(await readFile(path, 'utf8'), 'changed');
+  assert.equal(await readFile(corpus, 'utf8'), current);
 });
 
 test('compact quote keys reject collisions and invalid IDs before writing outputs', async () => {
@@ -194,4 +248,62 @@ test('base packaging requires the expansion manifest before touching existing ou
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /ENOENT.*topic-expansion-source-packs/);
   assert.equal(await readFile(existing, 'utf8'), 'previous catalogue');
+});
+
+test('dictionary generation checks both licences before writes and accepts the bundled copies', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-dictionary-licences-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const name of ['LICENSE.md', 'WNDB_License.txt']) {
+    await writeFile(join(root, name), await readFile(join('public/dictionary/oewn-2025', name)));
+  }
+  const script = fileURLToPath(new URL('../scripts/build-dictionary.py', import.meta.url));
+  const code = `
+import runpy, sys
+from pathlib import Path
+main = runpy.run_path(sys.argv[1])['main']
+main.__globals__.update(OUTPUT=Path.cwd(), read_source=lambda _: ({}, {}))
+main('fixture.zip', 'LICENSE.md', sys.argv[2])
+`;
+  const build = name => spawnSync('python3', ['-I', '-B', '-c', code, script, name], { cwd: root, encoding: 'utf8' });
+  const bucket = join(root, 'a.json');
+  await writeFile(bucket, 'unchanged');
+  const failed = build('a.json');
+  if (failed.error?.code === 'ENOENT') return t.skip('Python unavailable');
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /Licence checksum mismatch/);
+  assert.equal(await readFile(bucket, 'utf8'), 'unchanged');
+  await assert.rejects(readFile(join(root, 'manifest.json')), { code: 'ENOENT' });
+  const built = build('WNDB_License.txt');
+  assert.equal(built.status, 0, built.stderr);
+  assert.deepEqual(JSON.parse(await readFile(bucket, 'utf8')), {});
+});
+
+test('teaching checks use verified reading families in runtime order', async () => {
+  const { teachingReadingBanks } = await import('../scripts/teaching-coverage.mjs');
+  const { cataloguePath, readingFamilies } = await import('../src/shared/resourceCatalogue.ts');
+  const data = new Map();
+  const group = (id, names) => {
+    const files = names.map(name => {
+      const path = '/corpus/' + name + '.json';
+      const bytes = Buffer.from(JSON.stringify({ records: [{ rootId: name }] }));
+      data.set('public' + path, bytes);
+      return { path, bytes: bytes.length, sha256: sha(bytes) };
+    });
+    return { id, version: 'fixture', files, bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
+  };
+  const groups = [
+    group('corpus-open-reading', ['open-reading']),
+    group('corpus', ['gutenberg-10', 'gutenberg-2', ...readingFamilies.filter(name => name !== 'open-reading').reverse()]),
+  ];
+  const packs = { version: 1, packs: [] };
+  data.set('public' + cataloguePath, JSON.stringify({ version: 1, offline: { version: 'fixture', groups }, sources: packs, downloads: packs }));
+  const load = () => teachingReadingBanks({ parse: value => value }, path => data.get(path));
+  const { families, bundledHashes } = await load();
+  assert.deepEqual([...families.keys()], readingFamilies);
+  assert.deepEqual(families.get('gutenberg').records.map(record => record.rootId), ['gutenberg', 'gutenberg-2', 'gutenberg-10']);
+  assert.equal(bundledHashes.length, readingFamilies.length + 2);
+  const path = 'public/corpus/topic-expansion-bulk.json';
+  assert.deepEqual(bundledHashes.find(row => row.path === path), { path, sha256: sha(data.get(path)) });
+  data.get(path)[0] ^= 1;
+  await assert.rejects(load(), /Reading source changed/);
 });

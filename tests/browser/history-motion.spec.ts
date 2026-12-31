@@ -1,6 +1,22 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { seedLegacyAnswers } from './workspace';
 
+test('history drops expanded answers deleted in another tab', async ({ page, context }) => {
+  const id = await seedLegacyAnswers(page, 4);
+  await page.goto('/progress');
+  const entry = page.locator('.history');
+  await entry.locator('.history-records-toggle').click();
+  await expect(entry.locator('.history-entry-records>section')).toHaveCount(4);
+  const other = await context.newPage();
+  await other.goto('/settings');
+  await other.evaluate(async id => {
+    const { deleteLearningSession } = await import('/src/data/deletion.ts' as string);
+    await deleteLearningSession('local-guest', id);
+  }, id);
+  await expect(entry).toHaveCount(0);
+  await expect(page).toHaveURL(/\/progress$/);
+});
+
 async function sampleMotion(row: Locator) {
   return row.evaluate(async element => {
     const panel = element.querySelector<HTMLElement>('.history-records-panel')!, icon = element.querySelector('svg')!;

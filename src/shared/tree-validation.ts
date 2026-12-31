@@ -1,3 +1,4 @@
+import { graphemePrefix } from './graphemes';
 import { orderedDependencyNodes, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
 import { columnArrow, isTraceLabel, labelIndex, movementPairs, normalizeTreeInput, nullPronoun, silentFeature, withoutIndex, writtenGapSuffix } from './tree-movement';
 import { headDirection, localTheories, theoryConflict } from './tree-theory';
@@ -12,7 +13,7 @@ export function dependencyIssue(tree:TreeDiagram) {
   }
 }
 
-export type Diagnostic = {
+type Diagnostic = {
   node:string; kind:'data'|'constraint'|'interpretation'|'variant'|'notation'; code:string;
 };
 type Labeled = {label:string;children:readonly unknown[]};
@@ -57,7 +58,7 @@ export function copyLabel(tree:TreeDiagram, upper:Node, original:string) {
   const joined=tokens.join('');
   const text=(!upper.children.length ? withoutIndex(upper.label)
     : original.includes(joined) ? joined : tokens.join(' ')) || withoutIndex(upper.label);
-  return '⟨'+text.replace(/[|⟩]/gu,' ').slice(0,180)+'⟩';
+  return '⟨'+graphemePrefix(text.replace(/[|⟩]/gu,' '), 180).replace(/[\u200c\u200d]$/u, '')+'⟩';
 }
 function pronouncedWords(tree:TreeDiagram) {
   const labels=syntaxTerminals(tree);

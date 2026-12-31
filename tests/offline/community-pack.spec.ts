@@ -1,20 +1,20 @@
 import { confirmTask } from '../browser/task-start';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { zipSync } from 'fflate';
-const reading = JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')) as { id: string; sourceId: string; title: Record<string, string>; materials: { title: string; [key: string]: unknown }[] };
+import { communityZip, sha256 } from '../fixtures/community-zip';
+import type { Lesson } from '../../src/shared/content';
+const reading = JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')) as Lesson;
 const listening = JSON.parse(readFileSync('tests/fixtures/content/a1-listening.json', 'utf8')) as { sourceId: string; materials: { audio: { src: string; sha256: string } }[] };
 
 const encoder = new TextEncoder();
-const sha = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))), byte => byte.toString(16).padStart(2, '0')).join('');
 
-async function makeZip(corrupt: false | 'manifest' | 'media' | 'image' = false) {
+function makeZip(corrupt: false | 'manifest' | 'media' | 'image' = false) {
   const audio = Object.fromEntries(listening.materials.map((material, index) => [`media/word-${index + 1}.mp3`, new Uint8Array(readFileSync(`public${material.audio.src}`))]));
   const image = new Uint8Array(readFileSync('public/icon-192.png'));
   if (corrupt === 'image') image[image.length - 20] ^= 1;
   if (corrupt === 'media') audio['media/word-1.mp3'] = encoder.encode('ID3not a recording');
-  const badAudioHash = corrupt === 'media' ? await sha(audio['media/word-1.mp3']) : '';
-  const illustration = { src: 'media/illustration.png', sha256: await sha(image), alt: { 'zh-Hans': '示例插图', 'zh-Hant': '示例插圖', en: 'Example illustration' }, sourceId: reading.sourceId };
+  const badAudioHash = corrupt === 'media' ? sha256(audio['media/word-1.mp3']) : '';
+  const illustration = { src: 'media/illustration.png', sha256: sha256(image), alt: { 'zh-Hans': '示例插图', 'zh-Hant': '示例插圖', en: 'Example illustration' }, sourceId: reading.sourceId };
   const lessons = [{ ...reading, materials: reading.materials.map((material, index) => index ? material : { ...material, illustration }) }, { ...listening, materials: listening.materials.map((material, index) => ({ ...material, audio: { ...material.audio, src: `media/word-${index + 1}.mp3`, sha256: index === 0 && corrupt === 'media' ? badAudioHash : material.audio.sha256 } })) }];
   const files: Record<string, Uint8Array> = {
     'lessons.json': encoder.encode(JSON.stringify(lessons)),
@@ -26,10 +26,86 @@ async function makeZip(corrupt: false | 'manifest' | 'media' | 'image' = false) 
     'media/illustration.png': image,
     ...audio,
   };
-  const manifest = { format: 'lingfern-community-content', version: 1, id: 'sample-course', language: 'en', levels: ['A1'], materialCount: 6, files: Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, bytes]) => [name, { bytes: bytes.length, sha256: await sha(bytes) }]))) };
-  if (corrupt === 'manifest') files['sources.json'] = encoder.encode('[]');
-  return Buffer.from(zipSync({ ...files, 'manifest.json': encoder.encode(JSON.stringify(manifest)) }));
+  return courseZip(files, reading.materials.length + listening.materials.length, corrupt === 'manifest');
 }
+
+function courseZip(files: Record<string, Uint8Array>, materialCount: number, corrupt = false) {
+  return Buffer.from(communityZip(files, 'sample-course', 'A1', materialCount, corrupt));
+}
+
+for (const [count, total] of [[2, 2], [100, 100], [13, 10_001]]) test(`starts and reloads an imported course with ${count} long material IDs offline from Today`, async ({ page, context }) => {
+  const extra = total - count;
+  const first = reading.materials[0];
+  const short = { en: 'A', 'zh-Hans': '甲', 'zh-Hant': '甲' };
+  const materials = Array.from({ length: count }, (_, index) => ({
+    ...first, title: 'Course reading ' + (index + 1), id: 'English-course-2026-12-student-workbook-unit-' + index, rootId: 'root-' + index,
+    blocks: count === 2 ? [...first.blocks, { id: 'story', text: 'The children live here. '.repeat(20) + 'The visitors gathered beside the entrance.' }] : first.blocks,
+    questions: index === 1 && extra ? Array.from({ length: extra + 1 }, (_, i) => ({
+      ...first.questions[0], id: 'item-' + i, hints: undefined, explanations: [short, short, short],
+    })) : [{ ...first.questions[0], id: 'question-' + index }],
+  }));
+  const buffer = courseZip({
+    'lessons.json': encoder.encode(JSON.stringify([{ ...reading, materials }])),
+    'sources.json': encoder.encode(JSON.stringify([{ id: reading.sourceId, title: 'Meeting messages', author: 'Example author', license: 'Private use', attribution: 'Example author' }])),
+  }, count);
+  await page.goto('/library');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'course.zip', mimeType: 'application/zip', buffer });
+  await expect(page.locator('.community-import [role=status]')).toContainText('资源已安装');
+  await context.setOffline(true);
+  await page.goto('/today');
+  await page.locator('.task-catalogue-list .community-task button.primary').click();
+  await confirmTask(page);
+  await expect(page).toHaveURL(/\/learn\//);
+  await expect(page.getByRole('heading', { name: materials[0].title, level: 1, exact: true })).toBeVisible();
+  await page.reload();
+  const questions = page.locator('#workspace-question-nav button');
+  await expect(questions).toHaveCount(count === 2 ? 4 : 100);
+  if (extra) {
+    await expect(page.locator('.workspace-question')).toHaveCount(1);
+    await page.locator('.question-sheet-content > .setting .setting-trigger').click();
+    await expect(page.getByRole('option')).toHaveCount(100);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(questions.last()).toHaveText('10000');
+    await expect(page.locator('.workspace-question h2').first()).toBeFocused();
+    expect(await page.locator('.workspace-question').count()).toBeLessThanOrEqual(100);
+  }
+  await questions.last().click();
+  await expect(page.getByRole('heading', { name: materials.at(-1)!.title, level: 1, exact: true })).toBeVisible();
+  if (extra) {
+    await expect(page.locator('.workspace-question h2')).toHaveText(/^10000\./);
+    expect(await questions.last().evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true);
+    await page.locator('.workspace-question label').first().click();
+    await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+    await page.reload();
+    await expect(questions.last()).toHaveText('10000');
+    await expect(page.locator('.workspace-question input:checked')).toHaveCount(1);
+  }
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('lets the user retry when a ZIP inspection result cannot be decoded', async ({ page }) => {
+  await page.goto('/library');
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = new Proxy(send, {
+      apply(target, worker: Worker, args) {
+        if (!(args[0] instanceof File)) return Reflect.apply(target, worker, args);
+        Worker.prototype.postMessage = send;
+        queueMicrotask(() => worker.dispatchEvent(new MessageEvent('messageerror')));
+      },
+    });
+  });
+  const input = page.getByLabel('导入 ZIP');
+  await input.setInputFiles({ name: 'course.zip', mimeType: 'application/zip', buffer: Buffer.from('test') });
+  const status = page.locator('.community-import [role=status]');
+  await expect(status).toContainText('资源包无效');
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: makeZip() });
+  await expect(status).toContainText('资源已安装', { timeout: 60_000 });
+});
 
 test('deleting a profile during a staged installation cannot recreate its owned data', async ({ page, context }) => {
   await page.goto('/library'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload();
@@ -45,7 +121,7 @@ test('deleting a profile during a staged installation cannot recreate its owned 
     };
   });
   const input = page.getByLabel('导入 ZIP');
-  await input.setInputFiles({ name: 'paused-course.zip', mimeType: 'application/zip', buffer: await makeZip() });
+  await input.setInputFiles({ name: 'paused-course.zip', mimeType: 'application/zip', buffer: makeZip() });
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { installationPaused?: boolean }).installationPaused)).toBe(true);
   await expect(input).toBeDisabled();
   const other = await context.newPage(); await other.goto('/settings');
@@ -74,7 +150,7 @@ test('imports community lessons with offline image and audio, and rejects damage
   const liveOptions = page.locator('.practice-options-dialog');
   const installer = await context.newPage();
   await installer.goto('/library');
-  await installer.getByLabel('导入 ZIP').setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: await makeZip() });
+  await installer.getByLabel('导入 ZIP').setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: makeZip() });
   await expect(installer.locator('.community-import [role=status]')).toContainText('资源已安装', { timeout: 60_000 });
   await expect(liveOptions.locator('.offline-source-group').filter({ hasText: reading.title.en }).getByRole('checkbox')).toHaveCount(reading.materials.length);
   await installer.close();
@@ -116,11 +192,11 @@ test('imports community lessons with offline image and audio, and rejects damage
   await expect.poll(() => illustration.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(192);
   const imageUrl = await illustration.getAttribute('src');
   await page.goto('/library');
-  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: await makeZip('manifest') });
+  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: makeZip('manifest') });
   await expect(page.getByRole('status').filter({ hasText: '资源包无效' })).toContainText('资源包无效');
-  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'silent.zip', mimeType: 'application/zip', buffer: await makeZip('media') });
+  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'silent.zip', mimeType: 'application/zip', buffer: makeZip('media') });
   await expect(page.getByRole('status').filter({ hasText: '资源包无效' })).toContainText('资源包无效');
-  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'broken-image.zip', mimeType: 'application/zip', buffer: await makeZip('image') });
+  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'broken-image.zip', mimeType: 'application/zip', buffer: makeZip('image') });
   await expect(page.getByRole('status').filter({ hasText: '资源包无效' })).toContainText('资源包无效');
   await page.locator('.installed-resources > summary').click();
   await expect(page.getByText('sample-course')).toBeVisible();
@@ -175,7 +251,8 @@ test('imports community lessons with offline image and audio, and rejects damage
 
 test('learning popup retains installed course meanings when the general dictionary is unavailable', async ({ page, context }) => {
   await page.goto('/library');
-  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: await makeZip() });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.getByLabel('导入 ZIP').setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: makeZip() });
   await expect(page.getByRole('status').filter({ hasText: '资源已安装' })).toBeVisible();
   await page.reload();
   await context.setOffline(true);

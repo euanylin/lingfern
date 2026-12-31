@@ -238,6 +238,40 @@ it('does not offer a reload when the initial worker has already claimed the page
   expect(registration.update).not.toHaveBeenCalled();
 });
 
+it('can check for updates and save resources when the navigation worker still reports activating', async () => {
+  vi.useFakeTimers();
+  const { container, registration, controller, options, worker } = checking();
+  const service = Object.assign(container, { ready: Promise.resolve(registration) });
+  service.controller.state = 'activating';
+  vi.stubGlobal('navigator', { serviceWorker: service });
+  vi.stubGlobal('performance', { now: performance.now.bind(performance), getEntriesByType: () => [{ workerStart: 1 }] });
+  vi.resetModules();
+  try {
+    const { waitForOfflineWorker } = await import('../src/data/workerReady');
+    const { checkServiceWorkerUpdate: check } = await import('../src/app/serviceWorkerUpdate');
+    const checkingNow = () => check(service as unknown as ServiceWorkerContainer, controller.signal, options);
+    const saving = waitForOfflineWorker();
+    const checked = checkingNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(registration.update).toHaveBeenCalledOnce();
+    await expect(checked).resolves.toBe('current');
+    await saving;
+    expect(vi.getTimerCount()).toBe(0);
+
+    registration.active = service.controller = worker;
+    worker.state = 'activating';
+    const saved = vi.fn();
+    const replacing = waitForOfflineWorker().then(saved);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saved).not.toHaveBeenCalled();
+    worker.state = 'activated';
+    worker.dispatchEvent(new Event('statechange'));
+    await replacing;
+    expect(saved).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.resetModules(); }
+});
+
 it('does not report a failed installation as the latest version', async () => {
   vi.useFakeTimers();
   const { registration, worker, check } = checking(true);

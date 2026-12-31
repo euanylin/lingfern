@@ -1,10 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openParsers, preferParser } from './tree-engine-helpers';
-
-async function close(page: Page) {
-  await page.locator('.tree-resources-dialog .tree-shortcuts-heading button').click();
-  await expect(page.locator('.tree-resources-dialog')).toBeHidden();
-}
+import { closeParsers, openParsers, preferParser } from './tree-engine-helpers';
 
 async function switchForm(page: Page, form: string) {
   const picker = page.locator('.tree-form');
@@ -45,7 +40,7 @@ test('the parser card opens at its final height and reuses the catalogue on subs
   } finally { gate.resolve(); }
   await expect(dialog.locator('.package-row')).toHaveCount(5);
   expect(requests).toBe(1);
-  await close(page);
+  await closeParsers(page);
   const initialRequests = requests;
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
@@ -98,7 +93,7 @@ test('an explicit install revalidates the catalogue and can be cancelled before 
     await expect(install).toBeFocused();
   } finally { gate.resolve(); }
   await page.unrouteAll({ behavior: 'wait' });
-  await close(page);
+  await closeParsers(page);
   expect(downloads).toEqual([]);
 });
 
@@ -193,7 +188,7 @@ test('a fresh profile can prefer every applicable parser without starting a down
   await preferParser(page, 'rules');
   await expect(dialog.locator('.tree-engine-current bdi')).toHaveText('Charniak → 内置规则');
   await preferParser(page, 'light');
-  await close(page);
+  await closeParsers(page);
   await switchForm(page, 'dependency');
   await openParsers(page);
   await expect(dialog.locator('.package-row')).toHaveCount(3);
@@ -202,7 +197,7 @@ test('a fresh profile can prefer every applicable parser without starting a down
   await preferParser(page, 'udpipe');
   await expect(dialog.getByRole('checkbox', { name: /（UDPipe）/ })).toBeEnabled();
   await expect(dialog.locator('.package-row input:checked')).toHaveCount(1);
-  await close(page);
+  await closeParsers(page);
   await switchForm(page, 'ccg');
   await openParsers(page);
   await expect(dialog.locator('.package-row')).toHaveCount(2);
@@ -212,14 +207,14 @@ test('a fresh profile can prefer every applicable parser without starting a down
   await expect(automatic).not.toBeChecked();
   await expect(selector).toContainText('无需下载');
   await expect(dialog.locator('.tree-resources-actions .primary')).toBeDisabled();
-  await close(page);
+  await closeParsers(page);
   await page.reload();
   await expect(trigger).toContainText('内置规则');
   await openParsers(page);
   await expect(automatic).not.toBeChecked();
   await automatic.check();
   await expect(automatic).toBeChecked();
-  await close(page);
+  await closeParsers(page);
   await switchForm(page, 'dependency');
   await expect(trigger).toContainText('UDPipe');
   await switchForm(page, 'constituency');
@@ -244,7 +239,7 @@ test('changing parsers preserves pending text, manual labels and undo in the edi
   const dialog = await openParsers(page);
   await expect(dialog.getByRole('button', { name: '重新解析' })).toHaveCount(0);
   await preferParser(page, 'light');
-  await close(page);
+  await closeParsers(page);
   await expect(edited).toBeVisible();
   await expect(undo).toBeEnabled();
   const pending = 'A small bird crossed the garden.';

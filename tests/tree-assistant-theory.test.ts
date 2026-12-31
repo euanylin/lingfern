@@ -14,6 +14,26 @@ import { anchorMovements, isTraceLabel, movementPairs, withoutIndex } from '../s
 import { morphologyFrameworks, theoryPresets as presets, type SyntaxTheory } from '../src/shared/tree-theory';
 import { syntaxTerminals } from '../src/shared/tree-validation';
 import { assistantProtocol } from '../worker/assistant';
+import { drawBrackets } from '../src/shared/tree-notation';
+import { assistantQuestion, writingReadOnly } from '../src/shared/writingAi';
+
+it('keeps comparisons in chat and permits explicit edits across languages', () => {
+  const tree = drawBrackets('[S [NP Birds] [VP sing]]', false);
+  const id = tree.nodes.find(node => node.label === 'NP')!.id;
+  const edit = JSON.stringify({intent: 'edit', edits: [{op: 'set', id, label: 'NP-SBJ'}]});
+  const plan = (request: string) =>
+    treePlan(edit, assistantQuestion(request) || writingReadOnly(request) ? 'ask' : 'auto', tree);
+  for (const question of [
+    '¿Cuál sería la diferencia si se usara DP?', '¿Cuáles son las alternativas?',
+    'यहाँ क्यों NP है?', 'अगर DP से बदल दिया जाए तो क्या अंतर होता है?',
+    'ここがNPである理由は何か？', 'DPに置き換えるとどのような違いが生じるか？',
+    'А что изменится, если заменить на DP?', 'В чём разница между двумя вариантами?',
+  ]) expect(() => plan(question), question).toThrow('TREE_SCOPE');
+  for (const request of [
+    'Cambia la etiqueta a NP-SBJ.', 'लेबल को NP-SBJ में बदलें।',
+    'ラベルをNP-SBJに変更して', 'Замени метку на NP-SBJ.',
+  ]) expect(plan(request), request).toMatchObject({kind: 'change'});
+});
 
 const native=(source:string,form:TreeForm='constituency'):TreeDiagram=>{
   const {diagram,basis}=projectTreeInput(source,form,undefined,false);

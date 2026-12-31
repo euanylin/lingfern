@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
-  sha256, readingFixture, listeningFixtures, expectOriginalPassages, expectSourceChangeRejected, expectTextHolds,
+  sha256, expectPairedInterpretations, readingFixture, listeningFixtures, expectOriginalPassages, expectSourceChangeRejected, expectTextHolds,
 } from './fixtures/corpusEvidence';
 import { corpusLesson, corpusMaterial, corpusSchema } from '../src/core/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
@@ -31,25 +31,10 @@ it('synthesizes the actual represented differences without inventing shared asse
 });
 
 it('covers all six quotation pairs and four answer positions without losing exact contextual evidence', () => {
-  for (const scope of contexts) {
-    const prompts = new Set<string>(), keys = [0, 0, 0, 0];
-    for (let seed = 0; seed < 24; seed++) {
-      const q = corpusDisagreementSynthesis(scope.text, seed)!;
-      prompts.add(q.prompt); keys[q.answer]++;
-      expect(new Set(q.options).size).toBe(4);
-      expect(q.options.every(v => v.startsWith('A: ') && v.includes(' B: '))).toBe(true);
-      expect(q.explanations).toHaveLength(4);
-      for (const span of [q.evidence, ...q.additionalEvidence]) {
-        expect(span.start).toBeGreaterThanOrEqual(0); expect(span.end).toBeGreaterThan(span.start); expect(span.end).toBeLessThanOrEqual(scope.text.length);
-        expect(scope.text.slice(span.start, span.end).trim().length).toBeGreaterThan(0);
-      }
-      for (let index = 0; index < 4; index++) expect(q.explanations[index].en.trim().length).toBeGreaterThan(80);
-    }
-    expect(prompts.size).toBe(6); expect(keys).toEqual([6, 6, 6, 6]);
-  }
+  for (const { text } of contexts) expectPairedInterpretations(text, corpusDisagreementSynthesis);
 });
 
-it('is deterministic and bounded over the accepted32bit seed domain', () => {
+it('is deterministic and bounded over the accepted 32-bit seed domain', () => {
   fc.assert(fc.property(fc.integer({ min: 0, max: 0xffffffff }), seed => {
     for (const scope of contexts) {
       const q = corpusDisagreementSynthesis(scope.text, seed)!;

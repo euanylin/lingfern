@@ -1,10 +1,13 @@
 ---
 title: "Hol-CCG से अंग्रेज़ी वाक्यों की व्युत्पत्ति"
-description: "CCG विश्लेषण में इस्तेमाल होने वाले RoBERTa एनकोडर और श्रेणी वर्गीकारक के स्रोत, ब्राउज़र में कार्यान्वयन और योगदानकर्ताओं की जानकारी देखें।"
+description: "अंग्रेज़ी के CCG व्युत्पादन में श्रेणियों और उनके संयोजन की जाँच करें और मॉडल के स्रोत देखें।"
 ---
 
-वैकल्पिक ब्राउज़र इंजन का मॉडल चेकपॉइंट · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · MIT. [सोर्स कोड · MIT NOTICE](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [लाइसेंस](../../../public/licenses/hol-ccg/LICENSE).
+Hol-CCG डिवाइस पर अंग्रेज़ी वाक्य के लिए श्रेणियाँ और एक संभावित व्युत्पादन सुझाता है। परिणाम इस्तेमाल करने से पहले हर शब्द की श्रेणी और पास के समूहों का संयोजन जाँचें।
 
-Lingfern ONNX में कोडर और स्पैन/कैटेगरी क्लासिफायर के निर्यात करता है और बड़े कोडर मैट्रिक्स के लिए प्रति चैनल साइन्ड 8-बिट स्टोरेज का उपयोग करता है। ब्राउजर पोर्ट किरी और CKY के साथ चेकपॉइंट से एक्सट्रेक्ट किए गए कैटेगरी और ग्रामर स्टैटिस्टिक्स का उपयोग करता है। इस पैकेज में CCGbank के वाक्य नहीं हैं, Boxer कोड, C&C ग्रामर इंजन या नॉन-कॉमर्शियल C&C संसाधन शामिल नहीं हैं। सभी उत्पादित श्रेणियां और उत्पादन विश्लेषण अनुमानित हैं और जांच के लिए प्रस्तावित हैं।
+विश्लेषक RoBERTa, खंड और श्रेणी वर्गीकरण, चक्रीय सहसंबंध और CKY खोज इस्तेमाल करता है। बड़े एनकोडर मैट्रिक्स में चिह्न सहित 8-बिट मान हैं और हर चैनल का अलग पैमाना है। पैकेज में CCGbank के वाक्य, Boxer का कोड, C&C इंजन या C&C के गैर-व्यावसायिक संसाधन शामिल नहीं हैं।
 
-शब्द विभाजन एनएलटीकी के ट्रीबैंक टॉकनाइजर के अनुकूलन करता है (प्रकाश 2001–2026 एनएलटीकी प्रोजेक्ट, एडवर्ड लोपर, माइकल हीलमैन और टॉम एयर्सन)। [एनएलटीकी एपी लाइसेंस](../../../public/licenses/nltk-treebank/LICENSE.txt)। रोबर्टा सबवर्ड टॉकनाइजेशन ह्यूगिंग फेस के [टॉकनाइजर्स.जेसी 0.2.0](https://github.com/huggingface/tokenizers.js) का उपयोग करता है, [एपी-2.0 लाइसेंस](../../../public/licenses/tokenizers@0.2.0/LICENSE)। CPU वेबएसेम्बली इनफरेंस निम्नलिखित का उपयोग करता है: [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1), [MIT लाइसेंस](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) और [तीसरे पक्ष के नोटिस](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
+- Ryosuke Yamaki, Tadahiro Taniguchi & Daichi Mochihashi · [Hol-CCG RoBERTa-base](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4) · [स्रोत कोड](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) · [MIT](../../../public/licenses/hol-ccg/LICENSE)
+- © 2001–2026 NLTK Project, Edward Loper, Michael Heilman & Tom Aarsen · [NLTK Treebank (Apache-2.0)](../../../public/licenses/nltk-treebank/LICENSE.txt)
+- [Hugging Face Tokenizers.js](https://github.com/huggingface/tokenizers.js) · [Apache-2.0](../../../public/licenses/tokenizers@0.2.0/LICENSE)
+- [ONNX Runtime Web](https://registry.npmjs.org/onnxruntime-web/1.31.1) · [MIT](../../../public/licenses/onnxruntime-web@1.31.1/LICENSE) · [सूचनाएँ](../../../public/licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt)

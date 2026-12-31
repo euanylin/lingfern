@@ -1,8 +1,8 @@
-import { maxChildren, maxDepth, maxLabel, maxNodes, orderedDependencyNodes, treeDiagramSchema, validTreeText, type TreeDiagram } from './tree-diagram';
+import { maxChildren, maxDependencyOrder, maxDepth, maxLabel, maxNodes, orderedDependencyNodes, treeDiagramSchema, validTreeText, type TreeDiagram } from './tree-diagram';
 import { compactExportStem } from './exportName';
 import { auxiliaryKey, auxiliaryTags } from './tree-auxiliary';
-import { dependencyHeader, treeInputHint } from './tree-notation';
-import { isTraceLabel, labelIndex, movementIndexMark, movementPairs, nextIndex, normalizeMovementLabel, nullPronoun, silentFeature, supportsMovement, withIndex, withoutIndex, writtenGapSuffix } from './tree-movement';
+import { dependencyHeader, hasArrow, treeInputHint } from './tree-notation';
+import { isManualTrace, isTraceLabel, labelIndex, manualTracePrefix, movementIndexMark, movementPairs, nextIndex, normalizeMovementLabel, normalizeTreeInput, nullPronoun, silentFeature, supportsMovement, traceShape, withIndex, withoutIndex, writtenGapSuffix } from './tree-movement';
 import { inferTheory, localTheories } from './tree-theory';
 import { copyLabel } from './tree-validation';
 import { columnArrow, columnLinks, displayMovements, displaySyntax, editableMovements, movementSteps, syntaxLeaves, writtenChains, writtenPairs } from './theory-view';
@@ -13,9 +13,9 @@ function clone(diagram: TreeDiagram): TreeDiagram {
   return { ...diagram, nodes: diagram.nodes.map(node => ({ ...node, children: [...node.children] })) };
 }
 
-export function freshId(nodes: { id: string }[]) {
+export function freshId(nodes: { id: string }[], prefix: 'n' | typeof manualTracePrefix = 'n') {
   const used = new Set(nodes.map(node => node.id));
-  for (let index = 1; index <= maxNodes; index++) if (!used.has(`n${index}`)) return `n${index}`;
+  for (let index = 1; index <= maxNodes; index++) if (!used.has(prefix + index)) return prefix + index;
   throw new Error('TREE_TOO_BIG');
 }
 
@@ -63,7 +63,8 @@ export function movementTargets(diagram: TreeDiagram, id: string) {
   const phrase = diagram.kind !== 'dependency';
   if (phrase && !supportsMovement(diagram)) return allowed;
   const empty = (label: string) => /^(?:t|∅)$/u.test(withoutIndex(label)) || isTraceLabel(label) || nullPronoun(label) || !!writtenGapSuffix(label);
-  if (phrase && empty(source.label)) return allowed;
+  // A bare e or a copy would itself become a trace when indexed, leaving no antecedent.
+  if (phrase && (empty(source.label) || traceShape.test(source.label))) return allowed;
   const index = labelIndex(source.label);
   // Two ordinary words may share a lexical subscript. Only extending
   // an existing chain would give its lower occurrences two antecedents.
@@ -115,7 +116,7 @@ export function moveConstituent(diagram: TreeDiagram, id: string, targetId: stri
       source.label = withIndex(source.label, index, lexical);
       label = withIndex(symbol(), index);
     }
-    const trace = { id: freshId(next.nodes), label, children: [] };
+    const trace = { id: freshId(next.nodes, manualTracePrefix), label, children: [] };
     next.nodes.push(trace);
     if (penn) {
       const wrapper = {id:freshId(next.nodes),label:'-NONE-',children:[trace.id]};
@@ -127,7 +128,24 @@ export function moveConstituent(diagram: TreeDiagram, id: string, targetId: stri
   return treeDiagramSchema.parse(next);
 }
 
-export function reverseMovement(diagram: TreeDiagram, id: string, isWrittenTreeInput: (input: string) => boolean) {
+type MovementStep = { previous: TreeDiagram; analysisAdded?: boolean };
+
+// Legacy traces have ordinary IDs. Reproduce the entire edit before treating one as manual.
+function repeatsMove({ previous, analysisAdded }: MovementStep, diagram: TreeDiagram, head: string, trace: string, target?: string) {
+  const added = previous.nodes.length;
+  if (!target || previous.root !== diagram.root || diagram.nodes[added]?.id !== trace) return false;
+  let replay: TreeDiagram;
+  try { replay = moveConstituent(previous, head, target); }
+  catch { return false; }
+  const marker = replay.nodes[added];
+  if (!marker || !isManualTrace(marker.id) || replay.nodes.length !== diagram.nodes.length) return false;
+  const site = replay.nodes.find(node => node.children.includes(marker.id))!;
+  site.children[site.children.indexOf(marker.id)] = trace;
+  marker.id = trace;
+  return JSON.stringify(replay) === JSON.stringify(analysisAdded ? { ...diagram, analysis: undefined } : diagram);
+}
+
+export function reverseMovement(diagram: TreeDiagram, id: string, isWrittenTreeInput: (input: string) => boolean, step?: MovementStep) {
   const selected = diagram.nodes.find(node => node.id === id);
   const links = editableMovements(diagram);
   const pair = links.find(p=>p.antecedent===id || p.trace===id);
@@ -163,20 +181,21 @@ export function reverseMovement(diagram: TreeDiagram, id: string, isWrittenTreeI
     const bare = diagram.form === 'bare' && origin && origin.children.length > 1 && traces.length === 1
       && (/^(?:who|whom|which|what|whose|where|when|why|how)$/iu.test(word)
         || word === origin.label && !auxiliaryTags.has(auxiliaryKey(word)));
-    // Automatic indices sit on a visible head, while the landing slot belongs to the phrase.
-    const unit = head.children.length || auxiliary ? head
+    // Only inferred movements may need to move the whole phrase with the indexed head.
+    const manual = isManualTrace(trace.id) || !!step && repeatsMove(step, diagram, head.id, trace.id, parents.get(head.id));
+    const unit = manual || head.children.length || auxiliary ? head
       : (lexicalHead || flatProjection) && wh >= 0 ? piedPiping ?? ancestry[wh]
         : projectedWh ?? (bare ? origin : lexicalHead || flatProjection ? ancestry.find(node => phraseLabel(node) === 'NP') ?? head : head);
     const penn = suffix?.startsWith('-') && site.label==='-NONE-';
     const wrap = site.id !== diagram.root && site.children.length === 1 && (penn ||
-      (unit !== head || head.children.length > 0 && !!diagram.analysis?.original && !isWrittenTreeInput(diagram.analysis.original))
+      !manual && (unit !== head || head.children.length > 0 && !!diagram.analysis?.original && !isWrittenTreeInput(diagram.analysis.original))
       && /^(?:NP|DP|PP|ADVP|AdvP|AP|ADJP)$/u.test(phraseLabel(site)));
     const landing = wrap ? site : trace;
     // Later edits may have placed the old site inside the moving subtree.
     if (containsNode(diagram, unit.id, site.id)) return { diagram, selected: id };
     if (depths(diagram).get(landing.id)! + subtreeHeight(diagram, unit.id) > maxDepth) throw new Error('TREE_TOO_BIG');
     const next = clone(diagram);
-    const emptyOrigin = unit === head && auxiliary && origin !== site ? origin.id : undefined;
+    const emptyOrigin = !manual && unit === head && auxiliary && origin !== site ? origin.id : undefined;
     next.nodes = next.nodes.filter(node => node.id !== trace.id && (!wrap || node.id !== site.id) && node.id !== emptyOrigin);
     for (const node of next.nodes) {
       node.children = node.children.filter(child => child !== unit.id && child !== emptyOrigin).map(child => child === landing.id ? unit.id : child);
@@ -203,6 +222,8 @@ export function addChild(diagram: TreeDiagram, parentId: string, label = 'X') {
   parent.children.push(id);
   const order = diagram.kind === 'dependency' ? Math.max(0, ...next.nodes.map(node => node.order ?? 0)) + 1 : undefined;
   next.nodes.push({ id, label, children: [], ...(order !== undefined ? { order, role: 'dep' } : {}) });
+  // Compact sparse imported positions only when the next one would exceed the schema.
+  if (order !== undefined && order > maxDependencyOrder) return withDependencyOrder(next, orderedDependencyNodes(next));
   return treeDiagramSchema.parse(next);
 }
 
@@ -329,19 +350,21 @@ export function reparentNode(diagram: TreeDiagram, id: string, nextParentId: str
 }
 
 const quoteLabel = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+// An explicit @ keeps the reader from splitting the label or merging its spaces.
+const explicitRole = (label: string, role?: string) => /@|\s{2}/u.test(label) || !!role && /[@\s]/u.test(role);
 function writeLabel(label: string, role?: string, quoted = false) {
-  if (label.includes('@') || role && (quoted || /[@\s]/u.test(role))) return quoteLabel(label) + '@' + (role ? quoteLabel(role) : '');
+  if (explicitRole(label, role) || role && quoted) return quoteLabel(label) + '@' + (role ? quoteLabel(role) : '');
   const text = role ? `${label}@${role}` : label;
-  return quoted || /[\s()[\]"]/u.test(text) ? quoteLabel(text) : text;
+  return quoted || hasArrow.test(text) || /[\s()[\]"]|^_(?:[A-Z]|\{[^{}]+\}$)/u.test(text) ? quoteLabel(text) : text;
 }
 
 // Put indices outside quoted terminals so "the book"_1 displays as an indexed phrase.
 function bracketLabel(label: string, role?: string, quoted = false) {
-  if (label.includes('@') || role && /[@\s]/u.test(role)) return writeLabel(label, role, quoted);
+  if (explicitRole(label, role)) return writeLabel(label, role, quoted);
   if (role) return quoteLabel(label + '@' + role);
   const script = /^([^_^|]+)([_^][\p{L}\p{M}\p{Nd}]+)$/u.exec(label);
   const base = script?.[1] ?? label;
-  const literal = /^\d|^(?:->|<-|<>)|[_^]/u.test(base);
+  const literal = /^\d|[_^]/u.test(base);
   return writeLabel(base,undefined,quoted || literal) + (script?.[2] ?? '');
 }
 
@@ -410,7 +433,8 @@ export function treeClipboardText(diagram: TreeDiagram, generated = true) {
 
 function bracketText(diagram: TreeDiagram, markers?: Map<string,string>) {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const write = (id: string, quoted = false): string => {
+  const terminal = (id?: string) => !!id && byId.get(id)?.children.length === 0;
+  const write = (id: string, previous?: string, next?: string): string => {
     const node = byId.get(id)!;
     const morph = node.morph;
     if (node.children.length) {
@@ -419,20 +443,20 @@ function bracketText(diagram: TreeDiagram, markers?: Map<string,string>) {
       const category = morph?.pos && node.label === morph.form ? morph.pos : undefined;
       const label = category && node.children.length === 1 && byId.get(node.children[0])?.label !== node.label
         ? category + '|' + node.label : category ?? node.label;
-      // Separate adjacent leaves even when "group consecutive words" is on.
-      const terminal = (id: string) => byId.get(id)?.children.length === 0;
-      const children = node.children.map((child,i,ids) =>
-        write(child,!!markers && (terminal(ids[i-1]) || terminal(ids[i+1]))));
+      const children = node.children.map((child,i,ids) => write(child,ids[i-1],ids[i+1]));
       const name = markers ? bracketLabel(label, node.role) : writeLabel(label, node.role);
       return '[' + name + ' ' + children.join(' ') + ']';
     }
     const marker = markers?.get(id);
-    const label = markers ? bracketLabel(node.label, node.role, quoted || !!(marker && node.role)) : writeLabel(node.label,node.role);
-    if (marker) return label + ' ' + marker;
-    if (!node.role && !morph && id !== diagram.root) {
+    if (!marker && !morph && id !== diagram.root) {
+      // A link can merge its source with the preceding words even when grouping is off.
       const arrow = columnArrow.exec(node.label);
-      if (arrow && arrow.index) return writeLabel(node.label.slice(0,arrow.index)) + ' ' + arrow[0].trim();
+      if (arrow?.index) return writeLabel(node.label.slice(0,arrow.index),node.role,terminal(previous)) + ' ' + arrow[0].trim();
     }
+    const label = markers
+      ? bracketLabel(node.label, node.role, terminal(previous) || terminal(next) || !!(marker && node.role))
+      : writeLabel(node.label,node.role);
+    if (marker) return label + ' ' + marker;
     const role = morph?.roles?.split(',')[0].trim();
     const tag = morph?.pos || (role && role[0].toUpperCase() + role.slice(1));
     if (tag) return `[${writeLabel(tag)} ${label}]`;
@@ -449,7 +473,8 @@ function dependencyText(diagram: TreeDiagram) {
   const index = new Map(ordered.map((node, position) => [node.id, position + 1]));
   const heads = new Map(diagram.nodes.flatMap(node => node.children.map(child => [child, index.get(node.id)] as const)));
   // Tabular fields preserve literal underscores, spaces and multiword relation labels.
-  const tabular = ordered.some(node => /_| {2}/u.test(node.label) || /\s/u.test(node.role ?? ''));
+  const tabular = ordered.some(({ label, role }) => /_| {2}|[^\S ]/u.test(label) || normalizeTreeInput(label) !== label
+    || role && (/\s/u.test(role) || normalizeTreeInput(role) !== role));
   const lines = ordered.map(node => {
     const head = heads.get(node.id) ?? 0;
     const word = tabular ? node.label : node.label.replaceAll(' ', '_');

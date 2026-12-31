@@ -1,3 +1,4 @@
+import { expectImeKey } from './ime';
 import { expect, test, webkit } from '@playwright/test';
 import { selectPicker } from './picker';
 
@@ -129,6 +130,9 @@ test('document search keeps keyboard focus through first load and clears the que
     await expect(page.locator('.inline-search .find')).toHaveCSS('outline-style', 'none');
     await expect(query).toHaveCSS('outline-style', 'none');
     await query.fill('Markdown');
+    await expectImeKey(query, 'Escape');
+    await expectImeKey(query, 'Enter');
+    await expect(query).toHaveValue('Markdown');
     await query.press('ArrowDown');
     release.resolve();
     const first = page.locator('#hits a').first();

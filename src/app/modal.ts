@@ -1,3 +1,5 @@
+import { preventRepeatedEnter } from './ime';
+
 const closing = new WeakMap<HTMLDialogElement, () => void>();
 const backdropPresses = new WeakMap<HTMLDialogElement, { id: number; released: boolean } | null>();
 
@@ -18,7 +20,7 @@ export function isBackdropClick(event: React.MouseEvent<HTMLDialogElement>) {
 
 export function cycleModalFocus(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'defaultPrevented' | 'preventDefault'>, dialog: HTMLElement) {
   if (event.key !== 'Tab' || event.defaultPrevented) return;
-  const controls = [...dialog.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex],[contenteditable="true"]')].filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
+  const controls = [...dialog.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,details > summary:first-of-type,[tabindex],[contenteditable="true"]')].filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
   const first = controls[0], last = controls.at(-1), active = document.activeElement;
   if (!first || !dialog.contains(active) || active === dialog || (event.shiftKey ? active === first : active === last)) {
     event.preventDefault();
@@ -39,6 +41,7 @@ export function showModal(dialog: HTMLDialogElement | null) {
   }
   // A queued close event may arrive after this element has reopened.
   if (!dialog.open && !backdropPresses.has(dialog)) {
+    dialog.addEventListener('keydown', preventRepeatedEnter, true);
     dialog.addEventListener('keydown', event => cycleModalFocus(event, dialog));
     dialog.addEventListener('pointerdown', event => {
       const outside = event.isPrimary && event.button === 0 && event.target === dialog && outsideDialog(dialog, event);

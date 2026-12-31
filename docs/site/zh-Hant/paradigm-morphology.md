@@ -3,29 +3,29 @@ title: "以屈折範式分析多種語言的詞形"
 description: "介紹德語、俄語、波蘭語、匈牙利語和芬蘭語的屈折變化表來源，以及辨認詞形與還原詞幹時的限制。"
 ---
 
-`content/morphology-{de,ru,pl,hu,fi}.json` 中改編後的詞典、`content/morphology-paradigm-profiles.json` 中的字元計數以及來自原始材料的測試條目，均按 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 共享。[許可全文](../../../public/ipa/CC-BY-SA-3.0.txt)可離線查閱。註明以下專案及貢獻者，以及 Lingfern 貢獻者，識別所作的修改，並在對這些資料的改編中保留共享相同條款。
+改編後的詞典 `content/morphology-{de,ru,pl,hu,fi}.json`、字元計數 `content/morphology-paradigm-profiles.json` 以及取自原始材料的測試項目均依 [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) 授權釋出。[授權條款全文](../../../public/ipa/CC-BY-SA-3.0.txt) 可離線查閱。請註明下列專案及其貢獻者和 Lingfern 貢獻者，說明所作變更，並在改編資料時遵守適用的「相同方式分享」條款。
 
 ## 來源 {#sources}
 
-- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。Lingfern 使用 [v1 版本](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a) 用於德語、俄語、波蘭語、匈牙利語和芬蘭語的派生形式，以及俄語、匈牙利語和芬蘭語的屈折形式。請致謝貢獻的 Wiktionary 編輯者。
-- Khuyagbaatar Batsuren · [SIGMORPHON 2022 共享任務團隊](https://aclanthology.org/2022.sigmorphon-1.11/)。[俄語和匈牙利語詞級訓練集](https://github.com/sigmorphon/2022SegmentationST/tree/ac161e1107e423577e922b05f8c43c6ebad6722a/data) 提供分詞證據和精確的複合詞對。開發集和測試集標籤僅用於可選的對比命令。
-- [UniMorph 專案](https://unimorph.github.io/) 及其貢獻者。[德語](https://github.com/unimorph/deu/tree/d226d2112d3490d8f04ece10d4538123d4297a39) 和 [匈牙利語](https://github.com/unimorph/hun/tree/20d5e04211bbab3dd689c99637356a8eab7c5fd7) 部分感謝英語維基詞典。匈牙利語轉換由 Christo Kirov、Ryan Cotterell 和 Khuyagbaatar Batsuren 完成，驗證由 Judit Ács 和 Gábor Bella 完成。[俄語](https://github.com/unimorph/rus/tree/50dcabfd0a04bd4d187ffb0d5cdd54af94863dec) 和 [芬蘭語](https://github.com/unimorph/fin/tree/fe0a2707244ed2ce2fe5d92a4a57c92271b32e1f) 版本感謝維基百科貢獻者。
+- Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia, [MorphyNet](https://aclanthology.org/2021.sigmorphon-1.5/)。Lingfern 使用[這些資料檔](https://github.com/kbatsuren/MorphyNet/tree/378144f64df58c78db5245af19d16a511ccecf3a)分析德語、俄語、波蘭語、匈牙利語及芬蘭語的派生，以及俄語、匈牙利語及芬蘭語的屈折變化。請註明參與貢獻的維基詞典編輯者。
+- Khuyagbaatar Batsuren 與 [SIGMORPHON 2022 共享任務團隊](https://aclanthology.org/2022.sigmorphon-1.11/)。[俄語和匈牙利語詞級訓練集](https://github.com/sigmorphon/2022SegmentationST/tree/ac161e1107e423577e922b05f8c43c6ebad6722a/data)提供語素切分的依據，標明複合詞由哪兩個成分組成。開發集和測試集的標註只用於選用的對照檢查。
+- [UniMorph 專案](https://unimorph.github.io/)及其貢獻者。[德語](https://github.com/unimorph/deu/tree/d226d2112d3490d8f04ece10d4538123d4297a39)和[匈牙利語](https://github.com/unimorph/hun/tree/20d5e04211bbab3dd689c99637356a8eab7c5fd7)資料註明來源為英文維基詞典。匈牙利語資料由 Christo Kirov、Ryan Cotterell 和 Khuyagbaatar Batsuren 轉換，Judit Ács 和 Gábor Bella 驗證。[俄語](https://github.com/unimorph/rus/tree/50dcabfd0a04bd4d187ffb0d5cdd54af94863dec)和[芬蘭語](https://github.com/unimorph/fin/tree/fe0a2707244ed2ce2fe5d92a4a57c92271b32e1f)資料也為維基百科貢獻者署名。
 - [UniMorph Polish](https://github.com/unimorph/pol/tree/021f30fde6529be8433ec2f0e41b062f1c694c4c) · `pol.xz` · [Słownik gramatyczny języka polskiego (SGJP)](https://sgjp.pl/). 作者 · Marcin Woliński, Zygmunt Saloni, Robert Wołosz, Włodzimierz Gruszczyński, Danuta Skowrońska & Zbigniew Bronk. 轉換為 UniMorph 格式 · Witold Kieraś. Saloni et al., *Słownik gramatyczny języka polskiego*, 第 3 版 (2015). Woliński & Kieraś, *The On-Line Version of Grammatical Dictionary of Polish* (LREC 2016). 另有一份維基詞典檔案 `pol`，僅用於對照。
-- 遍歷採用了 Avinash Bhojanapalli 的 [Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)。原始的 [MIT 通知](../../../public/licenses/english-morphology/Crosstem-MIT.txt) 隨附該實現。
+- 走訪方法改編自 Avinash Bhojanapalli 的 [Crosstem](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs)。程式碼附有原始 [MIT 授權聲明](../../../public/licenses/english-morphology/Crosstem-MIT.txt)。
 
 ## 改動與限制 {#modifications-and-limits}
 
-Lingfern 將拼寫標準化為NFC形式，並保留單個單詞、拼寫派生、特徵束以及有據可查的詞根特定編輯。它會去重行資料，排除不支援的多詞和否定派生形式，對相同編輯進行分組，並分別壓縮每個詞典。字元計數的順序決定了拉丁字母查詢的可能性。它們永遠不會建立派生關係。複合詞猜測、productive擴充套件和競爭性讀法被標記為不確定。
+Lingfern 將拼寫規範化為 NFC 形式，保留單詞、標有類型的派生關係、語法特徵組合和有詞形依據的詞元改寫規則。編譯器去除重複項和不支持的多詞、否定範式，合併相同的改寫規則，分別壓縮每部詞典。字元頻數只用於安排拉丁字母詞的查詢順序。複合詞推測、按能產規則擴展的詞形和有歧義的分析都會標為不確定。
 
-- 德語查詢會摺疊大小寫。編譯器根據不定式證據恢復可分離的片語，排除截斷的複合詞，並在保留以-e結尾的形式的同時，增加現代無標記的賓格形式。分析器能夠區分連線元素與格字尾，並處理不連續的分詞標記。
-- 俄羅斯語言查詢在缺少 ё 符號時會作為降級處理。編譯器會現代化最終的硬音符號，填補不同來源之間的空白，並過濾掉與過去分詞重複的時態標籤。反身字尾可以跟在單獨證實的有限形式之後。連詞保持其完整形式以及圍繞 о 或 е 的表面詞幹。補充形式單獨列出。
-- 第二人稱 -sz 和 -cie 詞形的標籤根據單數和複數進行對齊。完美時動詞的合成非過去時形式獲得將來時。肯定分詞和動名詞保留其變格形式。編譯器還排除了缺少最終 NEG 標籤的否定主動分詞。
-- 匈牙利語使用帶有外部格標記的已知所有格形式，包括同化字尾。芬蘭語允許在所有格前使用格標記，並允許有界附著語序。編譯器會過濾引用被佔有詞或已變格詞作為新詞類的示例。它將選定的芬蘭語屈折類擴充套件到 käsi、vuosi、kieli、päivä 和 sade。芬蘭語施事名詞為 -aja/-äjä 和 -ija/-ijä 使用獨立的類別。
-- `scripts/morphology-supplements.mjs` 列出了額外的詞形變化、型別修正和關係，但這些內容的優先順序較低。這些分析描述了孤立詞的若干讀法。詞化意義、方言、專有名詞、不常見的複合詞以及高度產生成的形式可能需要人工分析。
+- 德語查詢不區分大小寫。編譯器根據不定式還原可分小品詞，排除截斷的複合詞，保留仍在使用的 -e 與格形式，並補入現代德語無標記的與格形式。分析器能區分連接成分與格後綴，也能處理分布在詞幹兩側的分詞標記。
+- 俄語查詢允許把漏寫兩點的 е 還原為 ё。編譯器按現代拼寫處理詞尾硬音符號，用不同來源相互補缺，濾掉與過去分詞重複的殘缺時態標籤。有獨立證據的限定動詞形式後可接反身後綴。參與複合的名詞保留完整詞形和連接元音 о 或 е 兩側的實際詞幹。經核對的異幹互補形式另列。
+- 波蘭語第二人稱詞尾 -sz 和 -cie 分別標為單數和複數。完成體動詞的綜合式非過去時標為將來時。肯定式分詞和動名詞保留變格形式。編譯器還排除末尾缺少 NEG 標籤的否定式主動分詞。
+- 匈牙利語採用有詞例支持的領屬形式，格標記接在領屬標記之後，也包括發生同化的後綴。芬蘭語允許格標記先於領屬標記，也允許有限的附著詞序列。編譯器會濾掉把帶領屬標記或已變格的詞誤列為新詞元的條目。käsi、vuosi、kieli、päivä 和 sade 也適用選定的芬蘭語屈折類別。施事名詞的 -aja/-äjä 和 -ija/-ijä 分屬不同類別。
+- `scripts/morphology-supplements.mjs` 列出補充範式、按類型標註的修正和優先順序較低的關係。這些分析只涵蓋單個詞在沒有上下文時的部分可能解釋。詞彙化義、方言、專名、罕見複合詞和能產性很高的形式可能需要人工分析。
 
 ## 復現構建結果 {#reproduction}
 
-使用專案 Node 版本和依賴項，加上 `xz` 命令。將原始位元組儲存到 `scripts/morphology-paradigms-sources.json` 中的基名下。它列出了不可變的 URL 和 SHA-256 值。 16 構建輸入包括五個 MorphyNet 派生表、三個屈折表（保持俄語 ZIP 檔案不變）、兩個 SIGMORPHON 訓練檔案，以及 UniMorph `deu`、`rus`、`pol.xz`、`hun`、`fin.1` 和 `fin.2`。不要解壓或重新命名兩個壓縮輸入檔案。
+使用專案指定的 Node.js 環境、相依套件和 `xz` 指令。依照 `scripts/morphology-paradigms-sources.json` 中的檔名、來源網址和 SHA-256 校驗值準備 16 份原始檔。MorphyNet 提供五種語言的派生表和俄語、匈牙利語、芬蘭語的三份屈折表，另需兩份 SIGMORPHON 訓練檔和六份 UniMorph 檔案（`deu`、`rus`、`pol.xz`、`hun`、`fin.1`、`fin.2`）。俄語 ZIP 和波蘭語 XZ 檔案須保留原名和壓縮格式。
 
 ```sh
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
@@ -40,6 +40,6 @@ node scripts/morphology-paradigms-benchmark.mjs de /path/to/files/deu.inflection
 node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
-在編譯器中省略 `--check` 以重新生成所有詞典和查詢檔案。普通構建和執行時分析無需訪問這些倉庫。
+省略 `--check` 即可重新產生詞典和查詢設定。一般建置和本機分析都無須存取來源儲存庫。
 
-迴歸、複審以及未經過濾的源樣本在每種語言中使用不重疊的標註詞彙表。複審集在篩選出競爭性案例和無標記複合詞後檢查源示例。未經過濾的集保留這些衝突以便診斷。可選的 SIGMORPHON 對比分析測量葉序列，但無法確定內部附著、詞類或屈折準確性。單獨的德語 MorphyNet 和波蘭語 UniMorph 檔案則透過詞根、拼寫、格和數來測量名詞詞典的重疊度。上游來源存在重疊。
+每種語言的迴歸集、複核集和未篩選樣本使用互不重疊的標註詞表。複核集排除了格有多種解讀的詞形和未標出構詞邊界的複合詞，未篩選樣本保留這些例子供診斷。SIGMORPHON 對照只比較葉節點序列，無法驗證內部附著關係、詞類或屈折分析。另用德語 MorphyNet 和波蘭語 UniMorph 檔案，按詞元、拼法、格和數比對名詞詞典的重合程度。上游資料來源有重疊。

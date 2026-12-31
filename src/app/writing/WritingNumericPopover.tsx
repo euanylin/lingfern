@@ -1,3 +1,4 @@
+import { isImeKey } from '../ime';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 
@@ -44,7 +45,7 @@ export function WritingNumericPopover({ anchor, title, fields, confirm, cancel, 
     dir={document.documentElement.dir || 'ltr'}
     onToggle={event => { if (event.newState === 'closed') onClose(); }}
     onKeyDown={event => {
-      if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      if (event.key === 'Escape' && !isImeKey(event.nativeEvent)) {
         event.preventDefault();
         event.stopPropagation();
         close();

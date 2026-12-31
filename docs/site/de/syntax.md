@@ -14,7 +14,7 @@ description: "Untersuche „The birds sing.“ im Konstituentenbaum und im Depen
 
 Die Zweige von `The` und `birds` treffen sich am Knoten `NP`. Diese Nominalphrase bildet das Subjekt des Satzes. Auf derselben Ebene steht `VP` für die Verbalphrase.
 
-Wechsle zum Dependenzbaum. Die Markierung `nsubj` zeigt, dass `birds` das Subjekt von `sing` ist. An `det` erkennst du, dass `The` der Artikel zu `birds` ist.
+Wechsle zum Dependenzbaum. Die Markierung `nsubj` zeigt, dass `birds` das Subjekt von `sing` ist. An `det` erkennst du, dass `The` das Determinativ zu `birds` ist.
 
 Beim Vergleich hilft es, [den verwendeten Parser zu ermitteln](doc:parsers). Für eine Hausarbeit kannst du [Knoten bearbeiten und LaTeX-Code exportieren](doc:edit-trees).
 

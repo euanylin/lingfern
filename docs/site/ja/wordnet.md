@@ -1,11 +1,11 @@
 ---
-title: "英英辞典と Open English WordNet のデータ"
-description: "2025 年版の語彙データから語義と例文を整理し、オフライン検索用の辞書にまとめる方法と出典の表記を説明します。"
+title: "英語辞書と Open English WordNet のデータ"
+description: "定義と例文の出典、原本の照合方法、オフラインで使える辞書データを確認できます。"
 ---
 
-ソース: <https://en-word.net/downloads> — `2025-edition`, `english-wordnet-2025-json.zip`.
-オリジナルのアーカイブ SHA-256: `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51`.
+原本は <https://en-word.net/downloads> の `2025-edition` にある `english-wordnet-2025-json.zip` です。
+原本の SHA-256 は `7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51` です。
 
-これはLingfern向けのアダプテーションです。JSONエントリは、標準化されたヘッドワードと最初の文字でグループ化されています。意味ID、定義、および最初のテキスト例は保持され、引用された例は省略されています。語彙関係は省略されています。数値は`manifest.json`を参照してください。辞書テキストはCC BY 4.0でライセンスされています；再利用前に`LICENSE.md`および継承された`WNDB_License.txt`を確認してください。出典: [Open English WordNet](https://en-word.net/)、[Princeton WordNet](https://wordnet.princeton.edu/)、および[Lingfern](https://lingfern.com/)。`content/dictionary-course.json`に記載されたコース固有の簡単な定義は、Lingfernの開発ドラフトであり、OEWNに含まれるものではありません。
+JSON の項目は表記を正規化した見出し語とその先頭文字でまとめています。各語義の ID と定義に加え、プレーンテキストの例文があれば最初の一つを収録します。引用例文と語彙関係は含みません。件数は `manifest.json` にあります。辞書本文には CC BY 4.0 が適用されます。再利用前に `LICENSE.md` と原本に付属する `WNDB_License.txt` を確認してください。クレジットは [Open English WordNet](https://en-word.net/)、[Princeton WordNet](https://wordnet.princeton.edu/)、[Lingfern](https://lingfern.com/) です。`content/dictionary-course.json` の学習用の短い定義は Lingfern 独自のもので、Open English WordNet（OEWN）には含まれません。
 
-これらのファイルはLingfernのオリジンから提供されています。`headwords.json`は、OEWNの頭語、検索提案用の形式、およびLingfernコース用語から生成された重複除去された検索提案インデックスです。定義は含まれていません。検証された辞書のオフラインパッケージには、このインデックス、単語バケット、およびフォームファイルが含まれており、実行時辞書サービスの必要なしに検索と提案が機能します。
+オフライン辞書には単語と語形のファイル、検索候補の索引 `headwords.json` が含まれます。索引には OEWN の見出し語、検索可能な語形、講座の語彙が重複なく収録され、定義は含まれません。`24/7` や `km/h` など、記号を含む語の補助索引はアプリに内蔵されています。辞書をインストールすると、オフラインで検索や候補の表示ができます。

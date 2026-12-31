@@ -11,7 +11,8 @@ export function useHistoryDisclosure(expanded: Set<string>, id: string) {
     if (open) expanded.delete(id); else expanded.add(id);
     setOpen(!open);
   }
-  return { open, toggle };
+  // Keep the original record key, but expose one unambiguous ARIA target.
+  return { open, toggle, panelId: id.replace(/[%\s]/g, encodeURIComponent) };
 }
 
 const formats = new Map<Locale, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
