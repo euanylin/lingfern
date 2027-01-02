@@ -49,6 +49,9 @@ describe('page metadata', () => {
   it('negotiates supported request languages by quality and defaults to English', () => {
     for (const [header, expected] of [[null, 'en'], ['', 'en'], ['xx-ZZ, en-GB;q=0.8', 'en'], ['en;q=0.2, zh-CN;q=0.9', 'zh-Hans'], ['zh-TW,zh;q=0.9', 'zh-Hant'], ['de;q=0,fr;q=0.7', 'fr'], ['*;q=1,ja;q=0.5', 'en'], ['ar;q=2,ja;q=0.9', 'ja'], ['en;q=0,ko;q=0.5', 'ko'], ['zh_CN', 'en'], ['zh-CN-u-co-emoji', 'zh-Hans'], ['zh-Hant-CN', 'zh-Hant'], ['zh-Hans-MO', 'zh-Hans'], ['zh-MO', 'zh-Hant']] as const) expect(requestLocale(header)).toBe(expected);
     for (const locale of localeSchema.options) expect(requestLocale(locale)).toBe(locale);
+    expect(requestLocale('en;q=0,*;q=1,fr;q=0.7')).toBe('fr');
+    expect(requestLocale('*;q=1,EN;q=0.2,ja;q=0.5')).toBe('ja');
+    expect(requestLocale('en;q=0, en-AU, *;q=0.4')).toBe('en');
   });
 
   it.each(localeSchema.options)('describes private features in %s without indexing or disclosing session data', locale => {

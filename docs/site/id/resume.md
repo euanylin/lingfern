@@ -9,7 +9,9 @@ description: "Buka latihan yang belum selesai, mulai percobaan baru, atau lihat 
 4. Di Riwayat, tekan panah di samping judul untuk melihat jawaban yang tersimpan. Judul catatan lengkap membuka soal asli, umpan balik, dan skor. Jika hanya ada ringkasan yang disinkronkan, menekan judulnya bisa langsung memulai latihan ulang.
 5. Untuk mengulang, buka rincian catatan dan pilih **Latihan** jika tersedia. Anda akan melanjutkan draf yang sesuai untuk soal yang sama di luar latihan gabungan. Jika tidak ada, percobaan baru dimulai. Hasil awal tetap tersimpan. Aturan tes tetap berlaku saat Anda mengulang seluruh rangkaian soal dari tes yang sudah dikumpulkan.
 
-Untuk mengoreksi waktu selesai, masukkan waktu setempat sesuai zona waktu perangkat ini. Jika waktu tersimpan berubah saat Anda mengetik, Anda dapat memilih **Gunakan waktu tersimpan**. Untuk mengirim waktu yang Anda masukkan, pilih **Pertahankan isian saya**, lalu **Gunakan waktu ini**.
+Jika hanya ringkasan hasil sinkronisasi yang tersisa, pilihan jawaban atau langkah yang harus diurutkan bisa berbeda saat Anda mengulang latihan. Tanpa teks soal asli, letak bagian yang harus diisi juga bisa berubah.
+
+Untuk mengoreksi waktu selesai, masukkan waktu setempat sesuai zona waktu perangkat ini. Jika waktu tersimpan atau zona waktu perangkat berubah saat Anda mengetik, Anda dapat memilih **Gunakan waktu tersimpan**. Untuk mengirim waktu yang Anda masukkan, pilih **Pertahankan isian saya**, lalu **Gunakan waktu ini**.
 
 ## Pemulihan draf setelah gagal menyimpan {#check}
 

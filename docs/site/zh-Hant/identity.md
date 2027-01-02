@@ -40,7 +40,9 @@ npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 | 端點 | 目的 |
 |---|---|
 | `/api/auth/callback` | GitHub 授權回呼 |
-| `/api/auth/setup` | 驗證帳戶、GitHub App 安裝和儲存庫設定 |
+| `GET /api/auth/setup` | 核對帳戶和 GitHub App 的安裝授權範圍，然後返回設定 |
+| `POST /api/sync/inspect` | 確認所選儲存庫為私有儲存庫，核驗存取權限、儲存庫內容和既有的檔案標記 |
+| `POST /api/sync/bind` | 確認後再次核驗儲存庫，若缺少 `profile.json` 則建立該檔案，再儲存綁定關係 |
 | `/api/auth/webhook` | 接收已簽署的 GitHub Webhook |
 | `/mcp` | 透過 Streamable HTTP 提供分享快照、目錄工具及 Agent 任務 |
 | `GET /api/ai/agents?discover=1` | 查詢目前瀏覽器和分頁群組能否配對及有哪些使用中的用戶端。登入後也可查詢已授權的 OAuth 用戶端 |

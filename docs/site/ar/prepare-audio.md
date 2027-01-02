@@ -12,9 +12,11 @@ description: "اختر خطوات المعالجة حسب مصدر التسجي�
 | المصدر | ترتيب المعالجة |
 |---|---|
 | مجموعة LibriSpeech test-clean وخمسة برامج من NOAA وNASA مع تسجيلاتها | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`. نفّذ الخطوات بالترتيب في مساحة العمل نفسها. تتطلب الخطوة الأخيرة نتائج المصدرين معًا. احفظ برنامج المحاذاة في `/content/spoken-align.py` وضع `spoken-listening-clips.mjs` في المجلد نفسه الذي يضم `listening-candidates-colab.mjs`. |
-| FLEURS بالإنجليزية | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. تبقى جميع التسجيلات المرشحة معلّقة بعد جلبها. |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`. استخدم `--partition train-clean-360` عند إعداد المقاطع المرشحة والتصدير والتحقق المحلي. |
-| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
+| FLEURS بالإنجليزية | `fleurs-listening-allowlist.json` → `python3 -E listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. تبقى جميع التسجيلات المرشحة معلّقة بعد جلبها. |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 -E listening-diverse-colab.py --stage self-test` → `--stage run`. استخدم `--partition train-clean-360` عند إعداد المقاطع المرشحة والتصدير والتحقق المحلي. |
+| LibriSpeech train-clean-100 | `python3 -E listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 -E listening-scale-export.py --stage export --source-parts` |
+
+عند معالجة `train-clean-100` أو `train-clean-360`، ضع `listening-scale-colab.py` و`listening-original-text-colab.py` و`listening-asr-colab.py` في المجلد نفسه مع بقية البرامج الخاصة بالمجموعة. يتطلّب التعرّف الآلي على الكلام في كلتا المجموعتين معالج رسومات يدعم CUDA. يتطلب البرنامج الرئيسي لمجموعة `train-clean-360` معالج رسومات A100.
 
 احتفظ بملفات FLAC الأصلية كاملة والنصوص المفرغة والبيانات الوصفية وبيانات الطبعة وأدلة الحقوق. فكّ ترميز التسجيلات كاملة وأبقِ ضوابط الخادم الرسمي المحدد والاستخراج والهوية ومتطلبات المصدر في البرامج النصية.
 
@@ -35,33 +37,33 @@ description: "اختر خطوات المعالجة حسب مصدر التسجي�
 لا ترفع إلى بيئة المهمة إلا قائمة السماح العامة المحددة وبرامج المعالجة. نفّذ الأوامر باستخدام Colab CLI المهيأ دون استخدام Drive أو مدخلات المتعلمين الخاصة.
 
 ```sh
-python3 listening-fleurs-colab.py --stage self-test
-python3 listening-fleurs-colab.py --stage acquire --workers 4
+python3 -E listening-fleurs-colab.py --stage self-test
+python3 -E listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-يلزم الحصول على الأقسام الثلاثة مع تطابق البايتات وقيم التجزئة بالكامل. احتفظ بأرشيفات المصدر والبيانات الوصفية ونتائج فك الترميز الكامل وقيم تجزئة الملفات والسجلات والشيفرة والاستبعادات وسجلات المهام. يتطلب تشغيل `python3 listening-fleurs-asr-colab.py --stage run --workers 4` تصريحًا مستقلًا. يتحقق البرنامج من الملفات الأصلية والبيانات الوصفية ثم يشخّصها باستخدام المراجعة المحددة للنموذج. يفحص `--stage self-test` الحدود المحلية. احفظ مع سجل التشغيل النموذج والخيارات والتبعيات والارتباط بالمصدر وعينات CPU/GPU بعد الإحماء والإخفاقات والأزمنة.
+يلزم الحصول على الأقسام الثلاثة مع تطابق البايتات وقيم التجزئة بالكامل. احتفظ بأرشيفات المصدر والبيانات الوصفية ونتائج فك الترميز الكامل وقيم تجزئة الملفات والسجلات والشيفرة والاستبعادات وسجلات المهام. يتطلب تشغيل `python3 -E listening-fleurs-asr-colab.py --stage run --workers 4` تصريحًا مستقلًا. يتحقق البرنامج من الملفات الأصلية والبيانات الوصفية ثم يشخّصها باستخدام المراجعة المحددة للنموذج. يفحص `--stage self-test` الحدود المحلية. احفظ مع سجل التشغيل النموذج والخيارات والتبعيات والارتباط بالمصدر وعينات CPU/GPU بعد الإحماء والإخفاقات والأزمنة.
 
 لإجراء تدقيق على GPU، تحقق من مكتبات CUDA وcuDNN المُعرضة للتشغيل، وسجل جلسة تدفئة باستخدام النموذج نفسه. [متطلبات GPU المُعلنة](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## الفحص الذاتي وسجلات التشغيل السحابية {#self-check-and-cloud-evidence}
 
-نفّذ `python3 listening-scale-colab.py --stage self-test` في بيئة سحابية تتوفر فيها تبعيات PyAV واختبارات الإطارات الكاملة. افصل بين الجلب وفحص النص والمصدر وASR والترميز وفكّه وتعليق المواد لأسباب دلالية أو متعلقة بالوسائط. سجّل مسار الشيفرة الفعلية وقيمة SHA والمدة لكل مرحلة. ثبّت شيفرة كل مرحلة قبل التصدير. احتفظ بالمهام المتوقفة ومخرجات المراحل غير القابلة للتعديل والاستبعادات المطبّقة على كل منها.
+نفّذ `python3 -E listening-scale-colab.py --stage self-test` في بيئة سحابية تتوفر فيها تبعيات PyAV واختبارات الإطارات الكاملة. افصل بين الجلب وفحص النص والمصدر وASR والترميز وفكّه وتعليق المواد لأسباب دلالية أو متعلقة بالوسائط. سجّل مسار الشيفرة الفعلية وقيمة SHA والمدة لكل مرحلة. ثبّت شيفرة كل مرحلة قبل التصدير. احتفظ بالمهام المتوقفة ومخرجات المراحل غير القابلة للتعديل والاستبعادات المطبّقة على كل منها.
 
-قبل تصدير LibriSpeech، أنشئ `processing-code/phase-code-manifest.json` في مجلد المهمة. استخدم `/content/lingfern-listening-scale-20261009` لمجموعة `train-clean-100` و`/content/lingfern-listening-diverse-20261011/librispeech-360` لمجموعة `train-clean-360`. أنشئ كائن JSON لكل مرحلة (`acquire`, `text`, `asr`, `candidates`). اكتب في `path` المسار النسبي للبرنامج الذي شغّلته فعليًا، على أن يبدأ بـ `processing-code/`، وفي `sha256` قيمة تجزئة الملف بأحرف صغيرة. يتطلب البرنامج الرئيسي لمجموعة `train-clean-360` معالج رسومات A100.
+قبل تصدير LibriSpeech، أنشئ `processing-code/phase-code-manifest.json` في مجلد المهمة. استخدم `/content/lingfern-listening-scale-20261009` لمجموعة `train-clean-100` و`/content/lingfern-listening-diverse-20261011/librispeech-360` لمجموعة `train-clean-360`. أنشئ كائن JSON لكل مرحلة (`acquire`, `text`, `asr`, `candidates`). اكتب في `path` المسار النسبي للبرنامج الذي شغّلته فعليًا، على أن يبدأ بـ `processing-code/`، وفي `sha256` قيمة تجزئة الملف بأحرف صغيرة.
 
 استخدم أدوات محدودة النطاق للمهام الخلفية والنقل عند الحاجة دون طباعة حالة CLI الخاصة. صدّر الأرشيف الأصلي كاملًا أو أجزاء المصدر المرتبطة بقيم التجزئة مع النتائج والبيانات التفصيلية والاستبعادات وصفحات المصدر والحقوق والأدلة التشخيصية.
 
-عند اكتمال تشخيص الأقسام الثلاثة من FLEURS، شغّل `python3 listening-fleurs-export.py --stage export` في Colab.
+عند اكتمال تشخيص الأقسام الثلاثة من FLEURS، شغّل `python3 -E listening-fleurs-export.py --stage export` في Colab.
 
 ## التحقق من الملفات المسترجعة محليًا {#local-retrieval-verification}
 
 استبدل مسارات الأمثلة بمسارات خاصة واختر أسماء جديدة للمخرجات. اضبط `FLEURS_MANIFEST_SHA256` و`SCALE_MANIFEST_SHA256` على قيمتَي تجزئة ملفّي البيان المسجّلتين بصورة مستقلة في Colab لكل عملية تصدير على حدة.
 
-يتطلب فحص test-clean أرشيفًا موحدًا يشمل سجلات البرامج الخمسة من NOAA وNASA. استخدم Python 3.12+ وسجلّ test-clean المطابق.
+للتحقق من test-clean، استخدم الأرشيف الموحّد وسجلّ التحقق المطابق. أدرج سجلًا واحدًا للتعرّف الآلي على الكلام (ASR) لكل مرشّح لم يُستبعد، وسجلًا واحدًا لكل برنامج من برامج NOAA وNASA الخمسة. ضع برامج الاستماع النصية في مجلد واحد. يجب أن تدعم بيئة Python الدالتين `hashlib.file_digest` و`tarfile.data_filter`.
 
 ```sh
-python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
+python3 -E scripts/listening-colab-check.py --self-test
+python3 -E scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
 إذا صدّرت مواد NOAA أو NASA وحدها، فطابق ملف البيان وكل ملف داخل الأرشيف والمصادر والصوت والحقوق مع مخرجات برامج الهيئة المعنية. لا تستخدم أداة فحص test-clean لهذه الملفات المنفصلة. سلامة الأرشيف وحدها لا تكفي لاعتماد المصدر.
@@ -69,8 +71,8 @@ python3 scripts/listening-colab-check.py private/test-clean.zip private/test-cle
 تحقّق من أصول FLEURS الكاملة وأدلتها بالأوامر التالية.
 
 ```sh
-python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
+python3 -E scripts/listening-fleurs-export.py --stage self-test
+python3 -E scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
 إذا تعذّر نقل الأجزاء الكبيرة عبر CLI، فاحتفظ بالأجزاء التي تحققت منها. اجلب من قائمة السماح المحددة الملفات الرسمية الستة نفسها، وهي أرشيفات وملفات TSV. طابق أحجامها وقيم SHA مع النسخ السحابية تمامًا ومرّر `--original-sources private/fleurs-originals` إلى أمر الفحص. استعد الأصول المطابقة بايتًا ببايت دون معالجة مدوّنة بديلة محليًا. يطابق الفحص جميع ملفات الأدلة وكل ملف أصلي كامل وكل تسجيل أصلي مع البيانات الوصفية والتشخيصات الدقيقة. أبقِ سجلات الأصول غير المحسومة وقرارات التعليق. تحتاج الأصول الخاصة والأدلة السحابية إلى استرداد مستقل لأن لقطات المشروع لا تشملها.
@@ -78,8 +80,8 @@ python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-
 تحقّق من نتائج التصدير واسع النطاق بالأوامر التالية.
 
 ```sh
-python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
+python3 -E scripts/listening-scale-export.py --stage self-test
+python3 -E scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
 عند تشغيل `--stage check`، يتيح الخيار `--data-only` متابعة الفحص إذا لم تحدد الأرشيف الأصلي ولم يسرد ملف البيان أي أجزاء مصدّرة منه. للتحقق من أجزاء الأرشيف الأصلي المصدّرة باستخدام `--source-parts`، احذف الخيار `--original-archive` والمسار الذي يليه. إذا حددت الأرشيف، يتخطى البرنامج فحص هذه الأجزاء. إذا كانت قيمة `completeSourceArchivePending` في `scale-local-verification.json` هي `true`، فتحقق من الأرشيف الأصلي ومحتوياته قبل القبول.
@@ -92,8 +94,8 @@ python3 scripts/listening-scale-export.py --stage check --parts private/scale-pa
 
 احتفظ بالأجزاء غير المكتملة ذات قيم التجزئة الخاطئة وبالأصول الموجودة. طابق قيم تجزئة برنامج التشغيل وفك الترميز مع بيان التشغيل.
 
-يجلب `python3 listening-fleurs-provenance-colab.py --stage inspect` أرشيف FLORES الرسمي الأصلي ووثائق الحقوق من المراجعة المحددة ويفحص كل عناصر tar ويحتفظ بالأرشيف. افحص ترويسة البيانات الوصفية قبل `--stage map`. تربط هذه الخطوة السجلات حسب التطابق الحرفي لقيمة `rawTranscription` وتُبقي الصفوف التي ليس لها تطابق أو لها أكثر من تطابق.
+يجلب `python3 -E listening-fleurs-provenance-colab.py --stage inspect` أرشيف FLORES الرسمي الأصلي ووثائق الحقوق من المراجعة المحددة ويفحص كل عناصر tar ويحتفظ بالأرشيف. افحص ترويسة البيانات الوصفية قبل `--stage map`. تربط هذه الخطوة السجلات حسب التطابق الحرفي لقيمة `rawTranscription` وتُبقي الصفوف التي ليس لها تطابق أو لها أكثر من تطابق.
 
 ## التحقق من الكتب الأصلية ونقل الملفات {#original-book-and-transfer-checks}
 
-شغّل `python3 scripts/listening-original-text-colab.py --self-test` قبل استئناف إعداد الكتاب المتوقف. أبقِ المصادر التي فشلت معالجتها معلّقة. قدّم قيمة تحقق مؤكدة لاستئناف التنزيل الجزئي وقيمة SHA لملف البيان سُجّلت بصورة مستقلة للفحص المحلي واسع النطاق.
+شغّل `python3 -E scripts/listening-original-text-colab.py --self-test` قبل استئناف إعداد الكتاب المتوقف. أبقِ المصادر التي فشلت معالجتها معلّقة. قدّم قيمة تحقق مؤكدة لاستئناف التنزيل الجزئي وقيمة SHA لملف البيان سُجّلت بصورة مستقلة للفحص المحلي واسع النطاق.

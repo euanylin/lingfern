@@ -75,23 +75,47 @@ class Connection:
         return self.call("agent_next", check=job)["active"] is True
 
 
+def stop_client(p, graceful=False):
+    # A child may hold stdout after the launcher exits. Reserve its PID until the group stops.
+    if p.returncode is not None:
+        return
+    try:
+        if os.name == "posix":
+            if graceful:
+                os.killpg(p.pid, signal.SIGTERM)
+                time.sleep(0.2)
+            os.killpg(p.pid, signal.SIGKILL)
+        else:
+            p.kill()
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        # macOS may report EPERM when the group contains only an exited launcher.
+        if p.poll() is None:
+            raise
+    p.wait()
+
+
+@contextmanager
+def client_process(args, cwd, *, graceful=False, **options):
+    with sp.Popen(args, cwd=cwd, stdin=sp.PIPE, stderr=sp.DEVNULL,
+                  start_new_session=os.name == "posix", **options) as p:
+        try:
+            yield p
+        finally:
+            stop_client(p, graceful)
+
+
 @contextmanager
 def metadata_process(args, cwd, timeout):
-    # Only the dedicated metadata subprocess is stopped. Some CLIs keep the
-    # control stream open after the last model, even after stdin closes.
-    with sp.Popen(args, cwd=cwd, text=True, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL) as p:
-        timer = threading.Timer(timeout, p.kill)
+    with client_process(args, cwd, text=True, stdout=sp.PIPE, graceful=True) as p:
+        timer = threading.Timer(timeout, stop_client, (p,))
         timer.start()
         try:
             yield p
         finally:
             timer.cancel()
-            if p.poll() is None:
-                p.terminate()
-                try:
-                    p.wait(0.2)
-                except sp.TimeoutExpired:
-                    p.kill()
+            timer.join()
 
 
 def discover(agent):
@@ -227,12 +251,13 @@ def generate(connection, task, models, expires):
     with tempfile.TemporaryDirectory() as directory:
         cwd = Path(directory)
         args, data = invocation(task, cwd)
-        process = sp.Popen(args, stdin=sp.PIPE, stdout=sp.PIPE if task["agent"] == "claude_code" else sp.DEVNULL,
-                           stderr=sp.DEVNULL, cwd=cwd, start_new_session=True)
-        try:
+        with client_process(args, cwd, stdout=sp.PIPE if task["agent"] == "claude_code" else sp.DEVNULL) as process:
             while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return ""
                 try:
-                    output, _ = process.communicate(input=data, timeout=2)
+                    output, _ = process.communicate(input=data, timeout=min(2, remaining))
                     break
                 except sp.TimeoutExpired:
                     data = None
@@ -252,16 +277,6 @@ def generate(connection, task, models, expires):
                 if event.get("type") == "result" and event.get("is_error") is False:
                     return event["result"]
             return ""
-        finally:
-            if process.poll() is None:
-                try:
-                    if os.name == "posix":
-                        os.killpg(process.pid, signal.SIGKILL)
-                    else:
-                        process.kill()
-                except ProcessLookupError:
-                    pass
-                process.wait()
 
 
 def serve(link, models):

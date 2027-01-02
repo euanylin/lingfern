@@ -5,7 +5,7 @@ const root='src/app',files=(await readdir(root,{recursive:true})).filter(name=>n
 for(const file of files){const source=await readFile(`${root}/${file}`,'utf8');assert(!/<select\b/.test(source),`${file}: use SettingsPicker`);assert(!/style=\{\{[^}]*#[\da-f]{3,8}/i.test(source),`${file}: use colour tokens`);}
 const origin='http://127.0.0.1:8787',browser=await chromium.launch({channel:'chrome',headless:true});
 const context=await browser.newContext({locale:'zh-CN'}),page=await context.newPage(),errors=[];
-page.on('pageerror',error=>errors.push(error.message));
+page.on('pageerror',error=>errors.push({url:page.url(),message:error.message}));
 await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
 try{
  await page.goto(origin+'/start');for(let step=0;step<3;step++)await page.getByRole('button',{name:'跳过这一步',exact:true}).click();await page.getByRole('button',{name:'保存并前往今日',exact:true}).click();await expect(page.getByRole('heading',{name:'今日',exact:true})).toBeAttached();
@@ -14,8 +14,14 @@ try{
  for(const locale of ['zh-Hans','zh-Hant','en']){
   await page.goto(origin+'/settings');const language=page.locator('.settings-preferences .setting-trigger').first();await language.click();await page.locator(`.setting-menu [data-value="${locale}"]`).click();await expect(language).toHaveAttribute('data-value',locale);
   for(const theme of ['light','dark'])for(const width of [1440,375,320])for(const route of routes){
-   await page.setViewportSize({width,height:812});await page.goto(`${origin}/${route}`);await expect(page.locator('main h1').first()).toBeAttached();await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${route}/${locale}/${theme}/${width}: overflow`);
+   const view=`${route}/${locale}/${theme}/${width}`;
+   await page.setViewportSize({width,height:812});
+   const response=await page.goto(`${origin}/${route}`);
+   assert.equal(response?.status(),200,view);
+   await expect(page.locator('main h1').first(),view).toBeAttached();
+   await expect(page.locator('html'),view).toHaveAttribute('lang',locale);
+   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),view+': overflow');
    assert.equal(await page.locator('main select').count(),0);
    const mobileNav=page.locator('.mobile-nav');
    if(width<768&&await mobileNav.isVisible()) {

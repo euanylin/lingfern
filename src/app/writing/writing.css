@@ -77,6 +77,8 @@
 #writing-refresh-chrome > :is(.writing-documents,.writing-assistant) { position: fixed; inset-block: 0; overflow: clip; }
 #writing-refresh-chrome > .writing-documents { display: flex; flex-direction: column; border-inline-end: 1px solid var(--line); }
 #writing-refresh-chrome > .writing-assistant { border-inline-start: 1px solid var(--line); }
+/* Reserve the rail until the assistant stylesheet can lay out its controls. */
+:where(#writing-refresh-chrome) .writing-chat { visibility: hidden; }
 #writing-refresh-chrome .writing-documents-footer, #writing-refresh-chrome .writing-chat-compose { margin-block-start: auto; }
 #writing-refresh-chrome .writing-compose-hint { display: flex; flex: 1; align-items: start; padding: 7px 8px; line-height: 1.6; color: var(--muted); }
 #writing-refresh-chrome .writing-chat-compose { block-size: var(--composer-height, 100px); justify-content: flex-end; }
@@ -87,7 +89,8 @@
 }
 #writing-refresh-chrome .writing-refresh-sheet {
   position: absolute; left: var(--sheet-x); top: var(--sheet-y); width: var(--sheet-width); height: var(--sheet-height);
-  background: var(--doc-page-bg-rendered); box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+  /* Match Word before its stylesheet loads, even if the system theme changes on reload. */
+  background: light-dark(#fff, #333); box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
 }
 #writing-refresh-chrome:has(~ #root .writing-word-editor:not([inert]) .docx-page) .writing-refresh-pages { visibility: hidden; }
 #writing-refresh-chrome ~ #root .writing-resizer { visibility: hidden; }

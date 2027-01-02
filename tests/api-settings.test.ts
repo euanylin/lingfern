@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { expect, it } from 'vitest';
-import { chooseApiModel, credentialFor, saveApiModels } from '../src/app/api/useApiSettings';
+import { chooseApiModel, credentialFor, modelOptions, saveApiModels } from '../src/app/api/useApiSettings';
+import { agentChoices } from '../src/app/api/agent';
 import { readAiCredentials, removeAiKey, renameAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
 import { readApiSettings } from '../src/data/apiSettings';
 import { exportBackup, inspectBackup } from '../src/data/backup';
@@ -9,6 +10,45 @@ import { nextSyncUpload } from '../src/data/sync';
 import { effectiveApiModel } from '../src/shared/apiSettings';
 import { validateSyncBatch } from '../src/shared/sync';
 import { writingModelIdentity, type WritingModel } from '../src/shared/writingAi';
+
+it('distinguishes equal model and credential labels without revealing paths, keys or internal IDs', () => {
+  const gateway = (id: string, host: string, label: string, suffix = '8888') => {
+    const baseUrl = 'https://' + host + '/private/' + id;
+    const item: WritingModel = { provider: 'custom', model: 'demo', credentialId: id, baseUrl };
+    return { id: writingModelIdentity(item), item,
+      credential: { id, provider: 'custom' as const, baseUrl, key: 'synthetic-' + id + suffix, label } };
+  };
+  const first = gateway('vault-a', 'school.example.com', 'Term One');
+  expect(modelOptions([first], [first.credential])[0]).toMatchObject({ compact: 'demo', option: { label: 'demo · Term One ····8888' } });
+  const choices = [first, gateway('vault-b', 'school.example.com', 'Term   One'),
+    gateway('vault-c', 'personal.example.com', 'Term One'), gateway('vault-d', 'other.example.com', 'Term One', '9999')];
+  const credentials = choices.map(choice => choice.credential);
+  const options = modelOptions(choices, credentials);
+  expect(options.map(row => row.id)).toEqual(choices.map(row => row.id));
+  expect(modelOptions([...choices].reverse(), [...credentials].reverse()).reverse()).toEqual(options);
+  expect(modelOptions(choices.slice(1), credentials)).toEqual(options.slice(1));
+  expect(options.map(row => row.compact.replace(/\s+/g, ' '))).toEqual([
+    'demo · Term One ····8888 · school.example.com (1)', 'demo · Term One ····8888 · school.example.com (2)',
+    'demo · Term One ····8888 · personal.example.com', 'demo · Term One ····9999',
+  ]);
+  for (const { compact, option, displayName, displayDetail } of options) {
+    expect(option.label).toBe(compact);
+    expect(compact).toBe(displayName + ' · ' + displayDetail);
+    expect(compact).not.toMatch(/vault-|private|synthetic-/);
+  }
+});
+
+it('keeps same-named agent models distinct in compact and expanded menus', () => {
+  const choices = agentChoices({ id: crypto.randomUUID(), name: 'Fixture', models: [
+    { agent: 'codex', model: 'default' }, { agent: 'codex', model: 'Codex' },
+    { agent: 'claude_code', model: 'Codex' }, { agent: 'external', model: 'other' },
+  ] });
+  const options = modelOptions(choices, []);
+  expect(new Set(options.map(row => row.compact)).size).toBe(choices.length);
+  expect(options.map(row => row.option.label)).toEqual(options.map(row => row.compact));
+  expect(new Set(options.map(row => row.displayName)).size).toBe(choices.length);
+  expect(options.at(-1)).toMatchObject({ displayName: 'other', compact: 'other · MCP · Fixture' });
+});
 
 it('migrates the Writing catalogue, preserves the key and view, and reseals non-secret pending events', async () => {
   const date = new Date().toISOString();

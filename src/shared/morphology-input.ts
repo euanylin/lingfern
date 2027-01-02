@@ -1,8 +1,8 @@
 import { graphemePrefix } from './graphemes';
-import { treeDiagramSchema, type Analysis, type TreeDiagram } from './tree-diagram';
+import { maxRankedReadings, treeDiagramSchema, type Analysis, type TreeDiagram } from './tree-diagram';
 import { readMorphologyBrackets } from './tree';
 import { resolveLanguage } from './tree-language';
-import { asBase, combine, diagram, part, type Part, type WordOptions, type WordRules } from './morphology-engine';
+import { asBase, combine, diagram, part, type Part, type WordOptions, type WordReading, type WordRules } from './morphology-engine';
 
 export function wordSample(input:string) {
   return input.split(/→|->/u).at(-1)!.trim().normalize('NFC');
@@ -91,7 +91,7 @@ function matchesSegments(tree: TreeDiagram, tokens: string[], roles: (string | u
 }
 
 // Without a matching dictionary, preserve the explicitly written structure.
-export function analyzeMorphology(input: string, options: WordOptions, rules?: WordRules): TreeDiagram[] {
+export function analyzeMorphology(input: string, options: WordOptions, rules?: WordRules, withStructures = false): TreeDiagram[] {
   const text = input.trim();
   const normalize=rules?.normalize??fold;
   const choice = options.language ?? 'auto';
@@ -146,20 +146,31 @@ export function analyzeMorphology(input: string, options: WordOptions, rules?: W
     // picker and the editor's repeat-generation key, without changing node IDs.
     const names = new Set<string>();
     const results: TreeDiagram[] = [];
-    for (const {tree,reading,uncertain} of ranked) {
+    const alternates: WordReading[] | undefined = withStructures && !match ? [] : undefined;
+    const append = ({tree,reading,uncertain}: WordReading) => {
       let name = reading;
       if (ranked.some(item => item.tree !== tree && item.reading === reading)) {
         name = structure(tree) + ' · ' + reading;
       }
       name = graphemePrefix(name, 200);
-      if (names.has(name)) continue;
+      if (names.has(name)) return;
       names.add(name);
       const display = !tree.children.length && !tree.info.roles && !tree.info.operation
         ? part(text,{...tree.info,form:text}) : tree;
-      const candidate = diagram(display,{ ...analysis,reading:name,uncertain:!!uncertain || ranked.length > 1 });
-      if (!match || match(candidate)) results.push(candidate);
+      const candidate = diagram(display,{ ...analysis,reading:name,uncertain:!!uncertain || ranked.length > 1 },rules.indexed);
+      if (match && !match(candidate)) return;
+      results.push(candidate);
+      return true;
+    };
+    for (const entry of ranked) {
+      if (append(entry) && entry.alternate) alternates?.push(entry.alternate);
       // If the picker has no matching compound, keep looking for the written boundaries.
-      if (results.length && names.size >= 6) break;
+      if (results.length && names.size >= maxRankedReadings) break;
+    }
+    // Extra structures belong to visible readings. They never occupy a ranked slot.
+    if (alternates) for (const entry of alternates) {
+      if (results.length >= maxRankedReadings + 2) break;
+      append(entry);
     }
     return results;
   }

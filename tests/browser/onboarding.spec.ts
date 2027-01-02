@@ -1158,7 +1158,8 @@ test.describe('native touch carousel', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.evaluate(() => { Reflect.deleteProperty(document, 'hidden'); document.dispatchEvent(new Event('visibilitychange')); });
     await page.locator('.welcome-dots button').nth(1).click();
-    const current = page.locator('.welcome-card[data-current=true]');
+    const current = page.locator('.welcome-card').nth(1);
+    await expect(current).toHaveAttribute('data-current', 'true');
     await expect(current).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
     const content = current.locator('.welcome-content'), next = (await content.boundingBox())!, sx = next.x + next.width / 2, sy = next.y + next.height * .8;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] });
@@ -1481,6 +1482,7 @@ for (const [locale, theme, width] of [['zh-Hans','light',390],['en','dark',1440]
       await expect(settings.locator('.github-status-line')).not.toHaveAttribute('data-status', 'loading');
       await expect(settings.locator('.mcp-settings .sharing-endpoint')).toHaveText(/\/mcp$/);
       await expect(settings.locator('.mcp-settings > [role=status]')).toHaveCount(0);
+      await expect(settings.locator('.backup-profile-row:not([data-awaiting-controls]) .setting-trigger')).toBeVisible();
     }
     for (const selector of ['.settings-language','.settings-appearance','.settings-dictionary-row','.settings-start-link','.github-identity','.mcp-settings','.profile-backup','.settings-update-row','.settings-about-link']) {
       await expect(preview.locator(selector)).toHaveCount(1);
@@ -1823,12 +1825,12 @@ test('side card drags do not become clicks and reduced-motion navigation does no
 test('reducing motion during a card change keeps the chosen destination and keyboard focus', async ({ page }) => {
   const time = new Date('2026-01-01T00:00:00Z');
   await page.clock.install({ time });
-  await page.clock.pauseAt(new Date(time.getTime() + 1000));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/introduction');
   const cards = page.locator('.welcome-card');
   await expect(cards.first()).toBeVisible();
   await cards.first().locator('.desktop-nav a[href="/writing"]').focus();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   await page.keyboard.press('Enter');
   await page.clock.runFor(32);
   await expect(cards.first()).toHaveAttribute('data-current', 'true');

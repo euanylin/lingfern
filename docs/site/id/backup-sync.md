@@ -3,7 +3,7 @@ title: "Cadangan profil dan sinkronisasi GitHub"
 description: "Ekspor profil ke ZIP dan periksa data yang disinkronkan. Siapkan pohon tanpa nama, versi dokumen, dan sumber daya luring secara terpisah."
 ---
 
-1. Di perangkat lama buka [Pengaturan](https://lingfern.com/settings) → **Cadangan**. Periksa profil aktif dan pilih **Unduh cadangan**. Beri nama yang jelas dan simpan ZIP dengan aman karena tidak terenkripsi.
+1. Di perangkat lama buka [Pengaturan](https://lingfern.com/settings) → **Cadangan**. Periksa profil aktif dan pilih **Unduh cadangan**. Untuk memulihkan jawaban lain secara offline, centang **Simpan jawaban lain dan petunjuk per soal (aplikasi lama tidak bisa mengimpor ZIP ini)**. Beri nama yang jelas dan simpan ZIP dengan aman karena tidak terenkripsi.
 2. Ekspor pohon tanpa nama dan pohon penting ke JSON serta dokumen Word besar ke DOCX. Gunakan **Cadangan kunci terenkripsi** untuk kunci. Pasang lagi paket dan audio di perangkat baru.
 3. Impor ZIP di bagian cadangan perangkat baru. Periksa nama profil dan jumlah catatan. Pratinjau hanya menghitung setiap jawaban yang tersedia, materi yang pernah Anda gunakan, dan markah satu kali, meskipun ZIP memuat salinan lokal dan salinan yang sudah disinkronkan. Pulihkan data ke profil terpisah, lalu periksa riwayat, markah, dokumen, dan revisi.
 4. Di Pengaturan, pilih **Hubungkan GitHub**. Jika diminta memilih profil, pilih **Salin profil saat ini untuk akun** untuk menyinkronkan salinan data saat ini atau data yang baru dipulihkan. **Beralih ke profil akun** membuka profil akun tanpa menggabungkan data lokal.
@@ -20,13 +20,16 @@ Untuk memulihkan perubahan tertentu, [buka riwayat versi dokumen](doc:restore) d
 
 Selesaikan sinkronisasi di perangkat pertama sebelum beralih. Perubahan pada isian, sel tabel, pasangan, atau bagian jawaban tertulis yang berbeda dapat digabungkan secara terpisah. Untuk soal mengurutkan, seluruh urutan disinkronkan sebagai satu jawaban.
 
-Jika dua perangkat mengubah kolom yang sama, garis bawah pada nomor di **Lembar jawaban** menandakan adanya jawaban lain. Sebelum mengirim latihan, buka **Jawaban lain yang disinkronkan** pada soal tersebut dan pilih **Gunakan jawaban ini** untuk mengganti isi kolom itu saja. ZIP hanya menyimpan draf terkini untuk latihan tersebut. Sinkronkan kembali setelah pemulihan. Jika riwayat sinkronisasi tidak lengkap atau aplikasi belum diperbarui, beberapa pilihan mungkin tidak muncul.
+Jika dua perangkat mengubah kolom yang sama, garis bawah pada nomor di **Lembar jawaban** menandakan adanya jawaban lain. Sebelum mengirim latihan, buka **Jawaban lain yang disinkronkan** pada soal tersebut dan pilih **Gunakan jawaban ini** untuk mengganti isi kolom itu saja.
 
-Simpan ZIP asli. Mengemas ulang berkas dapat menghapus informasi yang menghubungkan latihan yang belum selesai dengan salinan yang disinkronkan. Jika draf yang dipulihkan tidak dapat digabungkan dengan aman, draf tetap di perangkat ini dan salinan yang disinkronkan tidak berubah. Bandingkan keduanya sebelum mengirim jawaban.
+- Kotak pada langkah 1 awalnya tidak dicentang. ZIP biasa menyimpan draf terkini. Jika ruang mencukupi, ZIP juga menyimpan petunjuk yang dibuka per soal dan pilihan untuk menggunakan bahasa peramban. Setelah pemulihan, sinkronkan kembali untuk mengambil jawaban lain. Jika riwayat tidak lengkap atau aplikasi belum diperbarui, beberapa pilihan mungkin tidak muncul.
+- Jika dicentang, ZIP juga menyimpan pilihan jawaban lain yang masih terlihat dan petunjuk yang sudah dibuka per soal dalam latihan yang belum selesai. Keduanya tetap tersimpan saat berkas dikompresi ulang. Setelah pemulihan, jawaban lain bisa dipilih secara offline tanpa sinkronisasi ulang. Opsi ini tidak mengubah data yang diunggah.
+
+Mengompresi ulang ZIP biasa dapat menghapus informasi yang menghubungkan draf dengan versi yang disinkronkan sebelumnya. Jika kotak pada langkah 1 dicentang, ZIP yang lebih lengkap tetap menyimpan informasi itu setelah dikompresi ulang. Simpan berkas asli jika nanti mengekspor ZIP biasa. Jika draf yang dipulihkan tidak dapat digabungkan dengan aman, draf tetap di perangkat ini dan salinan yang disinkronkan tidak berubah. Bandingkan keduanya sebelum mengirim jawaban.
 
 Jika latihan yang sama dikumpulkan dari dua perangkat, Lingfern mengecualikan soal yang jawabannya terbukti berbeda dari statistik. Beberapa perbedaan mungkin tidak terdeteksi jika salah satu jawaban asli tidak tersedia.
 
-Jika soal yang sama tercatat sudah dijawab sekaligus dilewati dan ringkasan soal yang dilewati valid, soal itu tidak dihitung dalam statistik sampai konflik selesai. Ringkasan opsional ini disimpan dalam komentar entri `syncEvents.json` di ZIP. Mengemas ulang ZIP atau mengekspor ulang data dengan Lingfern versi lama dapat menghapus ringkasan ini.
+Jika soal yang sama tercatat sudah dijawab sekaligus dilewati dan ringkasan soal yang dilewati valid, soal itu tidak dihitung dalam statistik sampai konflik selesai. Dalam ZIP biasa, ringkasan opsional disimpan dalam komentar entri `syncEvents.json` dan bisa hilang saat berkas dikompresi ulang. Jika tersedia, ringkasan disimpan dalam `recovery.json` pada ZIP yang lebih lengkap dan tetap ada setelah kompresi ulang.
 
 Jika sebagian catatan dihapus dan latihan tidak bisa lagi dikirim, pilih judul latihan di [Riwayat](doc:resume) untuk mengunduh jawaban yang tersisa.
 

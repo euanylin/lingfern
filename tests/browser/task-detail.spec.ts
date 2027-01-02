@@ -12,6 +12,31 @@ async function counts(page: import('@playwright/test').Page) {
   });
 }
 
+test('a dismissed preview cannot exhaust the only offline A1 reading pair', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
+  await page.goto('/settings');
+  await expect(page.locator('.settings-page')).toBeVisible();
+  await page.evaluate(async () => {
+    const { savePreferences, saveSetting } = await import('/src/data/db.ts' as string);
+    await savePreferences('local-guest', { reading: 'A1', interests: [], step: 4, completed: true }, 'en');
+    await saveSetting('local-guest', 'readingPractice', JSON.stringify({ topics: [], kinds: ['choice'], materials: [] }));
+  });
+  await page.goto('/today');
+  const start = page.locator('.reading-task .practice-card-action');
+  const preview = page.getByRole('dialog');
+  const before = await counts(page);
+  await start.click();
+  await expect(preview.locator('button[data-mode=practice]')).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await start.click();
+  await expect(preview.locator('button[data-mode=practice]')).toBeEnabled();
+  expect(await counts(page)).toEqual(before);
+  await confirmTask(page);
+  await expect(page).toHaveURL(/\/learn\//);
+  expect((await counts(page)).sessions).toBe(before.sessions + 1);
+});
+
 test('closing a preview while its practice saves retains the session without reopening learning', async ({ page }) => {
   await page.goto('/today');
   const trigger = page.locator('.task-row').filter({ has: page.getByRole('heading', { name: '找到集合地点', exact: true }) }).getByRole('button');

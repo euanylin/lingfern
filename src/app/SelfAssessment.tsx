@@ -1,6 +1,7 @@
 import { instructionCopy, messages } from '../locales';
 import { useState } from 'react';
 import { saveSelfAssessment, type Attempt } from '../data/db';
+import { useMessageKey } from './useMessageKey';
 import type { Locale, Question, SelfAssessment as Ratings } from '../shared/content';
 
 const labels = messages('selfAssessment');
@@ -9,11 +10,11 @@ export function SelfAssessment({ locale, question, attempt, owner, onSaved }: { 
   const t = labels[locale];
   const [ratings, setRatings] = useState<(Ratings[number] | '')[]>(attempt.selfAssessment ?? question.criteria.map(() => ''));
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useMessageKey(t);
   async function save() {
     setBusy(true); setMessage('');
-    try { onSaved(await saveSelfAssessment(attempt.sessionId, owner, attempt.questionId, ratings)); setMessage(t.saved); }
-    catch { setMessage(t.failed); }
+    try { onSaved(await saveSelfAssessment(attempt.sessionId, owner, attempt.questionId, ratings)); setMessage('saved'); }
+    catch { setMessage('failed'); }
     finally { setBusy(false); }
   }
   return <section className="self-assessment" lang={locale}><h3>{t.title}</h3>

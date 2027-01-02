@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { db, settings } from './db';
+import { requireTreeProfile } from './treePreferences';
 import { chatHistory, chatLine, chatPrefix, chatRemovals, markChatChanged, parseLocal, removeChat, sameConversation, storeChat, syncedChats, type ChatScope, type Conversation } from './assistantChats';
-import { readLookupHistory, type LookupRecord } from './lookupHistory';
+import { readCurrentTreeSnapshots } from './lookupHistory';
 import { canonicalJson } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { isClearedTree, maxTreeSourceLength, treeDiagramSchema, treeForms } from '../shared/tree-diagram';
@@ -37,10 +38,11 @@ const treeDraftSchema = stepSchema.extend({
 export type TreeDraft = z.infer<typeof treeDraftSchema>;
 export type TreeWork = TreeDraft & { workId: string };
 
-export function savedSnapshot(work: TreeDraft, history: LookupRecord[]) {
-  if (!work.title) return;
-  return history.find(row => row.kind === 'tree' && (work.snapshotId ? row.id === work.snapshotId :
-    row.term === work.title && canonicalJson(row.diagram) === canonicalJson(work.diagram)))?.id;
+export function savedSnapshot(work: TreeDraft, snapshots?: Awaited<ReturnType<typeof readCurrentTreeSnapshots>>) {
+  if (!work.title || !snapshots) return;
+  if (work.snapshotId) return snapshots.ids.has(work.snapshotId) ? work.snapshotId : undefined;
+  const row = snapshots.titles.get(work.title);
+  if (row && canonicalJson(row.diagram) === canonicalJson(work.diagram)) return row.id;
 }
 
 const chatState = treeDraftSchema.pick({ workId: true, snapshotId: true, chatId: true, chatUpdated: true, chat: true, updated: true }).strip();
@@ -55,12 +57,12 @@ export function treeChat(work?: ChatState) {
 
 // Refresh the active board so a reload cannot revive a chat cleared on another device.
 export async function restoreTreeChats(profileId: string, works: TreeWork[]) {
-  const [history, index] = await Promise.all([
-    works.some(work => work.title) ? readLookupHistory(profileId) : [],
+  const [snapshots, index] = await Promise.all([
+    works.some(work => work.title) ? readCurrentTreeSnapshots(profileId) : undefined,
     works.some(work => work.chat?.length) ? chatRemovals(profileId) : undefined,
   ]);
   for (const work of works) {
-    const target = savedSnapshot(work, history);
+    const target = savedSnapshot(work, snapshots);
     if (target) work.snapshotId = target;
     if (!work.chat?.length || !index) continue;
     const id = work.chatId ?? work.workId;
@@ -134,6 +136,13 @@ export type DraftRecovery = { id: string; value: string };
 // the example but must not authorize the same subsequent write.
 export type TreeDraftCursor = { value?: string };
 
+// A blank canvas can already be a saved work or have its own conversation.
+// A fresh thread ID alone is not evidence of an archived conversation.
+export async function clearedSyntaxDraft(profileId: string, draft: TreeDraft) {
+  if (!isClearedTree(draft.diagram, draft.source, draft.form) || draft.title || draft.snapshotId || draft.group || draft.chat?.length) return false;
+  return !draft.chatId || !draft.workId || !(await chatHistory(chatScope(profileId,draft))).items.length;
+}
+
 export async function readTreeDraft(profileId: string, onRecovery?: (original: DraftRecovery) => void, cursor?: TreeDraftCursor): Promise<TreeDraft | undefined> {
   const row = await settings.get(key(profileId));
   if (cursor) cursor.value = row?.value;
@@ -153,7 +162,7 @@ export async function readTreeDraft(profileId: string, onRecovery?: (original: D
     draft = recovered.data;
   }
   // Restore the worked example after a clear.
-  if (isClearedTree(draft.diagram, draft.source, draft.form)) return;
+  if (await clearedSyntaxDraft(profileId,draft)) return;
   return draft;
 }
 
@@ -199,7 +208,7 @@ function previousDraft(value?: string): ChatState | undefined {
 // protect a local history entry replaced by another tab.
 export function finishTreeChat(scope: ChatScope, chat: Conversation, cursor: TreeDraftCursor, action: 'archive' | 'clear', opened?: Conversation) {
   const { profileId } = scope;
-  return db.transaction('rw', ['settings', 'profiles', 'syncClocks', 'syncEvents'], async () => {
+  return db.transaction('rw', ['settings', 'profiles', 'syncClocks', 'syncEvents', 'syncBatches'], async () => {
     const stored = await checkedDraft(profileId, cursor);
     if (action === 'archive') {
       if (!await storeChat(scope, chat)) throw new Error('CHAT_REMOVED');
@@ -218,11 +227,6 @@ export function finishTreeChat(scope: ChatScope, chat: Conversation, cursor: Tre
   });
 }
 
-async function checkProfile(profileId: string) {
-  const active = await db.table('settings').get('activeProfile');
-  if (!await db.table('profiles').get(profileId) || active && active.value !== profileId) throw new Error('TREE_DRAFT_SCOPE_CHANGED');
-}
-
 function sameDraft(expected?: string, stored?: string) {
   if (expected === stored) return true;
   if (!expected || !stored) return false;
@@ -236,7 +240,7 @@ function sameDraft(expected?: string, stored?: string) {
 }
 
 async function checkedDraft(profileId: string, cursor?: TreeDraftCursor) {
-  await checkProfile(profileId);
+  await requireTreeProfile(profileId);
   const stored = (await settings.get(key(profileId)))?.value;
   if (cursor && !sameDraft(cursor.value, stored)) throw new Error('TREE_DRAFT_CHANGED');
   return stored;
@@ -245,7 +249,7 @@ async function checkedDraft(profileId: string, cursor?: TreeDraftCursor) {
 export async function saveTreeSelection(profileId: string, cursor: TreeDraftCursor, workId: string, selected: string) {
   const draftKey = key(profileId);
   const committed = await db.transaction('rw', ['settings', 'profiles'], async () => {
-    await checkProfile(profileId);
+    await requireTreeProfile(profileId);
     const stored = (await settings.get(draftKey))?.value;
     if (!stored || !sameDraft(cursor.value, stored)) return;
     const draft: TreeDraft = JSON.parse(stored);

@@ -1,5 +1,9 @@
 """Stream and verify bounded exports from the fixed scale job without public publication."""
 import argparse, datetime, hashlib, importlib.util, io, json, pathlib, shutil, stat, tarfile, tempfile, zipfile
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT=pathlib.Path('/content/lingfern-listening-scale-20261009');PART_BYTES=4*1024*1024;MAX_TOTAL=10_000_000_000;MAX_FILE=400_000_000;MAX_FILES=100000;MD5='2a93770f6d5c6c964bc36631d331a522';PARTITION='train-clean-100';MAX_SOURCE_TOTAL=MAX_TOTAL
 SOURCE_URL='https://www.openslr.org/resources/12/train-clean-100.tar.gz'
 MANIFEST_SCOPE='lingfern-listening-scale-20261009/train-clean-100/private-pending'

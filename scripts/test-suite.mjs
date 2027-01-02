@@ -7,6 +7,7 @@ const evidenceNode = [
   'tests/bccampus-reading-corpus.test.mjs',
   'tests/continued-listening.test.mjs',
   'tests/corpus.test.mjs',
+  'tests/fixture-audio-evidence.test.mjs',
   'tests/gutenberg-expansion.test.mjs',
   'tests/gutenberg-long-reading.test.mjs',
   'tests/open-reading-corpus.test.mjs',

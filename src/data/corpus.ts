@@ -1,5 +1,7 @@
 import { offlineReadingCaches, verifiedReadingJson } from './readingArchive';
 import { corpusUnavailable } from './corpusDownload';
+import { customCorpusLimit, maxInstalledCorpusBanks } from '../core/corpusLimits';
+import { isCustomCorpus } from './communityInventory';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import faithfulParaphraseScopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
 import complexPragmaticsScopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
@@ -27,7 +29,7 @@ import b1MainPointScopes from '../../content/corpus/b1-main-point-scopes.json';
 import personalGoalScopes from '../../content/corpus/a2-personal-goal-scopes.json';
 import orderScopes from '../../content/corpus/a2-order-scopes.json';
 import meaningScopes from '../../content/corpus/beginner-meaning-scopes.json';
-import { corpusSchema, maxCorpusWords, type Corpus } from '../core/corpusSchema';
+import { corpusSchema, maxCorpusWords, storedCorpusSchema, type Corpus } from '../core/corpusSchema';
 import { loadReviews, reviewedExcerpts, textDigest } from './corpusReview';
 export { reviewedExcerpts } from './corpusReview';
 // Keep listening schemas and their source lists out of a reading-only draw.
@@ -44,7 +46,7 @@ import { readingFamilies, readingFiles } from '../shared/resourceCatalogue';
 const readingScopes = new Map([...personalGoalScopes.need, ...personalGoalScopes.preference, ...personalGoalScopes.update, ...personalGoalScopes.reason, ...personalGoalScopes.rule, ...personalGoalScopes.integration, ...b1MainPointScopes.records, ...b1ConditionScopes.records, ...b1ReferenceScopes.records, ...b1MotiveScopes.records, ...b1IntentionScopes.records, ...b1ProcedureScopes.records, ...rhetoricalFunctionScopes.reading, ...disagreementSynthesisScopes.reading, ...faithfulParaphraseScopes.reading, ...complexPragmaticsScopes.reading, ...layeredPositionScopes.reading, ...nuancedMeaningScopes.reading, ...informationDensityScopes.reading, ...indirectStanceScopes.reading, ...argumentBoundariesScopes.reading, ...registerAudienceScopes.reading, ...discourseOrganizationScopes.reading, ...implicitIntentionScopes.reading, ...b2ViewAttributionScopes.reading, ...b2InformationSynthesisScopes.reading, ...b2SpeakerAttitudeScopes.reading, ...b2QualifiedConcessionScopes.reading, ...b2ComparisonScopes.reading, ...b2ClaimExampleScopes.records, ...orderScopes.records, ...meaningScopes.people, ...meaningScopes.location, ...meaningScopes.instruction, ...meaningScopes.quantity, ...meaningScopes.verification, ...meaningScopes.time].toReversed().map(scope => [scope.passageId, scope]));
 export async function reviewedReading(records: Corpus['records'], maxWords = 700) {
   if (!Number.isInteger(maxWords) || maxWords < 120 || maxWords > maxCorpusWords) throw new Error('INVALID_CORPUS_SELECTION');
-  const reviews = await loadReviews(records);
+  const { byRoot: reviews } = await loadReviews(records);
   return (await Promise.all(records.map(async record => {
     const reviewed = [...await reviewedExcerpts(record, record.passages)];
     for (const passage of reviewed) {
@@ -140,7 +142,7 @@ export async function loadCorpus(source: typeof readingFamilies[number] | 'wikip
   if (source === 'wikipedia') {
     if (!profileId) throw new Error('MISSING_PROFILE');
     const banks = await readyPracticePacks(profileId, pack => !!pack.corpus, 'reading');
-    const records = await reviewedReading(banks.flatMap(pack => corpusSchema.parse(pack.corpus).records).filter(record => record.id.startsWith('wikipedia-')));
+    const records = await reviewedReading(banks.flatMap(pack => storedCorpusSchema.parse(pack.corpus).records).filter(record => record.id.startsWith('wikipedia-')));
     if (!records.length || records.length > 3000) throw new Error('MISSING_CORPUS');
     return { version: 1 as const, records: mergeReadingRecords(records), failures: [] };
   }
@@ -209,14 +211,13 @@ async function bundledReading(source: typeof readingFamilies[number], maxWords: 
 export async function loadReadingCorpus(profileId: string, maxWords = 700, selected?: ReadonlySet<string>,
   online = typeof navigator === 'undefined' || navigator.onLine !== false): Promise<Corpus> {
   const packs = await readyPracticePacks(profileId, pack => !!pack.corpus, 'reading');
-  if (packs.length > 512) throw new Error('CORPUS_LIMIT');
+  if (packs.length > maxInstalledCorpusBanks) throw new Error('CORPUS_LIMIT');
   if (!online) await loadCachedRuntimeResources().catch(() => {});
-  if (packs.length > 100) {
+  if (packs.length > customCorpusLimit) {
     if (online) await loadRuntimeResources().catch(error => { if (!(error instanceof TypeError)) throw error; });
-    const trusted = new Map(runtimeResources.sources.packs.filter(pack => pack.skill === 'reading').map(pack => [pack.id, pack.sha256]));
-    if (packs.filter(pack => trusted.get(pack.id) !== pack.hash).length > 100) throw new Error('CORPUS_LIMIT');
+    if (packs.filter(pack => isCustomCorpus(pack, 'reading')).length > customCorpusLimit) throw new Error('CORPUS_LIMIT');
   }
-  const installed = packs.flatMap(pack => corpusSchema.parse(pack.corpus).records);
+  const installed = packs.flatMap(pack => storedCorpusSchema.parse(pack.corpus).records);
   const cached = online || selected?.size === 0 ? undefined : await offlineReadingCaches();
   const sourcesToLoad = selected?.size === 0 ? [] : readingFamilies.map(source => bundledReading(source, maxWords, selected, cached));
   const [bundled, local] = await Promise.all([Promise.all(sourcesToLoad), reviewedReading(installed, maxWords)]);

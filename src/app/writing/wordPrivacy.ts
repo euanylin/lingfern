@@ -1,81 +1,22 @@
 import { strToU8 } from 'fflate';
 import { assistantSource } from '../../shared/writingAi';
+import { linkLabel, writingBlocks, type WritingTokens } from './markdown';
 import type { Range } from './offsets';
 import { parseXml, word } from './wordRoundTrip';
+import { hiddenWordRuns, linkedWordPart } from './wordVisibility';
 
 type Parts = Record<string, Uint8Array>;
 const main = 'word/document.xml';
-const all = (root: Element, name: string) => [...root.getElementsByTagNameNS(word, name)];
-const value = (node?: Element) => node?.getAttributeNS(word, 'val');
-const enabled = (element: Element) => !/^(?:0|off|false)$/i.test(value(element) ?? '');
-const hidden = (node: Element) => ['vanish', 'webHidden', 'specVanish'].some(name => all(node, name).some(enabled));
-
-// Mammoth follows package relationships. Do not inspect one body or style
-// part and then let the converter read a different one.
-function linkedPart(files: Parts, name: string, type: string, fallback: string) {
-  if (!files[name]) return fallback;
-  const parts = [...parseXml(files[name]).documentElement.children].filter(node =>
-    node.getAttribute('Type') === 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + type);
-  if (!parts.length) return fallback;
-  const target = parts[0].getAttribute('Target') ?? '';
-  const base = type === 'styles' ? 'word/' : '';
-  const path = target.startsWith('/') ? target.slice(1) : base + target.replace(/^\.\//,'');
-  if (parts.length !== 1 || parts[0].getAttribute('TargetMode') === 'External' ||
-      !/^word\/[^/]+\.xml$/.test(path)) throw Error('WRITING_FORMAT');
-  return path;
-}
-
-// Resolve inherited hiding, including styles based on another hidden style.
-// The native inspector and the HTML converter do not apply the same rules.
-export function hiddenWordRuns(files: Parts, body: Element) {
-  const runs = new Set<Element>();
-  const data = files[linkedPart(files, 'word/_rels/document.xml.rels', 'styles', 'word/styles.xml')];
-  const styles = data && parseXml(data).documentElement;
-  const concealed = new Set<string>();
-  const defaults = new Map<string, string>();
-  if (styles && hidden(styles)) {
-    const based = new Map<string, string[]>();
-    for (const style of all(styles, 'style')) {
-      const id = style.getAttributeNS(word, 'styleId');
-      if (!id) continue;
-      if (hidden(style)) concealed.add(id);
-      const parent = value(all(style, 'basedOn')[0]);
-      if (parent) {
-        if (!based.has(parent)) based.set(parent, []);
-        based.get(parent)!.push(id);
-      }
-      if (/^(?:1|true|on)$/i.test(style.getAttributeNS(word, 'default') ?? '')) {
-        defaults.set(style.getAttributeNS(word, 'type') ?? '', id);
-      }
-    }
-    for (const id of concealed) for (const child of based.get(id) ?? []) concealed.add(child);
-  }
-  const hideAll = !!styles && all(styles, 'docDefaults').some(hidden);
-  if (!hideAll && !concealed.size && !hidden(body)) return runs;
-  for (const run of all(body, 'r')) {
-    if (hideAll || hidden(run)) { runs.add(run); continue; }
-    if (!concealed.size) continue;
-    for (let node: Element | null = run; node && node !== body; node = node.parentElement) {
-      const type = node.localName === 'r' ? 'character' : node.localName === 'p' ? 'paragraph' : node.localName === 'tbl' ? 'table' : '';
-      if (!type || node.namespaceURI !== word) continue;
-      const property = node.localName + 'Pr';
-      const properties = [...node.children].find(item => item.namespaceURI === word && item.localName === property);
-      const id = properties && value(all(properties, node.localName + 'Style')[0]);
-      if (concealed.has(id ?? defaults.get(type) ?? '')) { runs.add(run); break; }
-    }
-  }
-  return runs;
-}
 
 // Only the disposable conversion copy may contain placeholders. A hidden
 // hyperlink, field or drawing is removed as a unit, never flattened to text.
 export function assistantWordCopy(files: Parts, original?: string) {
-  if (linkedPart(files, '_rels/.rels', 'officeDocument', main) !== main) throw Error('WRITING_FORMAT');
+  if (linkedWordPart(files, '_rels/.rels', 'officeDocument', main) !== main) throw Error('WRITING_FORMAT');
   const xml = parseXml(files[main]);
   const root = xml.documentElement;
   if (root.namespaceURI !== word || root.localName !== 'document') throw Error('WRITING_FORMAT');
   const runs = hiddenWordRuns(files, root);
-  const notes = ['footnoteReference','endnoteReference','commentReference'].some(name => all(root, name).length);
+  const notes = ['footnoteReference','endnoteReference','commentReference'].some(name => root.getElementsByTagNameNS(word, name).length);
   // Punctuation at both ends keeps emphasis from escaping the marker.
   const prefix = original?.includes('lingfern-hidden:') ? ':lingfern-hidden:' + crypto.randomUUID() + ':' : ':lingfern-hidden:';
   const slots: string[] = [];
@@ -92,6 +33,75 @@ export function assistantWordCopy(files: Parts, original?: string) {
   }
   return { files: runs.size ? { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) } : files,
     sensitive: !!runs.size || notes, slots, prefix, simple };
+}
+
+function wordLinks(markdown: string) {
+  const links: { text: string; target: string }[] = [];
+  function visit(tokens: WritingTokens) {
+    for (const token of tokens) {
+      if (token.type === 'link') {
+        if (!token.raw.startsWith('[') || !token.raw.includes('](')) continue;
+        const label = linkLabel(token.raw, token.text, token.tokens);
+        if (!label) throw Error('SCOPE');
+        if (token.raw.startsWith('](', label.end)) {
+          links.push({ text: token.text, target: token.raw.slice(label.end + 2, -1) });
+        }
+      } else if (token.type === 'list') {
+        for (const item of token.items) visit(item.tokens);
+      } else if (token.type === 'table') {
+        for (const row of [token.header, ...token.rows]) for (const cell of row) visit(cell.tokens);
+      } else if (token.type !== 'image' && 'tokens' in token && token.tokens) visit(token.tokens);
+    }
+  }
+  visit(writingBlocks(markdown));
+  return links;
+}
+
+// Nested blocks drop indentation and quote markers. Tag each label with its
+// source offset, then verify it against the unmodified document.
+function wordLinkTargets(markdown: string, prefix: string) {
+  const links = wordLinks(markdown);
+  if (!links.length) return [];
+  const tagged = wordLinks(markdown.replaceAll('](', (_, at) => prefix + (at + 2) + ']('));
+  if (links.length !== tagged.length) throw Error('SCOPE');
+  const marker = new RegExp(prefix + '(\\d+)$');
+  return links.map(({ target }, i) => {
+    const start = Number(marker.exec(tagged[i].text)?.[1]);
+    if (!start || !markdown.startsWith(target + ')', start)) throw Error('SCOPE');
+    return { start, end: start + target.length };
+  });
+}
+
+// A split selection already contains only visible text. Otherwise protect the
+// destination before slicing, so a partial selection cannot expose part of a URL.
+function privateWordText(markdown: string, range?: Range) {
+  if (range?.split || !markdown.includes('](')) return assistantSource(markdown, range);
+  const from = range?.start ?? 0, to = range?.end ?? markdown.length;
+  const prefix = markdown.includes('lingfern-link:') ? 'lingfern-link:' + crypto.randomUUID() + ':' : 'lingfern-link:';
+  const links: string[] = [], parts: string[] = [];
+  let cursor = 0;
+  for (const { start, end } of wordLinkTargets(markdown, prefix)) {
+    if (end <= from || start >= to) continue;
+    if (start < cursor || start - 2 < from || end + 1 > to) throw Error('SCOPE');
+    const marker = prefix + links.push(markdown.slice(start, end));
+    parts.push(markdown.slice(cursor, start), marker);
+    cursor = end;
+  }
+  if (!links.length) return assistantSource(markdown, range);
+  const masked = parts.join('') + markdown.slice(cursor);
+  const source = assistantSource(masked, range && { start: from, end: to + masked.length - markdown.length });
+  return { markdown: source.markdown, linkPrefix: prefix, restore(replacement: string) {
+    // A destination moved into code, math or HTML would be exposed on restore.
+    const targets = wordLinks(replacement).map(link => link.target).filter(target => target.startsWith(prefix));
+    if (targets.length !== links.length) throw Error('SCOPE');
+    let index = 0;
+    const restored = replacement.replace(new RegExp(prefix + '(\\d+)', 'g'), (marker, n) => {
+      if (n !== String(index + 1) || targets[index] !== marker) throw Error('SCOPE');
+      return links[index++];
+    });
+    if (index !== links.length) throw Error('SCOPE');
+    return source.restore(restored);
+  } };
 }
 
 // Compare the restored body against the exact local index before translating
@@ -128,10 +138,10 @@ export function scopedWordSource(original: string, body: string, copy: ReturnTyp
   const aligned = simple && original.startsWith(indexed);
   if (range) {
     if (!aligned || range.end > indexed.length) throw Error('SCOPE');
-    return assistantSource(original, range);
+    return privateWordText(original, range);
   }
-  const source = assistantSource(body);
-  return { markdown: source.markdown, restore(replacement: string) {
+  const source = privateWordText(body);
+  return { ...source, restore(replacement: string) {
     if (!aligned) throw Error('SCOPE');
     // Moving a placeholder into another paragraph may make a hidden run
     // visible on write-back. Leave every affected line in place.
@@ -145,7 +155,7 @@ export function scopedWordSource(original: string, body: string, copy: ReturnTyp
 
 export async function wordAssistantSource(files: Parts, markdown: string, range?: Range) {
   const copy = assistantWordCopy(files, markdown);
-  if (!copy.sensitive) return assistantSource(markdown, range);
+  if (!copy.sensitive) return privateWordText(markdown, range);
   const { hasEmptyParagraphs, wordMarkdown } = await import('./formats');
   // Match older projections only if every hidden slot and the notes suffix round-trip.
   const body = await wordMarkdown(copy.files, hasEmptyParagraphs(markdown), true, candidate => {

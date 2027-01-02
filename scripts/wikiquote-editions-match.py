@@ -4,6 +4,8 @@ Do not read the owning ledger or publish. Review source ranges, authors,
 regional rights and religious content separately."""
 import argparse,collections,hashlib,importlib.util,json,pathlib,re,sys,time,urllib.parse
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
 
 def run(args):
     started=time.monotonic()

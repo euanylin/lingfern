@@ -1,7 +1,7 @@
-import { lessonSchema, responsePartsSchema, type Lesson, type Question, type CorpusQuestionKind } from '../shared/content';
+import { parsePracticeLesson, responsePartsSchema, type Lesson, type Question, type CorpusQuestionKind } from '../shared/content';
 import { afterListeningQuestion, answerPointCount, englishWords, listeningSpacing, quantityBudget, quantityRevision, questionSlots, readingWordCount } from '../shared/practiceQuantity';
 import { communityMaterialLimit, workspaceQuestionLimit } from '../shared/practiceWorkspace';
-import { sentenceSegments, timedGap } from './corpusSegments';
+import { gapSegments, sentenceSegments, timedGap } from './corpusSegments';
 import type { SpokenCorpus } from './spokenCorpus';
 
 type Material = Lesson['materials'][number];
@@ -25,7 +25,7 @@ function responseParts(question: Question): Question {
 
 type Sentences = Map<string, ReturnType<typeof sentenceSegments>>;
 function overlapping(material: Material, span: Span, cache: Sentences) {
-  if (!cache.has(span.blockId)) cache.set(span.blockId, sentenceSegments(material.blocks.find(block => block.id === span.blockId)!.text));
+  if (!cache.has(span.blockId)) cache.set(span.blockId, gapSegments(sentenceSegments(material.blocks.find(block => block.id === span.blockId)!.text)));
   return cache.get(span.blockId)!.filter(sentence => sentence.index < span.end && sentence.index + sentence.segment.length > span.start);
 }
 
@@ -229,7 +229,7 @@ export function choose(material: Material, pool: readonly Question[], target: nu
 
 export type SavedPrompts = ReadonlyMap<string, string | undefined>;
 type Candidates = (material: Material, level: Lesson['targetLevel'], seed: number, kinds: readonly CorpusQuestionKind[], prompts?: SavedPrompts) => Question[];
-export function practiceReady(lesson: Lesson, kinds: readonly CorpusQuestionKind[] = []) {
+function practiceReady(lesson: Lesson, kinds: readonly CorpusQuestionKind[] = []) {
   return lesson.mode === 'check' || lesson.materials.every(material => material.quantity?.revision === quantityRevision
     && material.questions.every(question => matchesKind(question, kinds))
     && (lesson.skill === 'reading' || listeningSpacingValid(material.questions, lesson.targetLevel)));
@@ -252,14 +252,15 @@ function authoredPractice(lesson: Lesson): Lesson {
 }
 
 export function assemblePractice(candidates: Candidates, raw: Lesson, banks: readonly SpokenCorpus[] = [], kinds: readonly CorpusQuestionKind[] = [], prompts?: SavedPrompts): Lesson {
-  const lesson = lessonSchema.parse(raw);
+  const lesson = parsePracticeLesson(raw);
   if (practiceReady(lesson, kinds)) return lesson;
   const level = lesson.generation?.generator === 'corpus-v1' ? lesson.generation.startingPoint ?? lesson.targetLevel : lesson.targetLevel, seed = lesson.generation?.seed ?? 0;
   lesson.organization = 'material-v1';
   let remaining = lesson.skill === 'reading' ? 12 : 20;
-  // Only intact, unfiltered community courses can retain the author's questions outside automatic budgets.
+  // A complete quantity report does not guarantee the recording fits automatic pacing.
   const authored = lesson.communityPackageId && !lesson.generation && lesson.materials.length <= communityMaterialLimit
-    && lesson.materials.every(material => !material.quantity && material.questions.every(question => matchesKind(question, kinds)));
+    && lesson.materials.every(material => !!material.quantity === !!lesson.materials[0].quantity
+      && material.questions.every(question => matchesKind(question, kinds)));
   if (lesson.materials.length > remaining) {
     if (authored) return authoredPractice(lesson);
     throw new Error('TOO_MANY_PRACTICE_MATERIALS');
@@ -274,6 +275,7 @@ export function assemblePractice(candidates: Candidates, raw: Lesson, banks: rea
     if (!budget.baseline) throw new Error('NO_USABLE_CONTENT');
     const clip = material.blocks.length === 1 ? clips.find(clip => material.audio?.sha256 === clip.audio.sha256 && material.audio.duration === clip.audio.duration && material.blocks[0].text === clip.text) : undefined;
     const sentences: Sentences = new Map();
+    if (prompts) for (const block of material.blocks) sentences.set(block.id, sentenceSegments(block.text));
     const questions = lesson.skill === 'listening' && lesson.generation?.generator === 'corpus-v1'
       ? material.questions.map(orderedListeningRows) : material.questions;
     const originals = questions.map(responseParts).filter(question => matchesKind(question, kinds));
@@ -338,7 +340,7 @@ export function assemblePractice(candidates: Candidates, raw: Lesson, banks: rea
     if (quantity.actual > budget.maximum || quantity.actual > target) throw new Error('QUESTION_BUDGET_EXCEEDED');
     assembled.push({ ...material, questions: chosen, quantity });
   }
-  return lessonSchema.parse({ ...lesson, materials: assembled });
+  return parsePracticeLesson({ ...lesson, materials: assembled });
 }
 
 // A valid, mandatory first question already fills a one-point recording.

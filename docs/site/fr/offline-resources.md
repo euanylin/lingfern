@@ -8,7 +8,7 @@ description: "Installez des textes, des enregistrements ou des dictionnaires dep
 3. Pour un ZIP compatible, choisissez **Importer un ZIP** sous **Importer des ressources**. Après une interruption, ne relancez que les packs inachevés.
 4. Coupez la connexion et rouvrez le dictionnaire, le tableau ou l’exercice installé. Pour l’écoute, lancez aussi l’enregistrement.
 
-Au niveau A1, vous commencez par écouter des mots isolés. Pour vous entraîner hors ligne, téléchargez **Sons et enregistrements IPA** dans **Références**. Pour les phrases courtes, téléchargez aussi **Écoute débutante** dans **Écoute**.
+Au niveau A1, vous commencez par écouter des mots isolés. Pour vous entraîner hors ligne, téléchargez **Sons et enregistrements IPA** dans **Références**. Pour les phrases courtes, téléchargez aussi **Écoute débutante** dans **Écoute**. [Voir quand les phrases courtes deviennent accessibles](doc:listening).
 
 Si un pack en attente change, choisissez **Réessayer**. Vérifiez la sélection et sa taille totale, puis choisissez à nouveau **Télécharger**.
 

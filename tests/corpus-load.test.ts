@@ -1,10 +1,12 @@
 import retainedListeningPacks from '../content/corpus/retained-listening-packs.json';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { loadCorpus } from '../src/data/corpus';
 import { communityPacks, type CommunityPackageRecord } from '../src/data/db';
+import { forPackageFiles } from '../src/data/packageFiles';
 import { installedPack } from './fixtures/installedPack';
 import { sourcePacks } from '../src/data/sourcePacks';
 import { regressionSourcePacks, readSourcePackFixture } from './fixtures/source-pack-regression';
@@ -100,7 +102,12 @@ it.each(['voa', 'additional'] as const)('loads every %s shard in numeric order a
   const files = group.files;
   const record = JSON.parse(readFileSync(`public/corpus/${family}.json`, 'utf8')).records[0];
   const paths = [`/corpus/${family}.json`, `/corpus/${family}-2.json`, `/corpus/${family}-10.json`];
-  const bodies = paths.map((_, index) => JSON.stringify({ version: 1, failures: [], records: [{ ...record, id: record.id.replace(/\d+$/, String(9000000 + index)), rootId: record.rootId.replace(/\d+$/, String(9000000 + index)) }] }));
+  const bodies = paths.map((_, index) => {
+    const number = String(9000000 + index);
+    const copy = { ...record, id: record.id.replace(/\d+$/, number), rootId: record.rootId.replace(/\d+$/, number) };
+    if (family === 'voa') copy.originalUrl = copy.downloadUrl = record.originalUrl.replace(/\d+\.html$/, number + '.html');
+    return JSON.stringify({ version: 1, failures: [], records: [copy] });
+  });
   const declared = bodies.map((body, index) => ({ path: paths[index], bytes: Buffer.byteLength(body), sha256: createHash('sha256').update(body).digest('hex') }));
   let corrupt = true;
   let active = 0, peak = 0;
@@ -128,15 +135,16 @@ it.each(['voa', 'additional'] as const)('loads every %s shard in numeric order a
 it('withholds rejected roots from every installed-source loader without deleting saved packages', async () => {
   const { loadReadingCorpus, loadSpokenCorpora } = await import('../src/data/corpus');
   const profileId = 'withholding-regression', rejected = 'wikipedia-article-16640011';
+  const held = { id: 'wikipedia-16640011', rootId: rejected };
   try {
     for (const skill of ['reading', 'listening']) {
       const pack = await installedPack(readSourcePackFixture(skill === 'reading' ? 'wikipedia-reading-001' : 'wikipedia-listening-010'));
       if (pack.corpus) {
         const index = pack.corpus.records.findIndex(record => record.id.startsWith('wikipedia-'));
         expect(index).toBeGreaterThanOrEqual(0);
-        pack.corpus.records[index] = { ...pack.corpus.records[index], rootId: rejected };
+        Object.assign(pack.corpus.records[index], held);
       }
-      if (pack.spoken) pack.spoken.records[0] = { ...pack.spoken.records[0], rootId: rejected };
+      if (pack.spoken) Object.assign(pack.spoken.records[0], held);
       await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: '2026-10-02T00:00:00.000Z' });
     }
     vi.stubGlobal('fetch', vi.fn(async path => new Response(readFileSync('public' + path))));
@@ -179,16 +187,21 @@ it('uses the current site listening edition for new practice while retaining old
   } finally { await communityPacks.where('profileId').equals(profileId).delete(); }
 });
 
-it('loads the complete expanded site catalogue without raising the custom-package allowance', async () => {
-  const { loadSpokenCorpora } = await import('../src/data/corpus');
+describe('installed listening catalogue', () => {
   const profileId = 'expanded-listening-regression';
   const entries = sourcePacks.filter(pack => pack.skill === 'listening');
-  expect(entries.length).toBeGreaterThan(100);
-  try {
-    for (const entry of entries) {
-      const pack = await installedPack(readFileSync('public' + entry.path));
+  beforeAll(async () => {
+    expect(entries.length).toBeGreaterThan(100);
+    await forPackageFiles(entries, async entry => {
+      const pack = await installedPack(await readFile('public' + entry.path));
+      expect(pack.hash).toBe(entry.sha256);
       await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: '2026-10-12T00:00:00.000Z' });
-    }
+    });
+  }, 90_000);
+  afterAll(async () => { await communityPacks.where('profileId').equals(profileId).delete(); });
+
+  it('loads the complete expanded site catalogue without raising the custom-package allowance', async () => {
+    const { loadSpokenCorpora } = await import('../src/data/corpus');
     expect(await loadSpokenCorpora(profileId)).toHaveLength(entries.length);
     for (const entry of retainedListeningPacks.records) {
       const prefix = entry.id.slice(0, entry.id.lastIndexOf('-') + 1);
@@ -205,14 +218,15 @@ it('loads the complete expanded site catalogue without raising the custom-packag
     expect(await loadSpokenCorpora(profileId)).toHaveLength(entries.length + retainedListeningPacks.records.length + 100);
     await addCustom(100);
     await expect(loadSpokenCorpora(profileId)).rejects.toThrow('CORPUS_LIMIT');
-  } finally { await communityPacks.where('profileId').equals(profileId).delete(); }
-}, 30000);
+  }, 30_000);
+});
 
 it('retains every passage when one immutable source is split across installed topic packages', async () => {
   const { loadReadingCorpus } = await import('../src/data/corpus');
   const source = JSON.parse(readFileSync('public/corpus/gutenberg.json', 'utf8')).records[0];
   const rootId = 'gutenberg-book-9000000', profileId = 'topic-shards-regression';
-  const record = { ...source, id: 'gutenberg-9000000', rootId };
+  const record = { ...source, id: 'gutenberg-9000000', originalUrl: 'https://www.gutenberg.org/ebooks/9000000',
+    downloadUrl: 'https://www.gutenberg.org/cache/epub/9000000/pg9000000.txt', rootId };
   const parts = [source.passages.slice(0, 4), source.passages.slice(3, 6)];
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Offline'); }));
   try {

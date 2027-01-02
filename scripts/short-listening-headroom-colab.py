@@ -1,6 +1,10 @@
 """Repair one A100 headroom issue without changing source audio, float originals, or prior holds."""
 import array,hashlib,json,math,pathlib,subprocess,sys,tarfile,time,urllib.request
 from urllib.parse import urlsplit
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT=pathlib.Path('/content/lingfern-gandy-headroom-20261013')
 SCOPE=pathlib.Path('/content/lingfern-gandy-headroom-allowlist.json')
 SCOPE_SHA256='307518ca66dd1864ee762bd7115bba0d2bdcd159dcfcab847b0879772e1b7b7f'

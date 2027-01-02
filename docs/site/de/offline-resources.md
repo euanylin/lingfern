@@ -8,7 +8,7 @@ description: "Installiere Texte, Aufnahmen und Wörterbücher aus der Bibliothek
 3. Für eine passende ZIP-Datei wähle unter **Ressourcen importieren** die Option **ZIP importieren**. Nach einem Abbruch musst du nur die noch offenen Pakete erneut importieren.
 4. Trenne die Verbindung und öffne das installierte Wörterbuch, die Lauttabelle oder eine Übung. Spiele bei Hörmaterial auch die Aufnahme ab.
 
-Auf A1 hörst du zuerst einzelne Wörter. Lade dafür unter **Nachschlagewerke** das Paket **IPA-Laute und Aufnahmen** herunter. Für kurze Sätze brauchst du zusätzlich das Paket **Hören für Anfänger** unter **Hören**.
+Auf A1 hörst du zuerst einzelne Wörter. Lade dafür unter **Nachschlagewerke** das Paket **IPA-Laute und Aufnahmen** herunter. Für kurze Sätze brauchst du zusätzlich das Paket **Hören für Anfänger** unter **Hören**. [Wann du kurze Sätze üben kannst](doc:listening).
 
 Ändert sich ein Paket in der Warteschlange, wähle **Erneut versuchen**. Prüfe Auswahl und Größe und wähle dann wieder **Herunterladen**.
 

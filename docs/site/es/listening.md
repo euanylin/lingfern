@@ -8,6 +8,8 @@ description: "Escucha primero el sentido global y después busca datos concretos
 3. Lee las preguntas de la grabación. Pausa o arrastra el control de reproducción para volver a una frase clave. Al cambiar de pregunta se conservan la posición y los borradores.
 4. Pulsa **Enviar práctica**. En cada error, compara las palabras que no oíste con tu interpretación inicial.
 
+En **A1** empiezas con palabras sueltas. Para pasar a las frases cortas, acierta la segunda palabra de al menos dos series, incluida la más reciente. En cada caso debe ser una palabra que no hayas practicado antes. En la última serie acierta también la primera. Escucha cada grabación completa una sola vez, sin pistas ni diccionario. Si al completar una frase te equivocas, repites el audio o usas ayuda, practica así otra serie de palabras nuevas.
+
 ## Identificar una rectificación al escuchar {#check}
 
 En `Meet at six, no, at seven.`, anota las dos horas y decide cuál se corrigió. En la segunda escucha, presta atención a lo que viene después de `no`.

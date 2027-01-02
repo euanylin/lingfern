@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { sha256, readingFixture, listeningFixtures } from './fixtures/corpusEvidence';
+import { expectOfflineNotice, sha256, readingFixture, listeningFixtures } from './fixtures/corpusEvidence';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { corpusImplicitIntention, implicitIntentionOperation, implicitIntentionPrompt } from '../src/core/corpusImplicitIntention';
 import { corpusLesson, corpusMaterial, corpusSchema } from '../src/core/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
-import { inspectCommunityPack } from '../src/data/communityPack';
 import { asTestLesson, lessonSchema, practiceLocale, questionSchema, score } from '../src/shared/content';
 import scopes from '../content/corpus/c1-implicit-intention-scopes.json';
 
@@ -112,13 +111,8 @@ it('retains exact listening identity and rejects changed audio, segment times, t
   }
   expect(spokenCorpusLesson(banks[0], new Set([original.id]), 0, 196, 'C1', [], 'choice', implicitIntentionOperation, [application])).toBeUndefined(); expect(banks).toEqual(before);
 });
-it('checks source-specific offline notices without breaking the original two long-source packages', async () => {
-  const { unzipSync, zipSync } = await import('fflate');
-  for (const path of ['tests/fixtures/long-reference-history.zip', 'tests/fixtures/long-reference-seo.zip', ...listeningInputs.map(([path]) => path)]) {
-    const bytes = new Uint8Array(readFileSync(path)); await expect(inspectCommunityPack(bytes)).resolves.toBeDefined();
-    const files = unzipSync(bytes), name = path.includes('c1-implicit') ? 'c1-implicit-listening-NOTICE.md' : 'long-listening-NOTICE.md';
-    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha256(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
-  }
+it.each(listeningInputs.map(([path]) => path))('checks the offline notice in %s', async path => {
+  await expectOfflineNotice(readFileSync(path), 'c1-implicit-listening-NOTICE.md');
 });
 
 it('keeps implicit-purpose retries at C1 and clears that incompatible focus after a chosen starting-point change in either skill', async () => {

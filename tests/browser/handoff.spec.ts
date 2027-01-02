@@ -52,6 +52,34 @@ test('feedback opens on demand and retains drafts and new notes through a failed
   await expect(page.locator('.ai-handoff').last().locator('textarea')).toHaveCount(0);
 });
 
+test('the copy result applies only to the current feedback preview', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  const { lesson } = await openSnapshot(page, 'a1-reading', true);
+  await completeWorkspace(page, lesson);
+  const panel = page.locator('.ai-handoff').first();
+  await panel.locator('summary').click();
+  const copy = panel.getByRole('button', { name: '复制 Markdown' });
+  const notice = panel.getByRole('status').filter({ hasText: /复制/ });
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: () => new Promise<void>(resolve => window.addEventListener('finish-copy', () => resolve(), { once: true })) },
+  }));
+  await copy.click();
+  await panel.getByRole('checkbox', { name: '材料' }).uncheck();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-copy')));
+  await expect(panel.getByRole('checkbox', { name: '材料' })).not.toBeChecked();
+  await expect(notice).toHaveCount(0);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    get() { throw new DOMException('Access denied', 'SecurityError'); },
+  }));
+  await copy.click();
+  await expect(notice).toHaveText('复制或分享失败，请改为下载文件。');
+  await panel.getByRole('radio', { name: '再举一个例子' }).check();
+  await expect(notice).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('saved feedback can be selectively exported without contacting an AI site', async ({ page, browserName }) => {
   const external: string[] = [];
   page.on('request', request => { if (new URL(request.url()).hostname !== '127.0.0.1') external.push(request.url()); });
@@ -60,6 +88,9 @@ test('saved feedback can be selectively exported without contacting an AI site',
   await page.getByText('询问 AI').first().click();
   await expect(page.getByRole('heading', { name: '上下文阅读视图' })).toBeVisible();
   await page.getByRole('checkbox', { name: '材料' }).uncheck();
+  const task = 'Where do we meet?\n1. At the café.\n2. At the library.\n3. At the park.';
+  const preview = page.locator('.ai-preview section').filter({ has: page.getByRole('heading', { name: '任务', exact: true }) });
+  await expect(preview.locator('p')).toHaveText(task);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载 JSON' }).click();
   const file = await download;
@@ -68,6 +99,7 @@ test('saved feedback can be selectively exported without contacting an AI site',
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   const context = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { sections: { label: string; text: string }[]; request: string };
   expect(context.sections.map(section => section.label)).not.toContain('材料');
+  expect(context.sections.find(section => section.label === '任务')?.text).toBe(task);
   expect(context.sections.map(section => section.label)).toContain('回答');
   expect(context.sections.map(section => section.label)).toContain('已知反馈');
   expect(context.request).toBe('解释我的错误');
@@ -80,6 +112,7 @@ test('saved feedback can be selectively exported without contacting an AI site',
   for await (const chunk of markdownStream) markdownChunks.push(Buffer.from(chunk));
   const markdown = Buffer.concat(markdownChunks).toString('utf8');
   expect(markdown).toContain('## 请求\n再举一个例子');
+  expect(markdown).toContain('## 任务\n' + task);
   expect(markdown).not.toContain('Meet at the library at ten.');
   // Test the origin's clipboard. WebKit uses a button gesture for writes and a permission for
   // reads.

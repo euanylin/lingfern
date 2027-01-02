@@ -8,15 +8,17 @@ description: "分開處理閱讀段落與英文引文，限定公開資料的取
 ## 確定公開資料的處理範圍 {#prepare-a-scoped-public-workload}
 
 1. 核對使用權和暫緩使用的項目後，從[來源記錄](../../../content/corpus/README.md#recovery-and-provenance)中選擇處理對象。PG4710 繼續暫停使用，不得上傳。只能上傳許可清單中明確列出的公開輸入資料。
-2. 核對處理指令碼的輸入和輸出。Wikiquote 使用下方的封裝與執行指令碼、獲准使用的版本和作品清單，以及逐字比對工具。新增的其他閱讀材料若符合相應指令碼的許可清單，可使用 `reading-expansion-colab.py`、`reading-expansion-additional-colab.py` 和 `reading-expansion-scope-colab.py`。
+2. 核對處理指令碼的輸入和輸出。Wikiquote 使用下方的封裝與執行指令碼、獲准使用的版本和作品清單，以及逐字比對工具。
 3. 第一個指令會驗證現有的 Wikiquote ZIP。若缺少 ZIP，請在指令末尾加上 `--inputs private/wikiquote/colab/inputs`，並先在該獨立目錄中用已驗證的副本還原包含 35 本書的固定檔案 `content/corpus/gutenberg.json`、`content/corpus/raw/` 和 `private/wikiquote/`（`inventory.py`、`disambiguation-pageids.json`、`expansion/`）下的輸入。請勿改動目前的語料庫。本機 `--self-test` 用合成 ZIP 檢查封存路徑、清單、檔案完整性和防止覆寫的措施。引文剖析器的測試在雲端執行。
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 將產生的資料包和清單的雜湊值分別與執行指令碼中的預設值核對。單獨記錄本機自我測試結果，不要將其視為雲端執行的證據。
+
+處理 Wikiquote 以外的閱讀材料時，三個指令碼都需要留存的原始檔案、授權文件和來源清單。執行 `reading-expansion-additional-colab.py` 或 `reading-expansion-scope-colab.py` 前，請將 `reading-expansion-colab.py` 原樣複製到 `/content/reading-expansion-colab-scope-reviewed.py`。範圍檢查僅接受指定的 2,424 個段落及對應的清單中繼資料。新增材料須另行核實來源和使用權。
 
 ## 在本次任務專用的執行環境中執行 {#execute-on-a-task-owned-runtime}
 

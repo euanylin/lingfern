@@ -14,7 +14,9 @@ Wenn du im Wörterbuch nach `children` suchst, steht im Verlauf die Pluralform. 
 
 Ein genau passender Eintrag hat Vorrang. Für `tallest` und `singed` gibt es keine eigenen Einträge. Daher zeigt das Wörterbuch `tall` bzw. `singe` an.
 
-Ist die Grundform unklar, erscheint eventuell ein Vorschlag. Wähle ihn aus, um das Wort nachzuschlagen.
+Auch bei Wortgruppen findest du mit `took place` den Eintrag `take place` und mit `ice skated` den Eintrag `ice skate`.
+
+Bei mehreren möglichen Grundformen kannst du einen Vorschlag auswählen, um seine Bedeutungen zu sehen. Geht es bei `routed` etwa um einen Reiseweg, öffne `route`. Das Lesezeichen speichert die Bedeutung unter dem gewählten Eintrag.
 
 Für die Suche ohne Internet kannst du [das Wörterbuch lokal installieren](doc:offline-resources).
 

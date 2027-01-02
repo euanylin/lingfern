@@ -145,7 +145,20 @@ export function rewriteFixture(bytes: Uint8Array, edit: (files: Record<string, U
     .filter(([name]) => name !== 'manifest.json')
     .map(([name, data]) => [name, { bytes: data.length, sha256: sha256(data) }]));
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
-  return zipSync(files);
+  // The original ZIP exercises decompression. Mutations only test content checks.
+  return zipSync(files, { level: 0 });
+}
+
+export async function expectOfflineNotice(bytes: Uint8Array, name: string) {
+  await expect(inspectCommunityPack(bytes)).resolves.toBeDefined();
+  for (const missing of [true, false]) {
+    const changed = rewriteFixture(bytes, files => {
+      expect(files[name]).toBeDefined();
+      if (missing) delete files[name];
+      else files[name] = new TextEncoder().encode('Incorrect notice');
+    });
+    await expect(inspectCommunityPack(changed)).rejects.toThrow('COMMUNITY_SOURCE');
+  }
 }
 
 function changeOriginal(files: Record<string, Uint8Array>, suffix: string) {
@@ -171,12 +184,8 @@ export async function expectSourceChangeRejected(inputs: ListeningInputs) {
     expect(await reviewedExcerpts({ ...source, originalText: source.originalText + suffix }, source.clips)).toEqual([]);
   }
   for (const [path] of inputs) {
-    const files = unzipSync(new Uint8Array(readFileSync(path)));
-    changeOriginal(files, suffix);
-    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-    manifest.files['spoken.json'] = { bytes: files['spoken.json'].length, sha256: sha256(files['spoken.json']) };
-    files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
-    await expect(inspectCommunityPack(zipSync(files))).rejects.toThrow('COMMUNITY_SOURCE');
+    const changed = rewriteFixture(readFileSync(path), files => changeOriginal(files, suffix));
+    await expect(inspectCommunityPack(changed)).rejects.toThrow('COMMUNITY_SOURCE');
   }
 }
 

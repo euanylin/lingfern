@@ -1,7 +1,10 @@
 import { beforeEach, expect, it } from 'vitest';
 import { db, saveSetting } from '../src/data/db';
-import { listAiKeys, mergeAiKeys, openAiKeys, renameAiKey, readAiCredentials, readAiCredentialState, removeAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
+import { listAiKeys, mergeAiKeys, openAiKeys, renameAiKey, readAiCredentials, readAiCredentialState, readApiConnection, removeAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
 import { aiVaultRecord } from '../src/shared/aiVault';
+import { writingModel, writingModelIdentity } from '../src/shared/writingAi';
+import { readApiSettings } from '../src/data/apiSettings';
+import { chooseApiModel, saveApiModels } from '../src/app/api/useApiSettings';
 import { credentialFor } from '../src/app/api/credentials';
 import { syncSettingSchema, syncBatchSchema } from '../src/shared/sync';
 
@@ -149,12 +152,32 @@ it('seals explicitly exported keys so the file contains ciphertext', async () =>
   expect(opened.content.secrets.synced).toBe('AIza-secret');
 });
 
-it('restores exported keys locally without touching the original profile', async () => {
+it('binds restored legacy keys to distinct model choices without touching the original profile or sync', async () => {
   await saveAiKey('p', { id: 'shared', provider: 'openai', label: 'Team key', key: 'sk-shared' });
   const blob = await sealAiKeys('p', 'passphrase for sync');
   await mergeAiKeys('q', await openAiKeys('passphrase for sync', blob));
-  expect(await readAiCredentials('q')).toMatchObject([{ id: 'shared', key: 'sk-shared' }]);
+  const [restored] = await readAiCredentials('q');
+  expect(restored).toMatchObject({ id: 'shared', key: 'sk-shared' });
+  const other = await saveAiKey('q', { id: 'Alt-key_'.padEnd(64, '0'), provider: 'openai', label: 'Other', key: 'sk-other' });
+  const models = [restored, other].map(row => writingModel.parse({ provider: row.provider, model: 'same', credentialId: row.id }));
+  const [primary, reading] = models.map(writingModelIdentity);
+  expect(primary).not.toBe(reading);
+  await saveApiModels('q', [], models, primary);
+  await chooseApiModel('q', 'reading', reading);
+  const settings = await readApiSettings('q');
+  expect(settings).toMatchObject({ defaultModel: primary, choices: { reading }, models });
+  const keys = await readAiCredentials('q');
+  expect(settings?.models.map(model => credentialFor(keys, model)?.key)).toEqual(['sk-shared', 'sk-other']);
+  expect(await db.table('syncEvents').count()).toBe(0);
   expect((await listAiKeys('p')).map(row => row.id)).toEqual(['shared']);
+});
+
+it('rejects invalid credential IDs consistently in the vault and model catalogue', () => {
+  const now = new Date().toISOString();
+  for (const id of ['', 'x'.repeat(65), 'bad#id', 'bad/id', ' bad']) {
+    expect(aiVaultRecord.safeParse({ id, provider: 'openai', label: 'Key', createdAt: now, updatedAt: now }).success).toBe(false);
+    expect(writingModel.safeParse({ provider: 'openai', model: 'same', credentialId: id }).success).toBe(false);
+  }
 });
 
 it('rejects new key sync events while keeping historical batches readable', async () => {
@@ -168,6 +191,25 @@ it('rejects new key sync events while keeping historical batches readable', asyn
   expect(stored.value).not.toContain('sk-queued');
   expect(syncBatchSchema.safeParse({ product: 'Lingfern', formatVersion: 3, profileId: 'p', deviceId: 'd', batchId: 'b',
     events: [{ type: 'setting', id: 'e', deviceId: 'd', counter: 1, occurredAt: new Date().toISOString(), payload: { key: 'aiKeys', value: stored.value } }] }).success).toBe(true);
+});
+
+it('rejects stale key edits even if another tab commits before the form refreshes', async () => {
+  const input = { id: 'one', provider: 'custom', label: 'School', key: 'fixture-shared', baseUrl: 'https://school.example.com' } as const;
+  const revision = async () => (await readApiConnection('p')).credentials[0].revision;
+  await saveAiKey('p', input);
+  const original = await revision();
+  await renameAiKey('p', input.id, 'College', true, original);
+  await expect(removeAiKey('p', input.id, original)).rejects.toThrow('API_CONFIG_CHANGED');
+  const renamed = await revision();
+  const replacement = { ...input, label: 'College', key: 'another-shared' };
+  await saveAiKey('p', replacement, renamed);
+  await expect(renameAiKey('p', input.id, 'Old', false, renamed)).rejects.toThrow('API_CONFIG_CHANGED');
+  await expect(saveAiKey('p', { ...input, baseUrl: 'https://other.example.com' }, renamed)).rejects.toThrow('API_CONFIG_CHANGED');
+  expect(await readAiCredentials('p')).toEqual([expect.objectContaining(replacement)]);
+  const current = await revision();
+  await removeAiKey('p', input.id, current);
+  await expect(saveAiKey('p', input, current)).rejects.toThrow('API_CONFIG_CHANGED');
+  expect(await readAiCredentials('p')).toEqual([]);
 });
 
 it('replaces a key in place without resetting the credential creation time or its model', async () => {

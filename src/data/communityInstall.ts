@@ -6,8 +6,8 @@ import type { ResourcePack } from './resourcePack';
 import { withDeadline } from './workerLifecycle';
 import { cachedFilesPresent } from './offline';
 import { prepareDownload, type PreparationProgress } from './workerReady';
-import { communityPacks, db, syncClocks, type CommunityPackageRecord } from './db';
-import { communityImports } from './communityInventory';
+import { communityPacks, db, syncClocks, type CommunityPackageRecord } from './tables';
+import { checkCorpusCapacity, communityImports, prepareCorpusCheck } from './communityInventory';
 import type { CommunityPack } from './communityPack';
 import { type DictionaryResult, lookupDictionary, normaliseTerm } from '../shared/dictionary';
 import { materialPackageId, type Lesson } from '../shared/content';
@@ -16,18 +16,35 @@ import { mutateResourceCache } from './resourceMutation';
 export const communityCacheName = (hash: string) => `lingfern-community-${hash}`;
 export const communityMarker = (hash: string) => `/audio/community-${hash}/ready`;
 
-// A saved lesson can name either side of a reviewed metadata-only reissue.
-export function pairedRecording(profileId: string, hash: string, material: Lesson['materials'][number]) {
-  const pair = retainedListening.records.find(row => row.replacementSha256 && (row.sha256 === hash || row.replacementSha256 === hash));
-  if (pair?.replacementSha256) return readPairedRecording(profileId, hash, material, pair.sha256, pair.replacementSha256);
+type ReadOwner = (hash: string) => Promise<CommunityPackageRecord | undefined>;
+
+// Share one read per edition within a preview or readiness check.
+export function communityOwnerReader(profileId: string): ReadOwner {
+  const owners = new Map<string, ReturnType<ReadOwner>>();
+  return hash => {
+    const pending = owners.get(hash) ?? communityPacks.get([profileId, hash]);
+    owners.set(hash, pending);
+    return pending;
+  };
 }
 
-async function readPairedRecording(profileId: string, requested: string, material: Lesson['materials'][number], previous: string, current: string) {
+// A saved lesson can name either side of a reviewed metadata-only reissue.
+export function recordingPair(hash: string) {
+  return retainedListening.records.find(row => row.replacementSha256 && (row.sha256 === hash || row.replacementSha256 === hash));
+}
+
+export function pairedRecording(profileId: string, hash: string, material: Lesson['materials'][number], readOwner?: ReadOwner) {
+  const pair = recordingPair(hash);
+  if (pair?.replacementSha256) return readPairedRecording(profileId, hash, material, pair.sha256, pair.replacementSha256, readOwner);
+}
+
+async function readPairedRecording(profileId: string, requested: string, material: Lesson['materials'][number],
+  previous: string, current: string, readOwner: ReadOwner = hash => communityPacks.get([profileId, hash])) {
   const { audio } = material;
   const id = /^corpus-([a-f0-9]{64})$/.exec(material.id)?.[1];
   if (!id || !audio || material.blocks.length !== 1 || audio.src !== `/audio/community-${requested}/${id}.mp3`) return;
   for (const hash of [requested, requested === previous ? current : previous]) {
-    const pack = await communityPacks.get([profileId, hash]);
+    const pack = await readOwner(hash);
     if (pack?.state !== 'ready' || pack.profileId !== profileId || pack.hash !== hash || pack.spoken?.communityPackageId !== hash) continue;
     const source = pack.spoken.records.find(row => row.rootId === material.rootId && row.id === material.sourceId);
     const clip = source?.clips.find(clip => clip.id === id);
@@ -51,9 +68,10 @@ async function readPairedRecording(profileId: string, requested: string, materia
 /** Validate immutable recordings before multi-package practice starts. */
 export async function communityLessonReady(lesson: Lesson, profileId: string) {
   if (!('caches' in window)) return false;
+  const readOwner = communityOwnerReader(profileId);
   const openOwner = async (hash: string) => {
     const name = communityCacheName(hash);
-    const [pack, present] = await Promise.all([communityPacks.get([profileId, hash]), caches.has(name)]);
+    const [pack, present] = await Promise.all([readOwner(hash), caches.has(name)]);
     if (!pack || pack.state !== 'ready' || !present) return;
     const cache = await caches.open(name);
     if (await cache.match(communityMarker(hash))) return { pack, cache };
@@ -62,7 +80,7 @@ export async function communityLessonReady(lesson: Lesson, profileId: string) {
   const check = async (material: Lesson['materials'][number]) => {
     const hash = materialPackageId(lesson, material);
     if (!hash || !material.audio) return false;
-    const paired = pairedRecording(profileId, hash, material);
+    const paired = pairedRecording(profileId, hash, material, readOwner);
     if (paired) return !!await paired;
     const pending = owners.get(hash) ?? openOwner(hash);
     owners.set(hash, pending);
@@ -241,6 +259,8 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
     })()]);
   } finally { controller.abort(); }
   signal?.throwIfAborted();
+  const known = await prepareCorpusCheck(profileId, pack, signal);
+  signal?.throwIfAborted();
   // An optional browser permission prompt must not block saving or cancellation.
   void navigator.storage?.persist?.().catch(() => false);
   const name = communityCacheName(pack.hash);
@@ -251,6 +271,8 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
     signal?.throwIfAborted();
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     if (previewToken) checkPreview(await communityPacks.get([profileId, pack.hash]));
+    await checkCorpusCapacity(profileId, pack, known, signal);
+    signal?.throwIfAborted();
     await communityPacks.put({ profileId, hash: pack.hash, id: pack.id, lessons: pack.lessons, sources: pack.sources, dictionary: pack.dictionary, ...(pack.corpus ? { corpus: pack.corpus } : {}), ...(pack.spoken ? { spoken: pack.spoken } : {}), state: 'ready', installedAt: new Date().toISOString() });
     signal?.throwIfAborted();
   });

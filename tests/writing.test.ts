@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { saveExtensions,readExtensions,checkMcpServer } from '../src/app/writing/extensionRecords';
+import { saveExtensions,readExtensions,savedMcpServer,checkMcpServer } from '../src/app/writing/extensionRecords';
 import { db, profiles, settings, syncClocks } from '../src/data/db';
 import { chatPrefix, readChats, saveChat } from '../src/data/assistantChats';
 import { deleteWritingVersion, exportWriting, purgeWriting, readWriting, restoreWriting, saveWriting, saveWritingEdits, writingHistory } from '../src/data/writing';
@@ -308,6 +308,28 @@ it.each(['\n', '\r', '\r\n'])('lists and invokes an allowlisted MCP operation th
     expect(captured[0].request?.redirect).toBe('manual');
     expect(new Headers(captured[0].request?.headers).get('Mcp-Session-Id')).toBe('test-session');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('keeps an enabled server selectable when restoring disabled copies of the same endpoint',async()=>{
+  const url='https://tools.example/mcp';
+  const active={id:crypto.randomUUID(),name:'Tools',kind:'mcp' as const,description:'',content:JSON.stringify({url}),enabled:true,files:[]};
+  await saveExtensions('p',active);
+  await restoreWriting('p',await exportWriting('p'));
+  const servers=await readExtensions('p');
+  const restored=servers.find(item=>item.id!==active.id)!;
+  expect(restored.enabled).toBe(false);
+  for (const list of [[restored,active],[active,restored]]) {
+    expect(savedMcpServer(list,url)).toBe(active);
+    expect(savedMcpServer(list,url+'/missing')).toBeUndefined();
+  }
+  expect(savedMcpServer([restored],url)).toBe(restored);
+  await saveExtensions('p',{...active,enabled:false});
+  expect(savedMcpServer(await readExtensions('p'),url)?.enabled).toBe(false);
+  await saveExtensions('p',active);
+  const updated=await readExtensions('p');
+  expect(updated).toHaveLength(2);
+  expect(updated).toContainEqual(restored);
+  expect(savedMcpServer(updated,url)).toEqual(active);
 });
 
 it('prevents duplicate grants and respects a saved server being disabled between planning and execution',async()=>{

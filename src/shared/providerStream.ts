@@ -228,7 +228,8 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider|'re
     }
     // Only our own adapter can signal a validated tool failure worth repairing.
     if (event.error || event.type === 'error') {
-      const reason = reportedFailure(event.error);
+      // Responses can put the machine code on the error event itself.
+      const reason = reportedFailure(event.error) ?? (event.type === 'error' ? reportedFailure(event) : undefined);
       if (reason) throw Error(failureCodes[reason]);
       throw Error(provider ? 'PROVIDER_ERROR' : streamError(event.error) ?? 'PROVIDER_ERROR');
     }

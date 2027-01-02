@@ -4,6 +4,7 @@ import type { Locale } from '../../shared/locale';
 import { changeMotion } from './changeMotion';
 import { AssistantMark } from './AssistantMark';
 import type { WritingCopy } from './copy';
+import { useCopyFeedback } from '../useCopyFeedback';
 import { WritingIcon } from './WritingIcon';
 
 export function ChatSubmit({ t, disabled, stop, send }: {
@@ -102,21 +103,10 @@ export function ChatProgress({ label }: { label: string }) {
 export function ReplyActions({ locale, text, regenerate, disabled }: {
   locale:Locale; text:string; regenerate?:()=>void; disabled?:boolean;
 }) {
-  const [feedback, setFeedback] = useState<'copied' | 'failed'>();
-  useEffect(() => {
-    if (!feedback) return;
-    const timer = setTimeout(() => setFeedback(undefined), feedback === 'copied' ? 1800 : 4000);
-    return () => clearTimeout(timer);
-  }, [feedback]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setFeedback('copied');
-    } catch { setFeedback('failed'); }
-  }
+  const { feedback, copy } = useCopyFeedback(text, { copied: 1800, failed: 4000 });
   const t = messages('writing')[locale];
   return <div className="writing-reply-actions" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-    <button type="button" className="button writing-icon-button" aria-label={t.copyReply} title={t.copyReply} onClick={copy}
+    <button type="button" className="button writing-icon-button" aria-label={t.copyReply} title={t.copyReply} onClick={() => void copy()}
       data-copied={feedback==='copied' || undefined}>
       <WritingIcon name={feedback === 'copied' ? 'check' : 'copy'}/>
     </button>

@@ -11,6 +11,8 @@ Pilih **Sisipkan → Gambar**, seret gambar ke halaman, atau tempelkan di posisi
 
 Pilih **DOCX** untuk mempertahankan media asli. Buka berkas dengan aplikasi yang mendukung langsung format media yang disematkan. Aplikasi lama mungkin tidak dapat menampilkan SVG atau WebP. **Cetak atau simpan sebagai PDF** menggunakan fungsi cetak peramban.
 
+Saat diekspor ke HTML, RTF, atau ODT, gambar BMP dan SVG statis diubah menjadi PNG. Ukuran gambar besar dapat diperkecil.
+
 | Isi | Cara kerja |
 | --- | --- |
 | DOCX yang tidak diubah | Jika Anda menyimpan dokumen dalam format Word, berkas yang diunduh sama persis dengan aslinya. |

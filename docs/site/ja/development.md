@@ -23,7 +23,7 @@ npm run check -- --full --browser
 
 [テストの選択](../../../scripts/local-check.mjs)には未コミットの変更があるパスを使います。コミット済みの内容も含めるには `--full`、ブラウザー操作の確認には `--browser` を指定します。`--serial` を指定すると Vitest と Playwright はそれぞれ 1 ワーカーで動作します。Node 標準のテストランナーは独自の並列実行設定を使います。ローカルの全項目チェックでは、静的解析、非公開の原本がなくても実行できるテスト、ソースのエクスポート検証、ビルド、配信ファイルの検証、デプロイの予行演習、隔離した Worker の確認を行います。公開は行いません。
 
-Wikiquote と辞書のデータ準備テストには Python の標準ライブラリを使います。`python3` が見つからない場合、この 2 件はスキップと表示されます。
+資料準備のテストには Python 標準ライブラリを使います。`python3` が見つからない場合は、Python が必要な検査をスキップします。`PYTHONOPTIMIZE` が設定されていてもアサーションが有効になるよう、検証スクリプトは `python3 -E` で実行し、`-O` と `-OO` は付けないでください。
 
 | 個別のチェック | 実行する場面 |
 | --- | --- |
@@ -43,7 +43,7 @@ Wikiquote と辞書のデータ準備テストには Python の標準ライブ�
 
 ### 本番用バンドル {#production-bundles}
 
-`npm run build` に続けて `npm run check:dist` を実行します。[配信ファイルの検査](../../../scripts/check-dist.mjs)ではサービスワーカーと公開ファイルを確認します。`dist/assets` の JavaScript はモジュールワーカーも含め、既定で 1 ファイルあたり 500,000 バイトが上限です。図のレイアウト、パーサー、Graphviz の各チャンクにはそれぞれ 600,000、680,000、850,000 バイトの上限があります。[チャンクのグループ分け](../../../scripts/build-chunks.ts)により、各機能のデータとエディターのコードは必要なときに読み込まれます。[エンジンの分割処理](../../../scripts/bundle-modules.ts)はバンドル済みの ESM 依存関係を扱います。依存関係を変更したら、ビルド済みのプレビューで Word の編集、PDF の読み込み、オフラインでの復旧を試してください。
+`npm run build` に続けて `npm run check:dist` を実行します。[配信ファイルの検査](../../../scripts/check-dist.mjs)ではサービスワーカーと公開ファイルを確認します。`dist/assets` 内の JavaScript ファイルは、モジュールワーカーや図の描画用チャンクを含め、1 ファイルあたり 500,000 バイトが上限です。[チャンクのグループ分け](../../../scripts/build-chunks.ts)により、各機能のデータとエディターのコードは必要なときに読み込まれます。[エンジンの分割処理](../../../scripts/bundle-modules.ts)はバンドル済みの ESM 依存関係を扱います。依存関係を変更したら、ビルド済みのプレビューで Word の編集、PDF の読み込み、オフラインでの復旧を試してください。
 
 ダウンロード用パッケージの更新が中断した場合は、`content/resource-packs.json.retiring.tmp` を残し、同じ入力ファイルで `npm run packs:build` を再実行します。一覧にない ZIP ファイルが更新を妨げている場合は、移動する前に出所を確認してください。
 
@@ -71,7 +71,7 @@ Wikiquote と辞書のデータ準備テストには Python の標準ライブ�
 
 [ウェブサイトペアリング](../../../worker/agentPairs.ts) および [OAuthクライアント](../../../docs/mcp-clients.md#use-a-native-mcp-connector) は、別々のテーブルと認可を用いて [タスクキュー実装](../../../worker/agents.ts) を共有しています。使い捨てのコードで登録できるのはタスクの受信先だけです。ブラウザからのアクセスには、同一オリジンの HttpOnly Cookie と、タブとプロファイルの組み合わせごとのグループが必要です。Worker は招待コード、クライアントの Bearer トークン、ブラウザーの証明をハッシュ化して保存します。処理待ちのタスク本文と応答は、受信者、ジョブ、送信方向を追加認証データとして AES-GCM で暗号化します。各キューが一度に受け付ける有効期限内のジョブは 1 件だけです。ジョブを取得すると、その状態がアトミックに更新されます。 [D1バッチ](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)は、キューの状態と暗号化されたデータを一緒にコミットします。受信を確認すると、そのジョブの暗号化されたデータ片を削除します。[デプロイの前提条件](../../../worker/identity-setup.md#writing-mcp-connections)
 
-ビルド後に `npm run test:mcp` を実行し、OAuth、サイトでのペアリング、オプションの検証、応答の配信、キャンセルを確認します。[隔離したブラウザーでのテスト](../../../tests/agent-pairs.mjs)では公開オリジン宛てのリクエストをすべて捕捉し、模擬エージェントを使って信頼済みの[設定コード](../../../docs/lingfern-agent.en.md)を実行します。[CLI アダプターのテスト](../../../tests/browser/agent-pairing.spec.ts)では Python 3 とテスト専用の PATH に置いた模擬実行ファイルを使います。どちらのテストも外部モデルへのアクセスは確認しません。[Codex のアプリサーバー](https://developers.openai.com/codex/app-server)はメタデータを提供します。[Codex exec](https://developers.openai.com/codex/cli/reference) または [Claude Code の出力モード](https://code.claude.com/docs/en/cli-reference)で応答を生成するのは、対応するエージェントが任意の補助ツールを実行したときだけです。タスクの内容や画像データをプロセスの引数に渡さないでください。
+ビルド後に `npm run test:mcp` を実行し、OAuth、サイトでのペアリング、オプションの検証、応答の配信、キャンセルを確認します。[隔離したブラウザーでのテスト](../../../tests/agent-pairs.mjs)では公開オリジン宛てのリクエストをすべて捕捉し、模擬エージェントを使って信頼済みの[設定コード](../../../docs/lingfern-agent.en.md)を実行します。[CLI アダプターのテスト](../../../tests/browser/agent-pairing.spec.ts)では `python3` とテスト専用の PATH に置いた模擬実行ファイルを使います。どちらのテストも外部モデルへのアクセスは確認しません。[Codex のアプリサーバー](https://developers.openai.com/codex/app-server)はメタデータを提供します。[Codex exec](https://developers.openai.com/codex/cli/reference) または [Claude Code の出力モード](https://code.claude.com/docs/en/cli-reference)で応答を生成するのは、対応するエージェントが任意の補助ツールを実行したときだけです。タスクの内容や画像データをプロセスの引数に渡さないでください。
 
 [リクエストの管理](../../../src/app/api/request.ts)と[検証](../../../src/app/api/turn.ts)では、Vercel の[チャット](https://github.com/vercel/ai/blob/main/packages/ai/src/ui/chat.ts)と[ツールパーサー](https://github.com/vercel/ai/blob/main/packages/ai/src/generate-text/parse-tool-call.ts)のキャンセルおよび修正処理を参考にしています。キャンセル済みのリクエストや新しいリクエストに置き換わったものが、後のターンを完了させることはありません。検証に失敗した場合は一度だけ修正でき、通信が途切れた場合はそのターンを終了します。
 

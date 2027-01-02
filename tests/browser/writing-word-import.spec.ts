@@ -305,6 +305,33 @@ for (const setting of ['<w:trackRevisions/>', '<w:documentProtection w:edit="rea
   });
 }
 
+for (const engine of ['chromium', 'webkit']) {
+  test(`a mobile DOCX import survives interrupted readers without duplicate saves in ${engine}`, async ({ browser }) => {
+    const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
+    const page = await (alternate ?? browser).newPage({
+      locale: 'en', isMobile: true, hasTouch: true, viewport: { width: 414, height: 844 }, serviceWorkers: 'block',
+    });
+    try {
+      const interrupted: string[] = [];
+      for (const part of ['formats', 'officeImport']) {
+        await page.route(`**/assets/${part}-*.js`, route => {
+          interrupted.push(part);
+          return route.abort('failed');
+        }, { times: 1 });
+      }
+      const original = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('')] }] }));
+      await open(page, 'Empty.docx', original);
+      await expect(page.locator('.writing-footer > span').first()).toHaveText('0 words · 0 characters');
+      expect(interrupted).toEqual(['formats', 'officeImport']);
+      expect(await savedDocuments(page)).toMatchObject([{ docx: original.toString('base64') }]);
+      expect(await page.pageErrors()).toEqual([]);
+    } finally {
+      await page.close();
+      await alternate?.close();
+    }
+  });
+}
+
 for (const engine of ['chromium', 'webkit']) for (const part of ['officeImport', 'wordRoundTrip', 'word-libs~NativeWord', 'word-tools-1~*']) {
   test(`a saved DOCX stays downloadable and retries ${part} in place in ${engine}`, async ({ browser }) => {
     const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
@@ -353,7 +380,9 @@ for (const part of ['formats', 'wordPrivacy', 'word-libs~*importLegacyWord']) {
       await openWritingPanels(page, 'assistant');
       const panel = page.locator('#writing-assistant');
       const prompt = panel.locator('textarea[aria-autocomplete=list]');
+      await prompt.click();
       await prompt.fill('未发送的草稿');
+      await expect(prompt).toHaveValue('未发送的草稿');
       const current = await page.evaluateHandle(() => document);
       let hits = 0;
       await page.route(`**/assets/${part}-*.js`, route => {

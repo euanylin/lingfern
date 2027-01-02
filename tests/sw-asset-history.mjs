@@ -5,8 +5,7 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
-// Run four built Worker releases at stable document URLs. Remove retired chunks from the
-// origin.
+// Serve four releases at one origin without serving retired assets.
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const entry = await readFile(join(root, 'sw.js'), 'utf8');
 const runtimePath = entry.match(/"(\/assets\/sw-runtime-[a-f0-9]{64}\.js)"/)[1];
@@ -18,12 +17,25 @@ const releases = Array.from({ length: 4 }, (_, index) => {
   const wrapper = `export { default } from ".${asset.slice(7)}";` + (index === 3 ? '\n// Changed logic' : '');
   const entry = '/assets/Wrapper-' + hash(wrapper).slice(0, 8) + '.js';
   const integrity = 'sha256-' + createHash('sha256').update(wrapper).digest('base64');
+  const key = hash(module).slice(0, 8);
+  const worker = `import expected from "${asset}";
+    onmessage = async ({ data }) => {
+      try { postMessage((await import(data)).default === expected ? expected : "Mismatched"); }
+      catch { postMessage("Unavailable"); }
+    };
+    postMessage("Ready");`;
+  const task = '/assets/treeAnalysis.worker-' + hash(worker).slice(0, 8) + '.js';
+  const resources = [
+    `/assets/Han-${key}.woff2`, `/assets/harfbuzz-${key}.wasm`, `/assets/reading-meta-${hash(module)}.bin`,
+  ];
   const manifest = 'self.lingfernPrecache=' + JSON.stringify([
     { url: asset.slice(1), revision: null },
     { url: entry.slice(1), revision: null, ...(index && { refs: [0], integrity }) },
+    { url: task.slice(1), revision: null },
+    ...resources.map(path => ({ url: path.slice(1), revision: null })),
   ]) + ';';
   const manifestPath = '/assets/sw-precache-' + hash(manifest) + '.js';
-  return { asset, module, manifest, manifestPath, entry, wrapper };
+  return { asset, module, manifest, manifestPath, entry, wrapper, task, worker, resources };
 });
 let version = 0;
 const wrapperDownloads = [];
@@ -38,6 +50,8 @@ const server = createServer((request, response) => {
   else if (pathname === manifestPath) send('text/javascript', manifest);
   else if (pathname === runtimePath) send('text/javascript', runtime);
   else if (pathname === asset) send('text/javascript', module);
+  else if (pathname === releases[version].task) send('text/javascript', releases[version].worker);
+  else if (releases[version].resources.includes(pathname)) send('application/octet-stream', pathname);
   else if (pathname === entry) {
     wrapperDownloads.push(version);
     send('text/javascript', wrapper);
@@ -65,6 +79,20 @@ try {
   const first = await tab();
   await first.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready));
   await first.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const runWorker = async (page, { task, entry }) => {
+    await page.evaluate(({ task, entry }) => {
+      window.workerResult = null;
+      if (task) {
+        window.reader?.terminate();
+        window.reader = new Worker(task, { type: 'module' });
+        window.reader.onmessage = event => { window.workerResult = event.data; };
+        window.reader.onerror = () => { window.workerResult = 'Unavailable'; };
+      } else window.reader.postMessage(entry);
+    }, { task, entry });
+    await page.waitForFunction(() => window.workerResult !== null);
+    return page.evaluate(() => window.workerResult);
+  };
+  assert.equal(await runWorker(first, { task: releases[0].task }), 'Ready');
   const missingMedia = await first.evaluate(async () => {
     const hash = 'f'.repeat(64);
     const response = await fetch(`/audio/community-${hash}/missing.mp3`);
@@ -101,13 +129,24 @@ try {
   await cdp.send('Network.clearBrowserCache');
   await cdp.send('ServiceWorker.enable');
   await cdp.send('ServiceWorker.stopAllWorkers');
+  assert.equal(await runWorker(first, { entry: releases[0].entry }), 'Release 0');
   for (const [index, page] of [first, second, current].entries()) {
+    const { task, entry } = releases[index];
+    assert.equal(await runWorker(page, { task }), 'Ready');
+    assert.equal(await runWorker(page, { entry }), 'Release ' + index);
     await page.getByRole('button').click();
     await expect(page.locator('output')).toHaveText('Release ' + index);
   }
+  assert.equal(await runWorker(second, { entry: releases[0].entry }), 'Unavailable');
+  assert.equal(await runWorker(current, { entry: releases[0].entry }), 'Unavailable');
+  assert.equal(await runWorker(current, { task: releases[0].task }), 'Unavailable');
   const fetchable = (page, path, headers) => page.evaluate(async ({ path, headers }) => {
     try { return (await fetch(path, { cache: 'no-store', headers })).ok; } catch { return false; }
   }, { path, headers });
+  for (const [index, owner] of [first, second].entries()) for (const path of releases[index].resources) {
+    assert(await fetchable(owner, path), 'The original tab needs ' + path);
+    assert(!await fetchable(current, path), 'New tabs cannot read ' + path);
+  }
   assert.equal(await fetchable(current, releases[0].asset), false, 'New documents cannot use a retired revision');
   assert.equal(await fetchable(first, releases[0].asset + '?x=1'), false);
   assert.equal(await fetchable(first, releases[0].asset, { Authorization: 'test-fixture' }), false);
@@ -119,8 +158,9 @@ try {
     const name = (await caches.keys()).find(name => name.startsWith('workbox-precache-'));
     return (await (await caches.open(name)).keys()).map(key => new URL(key.url).pathname);
   });
-  assert(!cached.includes(releases[0].asset), 'The closed generation is collected at the next activation');
-  assert(cached.includes(releases[1].asset) && cached.includes(releases[2].asset), 'Both open generations survive cleanup');
+  for (const [index, release] of releases.entries()) {
+    for (const path of [release.asset, release.task, ...release.resources]) assert.equal(cached.includes(path), index > 0, path);
+  }
   console.log('PASS: two retired documents first opened their own module offline after a Worker restart. Access boundaries and cleanup after closing a generation passed.');
 } finally {
   await browser?.close();

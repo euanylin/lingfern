@@ -5,7 +5,7 @@ import type { WordSelection } from './offsets';
 import { wordParagraphIndices } from './nativeWordPackage';
 import { twipsToCentimeters } from './pageLayout';
 import { canPatch, elements, readStories } from './wordTargets';
-import { hiddenWordRuns } from './wordPrivacy';
+import { hiddenWordRuns } from './wordVisibility';
 import { word, WordEditUnsupported } from './wordRoundTrip';
 
 export function wordScope(editor:DocxEditorInstance, selection?:WordSelection) {
@@ -192,8 +192,10 @@ export function inspectFormatting(editor:DocxEditorInstance, body:Element, files
     if (values.size>1) summary[key]='mixed';
     else if (!incomplete) summary[key]=formats[0][key];
   }
-  const parts = selection ? [] : readStories(files,body,instruction);
-  return {wordFormat:summary, wordLayout:{
+  // Display numbers stay local. Providers address the exact package targets.
+  const storyNumbers = new Map<string, number>();
+  const parts = selection ? [] : readStories(files,body,instruction,storyNumbers);
+  return {storyNumbers, wordFormat:summary, wordLayout:{
     count:rows.length, paragraphs, formats, styles, page, ...(!selection && {sections}),
     ...(parts.length && {parts}), ...(incomplete && {incomplete:true}),
   }};

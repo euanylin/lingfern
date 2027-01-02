@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
+import { useCopyFeedback } from './useCopyFeedback';
 
 type Props = {
   text: string;
@@ -8,29 +9,17 @@ type Props = {
 
 export function CopyField({ text, labels, multiline }: Props) {
   const value = useRef<HTMLElement>(null);
-  const [message, setMessage] = useState<'copied' | 'failed'>();
-  useEffect(() => { setMessage(undefined); }, [text]);
-  useEffect(() => {
-    if (message !== 'copied') return;
-    const timer = setTimeout(() => setMessage(undefined), 1500);
-    return () => clearTimeout(timer);
-  }, [message]);
+  const { feedback: message, copy: write } = useCopyFeedback(text, { copied: 1500 });
   async function copy() {
     const target = value.current;
     if (!target) return;
     const current = () => target.isConnected && !target.closest('[inert]') && target.textContent === text;
-    try {
-      await navigator.clipboard.writeText(text);
-      if (current()) setMessage('copied');
-    } catch {
-      if (!current()) return;
-      const range = document.createRange();
-      range.selectNodeContents(target);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      setMessage('failed');
-    }
+    if (await write(current) !== 'failed' || !current()) return;
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
   }
   const code = <code className="sharing-endpoint" ref={value} dir="ltr">{text}</code>;
   return <>

@@ -46,7 +46,7 @@ async function boundClock(profileId: string) {
 }
 
 export async function queueWriting(profileId: string, document: Pick<WritingRevision, 'id' | 'revision'>, request?: { saved: true; consentId?: string }) {
-  await db.transaction('rw', docs, events, clocks, bases, settings, async () => {
+  return db.transaction('rw', docs, events, clocks, bases, settings, async () => {
     const key = writingUploadKey(profileId, document.id);
     const grant = request && await writingGrant(profileId, request.consentId);
     if (request && (!grant || (await settings.get(key))?.value !== grant + document.revision)) return;
@@ -87,6 +87,7 @@ export async function queueWriting(profileId: string, document: Pick<WritingRevi
     const event = await appendSyncEvent(profileId, { type: 'writing_version', payload }, db, { occurredAt: replace?.occurredAt });
     if (replace) await events.delete([profileId, replace.id]);
     await bases.put({ profileId, id: document.id, local: document.revision, eventId: event.id, parents: [document.revision] });
+    return true;
   });
 }
 

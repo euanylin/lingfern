@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { writeCorpusShards } from './corpus-shards.mjs';
+import { writeAtomic } from './atomic-file.mjs';
+import { checkCorpusOutputs, writeCorpusShards } from './corpus-shards.mjs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { prepareOpenReading } from './open-reading-corpus.mjs';
 import { prepareGutenbergLongReading } from './gutenberg-long-reading.mjs';
@@ -7,6 +8,7 @@ import { prepareGutenbergBeginnerReading } from './gutenberg-beginner-reading.mj
 const { prepareUSGS } = await import('./additional-corpus.mjs');
 await prepareGutenbergBeginnerReading(false, false);
 await prepareUSGS(false);
+await checkCorpusOutputs();
 await prepareOpenReading();
 await prepareUSGS();
 await prepareGutenbergLongReading();
@@ -18,14 +20,17 @@ await mkdir('content/corpus/raw', { recursive: true });
 for (const output of gutenbergExpansion.outputs) {
   await writeFile(output.path, output.bytes);
 }
-await writeFile('content/corpus/gutenberg.json', JSON.stringify(corpus, null, 2) + '\n');
 const sourceTopics = JSON.parse(await readFile('content/corpus/source-topics.json', 'utf8'));
 const newBookRoots = new Set(gutenbergExpansion.review.books.map(book => book.rootId));
 sourceTopics.records = [...sourceTopics.records.filter(record => !newBookRoots.has(record.rootId)), ...gutenbergExpansion.review.books.map(book => ({ rootId: book.rootId, sourceHash: book.sourceHash, topic: book.topic, provenance: { url: book.originalUrl, policyUrl: book.licenceUrl, method: 'Hash-bound historical original book subject, edition and rights reviewed by Codex/AI.' } }))];
 await writeFile('content/corpus/source-topics.json', JSON.stringify(sourceTopics, null, 2) + '\n');
 const directory = 'public/corpus';
 await mkdir(directory, { recursive: true });
-await writeCorpusShards('gutenberg', corpus);
+async function writeBank(family, bank) {
+  await writeCorpusShards(family, bank, directory);
+  await writeAtomic(`content/corpus/${family}.json`, JSON.stringify(bank, null, 2) + '\n');
+}
+await writeBank('gutenberg', corpus);
 const licence = await readFile('content/corpus/gutenberg-license.html', 'utf8');
 const text = licence.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n\s*\n/g, '\n\n');
 await writeFile(`${directory}/LICENSE.txt`, `Source: https://www.gutenberg.org/policy/license.html\n\n${text.trim()}\n`);
@@ -37,26 +42,23 @@ const accepted = excerpts.records.filter(record => {
   if (!decision || decision.sourceHash !== digest(record.text) || !['accepted-text', 'withheld'].includes(decision.decision)) throw new Error('CORPUS_REVIEW_MISMATCH');
   return decision.decision === 'accepted-text';
 });
-const voa = { version: 1, failures: [], records: accepted.map(record => ({
+const preparedVOA = { version: 1, failures: [], records: accepted.map(record => ({
   id: `voa-${record.id}`, rootId: `voa-article-${record.id}`, title: record.title, authors: [record.author], originalUrl: record.url, downloadUrl: record.url, acquiredAt: excerpts.acquiredAt, language: 'en',
   licence: 'Original VOA Learning English text: public domain with attribution. No agency content, reader letters, images or audio included.', licenceUrl: excerpts.permissionUrl,
   attribution: `${record.title} — ${record.author}. VOA Learning English (${record.url}).`, sourceHash: digest(record.text), reviewStatus: 'draft', permissionReview: 'Official own-author byline and Learning English permission checked; excerpt only.', editorialReview: 'pending', processing: 'Contiguous official-page excerpt, preserving words and paragraph boundaries. Reader letter and unrelated site content excluded. No audio acquisition.',
   passages: [{ id: digest(record.text), text: record.text, wordCount: record.wordCount }],
 })) };
-await writeFile(`${directory}/voa.json`, JSON.stringify(voa) + '\n');
 const { prepareAdditionalVOA } = await import('./additional-voa.mjs');
-await prepareAdditionalVOA();
-await import('./beginner-corpus.mjs');
-const preparedVOA = JSON.parse(await readFile(`${directory}/voa.json`, 'utf8'));
+const { prepareBeginnerVOA } = await import('./beginner-corpus.mjs');
+await prepareAdditionalVOA(preparedVOA);
+await prepareBeginnerVOA(preparedVOA);
 const additional = JSON.parse(await readFile('content/corpus/additional.json', 'utf8'));
 const { prepareReadingExpansion } = await import('./reading-expansion.mjs');
 const expanded = await prepareReadingExpansion(preparedVOA, additional);
 preparedVOA.records = expanded.voa.records;
 additional.records = expanded.additional.records;
-await writeFile('content/corpus/voa.json', JSON.stringify(preparedVOA, null, 2) + '\n');
-await writeFile('content/corpus/additional.json', JSON.stringify(additional, null, 2) + '\n');
-await writeCorpusShards('voa', preparedVOA);
-await writeCorpusShards('additional', additional);
+await writeBank('voa', preparedVOA);
+await writeBank('additional', additional);
 const topics = JSON.parse(await readFile('content/corpus/additional-topics.json', 'utf8'));
 const incomingRoots = new Set(expanded.review.sources.map(source => source.rootId));
 topics.records = [...topics.records.filter(record => !incomingRoots.has(record.rootId)), ...expanded.review.sources.map(source => ({ rootId: source.rootId, sourceHash: source.sourceHash, topic: source.topic,

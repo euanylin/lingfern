@@ -31,11 +31,11 @@ type Material = Lesson['materials'][number];
 type PreviewFile = NonNullable<Material['audio'] | Material['illustration']>;
 
 export function previewFiles(lessons: readonly Lesson[]) {
-  const files = new Map<string, { hash?: string; file: PreviewFile }>();
+  const files = new Map<string, { hash?: string; file: PreviewFile; material: Material }>();
   for (const lesson of lessons) for (const material of lesson.materials) {
     const hash = materialPackageId(lesson, material);
     for (const file of [material.audio, material.illustration]) if (file) {
-      files.set(JSON.stringify([hash, file.src, file.sha256]), { hash, file });
+      files.set(JSON.stringify([hash, file.src, file.sha256]), { hash, file, material });
     }
   }
   return [...files.values()];

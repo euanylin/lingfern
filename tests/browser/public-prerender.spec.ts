@@ -1,5 +1,5 @@
 import { replaceWritingText } from './writing-workspace';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, webkit, type Browser, type Locator } from '@playwright/test';
 import { Document, Packer, Paragraph } from 'docx';
 import { readFileSync } from 'node:fs';
 import { publicPages, prerenderPath } from '../../src/shared/seo';
@@ -71,7 +71,16 @@ for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable 
   } finally { releaseApp(); }
 });
 
-for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible while reloading at ${width}px`, async ({ browser }) => {
+for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible while reloading at ${width}px`,
+  ({ browser }) => checkWritingReload(browser, width));
+
+test('Writing keeps its controls visible when WebKit cancels a pending editor import', async () => {
+  const browser = await webkit.launch({ channel: '' });
+  try { await checkWritingReload(browser, 740); }
+  finally { await browser.close(); }
+});
+
+async function checkWritingReload(browser: Browser, width: number) {
   const word = width === 740;
   const context = await browser.newContext({
     locale: 'zh-CN', viewport: { width, height: 820 }, hasTouch: width === 390, serviceWorkers: 'block',
@@ -88,11 +97,20 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     return width && height ? [[x, y, width, height].map(Math.round)] : [];
   }));
   let releaseApp!: () => void, releaseEditor!: () => void, releaseStyles!: () => void;
+  let releaseAssistant!: () => void, assistantPending = false;
   let navigation = 0, editorPending = false;
   const app = new Promise<void>(resolve => { releaseApp = resolve; });
   const editorChunk = new Promise<void>(resolve => { releaseEditor = resolve; });
   const editorStyles = new Promise<void>(resolve => { releaseStyles = resolve; });
+  const assistantStyles = new Promise<void>(resolve => { releaseAssistant = resolve; });
   try {
+    await page.route('**/assets/assistant-*.css', async route => {
+      if (width >= 768 && navigation) {
+        assistantPending = true;
+        await assistantStyles;
+      }
+      await route.continue();
+    });
     await page.route('**/assets/NativeWord-*.css', async route => {
       if (navigation) await editorStyles;
       await route.continue();
@@ -169,6 +187,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     const zoom = await workspace.locator('.writing-zoom .setting-trigger').innerText();
     const wordButtons = word ? await workspace.locator('.writing-word-command-row .docx-toolbar__button').count() : 0;
     const wordFont = word ? await workspace.locator('.writing-word-font').inputValue() : '';
+    if (word) await workspace.locator('.writing-word-font').fill('Synthetic private font query');
 
     async function reloadWithControls() {
       navigation++;
@@ -182,11 +201,24 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       await expect(sheet).toBeVisible();
       await expect(sheet).toBeEmpty();
       await expect.poll(() => paper(sheet)).toEqual(originalPaper);
+      if (width === 390) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect(sheet).toHaveCSS('background-color', 'rgb(51, 51, 51)');
+        await page.emulateMedia({ colorScheme: 'light' });
+        await expect.poll(() => paper(sheet)).toEqual(originalPaper);
+      }
       releaseStyles();
       expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v2'))).not.toContain('Synthetic private');
       if (width >= 768) {
         await expect(preview.locator('.writing-documents-title')).toHaveText('未命名');
         await expect(preview.locator('.writing-refresh-filename')).toHaveText('未命名');
+        if (navigation === 1) {
+          await expect.poll(() => assistantPending).toBe(true);
+          await expect(preview.locator('.writing-assistant')).toBeAttached();
+          await expect(preview.locator('.writing-documents')).toBeVisible();
+          expect(await preview.locator('.writing-skill-picker').isVisible()).toBe(false);
+          releaseAssistant();
+        }
         await expect(preview.locator('.writing-skill-picker')).toBeVisible();
         await expect(preview.locator('.writing-assistant-mark')).toHaveCSS('animation-name', 'none');
         expect(rails).toHaveLength(6);
@@ -242,11 +274,11 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       await expect(mark).toHaveCSS('animation-name', 'none');
     }
   } finally {
-    releaseApp(); releaseEditor(); releaseStyles();
+    releaseApp(); releaseEditor(); releaseStyles(); releaseAssistant();
     await page.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
-});
+}
 
 for (const width of [412, 1440]) test(`the syntax tree fits before hydration at ${width}px`, async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 823 }, isMobile: width < 768, hasTouch: width < 768, serviceWorkers: 'block' });

@@ -3,7 +3,7 @@ import type { Lesson, Question, CorpusQuestionKind } from '../shared/content';
 import { englishWords, quantityBudget, readingBody, readingParagraphs } from '../shared/practiceQuantity';
 import { corpusCondition, corpusConcession, corpusEvaluation, corpusQualification, corpusDates, conflictingYearPrompts, corpusOutcome, hasRestoration, restoreWord, corpusSequence, corpusSentenceOrder, restorationWords } from './corpusExercises';
 import { yearTablePrompts } from './corpusPractice';
-import { gapCue, questionLabel, sentenceSegments, sequenceSegments } from './corpusSegments';
+import { gapCue, gapSegments, questionLabel, sentenceSegments, sequenceSegments } from './corpusSegments';
 import type { SpokenCorpus } from './spokenCorpus';
 import { assemblePractice, choose, spread, type Alignment, type SavedPrompts } from './practiceAssembly';
 export { listeningAnswerSpans, listeningSpacingValid } from './practiceAssembly';
@@ -29,15 +29,25 @@ function candidates(material: Material, level: Lesson['targetLevel'], seed: numb
   // Repeated paragraphs can change a gap's location or a sequence's order.
   const checkOrder = allowed('sequence') && paragraphs.length > 1;
   const collectLines = completion || checkOrder;
-  const lines: string[] = [], orderLines: string[] = [];
+  const lines: string[] = [], savedLines: string[] = [], orderLines: string[] = [];
   const sentences = paragraphs.flatMap(part => {
     if (part.repeated && !collectLines) return [];
     const segments = sentenceSegments(part.text);
     if (checkOrder) for (const entry of sequenceSegments(segments)) orderLines.push(questionLabel(entry.segment));
-    const rows = segments.map(({ index, segment }) => ({
-      blockId: part.blockId, start: part.start + index, text: segment,
-      line: completion ? lines.push(questionLabel(segment)) - 1 : -1,
-    }));
+    // Keep original offsets for question IDs and word selection, even when a gap needs more context.
+    const contexts = completion ? gapSegments(segments) : segments;
+    const first = lines.length;
+    if (completion) for (const context of contexts) lines.push(questionLabel(context.segment));
+    let cursor = 0;
+    const rows = segments.map(({ index, segment }) => {
+      if (contexts[cursor + 1]?.index <= index) cursor++;
+      const context = contexts[cursor];
+      return {
+        blockId: part.blockId, start: part.start + index, text: segment,
+        line: first + cursor, context: context.segment, offset: index - context.index,
+        savedLine: prompts && completion ? savedLines.push(questionLabel(segment)) - 1 : -1,
+      };
+    });
     return part.repeated ? [] : rows;
   });
   const sampled = spread(sentences, 160);
@@ -60,15 +70,18 @@ function candidates(material: Material, level: Lesson['targetLevel'], seed: numb
       const eligible = words.get(sentence)!.filter(word => frequencies.get(word.word) === 1);
       const prompt = prompts?.get(id);
       // Listening adds its own instructions and timing after the gap is chosen.
-      const saved = prompt && eligible.find(candidate => {
-        const gap = restoreWord(sentence.text, candidate);
-        return gap && prompt.endsWith('\n' + gap.text.trim());
-      });
+      const show = (candidate: typeof eligible[number]) => restoreWord(sentence.context, {
+        word: candidate.word, index: sentence.offset + candidate.index,
+      }).text.trim();
+      const saved = prompt && eligible.find(candidate => prompt.endsWith('\n' + show(candidate))
+        || prompt.endsWith('\n' + restoreWord(sentence.text, candidate).text.trim()));
       const word = saved || eligible[(seed + sentence.start) % eligible.length];
       const gap = word && restoreWord(sentence.text, word);
       if (gap) {
-        const cue = gapCue(lines, sentence.line, gap.text);
-        result.push({ kind: 'completion', id, blockId: sentence.blockId, prompt: `${cue}Complete with one word from the passage.\n${gap.text.trim()}`, answer: gap.answer, accepted: [gap.answer], evidence: { start: sentence.start + gap.evidence.start, end: sentence.start + gap.evidence.end }, hints: support, explanation: english('The answer is taken exactly from this source sentence. This checks wording in context, not an inferred comprehension score.') });
+        const legacy = prompt?.endsWith('\n' + gap.text.trim());
+        const text = legacy || sentence.text === sentence.context ? gap.text.trim() : show(word);
+        const cue = legacy ? gapCue(savedLines, sentence.savedLine, text) : gapCue(lines, sentence.line, text);
+        result.push({ kind: 'completion', id, blockId: sentence.blockId, prompt: `${cue}Complete with one word from the passage.\n${text}`, answer: gap.answer, accepted: [gap.answer], evidence: { start: sentence.start + gap.evidence.start, end: sentence.start + gap.evidence.end }, hints: support, explanation: english('The answer is taken exactly from this source sentence. This checks wording in context, not an inferred comprehension score.') });
       }
     }
     if (allowed('choice')) {

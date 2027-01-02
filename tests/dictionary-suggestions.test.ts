@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { liveQuery } from 'dexie';
 import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
-import type { CommunityPackageRecord } from '../src/data/db';
+import { communityPacks, type CommunityPackageRecord } from '../src/data/db';
+import { communityDictionary, communityDictionaryTerms, lookupLocalDictionary } from '../src/data/communityInstall';
 import { rankDictionarySuggestions, lookupDictionary, lookupDictionarySense, suggestDictionary } from '../src/shared/dictionary';
 
 describe('dictionary suggestions', () => {
@@ -90,8 +91,6 @@ it('prioritises inspected course senses without assigning swimming-pool equivale
 });
 
 it('keeps installed dictionary fallback profile-scoped when the built-in lookup fails', async () => {
-  const { communityPacks } = await import('../src/data/db');
-  const { lookupLocalDictionary } = await import('../src/data/communityInstall');
   const profileId = 'dictionary-fallback-latency', hash = 'a'.repeat(64);
   await communityPacks.put({ profileId, hash, id: 'synthetic-dictionary', lessons: [], sources: [], dictionary: [{ term: 'zsynthetic', definition: 'Synthetic installed meaning.', example: 'Synthetic example.', sourceId: 'synthetic' }], state: 'ready', installedAt: new Date().toISOString() });
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('OFFLINE'); }));
@@ -105,8 +104,6 @@ it('keeps installed dictionary fallback profile-scoped when the built-in lookup 
 });
 
 it.each([true, false])('reads installed terms in package order with a source index available: %s', async indexed => {
-  const { communityPacks } = await import('../src/data/db');
-  const { communityDictionary, communityDictionaryTerms } = await import('../src/data/communityInstall');
   const profileId = 'local-terms', other = profileId + '-other', hash = (id: string) => id.repeat(64);
   const pack = (id: string, words: string[]): CommunityPackageRecord => ({
     profileId, hash: hash(id), id, state: 'ready', installedAt: '2026-01-01T00:00:00Z', lessons: [],

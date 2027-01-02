@@ -32,10 +32,20 @@ export function progressText(work:Work,state:Growth,t:Copy) {
     upcoming:next?stageName(work,index+1,t):seasons[season],fraction,
   };
 }
-export function problem(e: unknown,locale:Locale) {
-  if(e instanceof JsonSyntaxError){
-    const t=messages('growth',e.location)[locale];
-    return e.location?t.invalidJson+' · '+t.location:t.invalidJson;
+export type WorkProblem =
+  | {kind:'json';location:JsonSyntaxError['location']}
+  | {kind:'work';field:string;code:WorkError['code']}
+  | {kind:'save'};
+
+export function describeProblem(e:unknown):WorkProblem {
+  if(e instanceof JsonSyntaxError)return {kind:'json',location:e.location};
+  if(e instanceof WorkError)return {kind:'work',field:e.field,code:e.code};
+  return {kind:'save'};
+}
+export function formatProblem(issue:WorkProblem,locale:Locale) {
+  if(issue.kind==='json'){
+    const t=messages('growth',issue.location)[locale];
+    return issue.location?t.invalidJson+' · '+t.location:t.invalidJson;
   }
-  return e instanceof WorkError ? e.field+' · '+growthCopy[locale].errors[e.code] : messages('app')[locale].saveError;
+  return issue.kind==='work' ? issue.field+' · '+growthCopy[locale].errors[issue.code] : messages('app')[locale].saveError;
 }

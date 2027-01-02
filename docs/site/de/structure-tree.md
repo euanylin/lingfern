@@ -140,7 +140,7 @@ Auch Wahrnehmungsverben können zwei Lesarten zulassen. Analysiere `I saw the bu
 
 ## Ein Wort analysieren {#分析单词}
 
-Beim ersten Öffnen von **Morphologiebaum** zeigen Eingabefeld und Baum `ungrammatically`. Verfolge die Bildung von der Wurzel bis zum ganzen Wort entlang der Kette `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Wie beim Syntaxbaum kannst du das Leeren rückgängig machen. Lässt du die Zeichenfläche leer und öffnest die Seite erneut, erscheint das Beispiel wieder.
+Beim ersten Öffnen von **Morphologiebaum** zeigen Eingabefeld und Baum `ungrammatically`. Verfolge die Bildung von der Wurzel bis zum ganzen Wort entlang der Kette `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Lässt du nach dem Leeren alles unverändert, erscheint beim nächsten Öffnen in beiden Modi wieder das Beispiel. Beginnst du am leeren Baum einen neuen Chat, bleiben der Baum und der Chat erhalten.
 
 Wähle die Sprache unter **Theorie → Analysesprache** und gib ein Wort ein. Die folgenden Abschnitte zeigen für jede Sprache Beispiele zum Ausprobieren und erläutern den Analyseumfang.
 
@@ -156,7 +156,7 @@ Gib ein anderes Wort ein und drücke die Eingabetaste, um das Beispiel zu wechse
 | Morphemgrenzen | `govern + ment + al`, `happy + -ness` | Der Editor sucht nach unterstützten Wortbildungsschritten. Sind nur die Grenzen bekannt, zeigt er die Teile nebeneinander. Prüfe dann die Hierarchie. |
 | Reihenfolge der Wortbildung | `govern → government → governmental` | Erstellt die Zwischenstufen in der angegebenen Reihenfolge. Auch `->` ist möglich. Prüfe die von dir angegebenen Schritte. |
 | Bekannte Hierarchie oder eigene Vorlage | `[blackboards [blackboard black board] -s]` | Behält die Reihenfolge der Zweige bei. |
-| Manueller Aufbau | `X` im leeren Baum bearbeiten | Füge im Knotenmenü schrittweise Kindknoten hinzu. Speichere bei Bedarf zuerst den Entwurf. Das Leeren des Baums lässt sich rückgängig machen. |
+| Manueller Aufbau | `X` im leeren Baum bearbeiten | Füge im Knotenmenü schrittweise Kindknoten hinzu. Speichere bei Bedarf zuerst den Entwurf. **Leeren** öffnet einen eigenen leeren Baum. Mit **Rückgängig** holst du den vorherigen Baum samt Chat zurück, solange du den Editor noch nicht verlassen hast. |
 
 Ziehe einen Knoten, um seinen übergeordneten Knoten zu ändern. Verschiebe ihn mit den Schaltflächen nach links oder rechts, um die Reihenfolge der Geschwisterknoten anzupassen. Doppelklicke auf einen Knoten, um seine Beschriftung zu bearbeiten. Der Editor stellt den aktuellen Entwurf automatisch wieder her. Wähle vor dem Wortwechsel **Speichern** und benenne den Baum, um ihn später im Verlauf zu öffnen. Für Änderungen an Wortarten, Merkmalen oder besonderen Beziehungen kannst du den Assistenten beauftragen oder die exportierte JSON-Datei bearbeiten und erneut importieren.
 
@@ -362,7 +362,7 @@ Beide Quellen verwenden dieselbe Modellauswahl. Lässt sich der Denkaufwand eins
 
 ## Speichern, Übertragen und Exportieren {#保存迁移和导出}
 
-- Jedes lokale Profil speichert Entwürfe, Knotenauswahl, Chats und den Bearbeitungsverlauf für jeden Baum getrennt. Nach dem Neuladen kannst du je nach Speicherplatz bis zu 10 Schritte rückgängig machen und 10 wiederholen. Unbenannte Entwürfe und ihre Chats bleiben auf diesem Gerät. Profilsicherungen enthalten keine Chats.
+- Jedes lokale Profil speichert Entwürfe, Knotenauswahl, Chats und den Bearbeitungsverlauf für jeden Baum getrennt. Nach dem Neuladen kannst du je nach Speicherplatz bis zu 10 Schritte rückgängig machen und 10 wiederholen. Nach dem Neuladen oder erneuten Öffnen des Editors kannst du das Leeren nicht mehr rückgängig machen. Unbenannte Entwürfe und ihre Chats bleiben auf diesem Gerät. Profilsicherungen enthalten keine Chats.
 - Wenn ein anderes Fenster den Entwurf ändert, stoppt das automatische Speichern. Exportiere den Baum vor dem Neuladen als JSON und kopiere auch den Text, der noch nicht in den Baum übernommen wurde. Nach der Bestätigung öffnet sich der zuletzt auf diesem Gerät gespeicherte Entwurf.
 - Wähle **Speichern** und gib jeder Analyse einen eigenen Namen. Du kannst sie über den Verlauf in der Bibliothek wieder öffnen. Der Verlauf zeigt die 100 jüngsten unterschiedlichen Einträge aus Wörterbuch, Sprachgebrauch, IPA und Bäumen zusammen. Unter `Lesson` und `Lesson.pdf` werden zwei getrennte Einträge gespeichert.
 - Wähle im **Nachschlageverlauf** der Bibliothek den Namen, um den Standardbaum zu öffnen. Bei unterschiedlichen Inhalten kannst du unter **Gleichnamige Bäume von anderen Geräten** anhand von Datum und Uhrzeit eine JSON-Datei auswählen und herunterladen. Pro Gerät erscheint höchstens der letzte überprüfbare, nicht gelöschte Stand. Das kann ein älterer Entwurf sein. Beim Löschen des Eintrags werden auch die bis dahin unter diesem Namen synchronisierten Kopien entfernt. Lade vorher die Bäume herunter, die du behalten möchtest.

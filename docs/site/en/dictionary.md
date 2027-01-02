@@ -14,7 +14,9 @@ Look up `children` in the dictionary. Your search history shows the plural. Each
 
 An exact entry takes priority. For example, `tallest` leads to `tall` and `singed` to `singe` because those forms have no separate entries.
 
-If a base form is uncertain, you may see a suggestion. Select it to look up that word.
+For phrases, `took place` leads to `take place` and `ice skated` to `ice skate`.
+
+If several base forms are possible, select a suggestion to see its definitions. For example, if `routed` describes a journey, open `route`. A bookmark saves the sense under the entry you chose.
 
 To look up words offline, [download the local dictionary pack](doc:offline-resources) first.
 

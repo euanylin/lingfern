@@ -126,6 +126,21 @@ it.each(['receiver', 'sender', 'send failure', 'both'])('follows resource change
   expect(changed).toHaveBeenCalledOnce();
 });
 
+it('rescans an unchanged catalogue on focus when a peer cannot signal an installation', async () => {
+  setup();
+  Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked'); } });
+  const { subscribeToResources } = await import('../src/data/resourceChanges');
+  const changed = vi.fn(), follow = vi.fn(async () => false);
+  const stop = subscribeToResources(changed, follow);
+  try {
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+    expect(follow).toHaveBeenCalledOnce();
+  } finally { stop(); }
+  window.dispatchEvent(new Event('focus'));
+  expect(follow).toHaveBeenCalledOnce();
+});
+
 it.each([1, 2])('keeps the network result when catalogue comparison %i stalls', async delayed => {
   const { index, put } = setup();
   const blocked = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
@@ -316,4 +331,94 @@ it('notifies other tabs when a retry persists an unchanged in-memory catalogue',
   await loadRuntimeResources('verify');
   expect(await index.saved.clone().json()).toEqual(data('r2'));
   expect(postMessage).toHaveBeenCalledWith('catalogue');
+});
+
+it.each([
+  'wall time', 'same tick', 'same tick without storage', 'wall rollback', 'localStorage rollback', 'IndexedDB rollback',
+  'no Web Locks', 'third tab', 'warm start', 'warm network first', 'warm IndexedDB rollback',
+])(
+  'keeps a peer publication already observed by the delayed initial cache read (%s)', async mode => {
+    const { index, put } = setup(mode !== 'no Web Locks');
+    const values = new Map<string, string>();
+    if (mode.includes('IndexedDB rollback') || mode === 'no Web Locks') Object.defineProperty(window, 'indexedDB', { value: indexedDB });
+    if (mode === 'localStorage rollback' || mode === 'same tick') Object.defineProperty(window, 'localStorage', { value: {
+      getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value),
+    } });
+    const hold = Promise.withResolvers<void>(), captured = Promise.withResolvers<void>();
+    vi.spyOn(caches, 'match').mockImplementationOnce(async () => {
+      await hold.promise;
+      const saved = index.saved.clone();
+      captured.resolve();
+      return saved;
+    });
+    const first = await import('../src/data/runtimeResources');
+    vi.resetModules();
+    const second = await import('../src/data/runtimeResources');
+    const older = Promise.withResolvers<Response>();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(5000);
+    const fetcher = vi.fn().mockReturnValueOnce(older.promise).mockResolvedValueOnce(Response.json(data('r2')))
+      .mockResolvedValueOnce(Response.json(data('r3')));
+    vi.stubGlobal('fetch', fetcher);
+    const cold = first.loadRuntimeResources(!mode.startsWith('warm'));
+    // A delayed snapshot must neither serialize the network nor hide the installed copy.
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    if (mode.startsWith('warm')) expect((await cold).offline.version).toBe('r1');
+    const waiting = first.loadRuntimeResources('await-refresh');
+    clock.mockReturnValue(mode.includes('rollback') || mode === 'no Web Locks' ? 100 : mode.startsWith('same tick') ? 5000 : 5001);
+    await second.loadRuntimeResources(true);
+    expect(await index.saved.clone().json()).toEqual(data('r2'));
+    if (mode === 'warm network first') {
+      older.resolve(Response.json(data('r1')));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    hold.resolve();
+    await captured.promise;
+    if (mode === 'third tab') {
+      clock.mockReturnValue(5002);
+      vi.resetModules();
+      await (await import('../src/data/runtimeResources')).loadRuntimeResources(true);
+    }
+    older.resolve(Response.json(data('r1')));
+    const version = mode === 'third tab' ? 'r3' : 'r2';
+    expect((await waiting).offline.version).toBe(version);
+    expect(await index.saved.clone().json()).toEqual(data(version));
+    expect(put).toHaveBeenCalledTimes(mode === 'third tab' ? 2 : 1);
+  });
+
+it.each(['far future', 'malformed'])('does not let an old %s ticket block a fresh catalogue', async mode => {
+  const { index } = setup();
+  vi.spyOn(Date, 'now').mockReturnValue(100);
+  const ticket = (mode === 'far future' ? '9999999999999' : 'invalid') + ':' + crypto.randomUUID();
+  index.saved.headers.set('X-Lingfern-Catalogue-Request', ticket);
+  vi.stubGlobal('fetch', async () => Response.json(data('r2')));
+  const runtime = await import('../src/data/runtimeResources');
+  await runtime.loadRuntimeResources(true);
+  expect(await index.saved.json()).toEqual(data('r2'));
+});
+
+it('allows a same-tick explicit refresh after our own publication without shared storage', async () => {
+  const { index } = setup();
+  vi.spyOn(Date, 'now').mockReturnValue(100);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(data('r2'))).mockResolvedValueOnce(Response.json(data('r3'))));
+  const runtime = await import('../src/data/runtimeResources');
+  await runtime.loadRuntimeResources(true);
+  await runtime.loadRuntimeResources('verify');
+  expect(await index.saved.json()).toEqual(data('r3'));
+});
+
+it('keeps the ordinary cold-start counter to one reservation and repairs an invalid peer copy', async () => {
+  const { index } = setup();
+  const getItem = vi.fn(() => '500');
+  Object.defineProperty(window, 'localStorage', { value: { getItem, setItem: vi.fn() } });
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(600);
+  index.saved.headers.set('X-Lingfern-Catalogue-Request', '500:' + crypto.randomUUID());
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(data('r2'))).mockResolvedValueOnce(Response.json(data('r3'))));
+  const runtime = await import('../src/data/runtimeResources');
+  await runtime.loadRuntimeResources(true);
+  expect(getItem).toHaveBeenCalledTimes(1);
+  expect(await index.saved.clone().json()).toEqual(data('r2'));
+  index.saved = Response.json({ invalid: true }, { headers: { 'X-Lingfern-Catalogue-Request': '700:' + crypto.randomUUID() } });
+  clock.mockReturnValue(700);
+  await runtime.loadRuntimeResources('verify');
+  expect(await index.saved.json()).toEqual(data('r3'));
 });

@@ -11,6 +11,8 @@ Usa **Insertar → Imagen**, coloca una imagen en una página o pégala en el cu
 
 Elige **DOCX** para conservar los archivos multimedia originales. Usa un lector compatible con el formato incrustado. Es posible que algunos lectores antiguos no muestren imágenes SVG o WebP. **Imprimir o guardar como PDF** usa el motor de impresión del navegador.
 
+Al exportar a HTML, RTF u ODT, las imágenes BMP y SVG estáticas se convierten a PNG. Las imágenes grandes pueden reducirse.
+
 | Contenido | Comportamiento |
 | --- | --- |
 | DOCX sin cambios | Guardar como Word descarga los bytes originales. |

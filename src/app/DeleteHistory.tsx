@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { messages } from '../locales';
 import type { Locale } from '../shared/content';
 import { closeModal, isBackdropClick, showModal } from './modal';
+import { useMessageKey } from './useMessageKey';
 
 type Props = { locale: Locale; title: string; titleLang?: string; linked?: boolean | string; onDelete: () => Promise<void>; onChange?: () => Promise<void> };
 
@@ -12,19 +13,26 @@ export function DeleteHistory(props: Props | (Omit<Props, 'onDelete'> & { prepar
   return <><button type="button" className="history-delete" aria-label={`${t.remove}: ${props.title}`} onClick={event => setConfirmation({
     trigger: event.currentTarget, onDelete: 'prepareDelete' in props ? props.prepareDelete() : props.onDelete,
   })}>{t.remove}</button>
-    {confirmation && <Confirmation {...props} onDelete={confirmation.onDelete} dismiss={removed => {
+    {confirmation && <Confirmation {...props} {...confirmation} dismiss={removed => {
       setConfirmation(undefined);
-      if (removed) document.getElementById('main')?.focus(); else confirmation.trigger.focus();
+      if (removed) confirmation.trigger.closest('main')?.focus(); else confirmation.trigger.focus();
     }}/>}
   </>;
 }
 
-function Confirmation({ locale, title, titleLang, linked, onDelete, onChange, dismiss }: Props & { dismiss: (removed: boolean) => void }) {
+function Confirmation({ locale, title, titleLang, linked, onDelete, onChange, trigger, dismiss }: Props & { trigger: HTMLButtonElement; dismiss: (removed: boolean) => void }) {
   const t = messages('historyDeletion')[locale];
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useMessageKey(t);
   const dialog = useRef<HTMLDialogElement>(null), cancel = useRef<HTMLButtonElement>(null), pending = useRef(false);
   const headingId = useId();
-  useEffect(() => { showModal(dialog.current); cancel.current?.focus(); }, []);
+  useEffect(() => {
+    const section = trigger.closest('section');
+    showModal(dialog.current); cancel.current?.focus();
+    // A live update can remove the row before the exit animation finishes.
+    return () => {
+      if (section?.isConnected && !trigger.isConnected && document.activeElement === document.body) section.closest('main')?.focus();
+    };
+  }, [trigger]);
   function close() {
     if (pending.current) return;
     closeModal(dialog.current, () => dismiss(false));
@@ -40,9 +48,9 @@ function Confirmation({ locale, title, titleLang, linked, onDelete, onChange, di
     } catch (reason) {
       if (!deleted && reason instanceof Error && reason.message === 'CONFLICT') {
         try { await onChange?.(); }
-        catch { setError(t.failed); return; }
+        catch { setError('failed'); return; }
         closeModal(dialog.current, () => dismiss(false));
-      } else setError(deleted ? t.refresh : t.failed);
+      } else setError(deleted ? 'refresh' : 'failed');
     }
     finally { pending.current = false; setBusy(false); }
   }

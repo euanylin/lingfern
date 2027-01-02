@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openWritingPanels } from './writing-workspace';
 import { expectPickerAlignment } from './picker';
@@ -130,7 +131,7 @@ test('the key selector, edit and remove have independent hover, keyboard and tou
     await item.dispatchEvent('pointercancel',{pointerId:3});
     await expect(item).toHaveCSS('background-color',rest);
   }
-  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const tab = tabKey(browserName);
   await page.locator('.writing-add-credential').press(tab);
   for (const [index, item] of (await controls.all()).entries()) {
     await expect(item).toBeFocused();

@@ -90,6 +90,7 @@
   const key = 'lingfern-writing-refresh-v2';
   const bars = '.writing-editor-toolbar,.writing-word-menu,.writing-word-tools,.writing-word-command-row,.docx-ruler-frame,.writing-footer';
   const panels = '.writing-documents-header,.writing-documents-tools,.writing-documents-scroll,.writing-documents-footer,.writing-chat-header,.writing-chat-empty,.writing-compose-options,.writing-compose-actions > button';
+  const privateFields = '.writing-documents-folder > span, .writing-documents-meta > bdi, .writing-documents-rename';
   const tags = new Set('section div ul li h2 p br details summary form span a button label input select option fieldset bdi strong small b i u s svg g path rect circle line polygon polyline ellipse text'.split(' '));
   const attributes = /^(?:class|dir|lang|role|type|value|disabled|selected|checked|hidden|placeholder|aria-(?:hidden|pressed|expanded|selected)|data-[\w-]+|viewBox|width|height|x|y|x[12]|y[12]|cx|cy|r|rx|ry|d|points|transform|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray)$/;
   const paintStyle = /^(?:--[\w-]+|color|background-color|display|font-family|font-weight|font-size)$/;
@@ -126,13 +127,12 @@
       return ['div', { class: 'writing-refresh-pages' }, sheets, 0, {
         '--pages-x': area.x + 'px', '--pages-y': area.y + 'px',
         '--pages-width': area.width + 'px', '--pages-height': area.height + 'px',
-        '--doc-page-bg-rendered': getComputedStyle(node).getPropertyValue('--doc-page-bg-rendered'),
       }];
     }
     const controls = rail ? panels : bars;
     const copy = included || node.matches(controls);
     if (!copy && !node.querySelector(controls)) return null;
-    if (rail && node.matches('.writing-documents-folder > span, .writing-documents-rename')) return null;
+    if (rail && node.matches(privateFields)) return null;
     if (rail && node.matches('.writing-compose-options .setting-trigger bdi')) {
       return ['bdi', {}, [node.textContent.split(' · ')[0]], 0, {}];
     }
@@ -140,7 +140,12 @@
     if (rail) delete attrs['data-value'];
     if (node.localName === 'input') {
       if (rail) delete attrs.value;
-      else attrs.value = node.value;
+      else {
+        // Keep the applied formatting, never the text being typed into a picker.
+        attrs.value = node.dataset.committed ?? node.value;
+        delete attrs['data-committed'];
+        if (node.matches('.writing-word-setting input')) attrs['aria-expanded'] = 'false';
+      }
     }
     if (node.localName === 'option' && node.selected) attrs.selected = '';
     let nodes = [...node.childNodes];
@@ -163,8 +168,9 @@
     return [node.localName, attrs, children, node.scrollLeft, style];
   }
 
+  let leavingDuringRestore = false;
   window.addEventListener('pagehide', () => {
-    if (location.pathname !== '/writing' || document.getElementById('writing-refresh-chrome')) return;
+    if (location.pathname !== '/writing' || leavingDuringRestore || document.getElementById('writing-refresh-chrome')) return;
     const main = document.querySelector('#root .writing-main');
     try {
       if (!main || !main.querySelector('.writing-zoom, .writing-empty-create')) {
@@ -195,11 +201,9 @@
   let saved;
   try {
     const raw = sessionStorage.getItem(key);
+    if (raw) sessionStorage.removeItem(key);
     if (raw && raw.length <= 160_000) saved = JSON.parse(raw);
-    if (!saved || !Number.isFinite(saved.time) || Date.now() - saved.time > 30000) {
-      sessionStorage.removeItem(key);
-      return;
-    }
+    if (!saved || !Number.isFinite(saved.time) || Date.now() - saved.time > 30000) return;
     if (saved.box?.length !== 4 || !saved.box.every(Number.isFinite) || !Array.isArray(saved.css)) return;
   } catch { return; }
 
@@ -274,6 +278,8 @@
         panel.append(...rail.children.map(child => render(child)));
         chrome.append(panel);
       }
+      // Older snapshots can contain folder names or unfinished searches.
+      if (chrome.querySelector(privateFields + ', .writing-word-setting input[aria-expanded=true]')) return;
       for (const asset of new Set(saved.css)) {
         if (!cssAsset.test(asset) || css.includes(asset)) continue;
         const link = document.createElement('link');
@@ -295,6 +301,10 @@
       restoreTitles(chrome);
       // Another reload can start before this page has a live editor to snapshot.
       sessionStorage.setItem(key, JSON.stringify({ ...saved, time: Date.now() }));
+      // WebKit can cancel the editor import and remove the preview before pagehide.
+      window.addEventListener('beforeunload', () => {
+        leavingDuringRestore = !!document.getElementById('writing-refresh-chrome');
+      });
     } catch { /* A malformed snapshot must not block the real workspace. */ }
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });

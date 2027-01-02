@@ -2,13 +2,13 @@ import { sha256Hex as digest } from '../shared/digest';
 import { forPackageFiles } from './packageFiles';
 import { openReadingLicenceUrl, openReadingLicenceSha256 } from '../shared/openReading';
 import { z } from 'zod';
-import { lessonSchema, levelSchema, score, type Lesson } from '../shared/content';
+import { gapAnswerText, lessonSchema, levelSchema, score, type Lesson } from '../shared/content';
 import { normaliseTerm } from '../shared/dictionary';
 import { unpackZipAsync } from './zip';
 import { spokenCorpusSchema, type SpokenCorpus } from '../core/spokenSchema';
 import longAdmission from '../../content/corpus/long-listening-admission.json';
 import { exposureQuestionIdSchema, exposureRootIdSchema } from '../shared/exposure';
-import { communityMaterialLimit, workspaceMaterialIdSchema } from '../shared/practiceWorkspace';
+import { authoredCommunityLesson, communityMaterialLimit, workspaceMaterialIdSchema } from '../shared/practiceWorkspace';
 import { corpusSchema, type Corpus } from '../core/corpusSchema';
 import { questionLabel, withoutBreaks } from '../core/corpusSegments';
 
@@ -28,15 +28,31 @@ export type CommunityDictionaryEntry = z.infer<typeof dictionaryEntrySchema>;
 
 export type CommunityPack = { id: string; hash: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; media: Record<string, Uint8Array> };
 
-const invisible = (text: string) => /^[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
+const invalidText = (text: string) => /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}]*$/u.test(text) || /(?!\s)\p{Cc}/u.test(text);
+
+function visibleText(text: string) {
+  const value = withoutBreaks(text.replace(/\p{Bidi_Control}/gu, ''));
+  if (!/\p{Default_Ignorable_Code_Point}/u.test(value)) return value;
+  return value.replace(/\S+/gu, token => {
+    const plain = token.replace(/\p{Default_Ignorable_Code_Point}+/gu, '');
+    // Joiners and variation selectors can change other scripts, emoji and keycaps.
+    if (/^[\p{Script=Latin}\p{Nd}\p{M}\p{P}\p{Sc}+−=]*$/u.test(plain) && !/[\p{Extended_Pictographic}\u20e3]/u.test(plain)) return plain;
+    return token
+      .replace(/(?<=\p{Script=Latin})\p{Default_Ignorable_Code_Point}+|^\p{Default_Ignorable_Code_Point}+(?=\p{Script=Latin})/gu, '')
+      .replace(/(?<=\p{Nd})\p{Default_Ignorable_Code_Point}+(?![\p{Default_Ignorable_Code_Point}\u20e3])|(?<![\p{L}\p{M}\p{Extended_Pictographic}\p{Default_Ignorable_Code_Point}])\p{Default_Ignorable_Code_Point}+(?=\p{Nd})/gu, '');
+  });
+}
 
 function invalidQuestionLayout(question: Lesson['materials'][number]['questions'][number]) {
   const fields = 'gaps' in question ? question.gaps : 'rows' in question ? question.rows
     : 'kind' in question && question.kind === 'completion' ? [question] : [];
-  if (fields.some(field => invisible(field.answer) || field.accepted.some(invisible))) return true;
-  // Keep exact source offsets and require the visible spelling to score on its own.
-  if (fields.some(field => withoutBreaks(field.answer) !== field.answer)) {
-    const answers = fields.map(field => withoutBreaks(field.answer));
+  if (fields.some(field => invalidText(field.answer) || field.accepted.some(invalidText))) return true;
+  if (fields.some(field => visibleText(field.answer) !== field.answer)) {
+    const answers = fields.map(field => {
+      const visible = visibleText(field.answer);
+      // Other gaps may need an accepted variant to fit their word limit.
+      return visible === field.answer && 'maxWords' in field ? gapAnswerText(field) : visible;
+    });
     try {
       if (!score(question, 'gaps' in question || 'rows' in question ? answers : answers[0]).correct) return true;
     } catch { return true; }
@@ -53,8 +69,8 @@ function invalidQuestionLayout(question: Lesson['materials'][number]['questions'
     return false;
   }
   const ambiguous = (labels: string[]) => {
-    const visible = new Set(labels.map(questionLabel));
-    return labels.some(invisible) || visible.size !== labels.length;
+    const visible = new Set(labels.map(label => questionLabel(visibleText(label))));
+    return labels.some(invalidText) || visible.size !== labels.length;
   };
   if ('pairs' in question) return ambiguous(question.choices) || ambiguous(question.pairs.map(pair => pair.label));
   const labels = 'options' in question ? question.options : 'steps' in question ? question.steps
@@ -193,7 +209,7 @@ export async function inspectCommunityPack(bytes: Uint8Array, onEntry?: Paramete
     delete safe.official;
     const lesson = lessonSchema.parse({ ...safe, materials: converted, id: `community:${hash}:${item.id}`, sourceId: `community:${hash}:${item.sourceId}`, communityPackageId: hash, reviewStatus: 'draft' });
     if (lesson.materials.some(material => material.questions.some(invalidQuestionLayout))) throw new Error('COMMUNITY_LESSON');
-    return lesson;
+    return authoredCommunityLesson(lesson);
   });
   if (new Set(lessons.map(item => item.id)).size !== lessons.length || lessons.reduce((count, lesson) => count + lesson.materials.length, 0) !== manifest.materialCount || (lessons.length > 0 && new Set(lessons.map(item => item.targetLevel)).size !== manifest.levels.length) || lessons.some(lesson => !manifest.levels.includes(lesson.targetLevel))) throw new Error('COMMUNITY_MANIFEST');
   // Preserve legacy reads; enforce workspace, exposure and sync limits on new imports.

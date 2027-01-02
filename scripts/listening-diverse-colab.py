@@ -11,6 +11,9 @@ import sys
 import time
 import traceback
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path('/content/lingfern-listening-diverse-20261011')
 PARTITION = 'train-clean-360'

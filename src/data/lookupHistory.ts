@@ -1,10 +1,10 @@
 import type Dexie from 'dexie';
 import { maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
-import { db } from './db';
+import { db, requireActiveProfile } from './tables';
 import { profileIdSchema } from '../shared/repository';
 import { lookupHistorySchema, lookupKey, lookupRecordSchema, availableTreeTerm, mayAliasTreeTerm, treeHistoryTerm, treeHistoryTitle, type LookupRecord as Lookup } from '../shared/lookupHistory';
 import type { TreeDiagram } from '../shared/tree-diagram';
-import { canonicalJson, countMergedLookups, lookupObservationLimit, mergedLookupHistory, type SyncEvent } from '../shared/sync';
+import { activeTreeTerms, canonicalJson, countMergedLookups, currentTreeLookups, lookupObservationLimit, mergedLookupHistory, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
 export type LookupRecord = ReturnType<typeof mergedLookupHistory>[number];
@@ -37,6 +37,20 @@ export async function readLookupHistory(profileId: string, database: Dexie = db,
     .map(row => row.kind === 'tree' ? { ...row, term: treeHistoryTitle(row.term) } : row);
 }
 
+async function currentTrees(profileId: string, database: Dexie) {
+  profileIdSchema.parse(profileId);
+  return currentTreeLookups(await readSyncEvents(profileId, database, types));
+}
+
+export async function readCurrentTreeSnapshots(profileId: string) {
+  const ids = new Set<string>(), titles = new Map<string, Pick<LookupRecord, 'id' | 'diagram'>>();
+  for (const { id, payload } of (await currentTrees(profileId, db)).values()) {
+    ids.add(id);
+    titles.set(treeHistoryTitle(payload.term), { id, diagram: payload.diagram });
+  }
+  return { ids, titles };
+}
+
 export async function readLookupCount(profileId: string, database: Dexie = db) {
   profileIdSchema.parse(profileId);
   return countMergedLookups(await readSyncEvents(profileId, database, types));
@@ -57,18 +71,17 @@ export async function recordTree(profileId: string, term: string, diagram: TreeD
     // Avoid legacy key collisions in either insertion order.
     let storedTerm = record.term;
     if (mayAliasTreeTerm(storedTerm)) {
-      const events = await readSyncEvents(profileId, database, ['lookup']);
-      const existing = events.flatMap(event => event.type === 'lookup' ? [event.payload] : []);
-      storedTerm = availableTreeTerm(term, existing);
+      const events = await readSyncEvents(profileId, database, types);
+      storedTerm = availableTreeTerm(term, activeTreeTerms(events));
     }
     return (await appendSyncEvent(profileId, { type: 'lookup', payload: { ...record, term: storedTerm } }, database)).id;
   });
 }
 
-export async function findSavedTree(profileId: string, term: string, database: Dexie = db) {
+export async function findSavedTree(profileId: string, term: string, database: Dexie = db): Promise<LookupRecord | undefined> {
   const wanted = lookupKey({ kind: 'tree', term });
-  const match = (await readLookupHistory(profileId, database)).find(row => row.kind === 'tree' && lookupKey(row) === wanted);
-  return match?.kind === 'tree' ? match : undefined;
+  const match = (await currentTrees(profileId, database)).get(wanted);
+  if (match) return { ...match.payload, id: match.id, term: treeHistoryTitle(match.payload.term) };
 }
 
 function* observedLookups(events: SyncEvent[]) {
@@ -85,12 +98,16 @@ function* observedLookups(events: SyncEvent[]) {
   }
 }
 
-export async function removeLookup(profileId: string, target: string | LookupRecord, database: Dexie = db) {
-  await migrateLookupHistory(profileId, database);
+async function deleteLookups(profileId: string, database: Dexie, apply: (events: SyncEvent[]) => Promise<void>) {
   await database.transaction('rw', ['settings', 'syncEvents', 'syncClocks'], async () => {
-    const active = await database.table('settings').get('activeProfile');
-    if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
-    const events = await readSyncEvents(profileId, database, types);
+    await requireActiveProfile(profileId, database);
+    await migrateLookupHistory(profileId, database);
+    await apply(await readSyncEvents(profileId, database, types));
+  });
+}
+
+export function removeLookup(profileId: string, target: string | LookupRecord, database: Dexie = db) {
+  return deleteLookups(profileId, database, async events => {
     const recordId = typeof target === 'string' ? target : target.id;
     const checkCopies = typeof target !== 'string' && target.kind === 'tree';
     const record = mergedLookupHistory(events, checkCopies).find(record => record.id === recordId);
@@ -105,10 +122,8 @@ export async function removeLookup(profileId: string, target: string | LookupRec
   });
 }
 
-export async function clearLookupHistory(profileId: string, database: Dexie = db) {
-  await migrateLookupHistory(profileId, database);
-  await database.transaction('rw', ['syncEvents', 'syncClocks'], async () => {
-    const events = await readSyncEvents(profileId, database, types);
+export function clearLookupHistory(profileId: string, database: Dexie = db) {
+  return deleteLookups(profileId, database, async events => {
     if (!countMergedLookups(events)) return;
     for (const seen of observedLookups(events)) {
       await appendSyncEvent(profileId, { type: 'lookup_clear', payload: { seen } }, database);

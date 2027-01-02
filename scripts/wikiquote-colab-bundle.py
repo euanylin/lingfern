@@ -10,6 +10,9 @@ import pathlib
 import runpy
 import zipfile
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'private/wikiquote/colab'
 
@@ -77,8 +80,6 @@ def package(inputs, driver):
 
 
 def build(inputs):
-    if not __debug__:
-        raise SystemExit('Replay checks require Python assertions.')
     assert pathlib.Path.cwd().resolve() == ROOT, 'Run from the Lingfern workspace root.'
     driver = runpy.run_path(str(ROOT/'scripts/wikiquote-colab-run.py'))
     target = OUT/'public-corpus-bundle.zip'

@@ -3,7 +3,8 @@ import { openSnapshot } from './workspace';
 
 async function dragText(text: Locator, releaseOnText = true) {
   await text.scrollIntoViewIfNeeded();
-  const line = await text.evaluate(element => {
+  const line = await text.evaluate(async element => {
+    await document.fonts.ready;
     const node = element.firstChild!;
     const range = new Range();
     range.setStart(node, 0);

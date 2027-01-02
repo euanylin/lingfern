@@ -26,6 +26,18 @@ export async function openSnapshot(page: Page, name: string, onePerMaterial = fa
   await expect(page.locator('.material-workspace')).toBeVisible();
   return { id, lesson };
 }
+
+export async function failNextSessionWrite(page: Page, field: 'draftSavedAt' | 'readingAnnotations' = 'draftSavedAt') {
+  await page.evaluate(async field => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const fail = (changes: Record<string, unknown>) => {
+      if (!Object.hasOwn(changes, field)) return;
+      sessions.hook('updating').unsubscribe(fail);
+      throw new Error('DISK_FULL');
+    };
+    sessions.hook('updating', fail);
+  }, field);
+}
 export async function currentSnapshot(page: Page): Promise<Lesson> {
   await expect(page).toHaveURL(/\/learn\/[^/]+$/);
   await expect(page.locator('.material-workspace')).toBeVisible();

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Lesson } from '../../src/shared/content';
 import { signedNumberReading } from '../fixtures/workspace-lessons';
 import { showLearningPane } from './learning-pane';
+import { holdEnter } from './keyboard';
 
 for (const supported of [true, false]) test(`history rechecks a saved exercise against current scoring, supported=${supported}`, async ({ page }) => {
   await page.goto('/today');
@@ -219,15 +220,21 @@ test('offline Worker history resolves split sources, shares installation and ret
     let count = 0;
     window.fetch = async (input, init) => {
       if (String(input).includes('/source-packs/listening-literature-3dc6c2d99072.zip')) {
-        if (++count === 1) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)));
+        if (++count === 1) {
+          performance.mark('history-zip-request');
+          return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)));
+        }
         return new Response('corrupt');
       }
       return original(input, init);
     };
   });
-  await button.click();
+  await button.focus();
+  await holdEnter(page, async () => {
+    await page.waitForFunction(() => performance.getEntriesByName('history-zip-request').length > 0);
+  });
   await expect(button).toHaveText('取消');
-  await button.click();
+  await button.press('Enter');
   await expect(button).toContainText('下载');
   await button.click();
   await expect(book.getByRole('alert')).toContainText('下载或校验失败');

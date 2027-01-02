@@ -23,6 +23,10 @@ Lingfern normalise la graphie en NFC et conserve les mots simples ou composés �
 - Le hongrois utilise des formes possessives attestées suivies de marques de cas, y compris les suffixes assimilés. En finnois, le cas peut précéder la marque possessive et les suites de clitiques sont limitées. Le compilateur écarte les exemples qui présentent des formes possessives ou déclinées comme de nouveaux lemmes. Il applique les classes flexionnelles retenues à käsi, vuosi, kieli, päivä et sade. Les noms d’agent finnois en -aja/-äjä et en -ija/-ijä relèvent de classes distinctes.
 - `scripts/morphology-supplements.mjs` répertorie les paradigmes supplémentaires, les corrections par type et les relations de moindre priorité. Ces analyses couvrent certaines lectures de mots isolés. Les sens lexicalisés, les dialectes, les noms, les composés rares et les formes très productives peuvent demander une analyse manuelle.
 
+En allemand, -en peut marquer une dérivation si les deux noms et leur relation sont attestés. Le participe ne prend pas de ge- après un préfixe inséparable. Pour les adjectifs en -er ou en -em, un nom commençant par une majuscule juste après l’adjectif peut guider le choix de la forme accordée. L’éditeur classe jusqu’à six lectures par ordre de priorité. Si une lecture admet plusieurs structures, la liste peut proposer jusqu’à deux arbres supplémentaires à la fin.
+
+En hongrois, les limites indiquées par + permettent de retrouver des alternances de radical et des dérivations en -ik attestées. Un nom doté de son propre paradigme peut apparaître en premier si un élément court change de radical au pluriel. La lecture composée reste disponible. Si une dérivation à partir de la tête verbale est aussi attestée, l’analyse complète du composé précède la lecture marquée MorphyNet. Toutes deux conservent le modifieur.
+
 ## Reproduire la compilation {#reproduction}
 
 Utilisez l’environnement Node.js du projet, ses dépendances et `xz`. Conservez les noms de fichiers d’origine et vérifiez les fichiers à l’aide des URL et des empreintes SHA-256 indiquées dans `scripts/morphology-paradigms-sources.json`. Le compilateur lit 16 fichiers. MorphyNet fournit une table de dérivation par langue pour les cinq langues et trois tables de flexion pour le russe, le hongrois et le finnois. Ajoutez deux fichiers d’entraînement de SIGMORPHON et six fichiers UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Gardez intacts le fichier ZIP russe et le fichier XZ polonais.
@@ -31,7 +35,7 @@ Utilisez l’environnement Node.js du projet, ses dépendances et `xz`. Conserve
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Omettez `--check` pour régénérer les dictionnaires et le profil de recherche. La compilation courante et l’analyse locale ne nécessitent aucun accès aux dépôts sources.
+
+Avec `--check`, les mêmes seuils s’appliquent à chaque jeu de données de chaque langue. La première lecture doit correspondre dans au moins 170 cas sur 200. Au maximum 3 mots témoins sur 100 peuvent être segmentés à tort.
 
 Dans chaque langue, les listes de mots annotés des échantillons de régression, de révision et de diagnostic sont disjointes. La révision écarte les formes dont le cas est ambigu et les composés sans frontières marquées. L’échantillon brut les conserve à des fins de diagnostic. La comparaison avec SIGMORPHON porte uniquement sur la suite des feuilles, sans vérifier le rattachement interne, la catégorie grammaticale ni la flexion. Les fichiers distincts de MorphyNet pour l’allemand et d’UniMorph pour le polonais mesurent le recoupement des noms selon le lemme, la graphie, le cas et le nombre. Les sources se recoupent.

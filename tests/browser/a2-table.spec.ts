@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { holdEnter } from './keyboard';
+import { confirmTask } from './task-start';
 import { openSnapshot, focusQuestion, fillWorkspace, submitWorkspace, verifyWorkspace } from './workspace';
 
 test('A2 table preserves typed times and scores the exception on a new material', async ({ page }) => {
@@ -29,7 +31,15 @@ test('a partly ordered A2 response survives leaving and reopening', async ({ pag
   const steps = ['Check the usual opening days and times.', "Check Thursday's changed opening time."];
   for (const step of steps) await section.locator('.sequence-choices').getByRole('button', { name: `${step} ＋`, exact: true }).click();
   await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.drafts?.['studio-thursday-plan'], id)).toEqual(steps);
-  await page.goto('/today'); await page.goto(`/learn/${id}`); await focusQuestion(page, lesson, 3);
+  await page.goto('/today');
+  const card = page.locator('.today-grid .practice-card[data-skill=reading]');
+  await expect(card.locator('.practice-card-action.primary')).toHaveText('继续');
+  await expect(card.locator('.practice-card-restart')).toBeVisible();
+  await expect(card.getByRole('progressbar')).toHaveCount(0);
+  await card.locator('.practice-card-action').click();
+  await confirmTask(page);
+  await expect(page).toHaveURL(`/learn/${id}`);
+  await focusQuestion(page, lesson, 3);
   await expect(page.locator('.sequence-order li')).toHaveCount(2);
   await page.locator('.sequence-controls button').first().focus();
   await page.locator('.sequence-controls button').nth(3).press('Enter');
@@ -40,13 +50,8 @@ test('holding Enter cannot activate the next sequence control after focus moves'
   const { id, lesson } = await openSnapshot(page, 'a2-reading');
   const section = await focusQuestion(page, lesson, 3);
   const choices = section.locator('.sequence-choices button'), rows = section.locator('.sequence-order li');
-  const holdEnter = async () => {
-    await page.keyboard.down('Enter');
-    try { await page.keyboard.down('Enter'); }
-    finally { await page.keyboard.up('Enter'); }
-  };
   await choices.first().focus();
-  await holdEnter();
+  await holdEnter(page);
   await expect(rows).toHaveCount(1);
   await expect(choices.first()).toBeFocused();
   const first = await rows.first().locator(':scope > span').innerText();
@@ -54,11 +59,11 @@ test('holding Enter cannot activate the next sequence control after focus moves'
   await expect(rows).toHaveCount(2);
   const second = await rows.last().locator(':scope > span').innerText();
   await rows.last().locator('[data-move=up]').focus();
-  await holdEnter();
+  await holdEnter(page);
   await expect(rows.first().locator('[data-move=down]')).toBeFocused();
   await expect(rows.locator(':scope > span')).toHaveText([second, first]);
   await rows.first().getByRole('button').last().focus();
-  await holdEnter();
+  await holdEnter(page);
   await expect(rows).toHaveCount(1);
   await expect(choices.first()).toBeFocused();
   await expect.poll(() => page.evaluate(async id =>

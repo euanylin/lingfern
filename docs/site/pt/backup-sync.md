@@ -3,7 +3,7 @@ title: "Backup do perfil e sincronização com o GitHub"
 description: "Exporte o perfil em ZIP e confira os dados sincronizados. Prepare separadamente as árvores sem nome, as versões dos documentos e os recursos offline."
 ---
 
-1. No aparelho antigo, abra [Configurações](https://lingfern.com/settings) → **Backup**. Confira o perfil e toque em **Baixar backup**. Dê um nome fácil de reconhecer ao ZIP e guarde-o em segurança. Ele não é criptografado.
+1. No aparelho antigo, abra [Configurações](https://lingfern.com/settings) → **Backup**. Confira o perfil e toque em **Baixar backup**. Para recuperar respostas alternativas offline, marque **Salvar respostas alternativas e dicas por questão (versões antigas não importam este ZIP)**. Dê um nome fácil de reconhecer ao ZIP e guarde-o em segurança. Ele não é criptografado.
 2. Exporte as árvores sem nome e as árvores importantes em JSON e os documentos grandes do Word em DOCX. Use **Cópia criptografada das chaves** para as chaves. Reinstale pacotes e áudios no novo aparelho.
 3. Importe o ZIP na área de backup do novo aparelho. Confira o nome do perfil e as quantidades. A prévia conta uma única vez cada resposta disponível, cada material consultado e cada favorito, mesmo que o ZIP contenha uma cópia local e outra sincronizada. Restaure os dados em um perfil separado e verifique o histórico, os favoritos, os documentos e as revisões.
 4. Nas Configurações, escolha **Conectar GitHub**. Se tiver de escolher um perfil, selecione **Copiar perfil atual para esta conta** para sincronizar uma cópia dos dados atuais ou acabados de restaurar. **Mudar para perfil da conta** abre o perfil da conta sem juntar os dados locais.
@@ -20,13 +20,16 @@ Para recuperar um trecho específico, [consulte o histórico de versões](doc:re
 
 Conclua a sincronização no primeiro dispositivo antes de passar para o outro. É possível combinar alterações em lacunas, células de tabela, pares ou partes diferentes de uma resposta escrita. Nas questões de ordenação, a sequência inteira é sincronizada.
 
-Se dois dispositivos alterarem o mesmo campo, um número sublinhado na **Folha de respostas** indica que há outra resposta disponível. Antes de enviar o exercício, abra **Outras respostas sincronizadas** na questão e escolha **Usar esta resposta** para substituir apenas esse campo. O ZIP guarda somente o rascunho atual do exercício. Sincronize novamente após a restauração. Se faltarem registros ou o aplicativo estiver desatualizado, algumas alternativas podem não aparecer.
+Se dois dispositivos alterarem o mesmo campo, um número sublinhado na **Folha de respostas** indica que há outra resposta disponível. Antes de enviar o exercício, abra **Outras respostas sincronizadas** na questão e escolha **Usar esta resposta** para substituir apenas esse campo.
 
-Guarde o ZIP original. Ao compactar os arquivos novamente, você pode perder as referências que ligam os exercícios em andamento às cópias sincronizadas. Se não for possível combinar um rascunho restaurado com segurança, ele fica neste dispositivo e a cópia sincronizada permanece intacta. Compare as duas antes de enviar as respostas.
+- Por padrão, a caixa da etapa 1 fica desmarcada. O ZIP comum guarda o rascunho atual e, se houver espaço, as dicas abertas por questão e a opção de usar o idioma do navegador. Após a restauração, sincronize novamente para recuperar as alternativas. Se faltarem registros ou o aplicativo estiver desatualizado, algumas podem não aparecer.
+- Se marcar a caixa, o ZIP também salva as alternativas visíveis e as dicas abertas em cada questão dos exercícios em andamento. Esses dados são mantidos mesmo se você compactar os arquivos novamente. Após a restauração, você pode escolher outra resposta offline sem sincronizar de novo. A opção não altera quais dados são enviados.
+
+Ao compactar novamente um ZIP comum, você pode perder as referências que ligam os rascunhos às versões sincronizadas anteriores. Se marcar a caixa da etapa 1, o ZIP ampliado mantém essas referências mesmo após uma nova compactação. Guarde o original se depois exportar um ZIP comum. Se não for possível combinar um rascunho restaurado com segurança, ele fica neste dispositivo e a cópia sincronizada permanece intacta. Compare as duas antes de enviar as respostas.
 
 Se você enviar a mesma prática em dois dispositivos, o Lingfern exclui das estatísticas as questões com respostas conflitantes. Se faltar uma resposta original, alguns conflitos podem passar despercebidos.
 
-Se uma questão aparece como respondida e pulada ao mesmo tempo e o resumo das questões puladas é válido, ela fica fora das estatísticas até que o conflito seja resolvido. O resumo opcional fica no comentário da entrada `syncEvents.json` do ZIP. Ele pode se perder se você compactar os arquivos de novo ou repetir a exportação com uma versão anterior do Lingfern.
+Se uma questão aparece como respondida e pulada ao mesmo tempo e o resumo das questões puladas é válido, ela fica fora das estatísticas até que o conflito seja resolvido. No ZIP comum, o resumo opcional fica no comentário da entrada `syncEvents.json` e pode se perder ao compactar os arquivos novamente. Se houver um resumo, o ZIP ampliado o salva em `recovery.json` e o mantém mesmo após uma nova compactação.
 
 Se a exclusão de alguns registros impedir o envio da prática, selecione o título no [Histórico](doc:resume) para baixar as respostas restantes.
 

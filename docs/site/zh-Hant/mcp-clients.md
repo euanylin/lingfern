@@ -79,7 +79,7 @@ description: "區分網頁主動傳送的配對任務和另外分享的練習快
 
 Agent 透過 `POST /api/ai/agents/pair` 兌換一次性邀請，並將取得的 Bearer 權杖保留在私有記憶體中。兩種連線方式都使用 `/mcp`。只有在伺服器端執行的用戶端可以使用配對權杖，且只能呼叫 `agent_next` 和 `agent_reply`。單靠配對無法讀取已分享的練習、瀏覽記錄或自行修改文件。瀏覽器會選取要傳送的內容、驗證回覆並套用獲准的修改。使用本機預覽時，用戶端必須能連上相同的回送位址（loopback）。若 Agent 在遠端執行，應從已部署的網站複製邀請。
 
-若 Codex 或 Claude Code 所在環境已配置並登入對應的 CLI，可用[可選的執行指令碼](../../../scripts/lingfern-agent.py)列出模型並處理任務。邀請中給出指令碼網址和 SHA-256 摘要，Agent 在使用前應核對兩者。指令碼使用 Python 3 標準庫和臨時工作目錄，禁用工具，為每項任務單獨生成回覆。指令碼不會安裝常駐服務。模型清單依據用戶端提供的後設資料生成。指令碼讀取 Codex [app-server](https://developers.openai.com/codex/app-server/) 的模型資料或 Claude Code 的初始化回覆。使用者明確指定時，會向對應用戶端傳入思考強度，並按選擇啟用 [Codex 快速模式](https://developers.openai.com/codex/config-reference)或 [Claude Code 快速模式](https://code.claude.com/docs/en/fast-mode)。存取權限、圖片支援和可用額度仍可能使某次請求無法完成。不要在使用者不知情的情況下改用其他模型。
+若 Codex 或 Claude Code 所在環境已配置並登入對應的 CLI，可用[可選的執行指令碼](../../../scripts/lingfern-agent.py)列出模型並處理任務。邀請中給出指令碼網址和 SHA-256 摘要，Agent 在使用前應核對兩者。指令碼使用 Python 標準庫和臨時工作目錄，禁用工具，為每項任務單獨生成回覆。指令碼不會安裝常駐服務。模型清單依據用戶端提供的後設資料生成。指令碼讀取 Codex [app-server](https://developers.openai.com/codex/app-server/) 的模型資料或 Claude Code 的初始化回覆。使用者明確指定時，會向對應用戶端傳入思考強度，並按選擇啟用 [Codex 快速模式](https://developers.openai.com/codex/config-reference)或 [Claude Code 快速模式](https://code.claude.com/docs/en/fast-mode)。存取權限、圖片支援和可用額度仍可能使某次請求無法完成。不要在使用者不知情的情況下改用其他模型。
 
 ### 使用原生 MCP 聯結器 {#use-a-native-mcp-connector}
 

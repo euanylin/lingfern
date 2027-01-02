@@ -8,15 +8,17 @@ description: "分别处理阅读段落和英文引文，限定公开数据的取
 ## 确定公开数据的处理范围 {#prepare-a-scoped-public-workload}
 
 1. 核对使用权和暂缓使用的项目后，从[来源记录](../../../content/corpus/README.md#recovery-and-provenance)中选择处理对象。PG4710 继续暂停使用，不得上传。只能上传许可清单中明确列出的公开输入。
-2. 核对处理脚本的输入和输出。Wikiquote 使用下方的打包与运行脚本、获准使用的版本和作品清单，以及逐字匹配工具。新增的其他阅读材料若符合相应脚本的许可清单，可使用 `reading-expansion-colab.py`、`reading-expansion-additional-colab.py` 和 `reading-expansion-scope-colab.py`。
+2. 核对处理脚本的输入和输出。Wikiquote 使用下方的打包与运行脚本、获准使用的版本和作品清单，以及逐字匹配工具。
 3. 第一条命令会核验已有的 Wikiquote ZIP。若缺少 ZIP，请在命令末尾加上 `--inputs private/wikiquote/colab/inputs`，并先在该独立目录下用已核验的副本恢复包含 35 本书的固定文件 `content/corpus/gutenberg.json`、`content/corpus/raw/` 和 `private/wikiquote/`（`inventory.py`、`disambiguation-pageids.json`、`expansion/`）下的输入。请勿改动当前语料库。本地 `--self-test` 用合成 ZIP 检查归档路径、清单、文件完整性和防覆盖措施。引文解析器的测试在云端运行。
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 将生成的数据包和清单的哈希值分别与运行脚本中预设的值核对。单独记录本地自检结果，不要把它当作云端执行的证据。
+
+处理 Wikiquote 以外的阅读材料时，三个脚本都需要留存的原始文件、许可文件和来源清单。运行 `reading-expansion-additional-colab.py` 或 `reading-expansion-scope-colab.py` 前，请将 `reading-expansion-colab.py` 原样复制到 `/content/reading-expansion-colab-scope-reviewed.py`。范围核验只接受指定的 2,424 个段落及对应的清单元数据。新增材料须单独核验来源和使用权。
 
 ## 在本次任务专用的运行环境中执行 {#execute-on-a-task-owned-runtime}
 

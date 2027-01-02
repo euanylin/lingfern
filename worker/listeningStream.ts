@@ -1,4 +1,5 @@
 import { listeningRanges, maxListeningBytes, priorityHeader, type ListeningRange } from '../src/shared/listeningRanges';
+import { discardBody } from './body';
 
 // Reordering can take two passes over the asset, without buffering a whole ZIP.
 async function* ranges(reader: ReadableStreamDefaultReader<Uint8Array>, spans: ListeningRange[]) {
@@ -20,7 +21,7 @@ async function* ranges(reader: ReadableStreamDefaultReader<Uint8Array>, spans: L
       offset = end;
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    discardBody(reader);
     reader.releaseLock();
   }
 }
@@ -40,7 +41,7 @@ export async function listeningStream(request: Request, assets: Env['ASSETS']) {
       headers: { 'Accept-Encoding': 'identity' }, signal: download.signal,
     }));
     if (asset.status === 200 && asset.body && asset.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase() === 'application/zip') return asset.body;
-    await asset.body?.cancel().catch(() => {});
+    discardBody(asset.body);
     return undefined;
   };
   const archive = await open();
@@ -51,7 +52,7 @@ export async function listeningStream(request: Request, assets: Env['ASSETS']) {
     yield* ranges(reader, first);
     if (download.signal.aborted) return;
     const remaining = await open();
-    if (download.signal.aborted) { await remaining?.cancel(); return; }
+    if (download.signal.aborted) { discardBody(remaining); return; }
     if (!remaining) throw new Error('Missing archive');
     reader = remaining.getReader();
     yield* ranges(reader, rest);
@@ -64,9 +65,9 @@ export async function listeningStream(request: Request, assets: Env['ASSETS']) {
       if (item.done) controller.close();
       else controller.enqueue(item.value);
     },
-    async cancel() {
+    cancel() {
       download.abort();
-      await reader.cancel().catch(() => {});
+      discardBody(reader);
       // A pending asset fetch may ignore the abort. Dispose its body when it arrives.
       void stream.return().catch(() => {});
     },

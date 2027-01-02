@@ -13,6 +13,7 @@ const huCases:Record<string,RegExp>={
   Sup:/[oeö]?n$/,Sub:/r[ae]$/,Del:/r[óő]l$/,Dat:/n[ae]k$/,Cau:/ért$/,Ter:/ig$/,
   Tra:/.[áé]$/,Ins:/.[ae]l$/,Ess:/(?:ként|[uü]l)$/,Acc:/[aeoö]?t$/,
 };
+const huEndings=Object.entries(huCases);
 const fiPoss:Record<string,string>={ni:'1s',si:'2s',mme:'1p',nne:'2p',nsa:'3',nsä:'3'};
 const finnishPossession=(w:string)=>w.match(/(?:ni|si|mme|nne|ns[äa])$/)?.[0] ??
   (/([aeä])\1n$/.test(w)?w.slice(-2):undefined);
@@ -34,7 +35,7 @@ function* finnishNouns(dict:WordIndex,host:string) {
 // harmony on the actual host.
 export function* stackedCells(dict:WordIndex,word:string):Generator<Cell>{
   if(dict.id==='hu') {
-    for(const [name,pattern] of Object.entries(huCases)){
+    for(const [name,pattern] of huEndings){
       const end=word.match(pattern)?.[0];
       if(!end || word.length<=end.length+1)continue;
       const host=word.slice(0,-end.length);

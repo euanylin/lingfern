@@ -1,7 +1,7 @@
 import { contentText } from '../../locales';
 import { savePracticeGrades, type Attempt, type Session } from '../../data/db';
 import { gradeContextSchema, gradingBatchLimit, parseGradeReply, type GradeContext } from '../../shared/aiGrading';
-import type { Locale } from '../../shared/content';
+import { practiceLocale, type Locale } from '../../shared/content';
 import { indexedQuestions } from '../../shared/practiceWorkspace';
 import { graphemePrefix, graphemeSlice } from '../../shared/graphemes';
 import { writingMessageLimit, type WritingModel } from '../../shared/writingAi';
@@ -11,8 +11,12 @@ import { containsCredential } from '../../shared/assistant';
 import { modelConnection, type AgentModel, type AgentCredential } from './agent';
 import type { Credential } from './useApiSettings';
 
-export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale, externalToolResult?: string): GradeContext[] {
+type GradeChecks = { skipped: Set<string>; keys: readonly string[] };
+
+export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale, externalToolResult?: string,
+  checks: GradeChecks = { skipped: new Set(), keys: [] }): GradeContext[] {
   const { byId } = indexedQuestions(session.lesson);
+  const instructionLocale = practiceLocale(session.lesson, locale);
   const materials = new Map<Session['lesson']['materials'][number], { id: string; text?: string }>();
   session.lesson.materials.forEach((material, index) => materials.set(material, { id: 'material-' + index }));
   const items: GradeContext['items'] = [];
@@ -39,28 +43,44 @@ export function gradeBatches(session: Session, attempts: Attempt[], locale: Loca
     }
     sources.set(source, text);
     items.push({
-      id: question.id, source, question: question.prompt, criteria: question.criteria.map(criterion => contentText(criterion, locale)),
-      reference: question.modelAnswer, rationale: contentText(question.explanation, locale), answers, parts: question.parts,
+      id: question.id, source, question: question.prompt, criteria: question.criteria.map(criterion => contentText(criterion, instructionLocale)),
+      reference: question.modelAnswer, rationale: contentText(question.explanation, instructionLocale), answers, parts: question.parts,
     });
   }
-  const context = (items: GradeContext['items']): GradeContext => ({
-    skill: session.lesson.skill, locale, items, ...(externalToolResult && {externalToolResult}), sources: [...new Set(items.map(item => item.source))].map(id => ({ id, text: sources.get(id)! })),
+  return splitGrades({ skill: session.lesson.skill, locale, items, ...(externalToolResult && { externalToolResult }),
+    sources: Array.from(sources, ([id, text]) => ({ id, text })) }, checks);
+}
+
+function splitGrades({ items, sources, ...base }: GradeContext, { skipped, keys }: GradeChecks) {
+  const byId = new Map(sources.map(source => [source.id, source]));
+  const context = (group: GradeContext['items']): GradeContext => ({
+    ...base, items: group, sources: [...new Set(group.map(item => item.source))].map(id => byId.get(id)!),
   });
   const encoder = new TextEncoder();
   const tooLarge = (value: GradeContext) => {
     const text = JSON.stringify(value);
-    return text.length > writingMessageLimit || encoder.encode(text).length > (externalToolResult ? 150_000 : 80_000);
+    return text.length > writingMessageLimit || encoder.encode(text).length > (base.externalToolResult ? 150_000 : 80_000);
   };
   const batches: GradeContext[] = [];
   let next: GradeContext['items'] = [];
   for (const item of items) {
+    const single = context([item]);
+    if (containsCredential(JSON.stringify(single), keys)) throw Error('SECRET');
+    const check = gradeContextSchema.safeParse(single);
+    // Imported prompts, rubric text and explanations can exceed the grading
+    // limits. Keep all other validation failures fatal, including tool errors.
+    if (!check.success && !check.error.issues.every(issue => issue.code === 'too_big' && issue.origin === 'string'
+      && issue.path[0] === 'items' && ['question', 'criteria', 'rationale'].includes(String(issue.path[2])))) throw check.error;
+    if (!check.success || tooLarge(single)) {
+      skipped.add(item.id);
+      continue;
+    }
     const group = [...next, item];
     if (next.length && (group.length > gradingBatchLimit || tooLarge(context(group)))) {
       batches.push(gradeContextSchema.parse(context(next)));
       next = [];
     }
     next.push(item);
-    if (tooLarge(context(next))) throw new Error('AI_GRADE_SIZE');
   }
   if (next.length) batches.push(gradeContextSchema.parse(context(next)));
   return batches;
@@ -68,12 +88,16 @@ export function gradeBatches(session: Session, attempts: Attempt[], locale: Loca
 
 export async function requestPracticeGrades(session: Session, owner: string, attempts: Attempt[], locale: Locale,
   model: WritingModel|AgentModel, credential: Credential|AgentCredential, signal: AbortSignal, onBatch: (records: Attempt[], unable: string[]) => void,
-  keys:readonly string[] = [credential.key], mcp?: McpInput, fast=false) {
+  knownKeys:readonly string[] = [], mcp?: McpInput, fast=false, onSkipped?: (ids: ReadonlySet<string>) => void) {
   let batches:GradeContext[];
+  const offers = !mcp || typeof mcp === 'string' ? [] : 'offers' in mcp ? mcp.offers : [mcp];
+  const keys = [...new Set([credential.key, ...knownKeys, ...offers.flatMap(offer => offer.keys)])];
+  const checks = { skipped: new Set<string>(), keys };
   try {
     if (attempts.some(row=>row.sessionId!==session.id || row.profileId!==session.profileId || row.correct!==null)
       || new Set(attempts.map(row=>row.questionId)).size!==attempts.length) throw Error('AI_GRADE_INVALID');
-    batches=gradeBatches(session,attempts,locale);
+    batches=gradeBatches(session,attempts,locale,undefined,checks);
+    if (checks.skipped.size) onSkipped?.(new Set(checks.skipped));
   } catch (error) {closeTools(mcp);throw error;}
   const matches = new Map(attempts.map(attempt => [attempt.questionId, structuredClone(attempt)]));
   const body = (context: GradeContext) => {
@@ -82,8 +106,11 @@ export async function requestPracticeGrades(session: Session, owner: string, att
   };
   if (!batches.length) {closeTools(mcp);return;}
   const externalToolResult = await resolveMcp(mcp,'/api/ai/grade',() => body(batches[0]),signal);
-  // Account for the same approved reference in every batch, including JSON escaping.
-  const prepared = externalToolResult ? gradeBatches(session,attempts,locale,externalToolResult) : batches;
+  // Split only the approved snapshots. The larger tool budget must never
+  // reintroduce an excluded answer or read changes made during tool review.
+  const before = checks.skipped.size;
+  const prepared = externalToolResult ? batches.flatMap(batch => splitGrades({ ...batch, externalToolResult }, checks)) : batches;
+  if (checks.skipped.size > before) onSkipped?.(new Set(checks.skipped));
   for (const context of prepared) {
     signal.throwIfAborted();
     const parsed = await validatedReply('/api/ai/grade', body(context), signal,text => {

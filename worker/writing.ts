@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { planningHistory, planningProtocol, responsesTools } from './toolPlanning';
 import { mcpTool, planningContext, type PlanningContext } from '../src/shared/writingMcp';
 import { protocolOptions, anthropicMaxTokens, effortLevel, type EffortOptions, customEndpoint, legacyDeepSeekBaseUrl, writingAiRequest, writingMessageLimit, writingRequestBytes, writingModelListRequest, writingModelListResponse, type WritingAttachment, type WritingMessage, type WritingModelListRequest } from '../src/shared/writingAi';
-import { boundedBody, privateJson } from './auth';
+import { privateJson } from './auth';
+import { boundedJson, discardBody } from './body';
 import { gradeContextSchema } from '../src/shared/aiGrading';
 import { proxyMcp } from './externalMcp';
 import { replyDecoder, reportedFailure, streamError, streamReason, type ReplyFrame } from '../src/shared/providerStream';
@@ -117,10 +118,7 @@ function modelTarget(input: WritingModelListRequest) {
   return { url: modelEndpoints[input.provider], headers };
 }
 
-async function boundedJson(response: Response, limit = 1_000_000): Promise<unknown> {
-  return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, limit)));
-}
-
+const modelListBytes = 1_000_000;
 const item = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined);
 
 // Messages requires max_tokens. Older saved entries and manual IDs may not
@@ -132,10 +130,10 @@ async function claudeOutput(model:string, key:string, signal:AbortSignal) {
         method:'GET', redirect:'manual', headers:providerHeaders('anthropic',key,new Headers({Accept:'application/json'})),
         signal:AbortSignal.any([signal,AbortSignal.timeout(6000)]),
       });
-      if (response.ok) {
-        const limit = anthropicMaxTokens.safeParse(item(await boundedJson(response))?.max_tokens);
+      if (response.ok && response.status !== 206) {
+        const limit = anthropicMaxTokens.safeParse(item(await boundedJson(response, modelListBytes))?.max_tokens);
         if (limit.success && limit.data) return limit.data;
-      } else await response.body?.cancel();
+      } else discardBody(response.body);
     } catch { /* A key can allow Messages but not model discovery. */ }
   }
   // Retain the previous compatible value only when the provider gives no limit.
@@ -215,8 +213,12 @@ function modelEntries(input: WritingModelListRequest, payload: unknown) {
   return [...entries.values()];
 }
 
-// Workers require manual redirect checks.
-const refused = (response: Response) => response.status >= 300 && response.status < 400;
+function rejectPartialOrRedirect(response: Response) {
+  if (response.status === 206 || response.status >= 300 && response.status < 400) {
+    discardBody(response.body);
+    return privateJson({ error: 'PROVIDER_REJECTED', reason: 'unavailable', status: 502 }, 502);
+  }
+}
 
 type FailureReason = 'auth' | 'rate' | 'quota' | 'model' | 'unavailable';
 
@@ -281,7 +283,7 @@ async function providerFailure(response: Response, tools?: { unsupported: boolea
       }
       text += decoder.decode();
     } catch { /* Fall back to the status and any readable prefix. */ }
-    finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+    finally { discardBody(reader); reader.releaseLock(); }
   }
   const reason = failureReason(response.status, text);
   if (tools && reason==='unavailable') {
@@ -320,13 +322,14 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
   let retryTool = false;
   let planning: string | undefined, plan:PlanningContext | undefined;
   try {
-    const raw = JSON.parse(new TextDecoder().decode(await boundedBody(request.body, grading ? 600_000 : writingRequestBytes)));
-    const tool = mcpTool.optional().parse(raw?.mcpTool);
+    const raw = item(await boundedJson(request, grading ? 600_000 : writingRequestBytes));
+    if (!raw) throw Error('INPUT');
+    const tool = mcpTool.optional().parse(raw.mcpTool);
     if (tool) delete raw.mcpTool;
-    plan=planningContext.optional().parse(raw?.mcpPlan);
+    plan=planningContext.optional().parse(raw.mcpPlan);
     if (plan && tool) throw Error('INPUT');
     if (plan) delete raw.mcpPlan;
-    if ((grading || growth) && raw?.retryTool === true) {
+    if ((grading || growth) && raw.retryTool === true) {
       retryTool = true;
       delete raw.retryTool;
     }
@@ -428,10 +431,8 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
       else return privateJson({error:'PROVIDER_REJECTED',...failure},failureStatus(failure.reason));
     }
   } catch { return privateJson({ error: 'PROVIDER_UNAVAILABLE', reason: 'unavailable' }, 502); }
-  if (refused(upstream)) {
-    await upstream.body?.cancel().catch(() => {});
-    return privateJson({ error: 'PROVIDER_REJECTED', reason: 'unavailable', status: 502 }, 502);
-  }
+  const refusal = rejectPartialOrRedirect(upstream);
+  if (refusal) return refusal;
   const type = upstream.headers.get('Content-Type')?.toLowerCase() ?? '';
   if (!upstream.ok || !upstream.body || !/^(?:text\/event-stream|application\/(?:[\w.-]+\+)?json)(?:\s*;|$)/.test(type)) {
     const failure = await providerFailure(upstream);
@@ -445,7 +446,7 @@ async function writingModelsRoute(request: Request, env: { LOCAL_AUTH?: string }
   if (rejected) return rejected;
   let input;
   try {
-    input = writingModelListRequest.parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body, 32_000))));
+    input = writingModelListRequest.parse(await boundedJson(request, 32_000));
   } catch { return privateJson({ error: 'INPUT' }, 400); }
   const target = modelTarget(input);
   if (!target) return privateJson({ error: 'INPUT' }, 400);
@@ -459,12 +460,14 @@ async function writingModelsRoute(request: Request, env: { LOCAL_AUTH?: string }
       signal.throwIfAborted();
       upstream=await fetch(page.href,{method:'GET',headers:target.headers,redirect:'manual',signal});
     } catch { return privateJson({ error: 'PROVIDER_UNAVAILABLE', reason: 'unavailable' }, 502); }
+    const refusal = rejectPartialOrRedirect(upstream);
+    if (refusal) return refusal;
     if (!upstream.ok) {
       const failure = await providerFailure(upstream);
       return privateJson({ error: 'PROVIDER_REJECTED', ...failure }, failureStatus(failure.reason));
     }
     try {
-      const payload=await boundedJson(upstream);
+      const payload=await boundedJson(upstream,modelListBytes);
       const data=item(payload);
       if (data?.error) {
         const reason = reportedFailure(data.error) ?? 'unavailable';
@@ -509,15 +512,15 @@ export async function writingExtensionRoute(request: Request, env: { LOCAL_AUTH?
       repository: z.string().regex(/^[a-zA-Z0-9_-]{1,39}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,98}$/),
       commit: z.string().regex(/^[a-f0-9]{40}$/),
       path: z.string().max(200).refine(path => path.split('/').every(segment => /^[a-zA-Z0-9_.-]+$/.test(segment) && segment !== '.' && segment !== '..')),
-    }).strict().parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body, 2048))));
+    }).strict().parse(await boundedJson(request, 2048));
     const prefix = 'https://api.github.com/repos/' + repository;
     const get = async (route: string, limit: number) => {
       const response = await fetch(prefix + route, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Lingfern' },
         redirect: 'manual', signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
       });
-      if (!response.ok) { await response.body?.cancel(); throw new Error('GITHUB'); }
-      return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, limit)));
+      if (!response.ok || response.status === 206) { discardBody(response.body); throw new Error('GITHUB'); }
+      return boundedJson(response, limit);
     };
     const tree = z.object({ truncated: z.literal(false), tree: z.array(z.object({ path: z.string(), type: z.string(), mode: z.string(), sha: z.string().regex(/^[a-f0-9]{40}$/), size: z.number().int().nonnegative().optional() })) })
       .parse(await get('/git/trees/' + commit + '?recursive=1', 2_000_000));

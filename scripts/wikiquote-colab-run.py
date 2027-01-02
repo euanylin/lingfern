@@ -11,6 +11,9 @@ import tempfile
 import urllib.request
 import zipfile
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 BUNDLE_SHA256 = 'e221fe1a28b6f2b24ddd4287aadcb098f20814a4ea3e8735cdb210e5acbd4e3a'
 MANIFEST_SHA256 = '8dfee1b07464a17ce178d0667fb3b94e764bbeb60b66709523541b4738ababab'
 MAX_UNPACKED_BYTES = 200_000_000
@@ -115,7 +118,7 @@ def replay(bundle='/content/public-corpus-bundle.zip', workspace=None, cache=Non
     assert disambiguation['verifiedOfficialHashes']=={a:props[a]for a in ['sha1','md5']}
     for command in manifest['commands']:
         assert command in [['python3','scripts/wikiquote-inventory.py'],['python3','scripts/wikiquote-quotes.py','--test'],['python3','scripts/wikiquote-quotes.py']]
-        subprocess.run([sys.executable,*command[1:]],cwd=workspace,check=True)
+        subprocess.run([sys.executable,'-E',*command[1:]],cwd=workspace,check=True)
     inventory=json.loads((public/'inventory.json').read_text());report=json.loads((public/'preparation-report.json').read_text())
     assert inventory['counts']['topLevelBulletBlocks']==report['counts']['candidateBlocks']==1195087
     assert report['counts']['preparedRows']==798

@@ -2,11 +2,12 @@ import { compareTimestamps } from '../shared/timestamps';
 import { compareSyncCounters } from '../shared/syncCounter';
 import { sha256Hex } from '../shared/digest';
 import Dexie from 'dexie';
+import type { ChoiceArchive } from './tables';
 import { z } from 'zod';
 import { questions, ruleHashesSchema, savedLessonSchema, score, validateAnswer, type Answer, type Lesson } from '../shared/content';
-import { assistanceSchema, draftChanges, indexedQuestions, questionSlots, replaceDraftSlots, validateWorkspace, workspaceAssistance, workspaceQuestionLimit, workspaceSchema } from '../shared/practiceWorkspace';
+import { assistanceSchema, draftChanges, draftsOf, indexedQuestions, questionSlots, replaceDraftSlots, validateWorkspace, workspaceAssistance, workspaceQuestionLimit, workspaceSchema } from '../shared/practiceWorkspace';
 import { canonicalJson, practicePartLimit, practicePartSize, skipPageSize, projectSyncEvents, type SyncEvent } from '../shared/sync';
-import { attempts, db, draftChoiceKey, parseDraftChoices, parseRestoredEdits, practiceBaseKey as baseKey, restoredEditKey, savedAnswers, sessions, sessionInUse, settings, syncClocks, syncEvents, type Attempt, type DraftChoice, type RestoredEdits, type Session } from './db';
+import { attempts, db, draftChoiceKey, parseDraftChoices, parseRestoredEdits, practiceBaseKey as baseKey, reconcileHintLevels, restoredEditKey, savedAnswers, sessions, sessionInUse, settings, syncClocks, syncEvents, type Attempt, type DraftChoice, type RestoredEdits, type Session } from './db';
 import { appendSyncEvent, practiceGuardKey, practiceRecordIds, readSyncEvents, receivedPurgeKey, resealedPartKey, type StoredBatch } from './sync';
 import { disputedAnswers, hasOpenCompletion, indexCompletions, multipartSkipHashes, retainedSkips, skippedQuestionHash, type CompletionSummary } from './progress';
 import { localSyncConsent, readSyncConsent } from './syncClient';
@@ -47,7 +48,7 @@ async function serialize(session: Session) {
 type Snapshot = Pick<Part, 'digest' | 'contentHash' | 'text' | 'revision'> & { order: number; parent?: Snapshot; previous?: Snapshot; projection?: boolean; missingParent?: boolean };
 type Copies = { lesson?: Snapshot; progress?: Snapshot; revisions: Map<string, Snapshot | null>; heads: Map<string, Snapshot>; history: PracticeEvent[]; partial?: Set<string> };
 
-function revisionToken(snapshot: Snapshot) {
+function revisionToken(snapshot: Pick<Snapshot, 'revision'>) {
   return snapshot.revision.replaceAll('-', '');
 }
 
@@ -210,7 +211,10 @@ async function restoredBase(lesson: Lesson, local: Progress, history: PracticeEv
   if (exact && !duplicateTime) return exact;
   // Wait for every page before accepting unsent edits or an explicit resolution.
   const candidate = incoming && (anchor ?? (matches(incoming) ? incoming : undefined));
-  if (candidate && (visibleEdits(lesson, local, candidate, edits) || await original(candidate))) return candidate;
+  if (!candidate) return;
+  // Matching text alone cannot identify the writer after ZIP comments are stripped.
+  if ((anchor || answers.size || omissions.size) && visibleEdits(lesson, local, candidate, edits)) return candidate;
+  if (await original(candidate)) return candidate;
 }
 
 // An archive reference is useful only after the original revision is downloaded.
@@ -279,6 +283,12 @@ function sharedDraft(profileId: string, preparing = false) {
         const held = edits.held;
         delete edits.held;
         const prior = await restoredBase(session.lesson, local, history, revisions, edits, downloaded ? incoming : undefined, original);
+        // A restored user can accept the peer's value in one cell while
+        // another still belongs to a verified, unpublished fork.
+        if (prior && edits.held && original && downloaded) {
+          const pending = deferredFork(await settings.get(baseKey(profileId, logicalId(session))));
+          if (pending && await verifiedDraft(session, verified, pending.parent, local)) delete edits.held;
+        }
         if (prior && held !== edits.held) await settings.put({ key: restoredEditKey(profileId, logicalId(session)), value: JSON.stringify(edits) });
         return prior;
       }
@@ -297,8 +307,34 @@ function sharedDraft(profileId: string, preparing = false) {
   };
 }
 
-async function queue(session: Session, kind: Part['kind'], text: string, digest: string, parent?: string, projection = false, written?: PracticeEvent[]) {
-  const revision = crypto.randomUUID(), count = Math.ceil(text.length / practicePartSize);
+// A direct line of verified links has no competing branch to resolve.
+// Be conservative with old writers, incomplete transfers and merged views.
+function onlyAncestors(copy: Copies, head = copy.progress, sources?: string[]) {
+  if (copy.partial || !head) return false;
+  // During a download compare the previously seen heads, before the new
+  // sibling arrived. Never mark an edit which could resolve a known branch.
+  const known = sources && new Set(sources.slice(1));
+  let remaining = known?.size ?? copy.revisions.size;
+  for (let row: Snapshot | undefined = head; row; row = row.parent) {
+    if (row.missingParent || row.projection && (!known || !projectedPair(row))) return false;
+    if (!known || known.delete(revisionToken(row))) remaining--;
+  }
+  return remaining === 0;
+}
+
+// Only the third group of a practice progress UUID uses this custom v8
+// marker. The edit leaves other branches open. Keep every other digit and
+// the v9 parent ID format so existing readers can follow the same chain.
+const unseenRevision = '8df1';
+function progressRevision(unseen: boolean) {
+  const random = crypto.randomUUID();
+  return unseen ? random.slice(0, 14) + unseenRevision + random.slice(18) : random;
+}
+
+async function queue(session: Session, kind: Part['kind'], text: string, digest: string, {
+  parent, projection = false, written, unseen = false,
+}: { parent?: string; projection?: boolean; written?: PracticeEvent[]; unseen?: boolean } = {}) {
+  const revision = progressRevision(unseen), count = Math.ceil(text.length / practicePartSize);
   if (count > practicePartLimit) throw new Error('SYNC_CAPACITY');
   for (let index = 0; index < count; index++) {
     const event = await appendSyncEvent(session.profileId, { type: 'practice_part', payload: {
@@ -325,19 +361,23 @@ function multipartSkips(profileId: string) {
   };
 }
 
-export async function preparePracticeUploads(profileId: string, consentId: string) {
+export async function preparePracticeUploads(profileId: string, consentId: string, mode: 'all' | 'skips' = 'all') {
+  const skipsOnly = mode === 'skips';
   await db.transaction('rw', tables, async () => {
     if ((await readSyncConsent(profileId))?.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
     // Retry merges delayed by an editor before uploading a restored draft.
-    const restoring = await settings.where('key').startsWith(restoredEditKey(profileId, '')).first();
+    const restoring = !skipsOnly && await settings.where('key').startsWith(restoredEditKey(profileId, '')).first();
     if (restoring) await projectPractice(profileId, true);
     const marker = revisionKey(profileId);
     // Peer answers can arrive after their session without a local edit.
     const completionsSeen = await syncEvents.where('[profileId+type]').equals([profileId, 'completion']).count();
     const revision = async () => [3, consentId, completionsSeen, (await syncClocks.get(profileId))?.localRevision ?? 0].join(':');
     const prepared = (await settings.get(marker))?.value;
-    if (prepared === await revision()) return;
-    const local = await sessions.where('profileId').equals(profileId).toArray();
+    const current = await revision();
+    if (prepared === current || skipsOnly && prepared === current + ':skips') return;
+    const rows = sessions.where('profileId').equals(profileId);
+    const local = await (skipsOnly ? rows.filter(row => row.status === 'completed' && !!row.workspace?.skipped?.length) : rows).toArray();
+    if (skipsOnly && !local.length && prepared?.startsWith('3:')) return;
     // Put current drafts ahead of the one-time history backfill.
     local.sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || compareTimestamps(b.startedAt, a.startedAt));
     const copies = snapshots(await readSyncEvents(profileId, db, ['practice_part']));
@@ -363,10 +403,11 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
     let published: Set<string> | undefined;
     for (const session of local) {
       if (session.lesson.mode === 'check' || session.checkDeviceId || session.recordsDeleted || session.status === 'ended') continue;
-      const id = logicalId(session), copy = copies.get(id);
+      const id = logicalId(session);
+      let copy = copies.get(id);
       // A peer's submission may still be waiting for this editor to close.
       if (session.status === 'active' && completed.has(id)) continue;
-      const incoming: Progress | undefined = copy?.progress && JSON.parse(copy.progress.text);
+      let incoming: Progress | undefined = copy?.progress && JSON.parse(copy.progress.text);
       const terminal = incoming?.status === 'completed' || Boolean(copy && incoming && await peerSubmission(session.lesson, copy, incoming));
       // A second offline submission can be the only evidence of a skipped
       // question. Publish it once, without adding an answer or an exposure.
@@ -386,7 +427,8 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
       }
       const key = baseKey(profileId, id);
       const text = await serialize(session), digest = await hash(text);
-      const { base, sources, replay } = readBase((await settings.get(key))?.value);
+      const cached = await settings.get(key);
+      let { base, sources, replay } = readBase(cached?.value);
       if (copy && incoming && !terminal) {
         if (sources.length) {
           if (digest === base || session.status === 'active' && sources.join(':') !== sourceIds(copy)) continue;
@@ -427,24 +469,73 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
           validateProgress(lesson, progressSchema.parse(JSON.parse(text)));
         } catch { continue; }
       }
+      if (skipsOnly) {
+        if (skipped?.length) await publishSkips(id, session.contentHash, skipped);
+        continue;
+      }
+      const deferred = deferredFork(cached);
+      if (deferred && copy?.progress && incoming && !terminal && session.status === 'active') {
+        const choiceKey = draftChoiceKey(profileId, id);
+        const choices = parseDraftChoices((await settings.get(choiceKey))?.value);
+        const seen = sources.length ? await observedView(session.lesson, copy, incoming, base, sources, replay) : incoming;
+        const pending = seen && filterChoices(session.lesson, seen, session, choices, 'changed');
+        // Missing local history must not block a subsequent ordinary save.
+        const fork = pending?.length && (sources.length || base === copy.progress.digest)
+          ? await resumeFork(session, copy, deferred, pending, JSON.parse(text)) : undefined;
+        if (fork) {
+          const sealed = await sealFork(session, fork);
+          if (copy.partial) await protectEdits(profileId, id, copy.partial, new Set([sealed.copy.progress!.revision]));
+          const remaining = filterChoices(session.lesson, sealed.view, session, sealed.choices, 'unchanged');
+          await settings.put({ key: choiceKey, value: JSON.stringify(remaining) });
+          if (sealed.text === text) {
+            await settings.put(indexedBase(key, sealed.digest));
+            if (session.syncSessionId) await settings.delete(restoredEditKey(profileId, id));
+            continue;
+          }
+          // Publish any subsequent edits on top of the reconciled branch.
+          copy = sealed.copy;
+          incoming = JSON.parse(copy.progress!.text);
+          ({ base, sources, replay } = readBase(sealed.digest));
+        }
+      }
       if (material) await queue(session, 'lesson', material, session.contentHash);
+      const written: PracticeEvent[] | undefined = sources.length && session.status === 'active' ? [] : undefined;
       if (copy?.progress?.digest !== digest || sources.length) {
         let parent = copy?.progress?.digest === base ? copy?.progress?.revision : undefined;
-        if (!terminal && sources.length && copy?.progress && base !== copy.progress.digest && incoming) {
-          // A direct submission also needs the merged answers as its parent.
-          const view = await observedView(session.lesson, copy, incoming, base, sources, replay);
-          if (view) parent = await queue(session, 'progress', canonicalJson(view), base, copy.progress.revision, true);
+        let view = !terminal && sources.length && copy?.progress && base !== copy.progress.digest && incoming
+          ? await observedView(session.lesson, copy, incoming, base, sources, replay) : undefined;
+        if (copy?.progress && incoming && copy.heads.size > 1 && sources.length && session.status === 'active' && (parent || view)) {
+          const device = (await syncClocks.get(profileId))?.deviceId;
+          const mine = device && copy.heads.get(device);
+          const peer = mine && await resolvedUploadParent(session, copy, mine, incoming, base);
+          if (peer) {
+            parent = peer.revision;
+            view = peer.projection;
+          }
         }
-        const queued = await queue(session, 'progress', text, digest, parent);
+        if (view && copy?.progress) {
+          const merged = canonicalJson(view);
+          if (merged.length > practicePartSize * practicePartLimit) continue;
+          // Only a deliberate peer choice leaves other branches open.
+          parent = await queue(session, 'progress', merged, base, {
+            parent: parent ?? copy.progress.revision, projection: true, unseen: !!parent, written,
+          });
+        }
+        const unseen = !!parent && session.status === 'active' && !!copy && onlyAncestors(copy, copy.progress, sources.length ? sources : undefined);
+        const queued = await queue(session, 'progress', text, digest, { parent, written, unseen });
         if (skipped?.length) await publishSkips(id, session.contentHash, skipped);
         if (copy?.partial && session.status === 'active') {
           await protectEdits(profileId, id, copy.partial, new Set([queued]));
         }
       }
-      await settings.put({ key, value: digest });
+      // Publishing an unrelated cell must not forget which rivals were
+      // already visible when the user goes on to resolve another cell.
+      const value = copy && written?.length ? digest + ':' + sourceIds(copy, written) : digest;
+      await settings.put({ key, value });
       if (session.syncSessionId) await settings.delete(restoredEditKey(profileId, id));
     }
-    await settings.put({ key: marker, value: await revision() });
+    // Keep the full queue pending for clients that only recognize complete revisions.
+    await settings.put({ key: marker, value: (await revision()) + (skipsOnly ? ':skips' : '') });
   });
 }
 
@@ -463,7 +554,7 @@ function validateProgress(lesson: Lesson, state: Progress) {
     const item = tasks.get(row.questionId);
     if (!item || skipped.has(row.questionId)
       || ('criteria' in item.question) !== (row.correct === null)) throw new Error('SYNC_REMOTE_INVALID');
-    const result = score(item.question, row.answer);
+    const result = score(item.question, row.answer, item.material);
     if ((row.scoringHash ?? state.ruleHashes?.scoring) === __LINGFERN_RULE_HASHES__.scoring
       && (result.correct !== row.correct || result.rule !== row.rule)) throw new Error('SYNC_REMOTE_INVALID');
     tasks.delete(row.questionId);
@@ -472,10 +563,12 @@ function validateProgress(lesson: Lesson, state: Progress) {
     throw new Error('SYNC_REMOTE_INVALID');
 }
 
-type Fork = { history: PracticeEvent[]; parent: Snapshot; text: string; digest: string };
+type Fork = { history: PracticeEvent[]; parent: Snapshot; text: string; digest: string; unseen: boolean; previous?: Snapshot };
+const deferredSchema = z.strictObject({ parent: z.string().regex(/^[a-f0-9]{32}$/), unseen: z.boolean() });
+type DeferredFork = z.infer<typeof deferredSchema>;
 type Incoming = {
   id: string; reference: (question: string) => string; lesson: Lesson; state: Progress;
-  contentHash: string; digest: string; merged: boolean; choices?: DraftChoice[]; fork?: Fork;
+  contentHash: string; digest: string; merged: boolean; choices?: DraftChoice[]; fork?: Fork; deferred?: DeferredFork;
 };
 
 function priorProgress(lesson: Lesson, snapshot: Snapshot, current: Progress, status: Progress['status'], markers?: Set<string | undefined>) {
@@ -498,13 +591,6 @@ async function peerSubmission(lesson: Lesson, copy: Copies, current: Progress) {
     const state = priorProgress(lesson, peer, current, 'completed');
     if (state && await hash(peer.text) === peer.digest) return { state, snapshot: peer };
   }
-}
-
-// Navigation can move a legacy draft into the workspace without editing it.
-function draftsOf(lesson: Lesson, progress: Pick<Progress, 'workspace' | 'position' | 'draft'>) {
-  const drafts = { ...progress.workspace?.drafts };
-  if (progress.draft !== undefined) drafts[questions(lesson)[progress.position].question.id] ??= progress.draft;
-  return drafts;
 }
 
 function answerState(lesson: Lesson, progress: Progress) {
@@ -567,7 +653,7 @@ async function legacyParent(lesson: Lesson, copy: Copies, branches: Map<Snapshot
     const state = priorProgress(lesson, snapshot, current, 'active', markers);
     if (state && !state.attempts.length) {
       const saved = answerState(lesson, state);
-      if (keys.has(saved) && await hash(snapshot.text) === snapshot.digest) {
+      if (keys.has(saved) && await sha256Hex(snapshot.text) === snapshot.digest) {
         if (saved === key) return snapshot;
         first ??= earlier.length;
       }
@@ -578,20 +664,40 @@ async function legacyParent(lesson: Lesson, copy: Copies, branches: Map<Snapshot
   for (let i = Math.max(0, (first ?? earlier.length) - 1); earlier.length && i >= 0 && best > 1; i--) {
     const snapshot = earlier[i];
     const state = priorProgress(lesson, snapshot, current, 'active');
-    if (!state || state.attempts.length || await hash(snapshot.text) !== snapshot.digest) continue;
+    if (!state || state.attempts.length || await sha256Hex(snapshot.text) !== snapshot.digest) continue;
     const edits = changedFields(lesson, current, state);
     if (edits < best) { best = edits; parent = snapshot; }
   }
   return parent;
 }
 
+function forkBase(first: Snapshot, second: Snapshot) {
+  if (first.projection || second.projection || first === second) return;
+  let a = first, b = second;
+  while (a !== b) {
+    if (a.order < b.order) [a, b] = [b, a];
+    if (!a.parent) return;
+    a = a.parent;
+  }
+  if (a !== first && a !== second && !a.missingParent) return a;
+}
+
+function unseenEdit(node: Snapshot) {
+  return node.revision.slice(14, 18) === unseenRevision;
+}
+
+function projectedPair(node: Snapshot) {
+  return node.projection && unseenEdit(node) && node.parent && node.previous && forkBase(node.previous, node.parent);
+}
+
+type Drafts = ReturnType<typeof draftsOf>;
 type Contributors = Map<Snapshot, Map<string, number>>;
 
 // Only competing edits with a verified common ancestor are alternatives.
 // An undo, a synthesized view or a later answer supersedes the older change.
 async function competingEdits(lesson: Lesson, copy: Copies, result: Progress, heads: Map<Snapshot, Progress>, winners: Contributors,
   slots: Map<string, number>, active: (snapshot: Snapshot) => Promise<Progress | undefined>, choices: DraftChoice[]) {
-  const cache = new Map<Snapshot, ReturnType<typeof draftsOf>>();
+  const cache = new Map<Snapshot, Drafts>();
   async function values(snapshot: Snapshot) {
     const known = cache.get(snapshot);
     if (known) return known;
@@ -603,27 +709,60 @@ async function competingEdits(lesson: Lesson, copy: Copies, result: Progress, he
   }
   const writer = (node: Snapshot) => copy.history[node.order - 1].deviceId;
   async function compare(winner: Snapshot, candidate: Snapshot, pending: Map<string, number>) {
-    const left = new Map<string, number>(), right = new Map<string, number>();
-    let a = winner, b = candidate;
+    const history = new Map<string, { edited: number; covered: number; unseen: number }>();
+    let a = winner, b = candidate, accepted: Drafts | undefined;
     while (a !== b && pending.size) {
       const node = a.order > b.order ? a : b;
       if (!node.parent) break;
       const now = await values(node), before = await values(node.parent);
       if (!now || !before) break;
-      const seen = node === a ? left : right;
+      // Picking a peer answer can look unchanged relative to that peer's branch.
+      // Compare the choice with the merged view that preceded it.
+      if (projectedPair(node)) {
+        if (node === b) { accepted = now; b = node.parent; }
+        else a = node.parent;
+        continue;
+      }
+      if (node === b) accepted = undefined;
+      const unseen = unseenEdit(node);
+      // A rewrite linking two siblings settled those values only. A third
+      // device may repeat one of them in just part of its answer.
+      const pair = unseen && node === a && node.previous?.parent && node.previous !== node.parent
+        && node.previous.parent === node.parent.parent;
+      const previous = pair && await values(node.previous!);
+      const rival = previous && await values(candidate);
+      if (pair && (!previous || !rival)) return;
       for (const [id, mask] of pending) {
-        const changed = mask & draftChanges(slots.get(id)!, before[id], now[id]);
+        const fields = history.get(id) ?? { edited: 0, covered: 0, unseen: 0 };
+        if (node === a) fields.covered = fields.edited;
+        const size = slots.get(id)!;
+        const changed = mask & draftChanges(size, before[id], now[id]);
         if (!changed) continue;
-        const earlier = seen.get(id) ?? 0;
-        const keep = mask & ~(node.projection ? changed : changed & earlier);
+        history.set(id, fields);
+        // An edit can only resolve rivals at or before its parent. Walk in
+        // logical order so hints between actual edits do not move this cutoff.
+        if (node === b && !node.projection) {
+          fields.unseen |= changed & ~fields.covered;
+          continue;
+        }
+        const settled = previous && rival ? changed & ~(draftChanges(size, previous[id], rival[id])
+          & draftChanges(size, before[id], rival[id])) : 0;
+        const keep = mask & ~settled & ~(node.projection ? changed : changed & fields.edited & ~fields.unseen);
         if (keep) pending.set(id, keep); else pending.delete(id);
-        seen.set(id, earlier | changed);
+        // Several offline saves can precede the first view of a rival.
+        // Older revisions and deliberate resolutions keep their usual cutoff.
+        if (!unseen) fields.edited |= changed;
       }
       if (node === a) a = node.parent; else b = node.parent;
     }
-    if (a !== b) return;
+    if (a !== b || !pending.size) return;
+    const base = await values(a), other = await values(candidate), selected = await values(winner);
+    if (!base || !other || !selected) return;
     for (const [id, mask] of pending) {
-      const conflict = mask & (left.get(id) ?? 0) & (right.get(id) ?? 0);
+      const size = slots.get(id)!;
+      // A late undo may win the display order. Keep an independent edit to the same slot.
+      const edited = draftChanges(size, base[id], other[id]) | (accepted ? draftChanges(size, accepted[id], other[id]) : 0);
+      const conflict = mask & draftChanges(size, selected[id], other[id]) & edited;
       if (conflict) choices.push([revisionToken(candidate), id, conflict]);
     }
   }
@@ -643,52 +782,109 @@ async function competingEdits(lesson: Lesson, copy: Copies, result: Progress, he
       if (pending.size) await compare(winner, candidate, pending);
     }
   }
-  // When a writer adopts another device's view, retain its previous fork
-  // only for positions left untouched since that handoff.
+  // Concurrent handoffs can share a parent without sharing a writer. Follow
+  // both links, but only validate paths that can lead to a competing draft.
   const selected = draftsOf(lesson, result);
-  for (const head of heads.keys()) {
-    let first = head;
-    while (first.previous && first.parent === first.previous) first = first.previous;
-    const source = first.parent, previous = first.previous;
-    if (!previous?.parent || !source?.parent || writer(previous) === writer(source)) continue;
-    const base = await values(source), former = await values(previous);
-    if (!base || !former) continue;
-    const pending = new Map<string, number>();
-    for (const id of Object.keys(former)) {
-      const size = slots.get(id)!;
-      const mask = draftChanges(size, base[id], former[id]) & ~draftChanges(size, base[id], selected[id]);
-      if (mask) pending.set(id, mask);
+  const paths = new Map<Snapshot, Map<string, number> | undefined>();
+  // Both parents were visible. Preserve unresolved cells from the newer view.
+  const handoff = (node: Snapshot) => {
+    const source = node.parent!, previous = node.previous;
+    return previous?.parent && source.parent && previous.order > source.order && writer(previous) !== writer(source)
+      ? { source: previous, previous: source } : { source, previous };
+  };
+  // A later offline edit can still win the display without settling its rivals.
+  const delayed = new Map<Snapshot, Snapshot>();
+  for (const head of copy.heads.values()) {
+    for (let row = head; row.parent && unseenEdit(row) && writer(row.parent) === writer(head); row = row.parent) {
+      delayed.set(row.parent, head);
     }
-    for (let node = head; node !== source && pending.size; node = node.parent!) {
-      const answers = await values(node);
-      if (!answers) { pending.clear(); break; }
-      for (const [id, mask] of pending) {
-        const keep = mask & ~draftChanges(slots.get(id)!, base[id], answers[id]);
-        if (keep) pending.set(id, keep); else pending.delete(id);
+  }
+  const disputed = new Set<string>();
+  for (const node of copy.revisions.values()) {
+    if (!node?.parent) continue;
+    const { source, previous } = handoff(node);
+    let pending: Map<string, number> | undefined;
+    if (previous?.parent && source.parent && previous !== source && writer(previous) !== writer(source)) {
+      const base = await values(source), former = await values(previous);
+      const late = delayed.get(source);
+      const visible = late && await values(late);
+      const peer = copy.heads.get(writer(previous));
+      const current = peer && peer !== previous && previous === node.parent ? await values(peer) : former;
+      if (base && former && current) for (const id of Object.keys(former)) {
+        const size = slots.get(id)!;
+        const replaced = draftChanges(size, base[id], selected[id]);
+        const resolved = visible ? replaced & draftChanges(size, visible[id], selected[id]) : replaced;
+        const mask = draftChanges(size, base[id], former[id]) & ~resolved
+          & draftChanges(size, former[id], selected[id]) & ~draftChanges(size, former[id], current[id]);
+        if (mask) {
+          (pending ??= new Map()).set(id, mask);
+          disputed.add(id);
+        }
       }
     }
-    if (pending.size) await compare(source, previous, pending);
+    if (pending || paths.has(source) || previous && paths.has(previous)) paths.set(node, pending);
+  }
+  // Traverse in reverse logical order. A later change on either path closes
+  // that cell, even when it was subsequently changed back to the same value.
+  const touched = new Map<Snapshot, Map<string, number>>();
+  for (const head of heads.keys()) if (paths.has(head)) touched.set(head, new Map());
+  function inherit(node: Snapshot, fields: Map<string, number>) {
+    const known = touched.get(node);
+    if (!known) touched.set(node, fields);
+    else for (const [id, mask] of fields) known.set(id, (known.get(id) ?? 0) | mask);
+  }
+  for (const [node, pending] of [...paths].reverse()) {
+    const fields = touched.get(node);
+    if (!fields) continue;
+    touched.delete(node);
+    const { source, previous } = handoff(node);
+    const answers = await values(node), base = await values(source);
+    if (!answers || !base) continue;
+    for (const id of disputed) {
+      if (node.projection || answers[id] === base[id]) continue;
+      const size = slots.get(id)!;
+      const changed = draftChanges(size, base[id], answers[id]);
+      if (changed) fields.set(id, (fields.get(id) ?? 0) | changed);
+    }
+    if (pending && previous) {
+      for (const [id, mask] of pending) {
+        const keep = mask & ~(fields.get(id) ?? 0);
+        if (keep) pending.set(id, keep); else pending.delete(id);
+      }
+      if (pending.size) await compare(source, previous, pending);
+    }
+    if (previous && previous !== source && paths.has(previous)) inherit(previous, new Map(fields));
+    if (paths.has(source)) inherit(source, fields);
   }
 }
 
 // Compare each sealed edit with its own starting revision. Resolve answers
 // and skips independently in logical-clock order, stopping at a shared base.
-async function reconcileSealed(lesson: Lesson, copy: Copies, incoming: Progress, plan: {
-  record?: string[]; replay?: string; wholeAnswers?: boolean; choices?: DraftChoice[]; winners?: Contributors;
-} = {}) {
-  if (!copy.progress || copy.heads.size < 2 || incoming.status !== 'active' || incoming.attempts.length) return incoming;
-  const branches = new Map([[copy.progress, incoming]]);
+type MergePlan = {
+  record?: string[]; replay?: string; wholeAnswers?: boolean; choices?: DraftChoice[]; winners?: Contributors; heads?: Map<Snapshot, Progress>;
+};
+
+async function reconcileSealed(lesson: Lesson, copy: Copies, incoming: Progress, plan: MergePlan = {}) {
+  const latest = copy.progress;
+  if (!latest || copy.heads.size < 2 || incoming.status !== 'active' || incoming.attempts.length) return incoming;
+  // A long chain of cached comparisons can outlive Dexie's async context.
+  // Keep the transaction alive for the entire in-memory merge.
+  return Dexie.waitFor(Dexie.ignoreTransaction(() => mergeBranches(lesson, copy, latest, incoming, plan)));
+}
+
+async function mergeBranches(lesson: Lesson, copy: Copies, latest: Snapshot, incoming: Progress, plan: MergePlan) {
+  const branches = new Map([[latest, incoming]]);
   const drafts = new Set<string>(), skips = new Set<string>();
   const pending = new Map<string, number>();
   const skipped = new Set(incoming.workspace?.skipped);
   const items = questions(lesson);
   async function active(snapshot: Snapshot) {
-    if (snapshot.contentHash !== copy.progress?.contentHash) return;
+    if (snapshot.contentHash !== latest.contentHash) return;
     const state = priorProgress(lesson, snapshot, incoming, 'active');
-    if (state && !state.attempts.length && await hash(snapshot.text) === snapshot.digest) return state;
+    if (state && !state.attempts.length && await sha256Hex(snapshot.text) === snapshot.digest) return state;
   }
   for (const peer of copy.heads.values()) {
-    if (peer === copy.progress) continue;
+    if (peer === latest) continue;
     const other = await active(peer);
     if (!other) continue;
     mergeSupport(lesson, incoming, other);
@@ -704,7 +900,8 @@ async function reconcileSealed(lesson: Lesson, copy: Copies, incoming: Progress,
     if (plan.winners && plan.choices) await competingEdits(lesson, copy, incoming, branches, plan.winners, slots, active, plan.choices);
     return incoming;
   }
-  const heads = plan.choices && new Map(branches);
+  const heads = plan.choices && (plan.heads ?? new Map<Snapshot, Progress>());
+  if (heads) for (const [head, state] of branches) heads.set(head, state);
   const result = structuredClone(incoming);
   const workspace = result.workspace ??= { drafts: {}, assistance: {} };
   const current = items[result.position].question.id;
@@ -757,9 +954,20 @@ async function reconcileSealed(lesson: Lesson, copy: Copies, incoming: Progress,
     }
   } else {
     while (branches.size > 1 && (drafts.size || skips.size)) {
-      const head = [...branches.keys()].reduce((a, b) => a.order > b.order ? a : b);
+      const candidates = [...branches.keys()];
+      let head = candidates.reduce((a, b) => a.order > b.order ? a : b);
+      let prior: Progress | undefined;
+      // A missing parent can hide inherited answers. Apply verified edits
+      // before comparing the remaining drafts with their inferred bases.
+      if (head.missingParent) {
+        for (const peer of candidates.sort((a, b) => b.order - a.order)) {
+          if (!peer.parent) continue;
+          prior = branches.get(peer.parent) ?? await active(peer.parent);
+          if (prior) { head = peer; break; }
+        }
+      }
       const parent = head.parent ?? await legacyParent(lesson, copy, branches, head);
-      const prior = parent && (branches.get(parent) ?? await active(parent));
+      prior ??= parent && (branches.get(parent) ?? await active(parent));
       if (!parent || !prior) {
         takeEdits(head, branches.get(head)!);
         break;
@@ -782,8 +990,11 @@ async function reconcileSealed(lesson: Lesson, copy: Copies, incoming: Progress,
 
 // Save only references to verified contributors locally, never a second
 // copy of the user's answers. Rebuild a view only if it was edited offline.
-function sourceIds(copy: Copies) {
-  return copy.history.length + ':' + [...copy.heads.values()].map(revisionToken).sort().join(':');
+function sourceIds(copy: Copies, written: PracticeEvent[] = []) {
+  const last = written.at(-1), ids: string[] = [];
+  for (const [writer, head] of copy.heads) if (writer !== last?.deviceId) ids.push(revisionToken(head));
+  if (last) ids.push(revisionToken(last.payload));
+  return copy.history.length + written.length + ':' + ids.sort().join(':');
 }
 
 function observedDigest(copy: Copies, digest: string, record: string[]) {
@@ -791,13 +1002,21 @@ function observedDigest(copy: Copies, digest: string, record: string[]) {
   return digest + ':' + sourceIds(copy) + replay;
 }
 
+// Only the local index changes. Keep the base string portable across clients and ZIPs.
+const choiceVersion = 4;
+const indexedBase = (key: string, value: string, deferred?: DeferredFork) => ({ key, value, choiceVersion, ...(deferred && { deferred }) });
+
+function deferredFork(row?: { value: string }) {
+  if (row && 'deferred' in row) return deferredSchema.safeParse(row.deferred).data;
+}
+
 function readBase(value?: string) {
-  const [stamp, replay] = value?.split('|') ?? [];
+  const [stamp, replay] = value ? value.split('|') : [];
   const [base, ...sources] = stamp?.split(':') ?? [];
   return { base, sources, replay };
 }
 
-async function observedView(lesson: Lesson, copy: Copies, current: Progress, digest: string, sources: string[], replay?: string) {
+function observedHeads(copy: Copies, sources: string[]) {
   const heads = new Map<string, Snapshot>();
   let progress: Snapshot | undefined;
   for (const token of sources.slice(1)) {
@@ -806,7 +1025,14 @@ async function observedView(lesson: Lesson, copy: Copies, current: Progress, dig
     heads.set(token, prior);
     if (!progress || prior.order > progress.order) progress = prior;
   }
-  if (!progress || await hash(progress.text) !== progress.digest) return;
+  if (progress) return { heads, progress };
+}
+
+async function observedView(lesson: Lesson, copy: Copies, current: Progress, digest: string, sources: string[], replay?: string) {
+  const seen = observedHeads(copy, sources);
+  if (!seen) return;
+  const { heads, progress } = seen;
+  if (await hash(progress.text) !== progress.digest) return;
   const incoming = priorProgress(lesson, progress, current, 'active');
   if (!incoming || incoming.attempts.length) return;
   if (progress.digest === digest) return incoming;
@@ -874,6 +1100,102 @@ function submissionConflict(lesson: Lesson, prior: Progress, local: Progress, su
   return false;
 }
 
+// Sealed choices survive in unchanged cells. A deferred local fork covers
+// only changed cells whose choices the user has not explicitly resolved.
+function filterChoices(lesson: Lesson, prior: Progress, local: Session | Progress, choices: DraftChoice[], keep: 'changed' | 'unchanged') {
+  if (!choices.length) return choices;
+  const before = draftsOf(lesson, prior), mine = draftsOf(lesson, local);
+  const { byId } = indexedQuestions(lesson);
+  return choices.filter(choice => {
+    const id = choice[1];
+    const item = byId.get(id);
+    if (!item) return false;
+    const changed = draftChanges(questionSlots(item.question), before[id], mine[id]);
+    choice[2] &= keep === 'changed' ? changed : ~changed;
+    return choice[2];
+  });
+}
+
+// A newly downloaded choice can be the writer's superseded draft or a
+// different author's unseen answer. Compare the actual cells: the other
+// author's newest revision can also include an unrelated, later change.
+function siblingRewrite(lesson: Lesson, copy: Copies, own: Snapshot, prior: Progress, local: Session, choices: DraftChoice[]) {
+  const before = draftsOf(lesson, prior), mine = draftsOf(lesson, local);
+  const { byId } = indexedQuestions(lesson);
+  const checked = new Map<Snapshot, Drafts>();
+  let revised = false;
+  for (const [token, id, mask] of choices) {
+    const slots = questionSlots(byId.get(id)!.question);
+    const changed = mask & draftChanges(slots, before[id], mine[id]);
+    if (!changed) continue;
+    const rival = copy.revisions.get(token);
+    if (!rival) continue;
+    revised = true;
+    if (rival === own) continue;
+    // competingEdits has already verified the referenced snapshot.
+    const other = checked.get(rival) ?? draftsOf(lesson, JSON.parse(rival.text));
+    checked.set(rival, other);
+    if (changed & draftChanges(slots, mine[id], other[id])) return 'unseen';
+  }
+  if (revised) return 'revised';
+}
+
+// The writer's previous revision records one side of a resolved conflict.
+// Link the other as parent so a delayed edit to it remains a separate branch.
+async function resolvedUploadParent(session: Session, copy: Copies, own: Snapshot, incoming: Progress, base: string) {
+  if (!own.parent || own.projection || copy.partial || !copy.progress) return;
+  let peer: Snapshot | undefined;
+  for (const row of copy.heads.values()) if (row !== own && (!peer || row.order > peer.order)) peer = row;
+  if (!peer || peer.contentHash !== session.contentHash || own.contentHash !== session.contentHash) return;
+  const common = forkBase(own, peer);
+  if (!common) return;
+  // Devices that stopped at the common base have no separate edits.
+  if (copy.heads.size > 2) {
+    const remaining = new Set(copy.heads.values());
+    for (let row: Snapshot | undefined = common; row && remaining.size > 2; row = row.parent) remaining.delete(row);
+    if (remaining.size > 2) return;
+  }
+  const verified = await verifiedDraft(session, copy, revisionToken(copy.progress), incoming);
+  if (!verified) return;
+  const choices: DraftChoice[] = [];
+  const prior = await reconcileSealed(session.lesson, copy, verified.state, { choices, winners: new Map() });
+  if (!choices.length || await hash(canonicalJson(prior)) !== base) return;
+  const pair = new Set([revisionToken(own), revisionToken(peer)]);
+  const changed = filterChoices(session.lesson, prior, session, choices, 'changed');
+  if (!changed.some(([token]) => pair.has(token))) return;
+  const other = await verifiedDraft(session, copy, revisionToken(peer), incoming);
+  if (!other) return;
+  // Existing readers compare with one parent. Keep the displayed view when
+  // choosing that parent's answer would otherwise look like an unchanged cell.
+  const selected = filterChoices(session.lesson, other.state, session, changed, 'unchanged');
+  return { revision: peer.revision, projection: selected.length ? prior : undefined };
+}
+
+function resolvedPair(lesson: Lesson, copy: Copies, own: Snapshot, sources: string[], base: string | undefined,
+  local: Session, heads: Map<Snapshot, Progress>) {
+  if (copy.partial || !own.parent || own.projection || own.contentHash !== copy.progress?.contentHash) return;
+  const known = new Set(sources.slice(1));
+  if (!known.delete(revisionToken(own))) return;
+  for (let row: Snapshot | undefined = own.parent; row; row = row.parent) known.delete(revisionToken(row));
+  if (known.size !== 1) return;
+  const peer = copy.revisions.get([...known][0]);
+  if (!peer || peer.parent !== own.parent || peer.projection || ![...heads.keys()].some(row =>
+    row !== peer && row !== own && row.parent === own.parent && !row.projection)) return;
+  const prior = own.order > peer.order ? own : peer;
+  const mine = heads.get(own), theirs = heads.get(peer);
+  if (prior.digest !== base || !mine || !theirs) return;
+  const skips = new Set<string>(), disputed = new Map<string, number>();
+  changedFields(lesson, mine, theirs, undefined, skips, disputed);
+  if (skips.size || !disputed.size) return;
+  const a = draftsOf(lesson, mine), b = draftsOf(lesson, theirs), selected = draftsOf(lesson, local);
+  const { byId } = indexedQuestions(lesson);
+  for (const [id, mask] of disputed) {
+    const size = questionSlots(byId.get(id)!.question);
+    if (mask & ~(draftChanges(size, a[id], selected[id]) & draftChanges(size, b[id], selected[id]))) return;
+  }
+  return { parent: peer, prior: prior === own ? mine : theirs };
+}
+
 function mergeDraft(lesson: Lesson, prior: Progress, local: Progress, incoming: Progress, edits: RestoredEdits | undefined,
   choices: DraftChoice[], winners: Contributors, latest: Snapshot) {
   if (incoming.status === 'completed' || incoming.attempts.length !== local.attempts.length) return incoming;
@@ -919,18 +1241,83 @@ function mergeDraft(lesson: Lesson, prior: Progress, local: Progress, incoming: 
   return local;
 }
 
+async function verifiedDraft(session: Session, copy: Copies, token: string, current: Progress) {
+  const snapshot = copy.revisions.get(token);
+  if (!snapshot || snapshot.contentHash !== session.contentHash || await hash(snapshot.text) !== snapshot.digest) return;
+  const state = priorProgress(session.lesson, snapshot, current, 'active');
+  if (state && !state.attempts.length && !current.attempts.length) return { snapshot, state };
+}
+
+// Rebuild only still-disputed cells. Peer values copied during the pause
+// and later manual resolutions must not appear as concurrent edits.
+async function resumeFork(session: Session, copy: Copies, deferred: DeferredFork, pending: DraftChoice[], current: Progress) {
+  const source = await verifiedDraft(session, copy, deferred.parent, current);
+  if (!source) return;
+  const { snapshot: parent, state: branch } = source, { lesson } = session;
+  const mine = draftsOf(lesson, current), before = draftsOf(lesson, branch);
+  const fields = new Map<string, number>();
+  const checked = new Map<string, boolean>();
+  for (const [token, id, mask] of pending) {
+    if (!checked.has(token)) checked.set(token, !!await verifiedDraft(session, copy, token, current));
+    if (checked.get(token)) fields.set(id, (fields.get(id) ?? 0) | mask);
+  }
+  if (!fields.size) return;
+  const items = questions(lesson);
+  const workspace = branch.workspace ??= { drafts: {}, assistance: {} };
+  for (const { question } of items) {
+    const mask = fields.get(question.id);
+    if (!mask) continue;
+    const value = replaceDraftSlots(questionSlots(question), mask, before[question.id], mine[question.id]);
+    if (items[branch.position].question.id === question.id) delete branch.draft;
+    if (value === undefined) delete workspace.drafts[question.id];
+    else workspace.drafts[question.id] = value;
+  }
+  if (current.draftSavedAt) branch.draftSavedAt = current.draftSavedAt;
+  mergeSupport(lesson, branch, current);
+  validateProgress(lesson, branch);
+  const text = canonicalJson(branch);
+  if (text.length <= practicePartSize * practicePartLimit) {
+    const fork: Fork = { history: copy.history, parent, text, digest: await hash(text), unseen: deferred.unseen };
+    if (deferred.unseen && parent.parent) {
+      // ZIP imports have a new device ID. Restore the other known sibling
+      // as a projection so the resolution still excludes the unseen third.
+      const original = await restoredEdits(session.profileId, logicalId(session));
+      const sibling = original?.deviceId && copy.heads.get(original.deviceId);
+      if (sibling && sibling !== parent && sibling.parent === parent.parent && !sibling.projection
+        && await verifiedDraft(session, copy, revisionToken(sibling), current)) fork.previous = sibling;
+    }
+    return fork;
+  }
+}
+
 // Seal the actual offline edit against the revision it was made on. Using
 // the just-downloaded answer as its parent would turn a fork into a rewrite.
-async function sealFork(session: Session, fork: Fork, entry: Incoming) {
-  if ((await settings.get('activeProfile'))?.value !== session.profileId || !await localSyncConsent(session.profileId)) return;
+async function sealFork(session: Session, fork: Fork) {
   const written: PracticeEvent[] = [];
-  await queue(session, 'progress', fork.text, fork.digest, fork.parent.revision, false, written);
-  const copy = snapshots([...fork.history, ...written]).get(entry.id)!;
+  if (fork.previous?.parent) await queue(session, 'progress', fork.previous.text, fork.previous.digest,
+    { parent: fork.previous.parent.revision, projection: true, written });
+  await queue(session, 'progress', fork.text, fork.digest, { parent: fork.parent.revision, written, unseen: fork.unseen });
+  return forkView(session, fork, written);
+}
+
+async function forkView(session: Session, fork: Fork, written: PracticeEvent[]) {
+  const copy = snapshots([...fork.history, ...written]).get(logicalId(session))!;
   const record: string[] = [];
-  const view = await reconcileSealed(entry.lesson, copy, JSON.parse(fork.text), { record });
+  const choices: DraftChoice[] = [];
+  const view = await reconcileSealed(session.lesson, copy, JSON.parse(fork.text), { record, choices, winners: new Map() });
   const text = canonicalJson(view);
-  entry.digest = observedDigest(copy, await hash(text), record);
-  entry.merged = text !== canonicalJson(entry.state);
+  return { copy, view, text, choices, digest: observedDigest(copy, await hash(text), record) };
+}
+
+// Resolve known siblings in memory even when no upload is allowed.
+// Only links to real downloaded revisions may enter the local choice index.
+async function previewFork(session: Session, fork: Fork) {
+  const parent = fork.history[fork.parent.order - 1], revision = progressRevision(fork.unseen);
+  const deviceId = (await syncClocks.get(session.profileId))?.deviceId ?? '';
+  const payload = { ...parent.payload, revision, index: 0, count: 1, digest: fork.digest, text: fork.text };
+  const row = { ...parent, deviceId, id: progressId(fork.parent.revision, revision), payload };
+  const view = await forkView(session, fork, [row]);
+  return view.choices.filter(([token]) => token !== revisionToken(payload));
 }
 
 async function restore(profileId: string, entry: Incoming, local?: Session) {
@@ -950,23 +1337,25 @@ async function restore(profileId: string, entry: Incoming, local?: Session) {
     if (!next || next.submittedAt !== row.submittedAt || canonicalJson(next.answer) !== canonicalJson(row.answer)) return;
     byId.delete(row.id);
   }
-  if (local && entry.fork) await sealFork(local, entry.fork, entry);
-  const localHints = state.status === 'active' ? local?.localHints : undefined;
-  if (localHints) {
-    const current = questions(lesson)[state.position].material.id;
-    for (const [key, hints] of Object.entries(localHints)) {
-      const support = key === current ? state.assistance : state.workspace?.assistance[key];
-      if (support && support.hintLevel > Math.max(hints.shared, ...Object.values(hints.levels))) {
-        hints.shared = support.hintLevel;
-      }
+  if (local && entry.fork && !entry.deferred) {
+    if ((await settings.get('activeProfile'))?.value === profileId && await localSyncConsent(profileId)) {
+      const sealed = await sealFork(local, entry.fork);
+      entry.choices = sealed.choices;
+      entry.digest = sealed.digest;
+      entry.merged = sealed.text !== canonicalJson(state);
+    } else {
+      entry.choices = await previewFork(local, entry.fork);
+      entry.deferred = { parent: revisionToken(entry.fork.parent), unseen: entry.fork.unseen };
     }
   }
+  const localHints = state.status === 'active' ? local?.localHints : undefined;
+  reconcileHintLevels(localHints, lesson, state);
   await sessions.put({ ...fields, id, syncSessionId, profileId, contentHash, lesson, leaseUntil: 0,
     ...(localHints && { localHints }),
     ...(local?.readingAnnotations && { readingAnnotations: local.readingAnnotations }),
     ...(local?.itemHashes && { itemHashes: local.itemHashes }) });
   if (byId.size) await attempts.bulkAdd([...byId.values()]);
-  await settings.put({ key: baseKey(profileId, syncSessionId), value: entry.digest });
+  await settings.put(indexedBase(baseKey(profileId, syncSessionId), entry.digest, entry.deferred));
   const choiceKey = draftChoiceKey(profileId, syncSessionId);
   if (entry.choices) await settings.put({ key: choiceKey, value: JSON.stringify(entry.choices) });
   if (state.status === 'completed') await settings.bulkDelete([practiceGuardKey(profileId, syncSessionId), choiceKey]);
@@ -1043,33 +1432,70 @@ export async function skippedCompletions(input: SyncEvent[] | ReadonlyMap<string
 
 export type DraftAlternative = { slot: number; answer: Answer };
 
-// The index only names existing sync revisions. Recheck ownership, deletion
-// and the original exercise before exposing any competing draft.
-export function draftAlternatives(profileId: string, sessionId: string) {
-  return db.transaction('r', tables, async () => {
+// A backup can read several exercises in one transaction. Index their history once.
+async function choiceHistory(profileId: string) {
+  const events = await readSyncEvents(profileId, db, ['deletion', 'completion', 'practice_part']);
+  const { deletedRecords, completions } = projectSyncEvents(events);
+  const parts = new Map<string, PracticeEvent[]>();
+  for (const event of events) if (event.type === 'practice_part') {
+    const { sessionId } = event.payload;
+    const group = parts.get(sessionId) ?? [];
+    group.push(event);
+    parts.set(sessionId, group);
+  }
+  return { deletedRecords, completed: new Set(completions.map(row => row.payload.sessionId)), parts };
+}
+
+export function draftChoiceReader(profileId: string) {
+  let history: ReturnType<typeof choiceHistory> | undefined;
+  return async (session?: Session, marker?: { value: string; archived?: ChoiceArchive }) => {
     const result = new Map<string, DraftAlternative[]>();
-    const session = await sessions.get(sessionId);
     if (!session || session.profileId !== profileId || session.status !== 'active' || session.recordsDeleted
-      || session.lesson.mode === 'check' || session.checkDeviceId || (await settings.get('activeProfile'))?.value !== profileId) return result;
+      || session.lesson.mode === 'check' || session.checkDeviceId || !marker) return result;
     const id = logicalId(session), { lesson } = session;
-    const refs = parseDraftChoices((await settings.get(draftChoiceKey(profileId, id)))?.value);
-    if (!refs.length || (await syncClocks.get(profileId))?.deleted || await attempts.where('sessionId').equals(sessionId).count()) return result;
+    const { archived } = marker;
+    const refs = parseDraftChoices(marker.value);
+    if (!refs.length && !archived || (await settings.get('activeProfile'))?.value !== profileId
+      || (await syncClocks.get(profileId))?.deleted || await attempts.where('sessionId').equals(session.id).count()) return result;
     const { byId } = indexedQuestions(lesson);
-    const events = await readSyncEvents(profileId, db, ['deletion', 'completion', 'practice_part']);
-    const { deletedRecords, completions } = projectSyncEvents(events);
-    if (completions.some(row => row.payload.sessionId === id)) return result;
+    const { deletedRecords, completed, parts } = await (history ??= choiceHistory(profileId));
+    if (completed.has(id)) return result;
     if (deletedRecords.size) {
       const reference = await practiceRecordIds(id, [...byId.keys()]);
       for (const key of byId.keys()) if (deletedRecords.has(reference(key))) return result;
     }
-    const copy = snapshots(events.filter(row => row.type === 'practice_part' && row.payload.sessionId === id)).get(id);
-    if (!copy || copy.lesson?.contentHash !== session.contentHash || copy.lesson.digest !== session.contentHash
-      || copy.lesson.text !== JSON.stringify(lesson) || await hash(copy.lesson.text) !== session.contentHash) return result;
+    const copy = snapshots(parts.get(id) ?? []).get(id);
+    if (copy?.lesson && (copy.lesson.contentHash !== session.contentHash || copy.lesson.digest !== session.contentHash
+      || copy.lesson.text !== JSON.stringify(lesson) || await hash(copy.lesson.text) !== session.contentHash)) return result;
     const current: Progress = { ...session, status: 'active', attempts: [] };
-    for (const head of copy.heads.values()) {
+    for (const head of copy?.heads.values() ?? []) {
       if (head.contentHash === session.contentHash && priorProgress(lesson, head, current, 'completed') && await hash(head.text) === head.digest) return result;
     }
     const mine = draftsOf(lesson, current);
+    const seen = new Map<string, Set<string>>();
+    function add(key: string, slots: number, mask: number, answer: Answer) {
+      const changed = mask & draftChanges(slots, mine[key], answer);
+      for (let slot = 0; slot < slots; slot++) {
+        if (!(changed & (1 << slot))) continue;
+        const selected = replaceDraftSlots(slots, 1 << slot, undefined, answer)!;
+        const token = JSON.stringify([slot, selected]);
+        const known = seen.get(key) ?? new Set<string>();
+        if (known.has(token)) continue;
+        known.add(token);
+        seen.set(key, known);
+        const values = result.get(key) ?? [];
+        values.push({ slot, answer: selected });
+        result.set(key, values);
+      }
+    }
+    // An archived answer is a local choice, never a sync revision or a merge base.
+    if (archived?.session === session.id && archived.contentHash === session.contentHash) {
+      for (const [key, slot, answer] of archived.choices) {
+        const item = byId.get(key);
+        if (item) add(key, questionSlots(item.question), 1 << slot, answer);
+      }
+    }
+    if (!copy?.lesson) return result;
     const cache = new Map<string, ReturnType<typeof draftsOf>>();
     for (const [token, key, mask] of refs) {
       const item = byId.get(key);
@@ -1084,17 +1510,17 @@ export function draftAlternatives(profileId: string, sessionId: string) {
       }
       const answer = drafts[key];
       if (answer === undefined) continue;
-      const slots = questionSlots(item.question);
-      const changed = mask & draftChanges(slots, mine[key], answer);
-      for (let slot = 0; slot < slots; slot++) {
-        if (!(changed & (1 << slot))) continue;
-        const values = result.get(key) ?? [];
-        if (values.some(other => other.slot === slot && !(draftChanges(slots, other.answer, answer) & (1 << slot)))) continue;
-        values.push({ slot, answer: replaceDraftSlots(slots, 1 << slot, undefined, answer)! });
-        result.set(key, values);
-      }
+      add(key, questionSlots(item.question), mask, answer);
     }
     return result;
+  };
+}
+
+export function draftAlternatives(profileId: string, sessionId: string) {
+  return db.transaction('r', tables, async () => {
+    const session = await sessions.get(sessionId);
+    const marker = session && await settings.get(draftChoiceKey(profileId, logicalId(session)));
+    return draftChoiceReader(profileId)(session, marker);
   });
 }
 
@@ -1144,14 +1570,18 @@ async function projectPractice(profileId: string, preparing: boolean) {
       const locked = existing && inUse(existing);
       const hasRecords = completed.has(id);
       if (locked && !hasRecords && !copy.partial && copy.heads.size < 2) continue;
-      const key = baseKey(profileId, id), saved = (await settings.get(key))?.value;
+      const key = baseKey(profileId, id), cached = await settings.get(key), saved = cached?.value;
       const { base, sources, replay } = readBase(saved);
       const choiceKey = draftChoiceKey(profileId, id);
-      // Revisit a whole-question projection once when its original heads are still available.
+      const indexed = cached && 'choiceVersion' in cached && cached.choiceVersion === choiceVersion;
+      // Refresh an older index once, but never restore a choice the local writer
+      // may have resolved since the last download.
       if (existing && !hasRecords && (sources.length ? sources.join(':') === sourceIds(copy) && await settings.get(choiceKey)
         : base === progress.digest && copy.heads.size === 1)) {
-        if (copy.partial) await guard(id, copy);
-        continue;
+        if (!sources.length || indexed || locked || await hash(await serialize(existing)) !== base) {
+          if (copy.partial) await guard(id, copy);
+          continue;
+        }
       }
       if (material.contentHash !== progress.contentHash || material.digest !== material.contentHash
         || await hash(material.text) !== material.digest || await hash(progress.text) !== progress.digest) throw new Error('SYNC_REMOTE_INVALID');
@@ -1169,20 +1599,33 @@ async function projectPractice(profileId: string, preparing: boolean) {
       const pending = existing && base && (submission || hasRecords || copy.partial) ? await guard(id, copy, submission) : undefined;
       if (state.status === 'active' && (locked || hasRecords)) continue;
       const record: string[] = [];
-      const choices: DraftChoice[] = [], winners: Contributors = new Map();
-      state = await reconcileSealed(lesson, copy, state, { record, choices, winners });
+      let choices: DraftChoice[] = [];
+      const winners: Contributors = new Map();
+      const heads = existing && head && sources.length && copy.heads.size >= 3 ? new Map<Snapshot, Progress>() : undefined;
+      state = await reconcileSealed(lesson, copy, state, { record, choices, winners, heads });
       const projected = canonicalJson(state);
       const derived = projected !== progress.text && state.status === 'active';
       const digest = derived ? await hash(projected) : (peer?.snapshot ?? progress).digest;
       const track = copy.heads.size > 1 && state.status === 'active' && !state.attempts.length;
       const next = track ? observedDigest(copy, digest, record) : digest;
-      if (existing && base === digest && (derived || projected === progress.text)) {
+      const deferred = state.status === 'active' && !state.attempts.length ? deferredFork(cached) : undefined;
+      const waiting = deferred ? parseDraftChoices((await settings.get(choiceKey))?.value) : [];
+      // The first download after a local save can reveal a sibling of the
+      // writer's own revision. Its parent need not be on the newest path.
+      const own = existing && track && head?.parent && head.digest === base
+        && head.contentHash === material.contentHash && onlyAncestors(copy, head, sources) ? head : undefined;
+      const priorOwn = own && await hash(own.text) === base ? priorProgress(lesson, own, state, 'active') : undefined;
+      const rewrite = existing && own && priorOwn && choices.length && siblingRewrite(lesson, copy, own, priorOwn, existing, choices);
+      const pair = existing && head && heads?.size ? resolvedPair(lesson, copy, head, sources, base, existing, heads) : undefined;
+      if (!pair && !rewrite && existing && base === digest && (derived || projected === progress.text)) {
         if (track && existing.practiceGroupId === state.practiceGroupId && existing.startedAt === state.startedAt) {
+          if (sources.length) choices = filterChoices(lesson, state, existing, choices, 'unchanged');
+          choices.push(...filterChoices(lesson, state, existing, waiting, 'changed'));
           await settings.put({ key: choiceKey, value: JSON.stringify(choices) });
         }
-        if (next !== saved) {
-          await settings.put({ key, value: next });
-          await settings.delete(revisionKey(profileId));
+        if (next !== saved || track && !indexed) {
+          await settings.put(indexedBase(key, next, waiting.length ? deferred : undefined));
+          if (next !== saved) await settings.delete(revisionKey(profileId));
         }
         continue;
       }
@@ -1204,9 +1647,9 @@ async function projectPractice(profileId: string, preparing: boolean) {
         const current = await serialize(existing), digest = await hash(current);
         if (base === undefined && JSON.stringify(existing.lesson) !== material.text) continue;
         // A late branch can change the merged answers without changing the latest revision.
-        const prior = derived && !sources.length && base === progress.digest ? latest
+        const prior = pair?.prior ?? priorOwn ?? (derived && !sources.length && base === progress.digest ? latest
           : sources.length && base !== digest ? await observedView(lesson, copy, state, base, sources, replay)
-            : await shared(existing, copy, current, digest, state, base);
+            : await shared(existing, copy, current, digest, state, base));
         if (!prior) continue;
         const localState: Progress = JSON.parse(current);
         if (locked) continue;
@@ -1215,25 +1658,40 @@ async function projectPractice(profileId: string, preparing: boolean) {
           && answerState(lesson, prior) !== answerState(lesson, localState)) continue;
         const edits = existing.syncSessionId && state.status === 'active' ? await restoredEdits(profileId, id) : undefined;
         held = !!edits?.held;
+        if (sources.length) choices = filterChoices(lesson, prior, existing, choices, 'unchanged');
+        const open = filterChoices(lesson, prior, existing, waiting, 'changed');
+        choices.push(...filterChoices(lesson, prior, state, open, 'unchanged'));
         const sealed = choices.length;
         state = mergeDraft(lesson, prior, localState, state, edits, choices, winners, progress);
-        if (choices.length > sealed && !held && !copy.partial && current.length <= practicePartSize * practicePartLimit) {
+        if (pair && !edits && !localState.attempts.length && current.length <= practicePartSize * practicePartLimit) {
+          validateProgress(lesson, progressSchema.parse(JSON.parse(current)));
+          fork = { history: copy.history, parent: pair.parent, text: current, digest, unseen: true };
+        } else if ((rewrite || choices.length > sealed) && !held && !copy.partial && current.length <= practicePartSize * practicePartLimit) {
           const expected = base ?? readBase(edits?.base).base;
-          for (let parent = progress.parent; expected && parent; parent = parent.parent) {
+          let missing = progress.missingParent;
+          // A peer may have linked its rewrite to our branch after we saw its earlier answer.
+          const seen = sources.length ? observedHeads(copy, sources)?.progress : undefined;
+          const known = seen?.digest === expected && seen !== progress ? seen : undefined;
+          for (let parent = own ?? known ?? progress.parent; expected && parent; parent = parent.parent) {
+            missing ||= parent.missingParent;
             if (parent.digest !== expected || parent.text !== canonicalJson(prior)) continue;
             const original = progressSchema.parse(JSON.parse(current));
             if ((!edits || visibleEdits(lesson, original, prior, edits)) && await hash(parent.text) === expected) {
               validateProgress(lesson, original);
-              fork = { history: copy.history, parent, text: current, digest };
+              fork = { history: copy.history, parent, text: current, digest, unseen: rewrite === 'unseen' };
             }
             break;
           }
+          // A later page can supply the missing link. Advancing the local base
+          // now would turn the pending fork into a rewrite of the peer's draft.
+          if (missing && !fork && base && !sources.length) continue;
         }
       }
       const text = canonicalJson(state);
       if (text !== progress.text) validateProgress(lesson, state);
       incoming.push({ id, reference, lesson, state, contentHash: material.contentHash,
-        digest: next, merged: held || text !== projected, choices: track || choices.length ? choices : undefined, fork });
+        digest: next, merged: held || text !== projected, choices: track || choices.length || deferred ? choices : undefined, fork,
+        deferred: waiting.length && choices.length ? deferred : undefined });
     }
     for (const entry of incoming) {
       const group = entry.state.practiceGroupId;

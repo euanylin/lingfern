@@ -1,12 +1,23 @@
 import { closeModal, isBackdropClick, showModal } from './modal';
 import { messages } from '../locales';
-import { createContext, useContext, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Attempt, Session } from '../data/db';
 import { samePracticeSessions } from '../data/practice';
 import { prepareSessionResponses } from '../data/deletion';
 import { questions, type Locale } from '../shared/content';
-import { questionSlots, slotAnswered } from '../shared/practiceWorkspace';
+import { hasDraftContent, questionSlots, slotAnswered } from '../shared/practiceWorkspace';
+import type { PracticeSelection } from '../shared/practiceSelection';
+import type { Preferences } from '../shared/preferences';
+
+type Skill = 'reading' | 'listening';
+export function usePracticePreviewKey(selection: PracticeSelection | Record<Skill, PracticeSelection>, preferences: Preferences | undefined, skill: Skill | 'combined') {
+  return useMemo(() => JSON.stringify([
+    selection, preferences?.purpose, preferences?.interests ?? [],
+    skill === 'listening' ? null : preferences?.reading,
+    skill === 'reading' ? null : preferences?.listening,
+  ]), [selection, preferences, skill]);
+}
 
 // Only the latest practice choice may open a preview.
 export function createPracticePreviews() {
@@ -37,15 +48,22 @@ export function practiceCardProgress(sessions: readonly Session[], records: read
     if (session.recordsDeleted || seen.has(session.id)) continue;
     seen.add(session.id);
     const previousCount = answered;
+    let hasDraft = false;
     const items = questions(session.lesson), roots = new Map(items.map(item => [item.question.id, item.material.rootId]));
     const saved = records.filter(record => record.sessionId === session.id && record.profileId === session.profileId && roots.get(record.questionId) === record.rootId), committed = new Set(saved.map(record => record.questionId));
     const skipped = new Set(session.workspace?.skipped);
     for (const { question } of items) {
       const slots = questionSlots(question); total += slots;
+      if (committed.has(question.id) || skipped.has(question.id)) {
+        answered += slots;
+        continue;
+      }
       const answer = session.workspace?.drafts[question.id] ?? (items[session.position]?.question.id === question.id ? session.draft : undefined);
-      answered += committed.has(question.id) || skipped.has(question.id) ? slots : Array.from({ length: slots }, (_, index) => slotAnswered(question, answer, index)).filter(Boolean).length;
+      if (answer === undefined) continue;
+      hasDraft ||= session.status === 'active' && hasDraftContent(answer);
+      for (let slot = 0; slot < slots; slot++) if (slotAnswered(question, answer, slot)) answered++;
     }
-    if (answered > previousCount) latest(session.draftSavedAt ?? session.startedAt);
+    if (hasDraft || answered > previousCount) latest(session.draftSavedAt ?? session.startedAt);
     saved.forEach(record => latest(record.submittedAt));
   }
   return { answered, total, lastActivityAt };
@@ -59,11 +77,12 @@ type PracticeCardProps = {
 
 export function PracticeCard({ title, locale, sessions = [], records, recommended = false, busy = false, onStart, onPrepare, onRestart, children, dataSkill }: PracticeCardProps) {
   const previews = usePracticePreviews();
-  const { answered, total } = practiceCardProgress(sessions, records);
+  const { answered, total, lastActivityAt } = practiceCardProgress(sessions, records);
   const t = messages('practiceCard', { p0: answered, p1: total })[locale];
   const completed = total > 0 && answered === total && sessions.length > 0 && sessions.every(session => !session.recordsDeleted && session.status === 'completed');
+  const active = !completed && (answered > 0 || !!lastActivityAt);
   // A cross-tab update can replace the active exercise while the dialog is open.
-  const target = answered > 0 && !completed && onRestart ? sessions : undefined;
+  const target = active && onRestart ? sessions : undefined;
   const [confirmation, setConfirmation] = useState<{ sessions: readonly Session[]; responses: () => Promise<string> }>();
   const [phase, setPhase] = useState<'pending' | 'failed' | 'done'>();
   const restarting = phase === 'pending' || phase === 'done';
@@ -100,7 +119,7 @@ export function PracticeCard({ title, locale, sessions = [], records, recommende
       else setPhase('failed');
     }
   }
-  return <section className={`practice-card${dataSkill && dataSkill !== 'combined' ? ' corpus-practice' : ''}`} data-skill={dataSkill} data-state={completed ? 'completed' : answered > 0 ? 'active' : 'empty'} aria-labelledby={headingId}>
+  return <section className={`practice-card${dataSkill && dataSkill !== 'combined' ? ' corpus-practice' : ''}`} data-skill={dataSkill} data-state={completed ? 'completed' : active ? 'active' : 'empty'} aria-labelledby={headingId}>
     <header className="practice-card-heading"><h2 id={headingId}>{title}</h2>
       {target && <button type="button" ref={trigger} className="practice-card-restart" aria-label={`${title} ${t.restart}`} disabled={busy || restarting} onClick={() => {
         previews?.cancel();
@@ -110,10 +129,10 @@ export function PracticeCard({ title, locale, sessions = [], records, recommende
     {(answered > 0 || completed) && total > 0 && <div className="practice-card-progress" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><span className="practice-card-progress-fill" style={{ transform: `scaleX(${answered / total})` }}/></div>}
     <div className="practice-card-actions">
       <div className="practice-card-topics">{children}</div>
-      <button type="button" ref={action} className={`${recommended && answered > 0 && !completed ? 'primary' : 'button'} practice-card-action`} disabled={busy || restarting}
+      <button type="button" ref={action} className={`${recommended && active ? 'primary' : 'button'} practice-card-action`} disabled={busy || restarting}
         onPointerDown={event => { if (event.isPrimary && event.button === 0) onPrepare?.(); }}
         onKeyDown={event => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) onPrepare?.(); }}
-        onClick={onStart}>{completed ? t.again : answered > 0 ? t.resume : t.start}</button>
+        onClick={onStart}>{completed ? t.again : active ? t.resume : t.start}</button>
     </div>
     {confirming && createPortal(<dialog ref={dialog} className="practice-restart-dialog" aria-labelledby={confirmId}
       aria-describedby={confirmId+'-details'} onCancel={event => { event.preventDefault(); close(); }}

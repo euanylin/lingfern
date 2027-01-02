@@ -218,6 +218,20 @@ test('a slow Library scan cannot undo a newer install or removal', async ({ page
   }
 });
 
+test('Today checks the date even when a quick return cancels the pending page', async ({ page }) => {
+  await page.clock.setSystemTime(new Date(2026, 9, 23, 12));
+  await page.goto('/today');
+  const quote = page.locator('.daily-quote[data-quote-id]');
+  await expect(quote).toBeVisible();
+  const id = (await quote.getAttribute('data-quote-id'))!;
+  await page.clock.setSystemTime(new Date(2026, 9, 24, 12));
+  await page.locator('nav:visible').first().evaluate(nav => {
+    for (const path of ['library', 'today']) nav.querySelector<HTMLAnchorElement>(`a[href="/${path}"]`)!.click();
+  });
+  await expect(page.locator('.today-hero time')).toHaveAttribute('datetime', '2026-10-24');
+  await expect(quote).not.toHaveAttribute('data-quote-id', id);
+});
+
 for (const [locale, width, colorScheme] of [['zh-Hans', 390, 'dark'], ['en', 1440, 'light'], ['ar', 375, 'dark']] as const) test.describe(`navigation state: ${locale}, ${width}px`, () => {
   test.use({ viewport: { width, height: 844 }, locale: locale === 'zh-Hans' ? 'zh-CN' : locale, colorScheme, reducedMotion: locale === 'ar' ? 'reduce' : 'no-preference' });
 
@@ -229,8 +243,10 @@ test('Today retains its chosen quotation across navigation while refresh and day
   await expect(quote).toBeVisible();
   let id = (await quote.getAttribute('data-quote-id'))!;
   for (const path of ['library', 'settings', 'library']) {
-    await page.locator(`nav a[href="/${path}"]:visible`).first().click();
-    await expect(page.locator('main h1').first()).toBeVisible();
+    const tab = page.locator(`nav a[href="/${path}"]:visible`).first();
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect(quote).toHaveCount(0);
     await page.locator('nav a[href="/today"]:visible').first().click();
     await expect(quote).toHaveAttribute('data-quote-id', id);
   }
@@ -239,9 +255,11 @@ test('Today retains its chosen quotation across navigation while refresh and day
   await expect(quote).not.toHaveAttribute('data-quote-id', id);
   id = (await quote.getAttribute('data-quote-id'))!;
   await page.locator('nav a[href="/settings"]:visible').first().click();
+  await expect(quote).toHaveCount(0);
   await page.locator('nav a[href="/today"]:visible').first().click();
   await expect(quote).toHaveAttribute('data-quote-id', id);
   await page.locator('nav a[href="/library"]:visible').first().click();
+  await expect(quote).toHaveCount(0);
   await page.clock.setSystemTime(new Date('2026-10-24T12:00:00Z'));
   await page.locator('nav a[href="/today"]:visible').first().click();
   await expect(quote).not.toHaveAttribute('data-quote-id', id);

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { questions, validateAnswer, validGapAnswer, type Lesson, type Question, type Answer } from './content';
 import { answerPointCount, readingWordCount } from './practiceQuantity';
+import { measuredSum, nearInteger } from './measurements';
 export { questionSlots } from './practiceQuantity';
 export const communityMaterialLimit = 100;
 export const workspaceQuestionLimit = 10_000;
@@ -13,6 +14,30 @@ export const workspaceSchema = z.object({
   assistance: z.record(workspaceMaterialIdSchema, assistanceSchema), selected: z.string().min(1).max(80).optional(),
 }).strict();
 export type Workspace = z.infer<typeof workspaceSchema>;
+
+// Authored courses are not generated draws. Only a full set of quantity
+// reports describes a prepared lesson. Keep saved sessions out of this path.
+export function authoredCommunityLesson(lesson: Lesson): Lesson {
+  const partial = lesson.materials.some(material => material.quantity)
+    && lesson.materials.some(material => !material.quantity);
+  if (!lesson.generation && !partial) return lesson;
+  const authored = { ...lesson };
+  delete authored.generation;
+  if (partial) authored.materials = lesson.materials.map(material => {
+    if (!material.quantity) return material;
+    const copy = { ...material };
+    delete copy.quantity;
+    return copy;
+  });
+  return authored;
+}
+
+// A workspace edit takes precedence over the sequential draft it replaced.
+export function draftsOf(lesson: Lesson, progress: { workspace?: Workspace; position: number; draft?: Answer }) {
+  const drafts = { ...progress.workspace?.drafts };
+  if (progress.draft !== undefined) drafts[questions(lesson)[progress.position].question.id] ??= progress.draft;
+  return drafts;
+}
 
 export function indexedQuestions(lesson: Lesson) {
   const items = questions(lesson);
@@ -36,6 +61,12 @@ export function validateWorkspace(lesson: Lesson, raw: unknown, byId = indexedQu
   }
   return workspace;
 }
+
+// A partial draft can be resumed before it counts as an answer.
+export function hasDraftContent(answer: Answer | undefined) {
+  return typeof answer === 'number' || (Array.isArray(answer) ? answer.some(part => part.trim()) : !!answer?.trim());
+}
+
 export function slotAnswered(question: Question, answer: Answer | undefined, slot: number) {
   if (answer === undefined) return false;
   if ('gaps' in question) return Array.isArray(answer) && !!question.gaps[slot] && validGapAnswer(answer[slot], question.gaps[slot].maxWords);
@@ -79,10 +110,9 @@ export function workspaceMaterialOrder(lesson: Lesson) {
 // A recording can serve several question groups in one playback.
 export function taskMinutes(lesson: Lesson) {
   if (lesson.expectedMinutes !== undefined) return lesson.expectedMinutes;
-  const content = workspaceMaterialOrder(lesson).reduce((sum, material) =>
-    sum + (material.audio ? material.audio.duration / 60 : readingWordCount(material) / 120), 0);
+  const seconds = workspaceMaterialOrder(lesson).map(material => material.audio?.duration ?? readingWordCount(material) / 2);
   const points = lesson.materials.reduce((sum, material) => sum + answerPointCount(material.questions), 0);
-  return Math.max(1, Math.ceil(content + points * .5));
+  return Math.max(1, Math.ceil(nearInteger((measuredSum(seconds) + points * 30) / 60)));
 }
 
 export function workspaceAssistance(lesson: Lesson, workspace: Workspace, material: Lesson['materials'][number]) {

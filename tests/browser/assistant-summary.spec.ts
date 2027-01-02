@@ -175,11 +175,27 @@ test('one Worker endpoint is shown and copied by the summary, setup view and inv
   expect(await page.locator('#mcp').innerHTML()).not.toContain(invite.ticket);
 });
 
+test('a verified invitation remains selectable when clipboard access is denied',async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{get(){throw new DOMException('Blocked','NotAllowedError');}}));
+  await page.route('**/api/ai/agents?discover=1',route=>route.fulfill({json:{authorized:false,channels:[],pairing:true}}));
+  await page.route('**/api/ai/agents/pair',route=>route.fulfill({json:{created:true}}));
+  await page.goto(target);
+  await page.locator('#mcp').getByRole('link',{name:'AI 助手'}).click();
+  await page.locator('.agent-settings summary').click();
+  await page.getByRole('button',{name:'复制接入提示词'}).click();
+  const manual=page.getByRole('textbox',{name:'复制接入提示词'});
+  await expect(manual).toBeFocused();
+  await expect(manual).toHaveValue(/const invite = /);
+  expect(await manual.evaluate((el:HTMLTextAreaElement)=>el.selectionStart===0 && el.selectionEnd===el.value.length)).toBe(true);
+});
+
 test('a single native agent is ready without a picker and keeps its model when only Reading changes', async({page})=>{
-  await page.route('**/api/ai/agents?discover=1',route=>route.fulfill({json:{authorized:true,channels:[{
+  const discovery = '**/api/ai/agents?discover=1';
+  await page.route(discovery,route=>route.fulfill({json:{authorized:true,channels:[{
     id:agentId,name:'Synthetic',models:[{agent:'external',model:'ready'},{agent:'external',model:'review'}],
   }]}}));
-  await page.goto('/settings/assistant');
+  const [response] = await Promise.all([page.waitForResponse(discovery), page.goto('/settings/assistant')]);
+  expect(response.ok()).toBe(true);
   const defaults=page.locator('.api-defaults .setting-trigger');
   await expect(defaults.first()).toHaveAttribute('data-value','mcp/external/ready');
   const saved=()=>page.evaluate(async()=>{

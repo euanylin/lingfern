@@ -140,7 +140,7 @@ Kalimat dengan verba persepsi juga bisa memiliki dua tafsiran. Coba uraikan `I s
 
 ## Menganalisis kata {#分析单词}
 
-Saat pertama kali membuka **Pohon morfologi**, kolom masukan dan pohon menampilkan `ungrammatically`. Ikuti tahap pembentukan kata dari akar hingga kata utuh, yaitu `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Seperti pada pohon sintaksis, Anda bisa membatalkan tindakan mengosongkan kanvas. Jika kanvas dibiarkan kosong dan halaman dibuka kembali, contoh akan muncul lagi.
+Saat pertama kali membuka **Pohon morfologi**, kolom masukan dan pohon menampilkan `ungrammatically`. Ikuti tahap pembentukan kata dari akar hingga kata utuh, yaitu `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Di kedua mode, jika Anda mengosongkan pohon tanpa membuat perubahan lain, contoh akan muncul lagi saat editor dibuka kembali. Jika Anda memulai obrolan baru pada pohon kosong, editor menyimpan pohon tersebut beserta obrolannya.
 
 Pilih bahasa di **Teori → Bahasa analisis**, lalu masukkan satu kata. Bagian berikut menyajikan contoh yang bisa dicoba dan cakupan analisis untuk tiap bahasa.
 
@@ -156,7 +156,7 @@ Masukkan kata lain lalu tekan Enter untuk mengganti contoh. Dalam `unlockable`, 
 | Batas morfem | `govern + ment + al`, `happy + -ness` | Mencari proses derivasi yang didukung bukti. Jika hanya batas yang diketahui, bagian kata ditampilkan berdampingan agar Anda dapat memeriksa hierarkinya. |
 | Urutan pembentukan kata | `govern → government → governmental` | Membuat tingkat perantara sesuai urutan yang diberikan. Anda juga dapat memakai `->`. Periksa sendiri setiap tahapnya. |
 | Hierarki yang diketahui atau templat khusus | `[blackboards [blackboard black board] -s]` | Mempertahankan urutan cabang. |
-| Pembuatan manual | Edit `X` pada pohon kosong | Tambahkan simpul anak per tingkat dari menu simpul. Jika perlu, simpan draf terlebih dahulu. Pengosongan pohon dapat dibatalkan. |
+| Pembuatan manual | Edit `X` pada pohon kosong | Tambahkan simpul anak per tingkat dari menu simpul. Jika perlu, simpan draf terlebih dahulu. **Kosongkan** membuka pohon kosong yang terpisah. Sebelum keluar dari editor, pilih **Urungkan** untuk memulihkan pohon sebelumnya beserta obrolannya. |
 
 Seret simpul untuk mengubah induknya. Gunakan tombol geser ke kiri atau kanan untuk mengurutkan simpul dengan induk yang sama. Klik dua kali pada simpul untuk menyunting labelnya. Editor memulihkan draf saat ini secara otomatis. Sebelum beralih ke kata lain, pilih **Simpan** dan beri nama pohon agar dapat dibuka kembali dari riwayat. Untuk mengubah kelas kata, ciri, atau hubungan khusus, minta bantuan asisten atau sunting JSON yang diekspor lalu impor kembali.
 
@@ -362,7 +362,7 @@ Model API dan agen eksternal tersedia dalam menu yang sama. Penggeser muncul jik
 
 ## Menyimpan, memindahkan, dan mengekspor {#保存迁移和导出}
 
-- Setiap profil lokal menyimpan draf, simpul terpilih, obrolan, dan riwayat tindakan untuk setiap pohon secara terpisah. Setelah halaman dimuat ulang, Anda dapat membatalkan hingga 10 langkah dan mengulangi hingga 10 langkah, tergantung ruang yang tersedia. Draf tanpa nama dan obrolannya tetap di perangkat ini. Cadangan profil tidak menyertakan obrolan.
+- Setiap profil lokal menyimpan draf, simpul terpilih, obrolan, dan riwayat tindakan untuk setiap pohon secara terpisah. Setelah halaman dimuat ulang, Anda dapat membatalkan hingga 10 langkah dan mengulangi hingga 10 langkah, tergantung ruang yang tersedia. Setelah memuat ulang halaman atau membuka kembali editor, Anda tidak dapat lagi mengurungkan tindakan mengosongkan pohon. Draf tanpa nama dan obrolannya tetap di perangkat ini. Cadangan profil tidak menyertakan obrolan.
 - Jika jendela lain mengubah draf, penyimpanan otomatis berhenti. Sebelum memuat ulang halaman, ekspor pohon sebagai JSON dan salin teks yang belum diubah menjadi pohon. Setelah dikonfirmasi, draf terakhir yang tersimpan di perangkat ini akan terbuka.
 - Pilih **Simpan** dan beri nama berbeda pada setiap analisis agar dapat dibuka kembali dari riwayat di Pustaka. Riwayat menampilkan 100 entri unik terbaru dari kamus, kamus penggunaan bahasa Inggris, bagan IPA, dan pohon secara keseluruhan. Nama `Lesson` dan `Lesson.pdf` menghasilkan dua entri terpisah.
 - Di **Riwayat pencarian** Pustaka, pilih nama untuk membuka pohon bawaan. Jika isinya berbeda, buka **Pohon bernama sama yang disimpan di perangkat lain** dan pilih berdasarkan tanggal dan waktu untuk mengunduh berkas JSON. Dari setiap perangkat, hanya salinan terakhir yang dapat diverifikasi dan belum dihapus yang bisa ditampilkan. Salinan tersebut mungkin berupa draf lama. Menghapus entri juga menghapus semua salinan dengan nama itu yang sudah disinkronkan hingga saat tersebut. Unduh dahulu salinan yang ingin Anda simpan.

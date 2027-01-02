@@ -3,7 +3,9 @@ title: "Pertumbuhan teman dan desain buatan sendiri"
 description: "Pelajari pengaruh kegiatan belajar yang tersimpan terhadap pertumbuhan serta cara membuat, mengimpor, mengelola, dan mencadangkan desain teman."
 ---
 
-Pilih teman di **Pengaturan → Preferensi → [Teman hari ini](https://lingfern.com/settings/growth)**. Teman awal Anda adalah pakis Boston. Tekan **Simpan dan terapkan** untuk memperbarui [Hari Ini](https://lingfern.com/today). Kembali atau membatalkan akan membuang perubahan yang belum disimpan.
+Pilih teman di **Pengaturan → Preferensi → [Teman hari ini](https://lingfern.com/settings/growth)**. Teman awal Anda adalah pakis Boston. Tekan **Simpan dan terapkan** untuk memperbarui [Hari Ini](https://lingfern.com/today). Kembali atau membatalkan akan membuang perubahan yang belum disimpan. Simpan atau buang perubahan pada karya Anda sebelum memperbarui situs. Jika pembaruan terhambat, selesaikan penyuntingan atau periksa draf yang belum dikirim, lalu coba lagi.
+
+Jika Anda berpindah profil di tab lain saat ada perubahan yang belum disimpan, editor tetap menggunakan profil semula. Simpan atau salin karya Anda sebelum meninggalkan halaman.
 
 Ketuk teman atau tunas pakis di halaman pengantar untuk melihat reaksinya. Ketukan, pemutaran pratinjau, dan pergantian teman tidak menambah poin pertumbuhan. Lihat catatan belajar di [Riwayat dan kemajuan](../../../docs/README.zh-CN.md#readme-history).
 

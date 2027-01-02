@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import recordings from '../../public/ipa/LANGUAGE_SOURCES.json' with { type: 'json' };
@@ -25,6 +26,24 @@ async function checkPair(page: Page, primary: IpaLanguage, comparison?: IpaLangu
   expect(await rings(page, 'primary')).toEqual(ipaInventory(primary, english).map(item => item.ipa).sort());
   expect(await rings(page, 'comparison')).toEqual(comparison ? ipaInventory(comparison, english).map(item => item.ipa).sort() : []);
 }
+
+test('IPA preferences merge language and marking choices across tabs', async ({ page, context }) => {
+  await page.goto('/library/ipa');
+  await modes(page).last().click();
+  await expect(markPicker(page)).toHaveAttribute('data-value', 'all');
+  const other = await context.newPage();
+  try {
+    await other.goto('/library/ipa');
+    await selectPicker(other, copy.primary, 'ja');
+    await selectPicker(page, copy.marking.label, 'none');
+    await expect(trigger(page)).toHaveAttribute('data-value', 'ja');
+    await selectPicker(other, copy.primary, 'de');
+    await page.reload();
+    await expect(trigger(page)).toHaveAttribute('data-value', 'de');
+    await modes(page).last().click();
+    await expect(markPicker(page)).toHaveAttribute('data-value', 'none');
+  } finally { await other.close(); }
+});
 
 test('retrying IPA preferences reads the original selection and saves only a later user change', async ({ page }) => {
   await page.goto('/library/ipa');
@@ -66,9 +85,17 @@ test('retrying IPA preferences reads the original selection and saves only a lat
   await selectPicker(page, copy.primary, 'de');
   await expect(alert).toBeVisible();
   expect((await read()).primary).toBe('zh');
+  // Another tab changes the marking filter and comparison while this edit is waiting for retry.
+  await page.evaluate(async key => {
+    const { settings } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    await settings.put({ key, value: JSON.stringify({ primary: 'zh', comparison: 'ja', marks: true, phonemesOnly: true }) });
+  }, key);
   await alert.getByRole('button').click();
   await expect(alert).toHaveCount(0);
-  await expect.poll(read).toEqual({ primary: 'de', comparison: 'fr', marks: false });
+  await expect.poll(read).toEqual({ primary: 'de', comparison: 'ja', marks: true, phonemesOnly: true });
+  await modes(page).last().click();
+  await expect(trigger(page)).toHaveAttribute('data-value', 'de,ja');
+  await expect(markPicker(page)).toHaveAttribute('data-value', 'phonemes');
 });
 
 test('all simple charts use their own examples and all single selections mark the same intact inventory', async ({ page }) => {
@@ -238,6 +265,30 @@ test('phonetic sources, examples and new sections fit narrow screens and enlarge
       expect(issues, `${language} @ ${width}px, ${percent}%`).toEqual([]);
     }
   }
+});
+
+test('revealing a language at large text sizes scrolls only the open menu', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/ipa');
+  const primary = trigger(page);
+  await primary.evaluate(button => {
+    document.documentElement.style.fontSize = '200%';
+    window.scrollBy(0, button.getBoundingClientRect().top - innerHeight / 3);
+  });
+  await primary.click();
+  const spanish = option(page, 'es');
+  const change = await spanish.evaluate(async button => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const before = scrollY;
+    button.scrollIntoView({ block: 'nearest' });
+    await new Promise(requestAnimationFrame);
+    return scrollY - before;
+  });
+  expect(change).toBe(0);
+  await spanish.click();
+  await expect(primary).toHaveAttribute('data-value', 'es');
 });
 
 test('large-text details leave both the selected sound and its example reachable near the page end', async ({ page }) => {
@@ -455,7 +506,7 @@ test('Hindi examples use the current accent and an outside click dismisses detai
 test('Tab visits the details and then continues at the next chart entry', async ({ page, browserName }) => {
   await page.goto('/library/ipa');
   const panel = page.locator('.ipa-detail');
-  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const tab = tabKey(browserName);
   await page.locator('audio').evaluate((el: HTMLAudioElement) => { el.muted = true; });
   for (const detailed of [false, true]) {
     if (detailed) await modes(page).last().click();

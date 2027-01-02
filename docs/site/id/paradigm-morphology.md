@@ -23,6 +23,10 @@ Lingfern menormalkan ejaan ke NFC dan menyimpan kata tunggal, derivasi menurut j
 - Bahasa Hungaria memakai bentuk posesif yang tercatat dengan penanda kasus di bagian luar, termasuk sufiks yang mengalami asimilasi. Dalam bahasa Finlandia, penanda kasus dapat mendahului penanda posesif dan panjang rangkaian klitik dibatasi. Kompilator membuang contoh yang mencatat bentuk posesif atau hasil deklinasi sebagai lema baru. Kelas infleksi tertentu juga berlaku untuk käsi, vuosi, kieli, päivä, dan sade. Nomina pelaku bahasa Finlandia berakhiran -aja/-äjä dan -ija/-ijä dikelompokkan secara terpisah.
 - `scripts/morphology-supplements.mjs` memuat paradigma tambahan, koreksi menurut jenis, dan hubungan dengan prioritas lebih rendah. Analisis mencakup beberapa tafsiran kata tanpa konteks. Makna yang telah terleksikalisasi, dialek, nama, kata majemuk langka, dan bentuk yang sangat produktif mungkin memerlukan analisis manual.
 
+Dalam bahasa Jerman, -en dapat menjadi sufiks derivasi jika kedua nomina dan hubungan derivasinya tercatat. Penanda partisip ge- tidak ditambahkan setelah prefiks tak terpisahkan. Pada adjektiva berakhiran -er atau -em, nomina berhuruf awal kapital yang langsung mengikutinya dapat membantu menentukan bentuk yang sesuai. Editor menampilkan hingga enam penafsiran menurut urutan prioritas. Jika satu penafsiran memiliki beberapa kemungkinan struktur kata, hingga dua pohon tambahan dapat muncul di akhir daftar.
+
+Dalam bahasa Hungaria, batas yang ditandai dengan + membantu mengenali perubahan pangkal dan derivasi dengan -ik yang tercatat. Jika nomina memiliki paradigma sendiri dan unsur pendeknya berganti pangkal dalam bentuk jamak, kata utuh dapat muncul lebih dahulu. Analisis kata majemuk tetap tersedia. Jika ada pula derivasi dari inti verbal, pohon lengkap kata majemuk mendahului analisis berlabel MorphyNet. Keduanya mempertahankan unsur pewatas.
+
 ## Mengulangi proses build {#reproduction}
 
 Gunakan lingkungan Node.js dan dependensi proyek serta perintah `xz`. Nama berkas, URL sumber, dan nilai SHA-256 tercantum di `scripts/morphology-paradigms-sources.json`. Kompiler membaca 16 berkas. MorphyNet menyediakan lima tabel derivasi serta tiga tabel infleksi untuk bahasa Rusia, Hungaria, dan Finlandia. Tambahkan dua berkas pelatihan SIGMORPHON dan enam berkas UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Pertahankan nama dan format arsip ZIP bahasa Rusia dan XZ bahasa Polandia.
@@ -31,7 +35,7 @@ Gunakan lingkungan Node.js dan dependensi proyek serta perintah `xz`. Nama berka
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Hilangkan `--check` untuk membuat ulang kamus dan profil pencarian. Proses build biasa dan analisis lokal tidak memerlukan akses ke repositori sumber.
+
+Dengan `--check`, setiap kelompok uji dalam setiap bahasa memiliki ambang yang sama. Analisis pertama harus cocok pada sedikitnya 170 dari 200 kasus. Paling banyak 3 dari 100 kata kontrol boleh terpecah secara keliru.
 
 Dalam setiap bahasa, kosakata beranotasi untuk regresi, peninjauan, dan diagnosis tidak bertumpang tindih. Sampel tinjauan mengecualikan bentuk dengan kasus gramatikal ambigu dan kata majemuk tanpa penanda batas. Sampel mentah mempertahankannya untuk diagnosis. Perbandingan SIGMORPHON hanya memeriksa urutan simpul daun, tanpa menguji struktur internal, kelas kata, atau infleksi. Berkas MorphyNet bahasa Jerman dan UniMorph bahasa Polandia mengukur kesamaan entri nomina berdasarkan lema, ejaan, kasus, dan jumlah gramatikal. Sumber aslinya bertumpang tindih.

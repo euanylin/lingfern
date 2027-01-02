@@ -58,20 +58,22 @@ function adoptStoredCatalogue(saved: ResourceCatalogue | undefined, revision: nu
 }
 
 const ticketHeader = 'X-Lingfern-Catalogue-Request';
-type Update = { serialized: string; started: number; before: string | undefined };
+let lastPublishedTicket: string | undefined;
+type Update = { serialized: string; started: number; before: string | undefined; raced: boolean };
 
 // All tabs use the same counter even when one cannot access localStorage.
-function catalogueStart() {
+function catalogueClock(mode: 'reserve' | 'read') {
   const now = Date.now();
   if (typeof window === 'undefined' || !('localStorage' in window || 'indexedDB' in window)) return now;
   const key = 'lingfern-catalogue-start';
   return withCatalogueReadTimeout(async signal => {
     if ('indexedDB' in window) {
       try {
-        const { reserveCatalogueStart } = await import('./resourceMutationFallback');
-        return await reserveCatalogueStart(key, now, signal);
+        const { catalogueCounter } = await import('./resourceMutationFallback');
+        return await catalogueCounter(key, now, signal, mode);
       } catch { signal.throwIfAborted(); }
     }
+    if (mode === 'read') return Number(window.localStorage.getItem(key));
     return mutateResourceCache(key, async assertActive => {
       const next = Number(window.localStorage.getItem(key)) + 1;
       const started = Number.isSafeInteger(next) ? Math.max(now, next) : now;
@@ -88,7 +90,7 @@ function catalogueSnapshot(update?: Update) {
   return withCatalogueReadTimeout(async signal => {
     const saved = await caches.match(cataloguePath, { cacheName: catalogueCacheName });
     const ticket = saved?.headers.get(ticketHeader);
-    if (ticket && (!update || ticket === update.before || Number(ticket.split(':', 1)[0]) < update.started)) {
+    if (ticket && (!update || !update.raced && (ticket === update.before || Number(ticket.split(':', 1)[0]) < update.started))) {
       return { ticket };
     }
     // Older cache entries have no ticket. Compare their validated contents.
@@ -113,7 +115,7 @@ async function storeCatalogue(input: Update | OfflineGroup, signal?: AbortSignal
       // old ticket must never prevent a subsequent explicit refresh.
       if (input.before !== undefined) {
         const other = await catalogueSnapshot(input);
-        if (other.ticket !== input.before && other.value) return other.value;
+        if ((input.raced || other.ticket !== input.before) && other.value) return other.value;
       }
       headers[ticketHeader] = input.started + ':' + crypto.randomUUID();
     } else {
@@ -136,6 +138,7 @@ async function storeCatalogue(input: Update | OfflineGroup, signal?: AbortSignal
     signal?.throwIfAborted(); assertActive();
     const serialized = 'serialized' in input ? input.serialized : JSON.stringify(runtimeResources);
     await cache.put(cataloguePath, new Response(serialized, { headers }));
+    lastPublishedTicket = headers[ticketHeader];
     return true;
   }, signal);
 }
@@ -146,23 +149,35 @@ export async function ensureOfflineCatalogue(group: OfflineGroup, signal?: Abort
   signal?.throwIfAborted();
 }
 
+// The first cache read can already contain a later request's publication.
+// Check the shared counter only if it and the wall clock could disagree.
+async function peerPublished(ticket: string, wall: number, started: number) {
+  if (ticket === lastPublishedTicket) return false;
+  const published = Number(ticket.split(':', 1)[0]);
+  if (!Number.isSafeInteger(published)) return false;
+  const now = Date.now();
+  if (published >= started) return published <= now || published <= await catalogueClock('read');
+  return now < wall && published <= now && await catalogueClock('read') < started;
+}
+
 async function fetchCatalogue() {
   const compare = typeof caches !== 'undefined' && typeof caches.match === 'function';
-  const start = compare ? catalogueStart() : Date.now();
+  const wall = Date.now();
+  const start = compare ? catalogueClock('reserve') : wall;
   const started = typeof start === 'number' ? start : await start;
-  const snapshot = compare
-    ? catalogueSnapshot().then(state => state.ticket, () => null) : undefined;
+  const snapshot = compare ? catalogueSnapshot().then(state => state.ticket, () => null) : undefined;
   let value = await requestCatalogue();
+  const before = await snapshot;
+  const raced = !!before && await peerPublished(before, wall, started);
   let serialized = JSON.stringify(value);
   let written = false;
   // A matching startup read saves a write unless a refresh joins to repair storage.
-  const reuse = loaded === 'cache' && !inflight?.forceWrite && serialized === JSON.stringify(runtimeResources);
+  const reuse = loaded === 'cache' && !raced && !inflight?.forceWrite && serialized === JSON.stringify(runtimeResources);
   if (typeof caches !== 'undefined') {
     try {
       if (!reuse) {
-        const before = await snapshot;
         if (before === null) throw new Error('RESOURCE_CATALOGUE_UNAVAILABLE');
-        const result = await storeCatalogue({ serialized, started, before });
+        const result = await storeCatalogue({ serialized, started, before, raced });
         if (typeof result === 'object') {
           value = result;
           serialized = JSON.stringify(value);

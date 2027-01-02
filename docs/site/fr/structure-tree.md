@@ -140,7 +140,7 @@ Le nom qui suit un verbe de perception peut avoir deux lectures. Analysez `I saw
 
 ## Analyser un mot {#分析单词}
 
-À la première ouverture du mode **Arbre morphologique**, le champ de saisie et l’arbre affichent `ungrammatically`. De la racine au mot complet, les étapes sont `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Comme pour l’arbre syntaxique, vous pouvez annuler l’effacement. Si vous laissez l’arbre vide et rouvrez la page, l’exemple réapparaît.
+À la première ouverture du mode **Arbre morphologique**, le champ de saisie et l’arbre affichent `ungrammatically`. De la racine au mot complet, les étapes sont `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Dans les deux modes, si vous laissez l’arbre vide après l’avoir effacé, l’exemple réapparaît à la réouverture de l’éditeur. Si vous lancez une discussion sur l’arbre vide, l’éditeur conserve cet arbre et sa discussion.
 
 Utilisez la fonction **Théorie → Langue analysée** pour choisir manuellement la langue, puis entrez un mot. Les exemples et les domaines d’analyse proposés sont listés par langue dans les sections suivantes.
 
@@ -156,7 +156,7 @@ Saisissez un autre mot puis appuyez sur Entrée. Pour `unlockable`, la structure
 | Frontières entre morphèmes | `govern + ment + al`, `happy + -ness` | L’éditeur recherche les étapes de formation prises en charge. Si seules les frontières sont connues, il place les éléments côte à côte pour vous laisser vérifier la hiérarchie. |
 | Ordre de formation | `govern → government → governmental` | Crée les niveaux intermédiaires dans l’ordre indiqué. Vous pouvez aussi utiliser `->`. Vérifiez les étapes que vous avez saisies. |
 | Hiérarchie connue ou modèle personnalisé | `[blackboards [blackboard black board] -s]` | Conserve l’ordre des branches. |
-| Construction manuelle | Modifiez `X` dans un arbre vide | Ajoutez des nœuds enfants niveau par niveau dans le menu du nœud. Au besoin, enregistrez d’abord le brouillon. Vous pouvez annuler l’effacement. |
+| Construction manuelle | Modifiez `X` dans un arbre vide | Ajoutez des nœuds enfants niveau par niveau dans le menu du nœud. Au besoin, enregistrez d’abord le brouillon. **Effacer** ouvre un arbre vide distinct. Avant de quitter l’éditeur, choisissez **Annuler** pour retrouver l’arbre précédent et sa discussion. |
 
 Faites glisser un nœud pour changer son parent. Utilisez les boutons de déplacement vers la gauche ou la droite pour ordonner les nœuds ayant le même parent. Double-cliquez sur un nœud pour modifier son étiquette. L’éditeur restaure automatiquement le brouillon actuel. Avant de changer de mot, choisissez **Enregistrer** et nommez l’arbre pour pouvoir le rouvrir depuis l’historique. Pour modifier les catégories, les traits ou les relations particulières, demandez-le à l’assistant ou modifiez le JSON exporté et importez-le à nouveau.
 
@@ -362,7 +362,7 @@ Les deux sources utilisent le même sélecteur de modèle. Un curseur apparaît 
 
 ## Enregistrer, transférer et exporter {#保存迁移和导出}
 
-- Chaque profil local enregistre séparément les brouillons, le nœud sélectionné, les discussions et l’historique de chaque arbre. Selon l’espace disponible, vous pouvez annuler jusqu’à 10 actions et en rétablir 10 après rechargement. Les brouillons sans nom et leurs discussions restent sur cet appareil. Les sauvegardes de profil ne contiennent pas les discussions.
+- Chaque profil local enregistre séparément les brouillons, le nœud sélectionné, les discussions et l’historique de chaque arbre. Selon l’espace disponible, vous pouvez annuler jusqu’à 10 actions et en rétablir 10 après rechargement. Une fois la page rechargée ou l’éditeur rouvert, vous ne pouvez plus annuler l’effacement. Les brouillons sans nom et leurs discussions restent sur cet appareil. Les sauvegardes de profil ne contiennent pas les discussions.
 - Si une autre fenêtre modifie le brouillon, l’enregistrement automatique s’arrête. Avant de recharger la page, exportez l’arbre au format JSON et copiez le texte qui n’y figure pas encore. Une fois le rechargement confirmé, le dernier brouillon enregistré sur cet appareil s’ouvre.
 - Choisissez **Enregistrer** et donnez un nom distinct à chaque analyse pour la retrouver dans l’historique de la bibliothèque. Cet historique affiche les 100 dernières entrées distinctes, toutes catégories confondues (dictionnaire, usage, tableau phonétique IPA et arbres). Les noms `Lesson` et `Lesson.pdf` donnent deux entrées distinctes.
 - Dans l’**Historique des recherches** de la bibliothèque, sélectionnez le nom pour ouvrir l’arbre par défaut. Si les arbres diffèrent, dépliez **Arbres enregistrés sous ce nom sur d’autres appareils** et repérez la copie par sa date et son heure pour télécharger le fichier JSON. Pour chaque appareil, seule la dernière copie vérifiable et non supprimée peut apparaître. Il peut s’agir d’un ancien brouillon. Supprimer l’entrée efface aussi les copies déjà synchronisées sous ce nom. Téléchargez d’abord celles que vous souhaitez garder.

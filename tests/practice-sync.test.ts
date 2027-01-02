@@ -210,6 +210,82 @@ async function divergingDraft() {
   return { profile, restored, first, second, recordId };
 }
 
+it.each(['edit', 'jump', 'skip', 'copied answer'])('recovers only unsent work after partial deletion in a sequential exercise (%s)', async action => {
+  const lesson = structuredClone(response);
+  lesson.materials[0].questions[0].id = 'q'.repeat(80);
+  const { id, lesson: saved } = await createSession(lesson, 'a');
+  const second = questions(saved)[1].question.id;
+  await sessions.update(id, { syncSessionId: 's'.repeat(80) });
+  await claimSession(id, 'owner');
+  const answered = await submit(id, 'owner', 'Private submitted answer');
+  if (action !== 'copied answer') {
+    await advance(id, 'owner');
+    await saveDraft(id, 'owner', 'Pending answer');
+  }
+  if (action === 'jump' || action === 'copied answer') await selectWorkspaceQuestion(id, 'owner', second);
+  if (action === 'edit' || action === 'copied answer') await saveWorkspaceDraft(id, 'owner', second, 'New pending answer');
+  if (action === 'skip') await skipWorkspaceQuestion(id, 'owner', second, true);
+  await releaseSession(id, 'owner');
+  await appendSyncEvent('a', { type: 'deletion', payload: { target: 'record', targetId: answered.syncRecordId! } });
+  await purgeDeletedRecords('a');
+  const archive = await inspectBackup(await exportBackup('a'));
+  expect(JSON.stringify(archive.records)).not.toContain('Private submitted answer');
+  const [row] = await withSubmissionState('a', archive.records.sessions);
+  expect(row.submissionBlocked).toBe(true);
+  expect(row.draft).toBeUndefined();
+  expect(row.workspace?.drafts).toEqual({ [second]: action === 'edit' || action === 'copied answer' ? 'New pending answer' : 'Pending answer' });
+  if (action === 'skip') expect(row.workspace?.skipped).toEqual([second]);
+  expect((await seal()).flatMap(row => row.batch.events).some(event => event.type === 'practice_part')).toBe(false);
+});
+
+it.each(['legacy', 'jump', 'edit'])('honours a later deletion of a retained sequential draft (%s)', async action => {
+  const { id, lesson } = await createSession(reading, 'a');
+  await claimSession(id, 'owner');
+  const submitted = await submit(id, 'owner', 1);
+  await advance(id, 'owner');
+  await saveDraft(id, 'owner', 2);
+  const second = questions(lesson)[1].question.id;
+  if (action === 'jump') await selectWorkspaceQuestion(id, 'owner', second);
+  if (action === 'edit') await saveWorkspaceDraft(id, 'owner', second, 0);
+  await releaseSession(id, 'owner');
+  const erase = async (targetId: string) => {
+    await appendSyncEvent('a', { type: 'deletion', payload: { target: 'record', targetId } });
+    await purgeDeletedRecords('a');
+    return (await sessions.get(id))!;
+  };
+  const retained = await erase(submitted.id);
+  expect(retained.workspace?.drafts[second] ?? retained.draft).toBe(action === 'edit' ? 0 : 2);
+  const cleared = await erase(id + ':' + second);
+  expect(cleared.recordsDeleted).toBe(true);
+  expect(cleared.draft).toBeUndefined();
+  expect(cleared.workspace).toBeUndefined();
+});
+
+it('remembers a partial deletion across ZIP restore without dropping drafts from another material', async () => {
+  const { id, lesson } = await createSession(reading, 'a');
+  const [, second, , fourth] = questions(lesson).map(item => item.question.id);
+  await claimSession(id, 'owner');
+  const first = await submit(id, 'owner', 1);
+  await selectWorkspaceQuestion(id, 'owner', second);
+  await saveWorkspaceDraft(id, 'owner', second, 0);
+  await saveWorkspaceDraft(id, 'owner', fourth, 1);
+  await releaseSession(id, 'owner');
+  await appendSyncEvent('a', { type: 'deletion', payload: { target: 'record', targetId: first.id } });
+  const archive = await inspectBackup(await exportBackup('a'));
+  expect(archive.records.sessions[0].workspace?.drafts).toEqual({ [second]: 0, [fourth]: 1 });
+  const restored = await importBackup(archive);
+  const erase = async (question: string) => {
+    await appendSyncEvent(restored, { type: 'deletion', payload: { target: 'record', targetId: id + ':' + question } });
+    return inspectBackup(await exportBackup(restored));
+  };
+  const retained = await erase(second);
+  expect(retained.records.sessions[0].workspace?.drafts).toEqual({ [fourth]: 1 });
+  const cleared = await erase(fourth);
+  expect(cleared.records.sessions[0].recordsDeleted).toBe(true);
+  expect(cleared.records.sessions[0].workspace).toBeUndefined();
+  expect(cleared.partialDrafts).toBeUndefined();
+});
+
 it('protects an active ZIP draft when deleting a peer summary without a local attempt', async () => {
   const { profile, restored, first, recordId } = await divergingDraft();
   await expect(deleteLearningRecord(profile, recordId)).rejects.toThrow('BUSY');
@@ -1982,6 +2058,101 @@ it.each(['pending', 'repacked', 'unqueued', 'resolved', 'same time'])('protects 
     expect(copy.workspace?.skipped ?? []).toEqual([]);
     expect(await seal(target)).toEqual([]);
   }
+});
+
+it.each(['answer', 'last slot', 'first upload'])('keeps a restored undo through repeated ZIP transfers when saves share a timestamp (%s)', async mode => {
+  const lesson = structuredClone(response);
+  const multipart = mode === 'last slot';
+  if (multipart) Object.assign(lesson.materials[0].questions[0], { parts: Array.from({ length: 12 }, (_, i) => 'Part ' + i) });
+  const source = await createSession(lesson, 'a');
+  const [first, second] = questions(source.lesson).map(item => item.question.id);
+  const answer = (value: string) => multipart ? [...Array<string>(11).fill(''), value] : value;
+  await claimSession(source.id, 'a');
+  await saveWorkspaceDraft(source.id, 'a', first, answer('Original'));
+  await releaseSession(source.id, 'a');
+  const initial = mode === 'first upload' ? [] : await seal();
+  const stamp = (await sessions.get(source.id))!.draftSavedAt;
+  await claimSession(source.id, 'a');
+  await saveWorkspaceDraft(source.id, 'a', first, answer('Intermediate'));
+  await releaseSession(source.id, 'a');
+  await sessions.update(source.id, { draftSavedAt: stamp });
+  let copy = await importBackup(await inspectBackup(await exportBackup('a')));
+  const [row] = await local(copy);
+  await claimSession(row.id, 'writer');
+  await saveWorkspaceDraft(row.id, 'writer', first, answer('Original'));
+  await releaseSession(row.id, 'writer');
+  for (const account of [undefined, 1]) {
+    const bytes = await exportBackup(copy);
+    const archive = await inspectBackup(bytes);
+    const id = (await local(copy))[0].id;
+    const edits = archive.practiceEdits!.get(id)!;
+    expect(edits.original).toMatch(/^[a-f0-9]{64}$/);
+    if (multipart) expect(edits.slots).toEqual({ [first]: 2048 });
+    const prefix = 'Lingfern originals ';
+    const start = Buffer.from(bytes).indexOf(prefix);
+    expect(start).toBeGreaterThan(0);
+    bytes[start + prefix.length] ^= 1;
+    const damaged = await inspectBackup(bytes);
+    expect(damaged.practiceEdits!.get(id)).toEqual({ ...edits, original: undefined });
+    copy = await importBackup(archive, account, copy);
+  }
+  await allowSyncUpload(copy, scope, summary);
+  if (initial.length) {
+    await receive(initial, copy);
+    expect(await seal(copy)).toEqual([]);
+    expect(await restoredDraftHeld(copy, source.id)).toBe(true);
+  }
+  const published = await seal();
+  const latest = await editAndSeal('a', row => saveWorkspaceDraft(row.id, 'a', second, 'Independent'));
+  await receive([...published, ...latest], copy);
+  await receive(await seal(copy), 'a');
+  for (const profile of [copy, 'a']) {
+    expect((await local(profile))[0].workspace?.drafts).toEqual({ [first]: answer('Original'), [second]: 'Independent' });
+  }
+});
+
+it('ignores orphaned answer digests and masks without blocking the practice backup', async () => {
+  const source = await createSession(reading, 'a');
+  const first = questions(source.lesson)[0].question.id;
+  const copy = await importBackup(await inspectBackup(await exportBackup('a')));
+  await settings.put({ key: restoredEditKey(copy, source.id), value: JSON.stringify({
+    drafts: ['unknown'], skipped: [first], slots: { [first]: 1 }, original: 'a'.repeat(64),
+  }) });
+  const bytes = await exportBackup(copy);
+  expect(Buffer.from(bytes).includes('Lingfern originals ')).toBe(false);
+  expect(Buffer.from(bytes).includes('Lingfern slots ')).toBe(false);
+  const restored = await inspectBackup(bytes);
+  expect(restored.records.sessions).toHaveLength(1);
+  expect(restored.practiceEdits?.get(restored.records.sessions[0].id)).toMatchObject({ drafts: [], skipped: [] });
+});
+
+it('holds a repacked reversal when an earlier device sends matching text without the matching save', async () => {
+  const source = await createSession(response, 'a');
+  const first = questions(source.lesson)[0].question.id;
+  const initial = await editAndSeal('a', row => saveWorkspaceDraft(row.id, 'a', first, 'Original'));
+  const stamp = (await sessions.get(source.id))!.draftSavedAt!;
+  await claimSession(source.id, 'a');
+  await saveWorkspaceDraft(source.id, 'a', first, 'Intermediate');
+  await releaseSession(source.id, 'a');
+  const guest = await importBackup(await inspectBackup(await exportBackup('a')));
+  const [row] = await local(guest);
+  await claimSession(row.id, 'writer');
+  await saveWorkspaceDraft(row.id, 'writer', first, 'Original');
+  await releaseSession(row.id, 'writer');
+  await sessions.update(row.id, { draftSavedAt: new Date(Date.parse(stamp) + 1000).toISOString() });
+  const repacked = zipSync(unzipSync(await exportBackup(guest)));
+  const copy = await importBackup(await inspectBackup(repacked), 1);
+  await allowSyncUpload(copy, scope, summary);
+  await receive(initial, copy);
+  expect(await seal(copy)).toEqual([]);
+  expect(await restoredDraftHeld(copy, source.id)).toBe(true);
+  await receive(await seal('a'), copy);
+  expect(await seal(copy)).toEqual([]);
+  expect((await local(copy))[0].workspace?.drafts[first]).toBe('Original');
+  expect((await local('a'))[0].workspace?.drafts[first]).toBe('Intermediate');
+  const reviewed = await editAndSeal(copy, row => saveWorkspaceDraft(row.id, copy, first, 'Reviewed'));
+  await receive(reviewed, 'a');
+  expect((await local('a'))[0].workspace?.drafts[first]).toBe('Reviewed');
 });
 
 it('carries explicit reversals through a second ZIP without freezing untouched fields', async () => {

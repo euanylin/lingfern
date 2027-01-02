@@ -4,7 +4,7 @@ import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { communityPackageReady } from '../src/data/communityInstall';
 import { activeCorpusPractice } from '../src/data/practice';
 import { prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
-import { asTestLesson, lessonSchema, type Lesson } from '../src/shared/content';
+import { asTestLesson, corpusQuestionKindSchema, lessonSchema, type Lesson } from '../src/shared/content';
 import { practiceSelectionMatches } from '../src/shared/practiceSelection';
 import a1Listening from './fixtures/content/a1-listening.json';
 import a1Reading from './fixtures/content/a1-reading.json';
@@ -15,7 +15,7 @@ vi.mock('../src/data/sourcePacks', () => ({ installSourcePack: vi.fn(), sourcePa
 vi.mock('../src/data/communityInstall', () => ({ communityLessonReady: vi.fn(async () => true), communityPackageReady: vi.fn(async () => true) }));
 vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(async () => true) }));
 
-async function installLesson(profileId: string, raw: typeof a1Reading | typeof a1Listening) {
+async function installLesson(profileId: string, raw: typeof a1Reading | typeof a1Listening | Lesson) {
   const hash = 'a'.repeat(64);
   const fixture = lessonSchema.parse(raw);
   const imported = lessonSchema.parse({ ...fixture, id: `community:${hash}:${fixture.id}`, sourceId: `community:${hash}:${fixture.sourceId}`,
@@ -36,6 +36,21 @@ it('keeps explicitly selected A1 Listening community materials available by thei
   expect(result.lesson?.materials.map(material => material.rootId)).toEqual(selection.materials);
   expect((await prepareCorpusPractice({ ...base, skill: 'listening', preferences, selection: { ...selection, materials: ['ipa-word-cat', 'ipa-word-bed'] } })).lesson).toBeUndefined();
   expect((await prepareCorpusPractice({ ...base, skill: 'listening', preferences, selection: { ...selection, topics: ['travel'] } })).lesson).toBeUndefined();
+});
+
+it('needs Automatic for an imported lesson that includes a short response', async () => {
+  const profileId = 'community-short-response';
+  const lesson = lessonSchema.parse(a1Reading);
+  const { id, blockId, prompt, evidence, hints } = lesson.materials[0].questions[0];
+  lesson.materials[0].questions = [{ kind: 'response', id, blockId, prompt, evidence, hints,
+    criteria: [lesson.teaching!, lesson.workedExample!], explanation: lesson.goal }];
+  const imported = await installLesson(profileId, lesson);
+  const selection = { topics: [], materials: imported.materials.map(item => item.rootId) };
+  const input = { profileId, skill: 'reading' as const, locale: 'en' as const, history: [], records: [], online: false };
+  const automatic = await prepareCorpusPractice({ ...input, selection: { ...selection, kinds: [] } });
+  expect(automatic.lesson?.id).toBe(imported.id);
+  const manual = await prepareCorpusPractice({ ...input, selection: { ...selection, kinds: corpusQuestionKindSchema.options } });
+  expect(manual.lesson).toBeUndefined();
 });
 
 it.each(['reading', 'listening'] as const)('resumes a selected community %s draft before and after backup restore', async skill => {

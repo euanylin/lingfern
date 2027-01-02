@@ -140,7 +140,7 @@ Un nome che segue un verbo di percezione può avere due letture. Analizza `I saw
 
 ## Analizzare una parola {#分析单词}
 
-La prima volta che apri **Albero morfologico**, il campo di inserimento e l’albero mostrano `ungrammatically`. Dalla radice alla parola completa la sequenza è `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Come per l’albero sintattico, puoi annullare la cancellazione. Se lasci l’albero vuoto e riapri la pagina, ricompare l’esempio.
+La prima volta che apri **Albero morfologico**, il campo di inserimento e l’albero mostrano `ungrammatically`. Dalla radice alla parola completa la sequenza è `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. In entrambe le modalità, se svuoti l’albero e non fai altro, l’esempio ricompare quando riapri l’editor. Se avvii una chat sull’albero vuoto, l’editor conserva sia l’albero sia la chat.
 
 Usa **Teoria → Lingua di analisi** per specificare manualmente la lingua, poi inserisci una parola. I seguenti capitoli elencano esempi e aree di analisi per ciascuna lingua.
 
@@ -156,7 +156,7 @@ Inserisci un’altra parola e premi Invio per cambiare esempio. In `unlockable`,
 | Confini tra morfemi | `govern + ment + al`, `happy + -ness` | Cerca una sequenza di formazione supportata. Se sono noti solo i confini, affianca le parti per consentirti di verificare la gerarchia. |
 | Ordine di formazione | `govern → government → governmental` | Crea i livelli intermedi nell’ordine indicato. Puoi usare anche `->`. Verifica i passaggi che hai indicato. |
 | Gerarchia nota o modello personalizzato | `[blackboards [blackboard black board] -s]` | Mantiene l’ordine dei rami. |
-| Costruzione manuale | Modifica `X` in un albero vuoto | Aggiungi i nodi figli un livello alla volta dal menu del nodo. Se necessario, salva prima la bozza. Puoi annullare la cancellazione dell’albero. |
+| Costruzione manuale | Modifica `X` in un albero vuoto | Aggiungi i nodi figli un livello alla volta dal menu del nodo. Se necessario, salva prima la bozza. **Svuota** apre un albero vuoto separato. Prima di uscire dall’editor, puoi scegliere **Annulla** per recuperare l’albero precedente e la sua chat. |
 
 Trascina un nodo per cambiarne il genitore. Usa i pulsanti di spostamento a sinistra o a destra per riordinare i nodi con lo stesso genitore. Fai doppio clic su un nodo per modificarne l’etichetta. L’editor ripristina automaticamente la bozza attuale. Prima di passare a un’altra parola, scegli **Salva** e assegna un nome all’albero per poterlo riaprire dalla cronologia. Per cambiare categorie, tratti o relazioni particolari, chiedilo all’assistente oppure modifica il JSON esportato e importalo di nuovo.
 
@@ -362,7 +362,7 @@ Entrambe le fonti usano lo stesso selettore di modello. Se puoi regolare l’int
 
 ## Salvare, trasferire ed esportare {#保存迁移和导出}
 
-- Ogni profilo locale conserva separatamente per ciascun albero la bozza, il nodo selezionato, le chat e la cronologia delle modifiche. Dopo aver ricaricato la pagina puoi annullare fino a 10 azioni e ripristinarne 10, in base allo spazio disponibile. Le bozze senza nome e le relative chat restano sul dispositivo. I backup del profilo escludono le chat.
+- Ogni profilo locale conserva separatamente per ciascun albero la bozza, il nodo selezionato, le chat e la cronologia delle modifiche. Dopo aver ricaricato la pagina puoi annullare fino a 10 azioni e ripristinarne 10, in base allo spazio disponibile. Se ricarichi la pagina o riapri l’editor, non puoi più annullare lo svuotamento. Le bozze senza nome e le relative chat restano sul dispositivo. I backup del profilo escludono le chat.
 - Se un’altra finestra modifica la bozza, il salvataggio automatico si interrompe. Prima di ricaricare, esporta l’albero come JSON e copia il testo che non hai ancora trasformato in un albero. Confermando il ricaricamento apri l’ultima bozza salvata sul dispositivo.
 - Scegli **Salva** e assegna un nome diverso a ogni analisi per riaprirla dalla cronologia della biblioteca. La cronologia mostra le 100 voci distinte più recenti tra dizionario, uso dell’inglese, tabella IPA e alberi. I nomi `Lesson` e `Lesson.pdf` corrispondono a due voci distinte.
 - Nella **Cronologia ricerche** della biblioteca, seleziona il nome per aprire l’albero predefinito. Se gli alberi sono diversi, espandi **Alberi salvati con questo nome su altri dispositivi** e scegli la copia in base a data e ora per scaricare il file JSON. Per ogni dispositivo può comparire solo l’ultima copia verificabile e non eliminata, anche se si tratta di una vecchia bozza. Eliminando la voce si rimuovono anche le copie già sincronizzate con quel nome. Scarica prima quelle che vuoi conservare.

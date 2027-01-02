@@ -9,8 +9,26 @@ it('breaks near the middle and avoids splitting Latin words', () => {
   const left = text.slice(0, index);
   const right = text.slice(index);
   expect(left.endsWith(' ') || right.startsWith(' ') || /[,.]/.test(left.at(-1) ?? '')).toBe(true);
-  // The raw break must not land inside a Latin word.
   expect(/[A-Za-z]$/.test(left) && /^[a-z]/.test(right)).toBe(false);
+});
+
+it('keeps words and combining marks together in narrow assistant panels', () => {
+  for (const text of ['пробное слово сейчас', 'Eine größere Lösung.', 'खाली पृष्ठ पहली पंक्ति का इंतज़ार करता है।']) {
+    const { lines } = fitEmptyQuote(text, 196, measureChars, 16);
+    expect(lines).toHaveLength(2);
+    expect(lines.join(' ')).toBe(text);
+  }
+  for (const text of ['कु', '👩‍💻']) {
+    expect(fitEmptyQuote(text, 12, measureChars, 16).lines).toEqual([text]);
+  }
+});
+
+it('lets the browser balance long quotes when two lines cannot fit', () => {
+  const quote = 'A short note with three groups';
+  const fit = (width: number) => fitEmptyQuote(quote, width, measureChars, 16);
+  expect(fit(240).wrap).toBeFalsy();
+  expect(fit(140)).toMatchObject({ fontSizeRem: emptyQuoteMinRem, wrap: true });
+  expect(fit(140).lines.join(' ')).toBe(quote);
 });
 
 it('shrinks to keep one line before falling back to two even lines', () => {

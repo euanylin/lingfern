@@ -4,6 +4,7 @@ import { WritingSyncConflicts } from './WritingSyncConflicts';
 import { keyboardClick, textEntry } from '../cardInteraction';
 import { dismissOnScroll } from '../SettingsPicker';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import { useMessageKey } from '../useMessageKey';
 import { messages } from '../../locales';
 import { deleteWritingVersion, pendingViewKey, saveWriting, writeView, writingHistory, type WritingRails, type WritingView } from '../../data/writing';
 import { writingFields, writingTitleLimit, type WritingRevision } from '../../shared/writing';
@@ -17,7 +18,8 @@ import { cycleModalFocus } from '../modal';
 import type { DocumentCursor, DocumentSelection } from './offsets';
 import { DocumentManager, type BatchAction, type BatchResult } from './DocumentManager';
 import WordWorkspace, { type PageHandle } from './WordWorkspace';
-import { extendedImage, fileStem, importBatch } from './files';
+import { extendedImage, fileStem, importBatch, writingImage } from './files';
+import { loadWritingFormats } from './wordReader';
 import { ZoomHost } from './PageZoom';
 import { AssistantTrigger, assistantRailLimits, drawerViewport } from './AssistantTrigger';
 import { WritingIcon } from './WritingIcon';
@@ -73,7 +75,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const requestedRails = changedRails ?? data.view?.rails ?? closedRails;
   const [mobile, setMobile] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(1440);
-  const [error, setError] = useState('');
+  const [error, setError] = useMessageKey(t);
   const [selection, setSelection] = useState<{ id: string; range: DocumentSelection | DocumentCursor | null }>();
   const [history, setHistory] = useState<WritingRevision[]>([]);
   const historyId = useRef<string>(undefined);
@@ -113,7 +115,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     : docs.find(item => item.id === preferred) ?? docs[0];
   const id = saved?.id;
   const titleInput = useRef<HTMLTextAreaElement>(null);
-  const titleAtFocus = useRef('');
+  const titleEdit = useRef<{ base: WritingRevision; local?: string }>(undefined);
   const draft = id ? data.edits[id] : undefined;
   const queueIssue = saved && !draft && !pageDirty && data.queueIssue(saved);
   const row = useMemo(() => saved && { ...saved, ...draft?.content, deleted: saved.deleted }, [saved, draft]);
@@ -382,7 +384,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }, [mobile, panel]);
   const run = async (work: () => Promise<unknown> | void) => {
     setError('');
-    try { await work(); } catch { setError(t.error); }
+    try { await work(); } catch { setError('error'); }
   };
 
   // A reload can interrupt either write. Keep only panel state or a document ID per tab.
@@ -519,30 +521,34 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (!canImport) {
       event.preventDefault();
       event.stopPropagation();
-      setError(t.dropFailed);
+      setError('dropFailed');
       return;
     }
     const page = overPage(event);
     if (capture && !page) return;
     const files = [...event.dataTransfer.files];
-    // Word intercepts extended images. Let it handle native images before we import documents.
-    if (capture !== (page && files.some(extendedImage))) return;
+    const images = row ? files.filter(writingImage) : [];
+    // Let the editor handle a single native image. Finish a batch before opening another document.
+    const batch = page && images.length > 0 && (files.length > 1 || extendedImage(images[0]));
+    if (capture !== batch) return;
+    if (batch) event.stopPropagation();
     event.preventDefault();
     if (!files.length) return;
-    const documents = row ? files.filter(file => !file.type.startsWith('image/') && !extendedImage(file)) : files;
-    const skipped = files.length !== documents.length && !(pages.current && page);
-    if (!documents.length) {
-      setError(skipped ? t.dropFailed : '');
-      return;
-    }
+    const documents = images.length ? files.filter(file => !writingImage(file)) : files;
+    const target = page ? pages.current : null;
     void run(async () => {
+      const skipped = target ? batch && !await target.dropImages(images, event.clientX, event.clientY) : images.length > 0;
+      if (!documents.length) {
+        if (skipped && !target) setError('dropFailed');
+        return;
+      }
       if (!await flushPages()) return;
       const { imported, failed } = await importBatch(profileId, documents, row?.folder ?? '', t.untitled, true, zipDestination.choose);
       if (!imported.length) return;
       data.remember(imported);
       if (!await flushPages()) return;
       choose(imported.at(-1)!.id);
-      if (failed || skipped) setError(t.dropFailed);
+      if (failed || skipped) setError('dropFailed');
     });
   }
   useEffect(() => {
@@ -589,7 +595,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     void run(async () => {
       if (!await flushPages()) return;
       if (!await data.commit(await data.latest(row), { deleted: !row.deleted })) {
-        if (row.id !== activeId.current || !data.hasPending(row.id)) setError(t.error);
+        if (row.id !== activeId.current || !data.hasPending(row.id)) setError('error');
         return;
       }
       if (!row.deleted && row.id === activeId.current) {
@@ -612,7 +618,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       selectedRows = selectedRows.map(item => item.id === row.id ? current : item);
     }
     if (action === 'export') {
-      const { exportDocuments } = await import('./formats');
+      const { exportDocuments } = await loadWritingFormats();
       exportDocuments(selectedRows.map(data.currentContent));
       return { done: selectedRows.length, failed: 0 };
     }
@@ -676,15 +682,28 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const railBatch = useCallback((action: BatchAction, chosen: WritingRevision[], folder?: string) => rail.current.batch(action, chosen, folder), []);
 
   function changeTitle(value: string) {
+    if (!saved) return;
     const title = value.trim() || t.untitled;
-    if (saved && title !== data.currentContent(saved).title) void data.change(saved, { title });
+    const current = data.currentContent(saved).title;
+    if (title === current) return;
+    const edit = titleEdit.current;
+    // A focused field can still show an earlier title. Keep its revision for conflict recovery.
+    const base = edit && (edit.local ?? edit.base.title) !== current ? edit.base : saved;
+    if (edit) edit.local = title;
+    void data.change(base, { title });
   }
   const titleField = row && saved && <label className="writing-document-name">
     <SingleLineField key={row.id} ref={titleInput} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title} disabled={draft?.command}
-      {...titleInputEvents(changeTitle)} onFocus={event => { titleAtFocus.current = event.currentTarget.value; }}
-      onBlur={event => { event.currentTarget.value = data.currentContent(saved).title; }} onKeyDown={event => {
-        if (event.key === 'Escape') changeTitle(titleAtFocus.current);
-        else if (event.key !== 'Enter') return;
+      {...titleInputEvents(changeTitle)} onFocus={() => { titleEdit.current = { base: data.currentContent(saved) }; }}
+      onBlur={event => {
+        titleEdit.current = undefined;
+        event.currentTarget.value = data.currentContent(saved).title;
+      }} onKeyDown={event => {
+        if (event.key === 'Escape') {
+          const edit = titleEdit.current;
+          const conflict = draft && (draft.status === 'conflict' || draft.expected !== saved.revision);
+          if (!conflict && edit?.local && edit.local === data.currentContent(saved).title) changeTitle(edit.base.title);
+        } else if (event.key !== 'Enter') return;
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.blur();
@@ -896,7 +915,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
               aria-controls="writing-documents" aria-expanded={mobile ? panel === 'documents' : open.documents}
               disabled={viewPending} onClick={event => toggle('documents', event.currentTarget)}><WritingIcon name="folder"/></button>
             <button type="button" ref={fileTrigger} className="button writing-icon-button writing-file-trigger" aria-label={t.file} title={t.file}
-              aria-controls={menu === 'file' ? 'writing-file-menu' : undefined} aria-expanded={menu === 'file'} aria-busy={openingMenu === 'file' || undefined} aria-disabled={menuBusy} disabled={!canImport && !row}
+              aria-controls={menu === 'file' ? 'writing-file-menu' : undefined} aria-expanded={menu === 'file'} aria-busy={openingMenu === 'file' || undefined}
+              aria-disabled={menuBusy || undefined} disabled={!canImport && !row}
               onClick={() => void run(() => toggleMenu('file'))}><WritingIcon name="document"/></button>
             {menu === 'file' && files}
           </div>
@@ -908,7 +928,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
               <WritingIcon name="chevron"/>
             </button>}
             {(row || loading) && <button type="button" ref={historyTrigger} className="button writing-icon-button writing-history-trigger" aria-label={t.history} title={t.history}
-              aria-controls={row && menu === 'history' ? 'writing-history-menu' : undefined} aria-expanded={menu === 'history'} aria-busy={openingMenu === 'history' || undefined} aria-disabled={menuBusy} disabled={loading}
+              aria-controls={row && menu === 'history' ? 'writing-history-menu' : undefined} aria-expanded={menu === 'history'} aria-busy={openingMenu === 'history' || undefined}
+              aria-disabled={menuBusy || undefined} disabled={loading}
               onClick={() => void run(() => toggleMenu('history'))}><WritingIcon name="history"/></button>}
             {row && menu === 'history' && <section id="writing-history-menu" className="writing-dropdown writing-history" aria-label={t.history} aria-busy={menuBusy}>
               {historyError && <p className="error" role="alert">{draft ? t.saveError : t.error}</p>}

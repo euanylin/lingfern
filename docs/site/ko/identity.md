@@ -40,7 +40,9 @@ npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 | 엔드포인트 | 목적 |
 |---|---|
 | `/api/auth/callback` | GitHub 인증 콜백 |
-| `/api/auth/setup` | 계정, 앱 설치 및 저장소 설정 확인 |
+| `GET /api/auth/setup` | 계정과 설치된 GitHub App의 권한을 확인한 뒤 설정으로 복귀 |
+| `POST /api/sync/inspect` | 선택한 저장소의 접근 권한, 비공개 여부, 내용 및 기존 프로필 표시 확인 |
+| `POST /api/sync/bind` | 연결 확정 시 저장소를 다시 검증하고 `profile.json`이 없으면 생성한 뒤 연결 정보 저장 |
 | `/api/auth/webhook` | GitHub가 서명한 웹훅 수신 |
 | `/mcp` | 공유 스냅샷, 카탈로그 도구, 에이전트 작업을 위한 Streamable HTTP 방식의 MCP 연결 |
 | `GET /api/ai/agents?discover=1` | 현재 브라우저와 탭 그룹의 페어링 가능 여부 및 활성 클라이언트 확인. 로그인하면 권한을 부여한 OAuth 클라이언트도 확인 가능 |

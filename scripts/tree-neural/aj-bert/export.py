@@ -10,6 +10,9 @@ import shutil
 import subprocess
 import sys
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 import numpy as np
 import torch
 from torch.nn import functional as F

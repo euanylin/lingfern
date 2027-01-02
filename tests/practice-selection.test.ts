@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
+import picker from 'virtual:reading-materials';
 import { db, type Attempt, type Session } from '../src/data/db';
 import { corpusSchema } from '../src/core/corpus';
 import { listeningSpacingValid, organizePractice } from '../src/core/practiceOrganization';
@@ -21,6 +22,7 @@ vi.mock('../src/data/sourcePacks', () => ({ installSourcePack: vi.fn(), sourcePa
 vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(async () => true) }));
 
 const corpus = corpusSchema.parse(JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')));
+const readingRoots = corpus.records.slice(0, 32).map(record => record.rootId);
 const base = { locale: 'en' as const, profileId: 'isolated-selection', history: [], records: [], online: false };
 beforeEach(async () => {
   await Promise.all(db.tables.map(table => table.clear()));
@@ -32,7 +34,7 @@ it('reads legacy single choices, rejects duplicate kinds and falls back to an av
   expect(readPracticeSelection('{"kind":"completion","materials":[]}')).toEqual({ topics: [], kinds: ['completion'], materials: [] });
   expect(practiceSelectionSchema.safeParse({ kinds: ['choice', 'choice'], materials: [] }).success).toBe(false);
   expect(practiceSelectionSchema.safeParse({ kind: 'choice', kinds: ['completion'], materials: [] }).success).toBe(false);
-  const selection = { topics: [], kinds: ['choice' as const, 'completion' as const], materials: corpus.records.slice(0, 32).map(record => record.rootId) };
+  const selection = { topics: [], kinds: ['choice' as const, 'completion' as const], materials: readingRoots };
   const result = await prepareCorpusPractice({ ...base, skill: 'reading', preferences: { reading: 'B2', interests: [], step: 4, completed: true }, selection });
   expect(result.lesson).toBeDefined();
   expect(practiceSelectionMatches(result.lesson!, selection)).toBe(true);
@@ -40,11 +42,10 @@ it('reads legacy single choices, rejects duplicate kinds and falls back to an av
 });
 
 it('uses only selected reading roots and one requested kind, including additional questions and Test', async () => {
-  const roots = corpus.records.slice(0, 32).map(record => record.rootId);
   const choices = await practiceMaterials(base.profileId, 'reading', { reading: 'B2', interests: [], step: 4, completed: true });
   const topics = new Map(__LINGFERN_SOURCE_TOPICS__.map(item => [item.rootId, item]));
   for (const choice of choices) { const source = corpus.records.find(record => record.rootId === choice.value)!; const topic = topics.get(source.rootId); expect(choice.group).toBe(topic?.sourceHash === source.sourceHash ? topic.topic : 'general'); }
-  const selection = { topics: [], kinds: ['completion' as const], materials: roots };
+  const selection = { topics: [], kinds: ['completion' as const], materials: readingRoots };
   const result = await prepareCorpusPractice({ ...base, skill: 'reading', preferences: { reading: 'B2', interests: [], step: 4, completed: true }, selection });
   expect(result.lesson).toBeDefined();
   expect(practiceSelectionMatches(result.lesson!, selection)).toBe(true);
@@ -158,7 +159,7 @@ it('generates combined topic and kind choices and matches untagged saved materia
 it('keeps both automatic and material-filtered reading objective on the ordinary seed branch', async () => {
   const random = vi.spyOn(crypto, 'getRandomValues');
   try {
-    for (const selection of [undefined, { topics: [], kinds: [], materials: corpus.records.slice(0, 32).map(record => record.rootId) }]) {
+    for (const selection of [undefined, { topics: [], kinds: [], materials: readingRoots }]) {
       let found = false;
       for (let offset = 0; offset < 10 && !found; offset++) {
         random.mockReturnValue(new Uint32Array([0, 65536 + offset]));
@@ -174,11 +175,14 @@ it('keeps both automatic and material-filtered reading objective on the ordinary
 
 it('reuses validated reading for availability and generation, then sees removals on the next start', async () => {
   vi.mocked(loadReadingCorpus).mockClear();
-  const selection = { topics: [], kinds: ['completion' as const], materials: corpus.records.slice(0, 32).map(record => record.rootId) };
+  const selection = { topics: [], kinds: ['completion' as const], materials: readingRoots };
   const preferences = { reading: 'B2' as const, interests: [], step: 4, completed: true };
   const result = await prepareCorpusPractice({ ...base, skill: 'reading', preferences, selection });
   expect(result.lesson).toBeDefined();
   expect(loadReadingCorpus).toHaveBeenCalledTimes(1);
+  const paths = new Set(picker.rows.filter(([root]) => readingRoots.includes(root)).map(row => picker.files[row[3]].path));
+  expect(paths.size).toBeGreaterThan(0);
+  expect(loadReadingCorpus).toHaveBeenCalledWith(base.profileId, expect.any(Number), paths, false);
   vi.mocked(loadReadingCorpus).mockResolvedValue({ version: 1, failures: [], records: [] });
   expect((await prepareCorpusPractice({ ...base, skill: 'reading', preferences, selection })).lesson).toBeUndefined();
   expect(loadReadingCorpus).toHaveBeenCalledTimes(2);
@@ -261,7 +265,7 @@ it('checks the browser connection again when the second half of a combined draw 
 it('retries failed reading resources on a new operation instead of retaining a rejected snapshot', async () => {
   vi.mocked(loadReadingCorpus).mockClear();
   vi.mocked(loadReadingCorpus).mockRejectedValueOnce(new Error('CORPUS_INTEGRITY'));
-  const input = { ...base, skill: 'reading' as const, selection: { topics: [], kinds: ['completion' as const], materials: corpus.records.slice(0, 32).map(record => record.rootId) } };
+  const input = { ...base, skill: 'reading' as const, selection: { topics: [], kinds: ['completion' as const], materials: readingRoots } };
   await expect(prepareCorpusPractice(input)).rejects.toThrow('CORPUS_INTEGRITY');
   expect((await prepareCorpusPractice(input)).lesson).toBeDefined();
   expect(loadReadingCorpus).toHaveBeenCalledTimes(2);

@@ -11,6 +11,8 @@ Use **Inserir → Imagem**, arraste uma imagem para uma página ou cole-a no cur
 
 Escolha **DOCX** para preservar os arquivos de mídia originais. Utilize um leitor com suporte nativo para o formato embutido. Leitores antigos podem não exibir SVG ou WebP. **Imprimir ou salvar em PDF** utiliza o renderizador de impressão do navegador.
 
+Ao exportar para HTML, RTF ou ODT, as imagens BMP e SVG estáticas são convertidas em PNG. Imagens grandes podem ser reduzidas.
+
 | Conteúdo | Comportamento |
 | --- | --- |
 | DOCX inalterado | Salvar como Word baixa os bytes originais. |

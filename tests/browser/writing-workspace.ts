@@ -1,6 +1,14 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { treePdf } from '../../src/shared/tree-render';
 export { replaceWritingText } from './writing-input';
+
+export async function pickCatalogModel(assistant: Locator, name = 'synthetic-model') {
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await assistant.getByRole('checkbox', { name: new RegExp(`^${literal}(?:$|\\s)`) }).check();
+  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
+  await assistant.locator('.writing-saved-model').filter({ hasText: name }).click();
+  await expect(assistant.getByRole('button', { name: '选择模型: ' + name })).toBeEnabled();
+}
 
 export function writingFixturePdf(label: string) {
   return Buffer.from(treePdf({ width: 400, height: 80, edges: [],

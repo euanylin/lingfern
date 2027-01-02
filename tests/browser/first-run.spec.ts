@@ -200,6 +200,7 @@ test('editing completed starting choices resumes on reload and keeps Today as th
   await page.goto('/start');
   for (let step = 0; step < 4; step++) await page.getByRole('button', { name: t.skip, exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
+  await expect(page.locator('.reading-task .practice-card-action')).toBeEnabled();
   await page.goto('/settings');
   const edit = page.getByRole('link', { name: t.edit, exact: true });
   const next = page.getByRole('button', { name: t.next, exact: true });
@@ -212,9 +213,11 @@ test('editing completed starting choices resumes on reload and keeps Today as th
   await expect(page.getByRole('heading', { name: t.headings[2], exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.locator('.profile-backup')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/today$/);
+  await expect(page.locator('.reading-task .practice-card-action')).toBeEnabled();
   await page.goto('/settings');
   await edit.click();
   await expect(page.getByRole('heading', { name: t.headings[0], exact: true })).toBeVisible();

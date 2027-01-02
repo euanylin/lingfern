@@ -10,7 +10,7 @@ description: "Confronta suggerimenti, opzioni di ascolto e commenti nelle due mo
 
 Negli esercizi di completamento, `Use match 2 of 3` indica che tre frasi corrispondono al testo proposto. Inserisci la parola della seconda frase. Negli esercizi di ascolto, il tempo tra parentesi indica il punto approssimativo da cui riascoltare la frase.
 
-Quando riprendi la stessa bozza sullo stesso dispositivo, ritrovi gli indizi aperti per ogni domanda. All’invio viene registrato il livello di aiuto per domanda. Le bozze più vecchie o recuperate prima dell’invio tramite sincronizzazione o da un backup possono conservare un unico livello per tutte le domande su un testo o una registrazione.
+Se riprendi sullo stesso dispositivo, ritrovi gli aiuti aperti per ogni domanda. Prima della consegna si sincronizza solo il livello più alto per ogni testo o registrazione. Se apri un aiuto di livello uguale o inferiore su un altro dispositivo e consegni dal primo, il dettaglio della domanda potrebbe non riportarlo. Se è disponibile solo il livello complessivo, vale per tutte le domande sullo stesso materiale.
 
 Nelle lezioni con più di 100 campi di risposta, la **Scheda risposte** e i commenti dopo l’invio sono divisi per intervalli di numeri di domanda. Se scegli un altro intervallo, le bozze restano disponibili. Tutte le parti di una domanda rimangono nello stesso intervallo.
 

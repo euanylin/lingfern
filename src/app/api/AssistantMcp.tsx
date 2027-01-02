@@ -6,7 +6,7 @@ import { containsCredential } from '../../shared/assistant';
 import { writingMcpEndpoint } from '../../shared/writingMcp';
 import { closeModal, isBackdropClick, showModal } from '../modal';
 import { McpAction, McpControls, type McpCallbacks, type ToolChoice } from '../writing/McpControls';
-import { readExtensions, removeExtension, saveExtensions, type WritingExtension } from '../writing/extensionRecords';
+import { readExtensions, removeExtension, savedMcpServer, saveExtensions, type WritingExtension } from '../writing/extensionRecords';
 import { readMcpEndpoint } from '../writing/mcpClient';
 import type { WritingCopy } from '../writing/copy';
 import { closeTools, type McpInput, type OfferedTool, type Reviewed } from './toolLoop';
@@ -16,6 +16,7 @@ import { McpSection, type McpLayout } from './McpSection';
 import { apiCopy } from './copy';
 import { WritingIcon } from '../writing/WritingIcon';
 import { FieldGroup } from './FieldGroup';
+import { useMessageKey } from '../useMessageKey';
 import './api-fields.css';
 import './mcp.css';
 
@@ -28,31 +29,31 @@ function Servers({ profileId, t, keys, callbacks, locale, layout }: {
   const [loaded,setLoaded] = useState<WritingExtension[]>();
   const servers = loaded ?? [];
   const [url,setUrl] = useState('');
-  const [error,setError] = useState('');
+  const [error,setError] = useMessageKey(t);
   const [saving,setSaving] = useState(false);
   useLayoutEffect(() => {
     const sub = liveQuery(() => readExtensions(profileId)).subscribe({
       next: items => setLoaded(items.filter(item => item.kind === 'mcp')),
-      error: () => { setLoaded([]); setError(t.error); },
+      error: () => { setLoaded([]); setError('error'); },
     });
     return () => sub.unsubscribe();
-  },[profileId,t]);
+  },[profileId,setError]);
   const [editing,setEditing]=useState<WritingExtension>();
   const [deleting,setDeleting]=useState<string>();
   const endpoint = url.trim();
   const valid = writingMcpEndpoint.safeParse(endpoint).success;
-  const current = servers.find(item => readMcpEndpoint(item.content) === endpoint);
+  const current = savedMcpServer(servers, endpoint);
   async function save(item?: WritingExtension) {
     if (saving) return;
     setSaving(true); setError('');
     try {
-      if (!item && containsCredential(endpoint,keys)) { setError(t.mcpSecret); return; }
+      if (!item && containsCredential(endpoint,keys)) { setError('mcpSecret'); return; }
       await saveExtensions(profileId,item ? {...item,enabled:!item.enabled} : editing ? {...editing,content:JSON.stringify({url:endpoint}),name:new URL(endpoint).hostname.slice(0,150)} : {
         id:crypto.randomUUID(),kind:'mcp',name:new URL(endpoint).hostname.slice(0,150),
         content:JSON.stringify({url:endpoint}),enabled:true,files:[],description:'',
       });
       setEditing(undefined);
-    } catch (error) { setError(error instanceof Error && error.message==='MCP_DUPLICATE'?t.mcpDuplicate:t.error); }
+    } catch (error) { setError(error instanceof Error && error.message==='MCP_DUPLICATE'?'mcpDuplicate':'error'); }
     finally { setSaving(false); }
   }
   const fields = <FieldGroup><div className="mcp-servers">
@@ -70,7 +71,7 @@ function Servers({ profileId, t, keys, callbacks, locale, layout }: {
         if (deleting!==item.id) {setDeleting(item.id);return;}
         setSaving(true);
         void removeExtension(profileId,item.id).then(()=>{setUrl('');setEditing(undefined);setDeleting(undefined);})
-          .catch(()=>setError(t.error)).finally(()=>setSaving(false));
+          .catch(()=>setError('error')).finally(()=>setSaving(false));
       }}>{deleting===item.id?t.confirm:<WritingIcon name="trash"/>}</button>
       {deleting===item.id && <button type="button" className="button" onClick={()=>setDeleting(undefined)}>{t.cancel}</button>}
     </div>)}

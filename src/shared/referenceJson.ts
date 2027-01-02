@@ -1,30 +1,26 @@
 import { withDeadline } from './deadline.ts';
+import { readLimitedBytes } from '../data/resourceBytes.ts';
 
 const idle = 30_000;
 
-export function readJsonStream<T = unknown>(stream: ReadableStream<Uint8Array>, signal: AbortSignal, received: () => void, limit = Infinity) {
-  let size = 0;
-  const body = stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(bytes, output) {
-      size += bytes.byteLength;
-      if (size > limit) throw new Error('REFERENCE_SIZE');
-      if (bytes.byteLength) received();
-      output.enqueue(bytes);
-    },
-  }), { signal });
-  return new Response(body).json() as Promise<T>;
+// Use the public asset limit unless the caller supplies a smaller one.
+export async function readJsonStream<T = unknown>(stream: ReadableStream<Uint8Array>, signal: AbortSignal, received: () => void,
+  limit = 20 * 1024 * 1024) {
+  const bytes = await readLimitedBytes(stream, limit, 'REFERENCE_SIZE', signal, received);
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as T;
 }
 
 // A shared lookup must settle even when a browser ignores abort during fetch.
-export function referenceJson<T = unknown>(url: string, error: string, options: Pick<RequestInit, 'cache' | 'credentials' | 'signal'> = {}) {
+export function referenceJson<T = unknown>(url: string, error: string,
+  { maxBytes, ...options }: Pick<RequestInit, 'cache' | 'credentials' | 'signal'> & { maxBytes?: number } = {}) {
   return withDeadline(options.signal ?? new AbortController().signal, idle, async (signal, extend) => {
     const response = await fetch(url, { ...options, signal });
-    if (!response.ok || !response.body || signal.aborted) {
+    if (response.status !== 200 || !response.body || signal.aborted) {
       void response.body?.cancel().catch(() => {});
       signal.throwIfAborted();
       throw new Error(error, { cause: response.status });
     }
     extend(idle);
-    return readJsonStream<T>(response.body, signal, () => extend(idle));
+    return readJsonStream<T>(response.body, signal, () => extend(idle), maxBytes);
   }, 'REFERENCE_TIMEOUT');
 }

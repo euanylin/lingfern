@@ -1,5 +1,5 @@
 import { contentText, messages } from '../locales';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { localDay, quoteSourceUrl } from '../core/dailyQuoteFormat';
 import { takePreparedDailyQuote, type DailyQuoteSelection } from './prepareDailyQuote';
 import type { Locale } from '../shared/content';
@@ -14,7 +14,10 @@ export function quoteNeedsExpansion(fullHeight: number, lineHeight: number) {
   return Number.isFinite(fullHeight) && Number.isFinite(lineHeight) && lineHeight > 0 && fullHeight > lineHeight * 5 + 1;
 }
 
-export function DailyQuote({ locale, onDayChange, initialSelection, onSelection, onEntryRead }: { locale: Locale; onDayChange: (day: string) => void; initialSelection?: DailyQuoteSelection; onSelection?: (selection: DailyQuoteSelection) => void; onEntryRead?: () => void }) {
+export function DailyQuote({ locale, date, onDayChange, initialSelection, onSelection, onEntryRead }: {
+  locale: Locale; date: string; onDayChange: (day: string) => void;
+  initialSelection?: DailyQuoteSelection; onSelection?: (selection: DailyQuoteSelection) => void; onEntryRead?: () => void;
+}) {
   const [selection, setSelection] = useState<DailyQuoteSelection>(initialSelection);
   const current = useRef(selection);
   const request = useRef(0);
@@ -35,7 +38,6 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
     } catch { if (token === request.current) setFailed(true); }
     finally { if (token === request.current) pendingDay.current = undefined; }
   }
-  const chooseRef = useRef(choose); chooseRef.current = choose;
   const t = labels[locale];
   const [expandedId, setExpandedId] = useState<string>();
   const quoteText = useRef<HTMLSpanElement>(null);
@@ -75,16 +77,18 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
     setExpandedId(undefined);
     try { if (selection) localStorage.setItem('lingfern:last-daily-quote', selection.quote.id); } catch { /* Display quotes even when storage fails. */ }
   }, [selection?.quote.id]);
+  const refreshDay = useEffectEvent(() => {
+    const day = localDay(new Date());
+    if (day !== date) onDayChange(day);
+    if (day !== current.current?.day && day !== pendingDay.current) void choose();
+  });
+  useEffect(() => { refreshDay(); }, [date]);
   useEffect(() => {
-    const refresh = () => {
-      const day = localDay(new Date()); onDayChange(day);
-      if (day !== current.current?.day && day !== pendingDay.current) void chooseRef.current();
-    };
-    refresh();
+    const refresh = () => refreshDay();
     const timer = window.setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
     return () => { request.current++; pendingDay.current = undefined; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [onDayChange]);
+  }, []);
   const quote = selection?.quote;
   const licensed = quote && 'kind' in quote.rightsEvidence && quote.rightsEvidence.kind === 'cc-by-4.0';
   const expanded = !!quote && expandedId === quote.id;

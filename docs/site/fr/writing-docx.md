@@ -11,6 +11,8 @@ Utilisez **Insérer → Image**, déposez une image sur une page ou collez-la à
 
 Sélectionnez **DOCX** pour conserver les fichiers multimédias d’origine. Utilisez un lecteur qui dispose d'un support natif du format intégré. Certains lecteurs plus anciens ne peuvent pas afficher SVG ou WebP. **Imprimer ou enregistrer en PDF** utilise le rendu d'impression du navigateur.
 
+Lors de l’export en HTML, RTF ou ODT, les images BMP et SVG statiques sont converties en PNG. Les grandes images peuvent être réduites.
+
 | Contenu | Comportement |
 | --- | --- |
 | DOCX inchangé | Enregistrer au format Word télécharge les octets d'origine. |

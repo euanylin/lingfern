@@ -23,6 +23,10 @@ Lingfern normaliza la grafía a NFC y conserva palabras individuales, derivacion
 - El húngaro utiliza posesivos documentados con marcas de caso exteriores, incluidos los sufijos asimilados. En finés, el caso puede preceder al posesivo y las secuencias de clíticos están limitadas. Se descartan ejemplos que tratan formas posesivas o declinadas como nuevos lemas. Las clases flexivas seleccionadas se aplican también a käsi, vuosi, kieli, päivä y sade. Los nombres de agente fineses en -aja/-äjä y en -ija/-ijä pertenecen a clases distintas.
 - `scripts/morphology-supplements.mjs` recoge paradigmas adicionales, correcciones por tipo y relaciones de menor prioridad. El análisis cubre algunas lecturas de palabras aisladas. Los sentidos lexicalizados, los dialectos, los nombres, los compuestos raros y las formas muy productivas pueden requerir un análisis manual.
 
+En alemán, -en puede ser un sufijo derivativo si constan los dos sustantivos y la relación entre ellos. El participio no lleva ge- tras un prefijo inseparable. En los adjetivos en -er o -em, un sustantivo con mayúscula inicial justo después del adjetivo puede orientar la elección de la forma concordante. El editor muestra hasta seis lecturas por orden de prioridad. Si una lectura admite varias estructuras, al final de la lista pueden aparecer hasta dos árboles más.
+
+En húngaro, los límites marcados con + permiten recuperar alternancias de raíz y derivaciones en -ik documentadas. Si un sustantivo tiene paradigma propio y un componente breve cambia de raíz en plural, puede aparecer primero la palabra entera. El compuesto sigue disponible. Si también consta una derivación a partir del núcleo verbal, el árbol completo del compuesto precede a la lectura marcada con MorphyNet. Ambas conservan el modificador.
+
 ## Reproducir la compilación {#reproduction}
 
 Usa el entorno Node.js y las dependencias del proyecto junto con `xz`. Guarda los archivos con sus nombres originales y compruébalos con las URL y las sumas SHA-256 de `scripts/morphology-paradigms-sources.json`. El compilador lee 16 archivos. MorphyNet aporta una tabla de derivación por cada una de las cinco lenguas y tres de flexión para ruso, húngaro y finés. También se necesitan dos archivos de entrenamiento de SIGMORPHON y seis de UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Conserva intactos el ZIP de ruso y el XZ de polaco.
@@ -31,7 +35,7 @@ Usa el entorno Node.js y las dependencias del proyecto junto con `xz`. Guarda lo
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Omite `--check` para regenerar los diccionarios y el perfil de búsqueda. La compilación habitual y el análisis local no requieren acceso a los repositorios de origen.
+
+Con `--check` se aplican los mismos límites a cada conjunto de cada lengua. La primera lectura debe coincidir en al menos 170 de 200 casos. Se admiten como máximo 3 segmentaciones erróneas por cada 100 palabras de control.
 
 Para cada idioma, los vocabularios anotados de las muestras de regresión, revisión y diagnóstico son disjuntos. La revisión excluye las formas con varias interpretaciones de caso y los compuestos sin límites marcados. La muestra sin filtrar los conserva para el diagnóstico. SIGMORPHON solo permite comparar secuencias de hojas, sin verificar la estructura interna, la categoría gramatical ni la flexión. Los archivos independientes de MorphyNet para alemán y UniMorph para polaco miden la coincidencia de los sustantivos por lema, grafía, caso y número. Las fuentes originales se solapan.

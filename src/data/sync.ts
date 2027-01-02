@@ -1,7 +1,7 @@
 import { sha256Hex } from '../shared/digest';
 import Dexie from 'dexie';
 import { compareSyncCounters, incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
-import { db, type Attempt } from './db';
+import { db, type Attempt } from './tables';
 import { batchExtension, visibleSyncBatch, isolatedFormat, isMediaBatch, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncSnapshot, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
@@ -156,30 +156,66 @@ export async function growthChatBoundaries(database: Dexie, profileId: string, c
   return { boundaries, removed };
 }
 
-// A peer may clear a conversation after local edits were queued. Check inside
-// the sealing transaction and leave immutable batches and deletion markers alone.
-async function discardClearedText(database: Dexie, profileId: string, rows: StoredEvent[]) {
+// A local or peer clear can happen after queueing, sealing or selecting a batch.
+async function clearedChatText(database: Dexie, profileId: string, rows?: SyncEvent[]) {
   const events = database.table<StoredEvent>('syncEvents');
   const cleared = new Set<string>();
   const changes = await events.where('[profileId+type]').equals([profileId, 'assistant_chat']).toArray() as ChatIndexEvent[];
   for (const { payload } of changes) if ('remove' in payload) cleared.add(chatKey(payload));
-  if (rows.some(row => (row.type === 'assistant_part' || row.type === 'assistant_chat') && row.payload.scope.area === 'growth')) {
+  if ((rows ?? changes).some(row => (row.type === 'assistant_part' || row.type === 'assistant_chat') && row.payload.scope.area === 'growth')) {
     const { removed } = await growthChatBoundaries(database, profileId, changes);
     for (const key of removed.keys()) cleared.add(key);
   }
-  const stale = (row: StoredEvent) => !row.batchId &&
-    (row.type === 'assistant_part' || row.type === 'assistant_chat' && !('remove' in row.payload)) &&
+  return (row: SyncEvent) => (row.type === 'assistant_part' || row.type === 'assistant_chat' && !('remove' in row.payload)) &&
     cleared.has(chatKey(row.payload));
+}
+
+async function discardClearedText(database: Dexie, profileId: string, rows: StoredEvent[]) {
+  const events = database.table<StoredEvent>('syncEvents');
+  const cleared = await clearedChatText(database, profileId, rows);
+  const stale = (row: StoredEvent) => !row.batchId && cleared(row);
   if (!rows.some(stale)) return false;
   await events.where('[profileId+type]').anyOf([[profileId, 'assistant_chat'], [profileId, 'assistant_part']])
     .filter(stale).delete();
   return true;
 }
 
-export async function pendingSyncBatch(profileId: string, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
+// Never rewrite an immutable batch. Drop only an unconfirmed local copy and
+// reseal surviving events with their original IDs. If a lost acknowledgement
+// hid a successful upload, replaying the original still respects the removal.
+export async function chatBatchReady(stored: StoredBatch, database: Dexie = db) {
+  const { profileId, deviceId, batchId, batch } = stored;
+  if (batch.formatVersion !== 7) return true;
+  const events = database.table<StoredEvent>('syncEvents'), batches = database.table<StoredBatch>('syncBatches');
+  return database.transaction('rw', events, batches, async () => {
+    const key = [profileId, deviceId, batchId];
+    const current = await batches.get(key);
+    if (!current) return false;
+    if (current.hash !== stored.hash || current.state === 'conflict') throw new Error('SYNC_LOCAL_CHANGED');
+    if (current.state !== stored.state) return false;
+    const cleared = await clearedChatText(database, profileId, batch.events);
+    if (!batch.events.some(cleared)) return true;
+    if (current.state !== 'pending') return false;
+    await batches.delete(key);
+    await events.where(':id').anyOf(batch.events.map(event => [profileId, event.id]))
+      .filter(row => row.deviceId === deviceId && row.batchId === batchId)
+      .modify(function (this: { value?: StoredEvent }, row: StoredEvent) {
+        if (cleared(row)) delete this.value;
+        else delete row.batchId;
+      });
+    return false;
+  });
+}
+
+export async function pendingSyncBatch(profileId: string, database: Dexie = db, options: UploadOptions & { chatSurvivors?: Set<string> } = {}): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId);
-  const eligiblePending = () => database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
-    .filter((row: StoredBatch) => eligibleBatch(row, options)).first();
+  const eligiblePending = async () => {
+    for (;;) {
+      const row = await database.table<StoredBatch>('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
+        .filter(item => eligibleBatch(item, options)).first();
+      if (!row || await chatBatchReady(row, database)) return row;
+    }
+  };
   const pending = await eligiblePending();
   if (pending) return pending;
   // Reseal ordinary events from historical mixed batches without changing the original batch or uploading its keys.
@@ -192,7 +228,8 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
     const saved = Date.parse(timestamp);
     return !options.skipWriting && (saved > now || saved <= (options.writingBefore ?? Infinity));
   };
-  const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
+  const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`)
+      || options.chatSurvivors?.has(`${row.deviceId}/${row.batchId}/${row.id}`) === true)
     && row.type !== 'installation' && !legacyKeyEvent(row)
     && (!options.skipMedia || !isMediaBatch(isolatedFormat(row)))
     && (row.type !== 'writing_version' || writingReady(row.occurredAt));
@@ -306,7 +343,8 @@ export async function confirmSyncUpload(profileId: string, expected: { scope: Sy
 
 export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
-  const outstanding = await database.transaction('r', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), database.table('syncConflicts'), async () => {
+  const chatSurvivors = new Set<string>();
+  const outstanding = await database.transaction('r', ['syncEvents', 'syncBatches', 'syncUploads', 'syncReceipts', 'syncClocks', 'syncConflicts'].map(name => database.table(name)), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
     if (clock?.deleted || (clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const batches = database.table<StoredBatch, [string, string, string]>('syncBatches');
@@ -316,6 +354,7 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
     // Keep large writing and practice snapshots out of memory until their turn.
     const ids = await batches.where('profileId').equals(profileId).primaryKeys();
     const pageSize = 16;
+    let cleared: Awaited<ReturnType<typeof clearedChatText>> | undefined;
     const identity = (row: Pick<StoredBatch, 'deviceId' | 'batchId' | 'hash'>) => JSON.stringify([row.deviceId, row.batchId, row.hash]);
     const receiptKey = ([, device, batch]: typeof ids[number]) => [...scopeKey(profileId, scope), device, batch];
     for (let start = 0; start < ids.length; start += pageSize) {
@@ -332,11 +371,22 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
         if (acknowledged.has(identity(stored))) continue;
         const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
         if (validated.hash !== stored.hash) throw new Error('SYNC_INTEGRITY');
+        // A different binding may still need surviving chats. Keep verified
+        // batches and receipts intact, and only requeue their live events.
+        if (stored.batch.formatVersion === 7 && stored.state !== 'pending') {
+          cleared ??= await clearedChatText(database, profileId);
+          if (stored.batch.events.some(cleared)) {
+            for (const event of stored.batch.events) if (!cleared(event))
+              chatSurvivors.add(`${stored.deviceId}/${stored.batchId}/${event.id}`);
+            continue;
+          }
+        }
         return stored;
       }
     }
   });
-  const next = outstanding ?? await pendingSyncBatch(profileId, database, options);
+  if (outstanding?.state === 'pending' && !await chatBatchReady(outstanding, database)) return nextSyncUpload(profileId, scope, database, options);
+  const next = outstanding ?? await pendingSyncBatch(profileId, database, chatSurvivors.size ? { ...options, chatSurvivors } : options);
   if (next && next.batch.profileId !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
   return next;
 }

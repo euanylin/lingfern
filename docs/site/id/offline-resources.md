@@ -8,7 +8,7 @@ description: "Pasang teks, rekaman, atau kamus dari Pustaka atau berkas ZIP yang
 3. Jika punya ZIP yang sesuai, pilih **Impor ZIP** di **Impor sumber daya**. Jika impor beberapa paket terhenti, ulangi hanya paket yang belum selesai.
 4. Putuskan koneksi dan buka kembali kamus, tabel atau latihan yang terpasang. Untuk latihan menyimak, putar juga rekamannya.
 
-Latihan menyimak tingkat A1 dimulai dengan kata per kata. Untuk berlatih secara luring, unduh **Bunyi dan rekaman IPA** di bagian **Referensi**. Untuk kalimat pendek, unduh juga **Menyimak pemula** di bagian **Menyimak**.
+Latihan menyimak tingkat A1 dimulai dengan kata per kata. Untuk berlatih secara luring, unduh **Bunyi dan rekaman IPA** di bagian **Referensi**. Untuk kalimat pendek, unduh juga **Menyimak pemula** di bagian **Menyimak**. [Lihat syarat untuk berlatih dengan kalimat pendek](doc:listening).
 
 Jika paket berubah saat mengantre, pilih **Coba lagi**. Periksa pilihan dan ukuran totalnya, lalu pilih **Unduh** lagi.
 

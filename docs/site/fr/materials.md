@@ -8,7 +8,7 @@ description: "Réglez la lecture et l’écoute séparément. Si votre sélectio
 3. Pour un texte précis, recherchez-le dans **Supports utilisés** et sélectionnez-le. Sous **Type de question**, choisissez un ou plusieurs formats.
 4. Revenez à la fiche et choisissez **Commencer**. Dans l’aperçu, consultez la rubrique **Types de questions**. Les questions s’affichent au début de l’entraînement ou du test.
 
-Pour une leçon importée, sélectionnez tous ses supports, jusqu’à 32. Laissez **Type de question** sur **Automatique** ou incluez tous les types de la leçon initiale. Si vous dépassez la limite ou ne pouvez pas enregistrer la sélection, recherchez le titre avec **Rechercher des activités** dans Aujourd’hui. La liste des activités permet de commencer ou de reprendre l’entraînement sans proposer l’option **Test**.
+Pour une leçon importée, sélectionnez tous ses supports, jusqu’à 32. Si la leçon comporte des réponses courtes, laissez **Type de question** sur **Automatique**. Sinon, vous pouvez aussi sélectionner tous les types de la leçon d’origine. Si vous dépassez la limite ou ne pouvez pas enregistrer la sélection, recherchez le titre avec **Rechercher des activités** dans Aujourd’hui. La liste des activités permet de commencer ou de reprendre l’entraînement sans proposer l’option **Test**.
 
 L’aperçu peut expliquer le choix automatique. **Revoir** signale des erreurs consécutives sur la même compétence. **S’entraîner à nouveau** peut apparaître après une erreur, le recours à un indice ou au dictionnaire, ou plusieurs demandes de lecture du même enregistrement. Reprendre la lecture après une pause ou réessayer après un échec compte comme une nouvelle demande. **Révision** indique que le moment de réviser est venu.
 

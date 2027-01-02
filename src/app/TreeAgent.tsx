@@ -24,7 +24,7 @@ import type { TreeGuidance } from './structure/skills';
 import { applySuggestions, inputTreePlan, treePlan, type TreeIssue, type TreeTask } from '../shared/tree-agent';
 import { treeDiff } from '../shared/structure-edits';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from './api/AssistantModels';
-import { needsProviderSettings, replyFailureText } from './api/provider';
+import { describeReplyFailure, formatReplyFailure, needsProviderSettings, type ReplyFailure } from './api/provider';
 import { SettingsPicker } from './SettingsPicker';
 import { isImeKey, preventRepeatedEnter } from './ime';
 import { treeSkillContext, treeSkillPack, treeSkillRun, treeSkillTask } from './structure/skills';
@@ -123,7 +123,15 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
   const [checking, setChecking] = useState(false);
   const [lastChange, setLastChange] = useState<{line:TreeChatLine;version:number}>();
   const [repeatable, setRepeatable] = useState<Request>();
-  const [error, setError] = useState('');
+  const errors = {
+    stale: t.stale, noChange: t.noChange, analysisMismatch: t.analysisMismatch, invalid: t.invalid,
+    scopeError: t.scopeError, orderError: t.orderError, conflict: t.conflict, modeError: t.modeError,
+    replyFormat: t.replyFormat, skillUnavailable: t.skillUnavailable, connectionError: t.connectionError,
+    noModel: api.noModel, error: w.error, chatSaveFailed: w.chatSaveFailed, chatChanged: w.chatChanged,
+    draftConflict: messages('growth')[locale].errors.conflict, autoSaveFailed: messages('treeDiagram')[locale].autoSaveFailed,
+  };
+  const [issue, setError] = useState<'' | keyof typeof errors | ReplyFailure>('');
+  const error = typeof issue === 'string' ? issue && errors[issue] : formatReplyFailure(issue, locale, t.evidence);
   const [retry, setRetry] = useState<{ request: Request; configure?: boolean }>();
   const [result, setResult] = useState<Result>();
   const [setup, setSetup] = useState<'menu' | 'picker' | 'history' | 'mcp'>();
@@ -132,7 +140,7 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
   const currentChat = useMemo(() => chat.length ? { id: chatId, messages: chat, updated: chatUpdated ?? 0 } : undefined, [chat,chatId,chatUpdated]);
   const openedChat = useRef<Conversation | undefined>(currentChat);
   const reviews = useRef(new Map<string, { chat: Conversation; result: Result; index: number }>());
-  const settings = useAssistantModels(profileId, () => setError(w.error), !!profileId && (opening || open || auto || !!busy));
+  const settings = useAssistantModels(profileId, () => setError('error'), !!profileId && (opening || open || auto || !!busy));
   const { active, switching } = settings;
   const ready = settings.ready && !checkingHistory;
   useLayoutEffect(() => {
@@ -237,10 +245,10 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
     if (!watching) return;
     const subscription = liveQuery(() => isChatRemoved({ profileId, area:'tree', target:workId, snapshotId }, chatId)).subscribe({
       next: deleted => { if (deleted) removed(chatId); setCheckingHistory(false); },
-      error: () => { setCheckingHistory(false); setError(w.chatSaveFailed); },
+      error: () => { setCheckingHistory(false); setError('chatSaveFailed'); },
     });
     return () => subscription.unsubscribe();
-  }, [watching, profileId, workId, snapshotId, chatId, w.chatSaveFailed]);
+  }, [watching, profileId, workId, snapshotId, chatId]);
 
   async function switchChat(next?: Conversation, clear = false) {
     if (busy || changing || checkingHistory || disabled || requests.pending()) return;
@@ -288,8 +296,8 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
       pinThread.current = true;
       if (!setup) composer.current?.focus({ preventScroll: true });
     } catch (error) {
-      if (operation.current()) setError(error instanceof Error && error.message === 'TREE_DRAFT_CHANGED' ? messages('growth')[locale].errors.conflict
-        : error instanceof Error && error.message === 'CHAT_CHANGED' ? w.chatChanged : w.chatSaveFailed);
+      if (operation.current()) setError(error instanceof Error && error.message === 'TREE_DRAFT_CHANGED' ? 'draftConflict'
+        : error instanceof Error && error.message === 'CHAT_CHANGED' ? 'chatChanged' : 'chatSaveFailed');
     }
     finally { if (operation.finish()) { setChanging(false); setSetup(undefined); } }
   }
@@ -314,7 +322,7 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
     } catch { throw Error('TREE_STORAGE'); }
   }
   async function editFromChat(base: Pick<Result,'version'|'line'>, edit: () => void) {
-    if (base.version !== revision.current || disabled || !chat.includes(base.line)) { setError(t.stale); return; }
+    if (base.version !== revision.current || disabled || !chat.includes(base.line)) { setError('stale'); return; }
     if (requests.pending()) return;
     const operation = local.begin(() => setChanging(false));
     if (!operation) return;
@@ -323,12 +331,12 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
       const saved = await committedDraft(operation.current);
       if (!operation.current()) return;
       if (base.version !== revision.current || requests.pending() || saved?.id === workId && saved.identity !== treeIdentity(workId,board)) {
-        setError(t.stale);return;
+        setError('stale');return;
       }
       edit();
     } catch (error) {
       if (operation.current()) setError(error instanceof Error && error.message==='TREE_STORAGE'
-        ? messages('treeDiagram')[locale].autoSaveFailed : error instanceof PlanError ? t.analysisMismatch : t.invalid);
+        ? 'autoSaveFailed' : error instanceof PlanError ? 'analysisMismatch' : 'invalid');
     }
     finally { if (operation.finish()) setChanging(false); }
   }
@@ -339,7 +347,7 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
       const alternative = items.find(item => item.severity === 'variant');
       onApply(next,alternative ? alternatives(alternative,base,diff.join('\n')) : undefined);
       if (!alternative) {
-        if (base.version === revision.current) { setError(t.noChange); return; }
+        if (base.version === revision.current) { setError('noChange'); return; }
         const issues = base.issues.flatMap(issue => {
           if (items.includes(issue)) return [{ ...issue, applied: true }];
           if (issue.applied) return [issue];
@@ -361,8 +369,8 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
   async function send(request: Request) {
     const { task, instruction, scope: target, version, skills, selected } = request;
     if (!active || settings.error || switching || disabled || changing || local.pending() || requests.pending() || !instruction && !request.run && task !== 'review') return;
-    if (skills.some(id=>guidance.disabled.includes(id))) { setError(t.stale); return; }
-    if (version !== revision.current || request.replaceReply && request.replaceReply !== chat.at(-1)) { setError(t.stale); return; }
+    if (skills.some(id=>guidance.disabled.includes(id))) { setError('stale'); return; }
+    if (version !== revision.current || request.replaceReply && request.replaceReply !== chat.at(-1)) { setError('stale'); return; }
     // A regenerated answer replaces one exchange only after validation.
     // It never repeats a mutation or uses the rejected answer as context.
     const prior = request.replaceReply ? chat.slice(0,-2) : chat;
@@ -517,14 +525,14 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
       const compact = policy==='review' && (signal.reason?.name==='TimeoutError' ||
         ['PROVIDER_INTERRUPTED','PROVIDER_EMPTY','PROVIDER_OUTPUT_LIMIT','PROVIDER_ERROR','PROVIDER_INVALID','PROVIDER_CAPACITY'].includes(code));
       setRetry({request:compact ? {...request,compactRetry:true} : request,configure:needsProviderSettings(err)});
-      setError(code === 'TREE_STALE' ? t.stale : code === 'TREE_STORAGE' ? messages('treeDiagram')[locale].autoSaveFailed
-        : err instanceof PlanError ? t.analysisMismatch
-        : code === 'TREE_SCOPE' || code==='SCOPE' ? t.scopeError : code === 'TREE_YIELD' ? t.orderError
-        : code === 'TREE_RULE' || code === 'TREE_CONFLICT' ? t.conflict : code === 'TREE_MODE' ? t.modeError
-        : code === 'TREE_EMPTY' || code === 'UNCONFIRMED_RESULT' ? t.noChange
-        : ['TREE_REPLY','INVALID_TOOL','INVALID_RESPONSE','PROVIDER_INVALID'].includes(code) ? t.replyFormat
-        : code.startsWith('TREE_') ? t.invalid
-        : replyFailureText(signal.reason ?? err,locale,t.evidence));
+      setError(code === 'TREE_STALE' ? 'stale' : code === 'TREE_STORAGE' ? 'autoSaveFailed'
+        : err instanceof PlanError ? 'analysisMismatch'
+        : code === 'TREE_SCOPE' || code==='SCOPE' ? 'scopeError' : code === 'TREE_YIELD' ? 'orderError'
+        : code === 'TREE_RULE' || code === 'TREE_CONFLICT' ? 'conflict' : code === 'TREE_MODE' ? 'modeError'
+        : code === 'TREE_EMPTY' || code === 'UNCONFIRMED_RESULT' ? 'noChange'
+        : ['TREE_REPLY','INVALID_TOOL','INVALID_RESPONSE','PROVIDER_INVALID'].includes(code) ? 'replyFormat'
+        : code.startsWith('TREE_') ? 'invalid'
+        : describeReplyFailure(signal.reason ?? err));
     } finally {
       if (operation.finish()) setBusy(undefined);
     }
@@ -542,7 +550,7 @@ export function TreeAgent({ panel, present, profileId, locale, workId, snapshotI
       const run=treeSkillRun(pack,skills,false,true);
       if (!run || !navigator.onLine || !active || requests.pending() || changing || local.pending()) {
         setRetry(undefined);
-        setError(!run ? t.skillUnavailable : !navigator.onLine ? t.connectionError : !active && settings.available.length ? api.noModel : '');
+        setError(!run ? 'skillUnavailable' : !navigator.onLine ? 'connectionError' : !active && settings.available.length ? 'noModel' : '');
         onParseDone(event);
         return;
       }

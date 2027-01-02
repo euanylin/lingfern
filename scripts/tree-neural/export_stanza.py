@@ -3,6 +3,9 @@ import argparse
 import json
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 import torch
 from torch import nn
 from stanza.models.constituency.trainer import Trainer

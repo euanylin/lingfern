@@ -1,6 +1,7 @@
 import { saveWritingEdits } from '../../data/writing';
 import { compactExportStem, portableFileName } from '../../shared/exportName';
 import { writingContent, writingDocumentLimit, writingDocxLimit } from '../../shared/writing';
+import { loadWritingFormats } from './wordReader';
 
 function textDecoder(bytes: Uint8Array) {
   const littleEndian = bytes[0] === 0xff && bytes[1] === 0xfe;
@@ -27,7 +28,9 @@ export async function readWritingText(file: File) {
 
 export const importAccept = '.md,.markdown,.txt,.text,.html,.htm,.json,.zip,.docx,.doc,.odt,.rtf,.pdf';
 export const extendedImage = (file: File) => /^image\/(?:svg\+xml|webp|(?:x-ms-)?bmp)$/i.test(file.type)
-  || /\.(svg|webp|bmp)$/i.test(file.name);
+  || /\.(svg|webp|bmp)$/i.test(file.name)
+  || (!file.type || file.type === 'application/octet-stream') && /\.(png|jpe?g|gif)$/i.test(file.name);
+export const writingImage = (file: File) => file.type.startsWith('image/') || extendedImage(file);
 export const safeStem = (title: string) => title.replace(/[\\/:*?"<>|\p{Cc}\p{Cs}]/gu, '_').trim().replace(/^\.+|[. ]+$/gu, '') || 'document';
 export const fileStem = (title: string) => compactExportStem(portableFileName(safeStem(title)).split(' '), { fallback: 'document' });
 
@@ -40,7 +43,7 @@ export async function importBatch(profileId: string, files: File[], folder: stri
   if (files.length > 50 || !portable && files.reduce((size, file) => /\.pdf$/i.test(file.name) ? size : size + file.size, 0) > writingDocxLimit) {
     throw new Error('WRITING_SIZE');
   }
-  const { importWritingFiles } = await import('./formats');
+  const { importWritingFiles } = await loadWritingFormats();
   const inputs = [];
   let failed = false;
   for (const file of files) {

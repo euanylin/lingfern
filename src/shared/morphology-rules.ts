@@ -1,4 +1,4 @@
-import { acceptsEnglishSForm, englishSForm, internalPlurals, needsK, requiresDoubling } from './english-spelling';
+import { acceptsEnglishSForm, doublingRule, englishSForm, internalPlurals, needsK } from './english-spelling';
 import { fallbackLemmas } from './tree-lexicon';
 import { doubles, edVariants, gradable, headword, inDictionary, lexicalStop, nounExceptions, paradigms, parents, splitCompound, type Category, type Edge } from './morphology-lexicon';
 
@@ -151,7 +151,7 @@ export function inflections(word: string): Edge[] {
       if (suffix === 's') {
         if (!acceptsEnglishSForm(base,word,pos === 'V' ? 'V' : 'N')) continue;
       } else if (spelling(base,suffix) !== word && !verbVariant(base,suffix,word)
-        && !(base.endsWith('l') && doubles.has(base) && !requiresDoubling(base) && word === base + suffix)) continue;
+        && !(word === base + suffix && doublingRule(base,doubles.has(base)) === 'optional')) continue;
       if (features === past && word.endsWith('eed') && headword(word,'V')) continue;
       // An independently listed noun can still be a comparative (thinner).
       // Avoid promoting rare comparative spellings over lexical verbs (trigger).

@@ -8,15 +8,17 @@ Siga as [restrições do corpus](../../../content/corpus/README.md#review-scope)
 ## Definir o escopo do processamento de dados públicos {#prepare-a-scoped-public-workload}
 
 1. Verifique os direitos e bloqueios antes de selecionar obras nos [registros das fontes](../../../content/corpus/README.md#recovery-and-provenance). Mantenha o bloqueio de PG4710. Envie apenas dados públicos que constem expressamente na lista de entradas autorizadas.
-2. Confira as entradas e saídas do script de controle. Para o Wikiquote, use os scripts de criação de pacote e execução abaixo, as listas de edições e obras autorizadas e a comparação exata de textos. Para outras leituras, use `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` e `reading-expansion-scope-colab.py` quando as respectivas listas de permissões autorizarem o material.
+2. Confira as entradas e saídas do script de controle. Para o Wikiquote, use os scripts de criação de pacote e execução abaixo, as listas de edições e obras autorizadas e a comparação exata de textos.
 3. O primeiro comando verifica o ZIP do Wikiquote. Se ele estiver ausente, acrescente `--inputs private/wikiquote/colab/inputs` ao comando. Nesse diretório separado, restaure a partir de cópias verificadas o arquivo `content/corpus/gutenberg.json` fixado para os 35 livros, `content/corpus/raw/` e os dados de `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`). Mantenha o corpus de trabalho intacto. Localmente, `--self-test` usa arquivos ZIP sintéticos para verificar caminhos, manifesto, integridade dos arquivos e proteção contra a substituição de resultados. O teste do analisador de citações é executado na nuvem.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 Compare os hashes do pacote e do manifesto com os valores fixados no script de controle. Separe a verificação local das evidências de execução na nuvem.
+
+Para leituras de outras fontes, os três scripts exigem os arquivos originais, as licenças e os registros de origem arquivados. Copie `reading-expansion-colab.py` sem alterações para `/content/reading-expansion-colab-scope-reviewed.py` antes de executar `reading-expansion-additional-colab.py` ou `reading-expansion-scope-colab.py`. A verificação de escopo aceita apenas o conjunto exato de 2.424 parágrafos e os metadados do registro correspondente. Verifique separadamente as fontes e os direitos de uso de novos materiais.
 
 ## Executar no ambiente dedicado à tarefa {#execute-on-a-task-owned-runtime}
 

@@ -4,7 +4,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { corpusLesson, corpusSchema } from '../src/core/corpus';
 import { PracticeCard, practiceCardProgress } from '../src/app/PracticeCard';
-import { lessonSchema, questions, validateAnswer } from '../src/shared/content';
+import { lessonSchema, questions, validateAnswer, type Answer, type Lesson } from '../src/shared/content';
+import matching from './fixtures/content/a1-matching-reading.json';
+import reading from './fixtures/content/a2-reading.json';
 import summary from './fixtures/content/b1-summary-reading.json';
 import { multiGapListening } from './fixtures/workspace-lessons';
 import type { Attempt, Session } from '../src/data/db';
@@ -54,6 +56,41 @@ it('counts a gap draft only when the entry meets the submission rules, regardles
     else expect(() => validateAnswer(question, answer)).not.toThrow();
     expect(practiceCardProgress([{ ...session, lesson, workspace }], []).answered).toBe(count);
   }
+});
+
+it('offers to resume and restart partial drafts without counting unfinished answers', () => {
+  const lesson = lessonSchema.parse(reading), sequence = lesson.materials[1].questions[1];
+  if (!('steps' in sequence)) throw new Error('Expected a sequence');
+  const gaps = multiGapListening(), pairs = lessonSchema.parse(matching);
+  const saved = '2026-10-10T11:00:00Z';
+  const cases: [Lesson, number, Answer, number | undefined][] = [
+    [lesson, 3, [sequence.steps[0]], 0], [lesson, 3, [], undefined],
+    [lesson, 0, ['', '11'], 1], [lesson, 0, ['', '  '], undefined],
+    [lesson, 1, 0, 1], [pairs, 0, ['park', ''], 1], [pairs, 0, ['', ''], undefined],
+    [gaps, 0, ['two words', ''], 0], [gaps, 0, ['  ', ''], undefined],
+    [lessonSchema.parse(summary), 0, '  ', undefined], [lessonSchema.parse(summary), 0, '', undefined],
+  ];
+  for (const [lesson, position, answer, count] of cases) {
+    const { question } = questions(lesson)[position];
+    validateAnswer(question, answer, true);
+    const workspace = { drafts: { [question.id]: answer }, assistance: {} };
+    const sessions = [{ ...session, lesson, position, workspace, draftSavedAt: saved }];
+    const html = renderToStaticMarkup(createElement(PracticeCard, { title: 'Card', locale: 'en', sessions, records: [], recommended: true, onStart: () => undefined, onRestart: async () => undefined }));
+    const started = count !== undefined;
+    expect(html).toContain(started ? '>Continue</button>' : '>Start</button>');
+    expect(html).toContain(started ? 'data-state="active"' : 'data-state="empty"');
+    expect(html.includes('practice-card-restart')).toBe(started);
+    expect(html.includes('primary practice-card-action')).toBe(started);
+    expect(html.includes('progressbar')).toBe(!!count);
+    expect(practiceCardProgress(sessions, [])).toMatchObject({ answered: count ?? 0, lastActivityAt: started ? saved : undefined });
+  }
+
+  const prior = { ...session, lesson, position: 3, draft: [sequence.steps[0]], draftSavedAt: saved };
+  expect(practiceCardProgress([session, { ...prior, id: 'peer' }], []).lastActivityAt).toBe(saved);
+  const cleared = { drafts: { [sequence.id]: [] }, assistance: {} };
+  expect(practiceCardProgress([{ ...prior, workspace: cleared }], []).lastActivityAt).toBeUndefined();
+  expect(practiceCardProgress([{ ...prior, status: 'completed' }], []).lastActivityAt).toBeUndefined();
+  expect(practiceCardProgress([{ ...prior, recordsDeleted: true }], []).lastActivityAt).toBeUndefined();
 });
 
 it('shows one progress bar and tag only for saved answers, with topic before the main action', () => {

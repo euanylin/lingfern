@@ -29,6 +29,19 @@ test.describe('static documentation', () => {
   });
 });
 
+test('the reader reports a blocked clipboard without interrupting the article', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    get() { throw new DOMException('Access denied', 'SecurityError'); },
+  }));
+  await page.goto('/docs/en/syntax');
+  await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+  await page.locator('[data-copy-page]').click();
+  await expect(page.locator('#notice')).toHaveText('Copy failed');
+  expect(errors).toEqual([]);
+});
+
 for (const api of ['serviceWorker', 'caches']) test(`blocked ${api} leaves the mobile catalogue and search usable`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 750 });
   await page.addInitScript(api => {
@@ -296,9 +309,9 @@ test.describe('documentation language changes', () => {
   test('a late offline lookup respects the reader’s language choice', async ({ page }) => {
     await serveCachedEdition(page);
     await page.addInitScript(() => {
-      const match = caches.match.bind(caches);
-      caches.match = async (request, options) => {
-        if (request !== '/docs/fr/writing') return match(request, options);
+      const match = CacheStorage.prototype.match;
+      CacheStorage.prototype.match = async function(request, options) {
+        if (request !== '/docs/fr/writing') return match.call(this, request, options);
         await new Promise<void>(resolve => {
           window.addEventListener('resume-cache', () => resolve(), { once: true });
           document.documentElement.dataset.lookup = 'waiting';

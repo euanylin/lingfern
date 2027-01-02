@@ -3,8 +3,8 @@ import { withDeadline } from './workerLifecycle';
 import type { PreparationProgress } from './workerReady';
 import { downloadCorpusBytes } from './corpusDownload';
 import { catalogueRevision, loadRuntimeResources, runtimeResources } from './runtimeResources';
-import { communityPacks } from './db';
-import { communityPackKeys } from './communityInventory';
+import { communityPacks, type CommunityPackageRecord } from './db';
+import { communityPackKeys, isCustomCorpus } from './communityInventory';
 import { communityCacheName, communityPackageReady, installCommunityPack } from './communityInstall';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
@@ -155,17 +155,32 @@ export async function removeSourcePack(ids: string | string[], profileId: string
   await removeResources(entries.flatMap(installedHashes), hash => {
     const active = pending.get(profileId);
     if (active?.hash === hash) active.controller.abort();
-    const name = communityCacheName(hash);
-    return mutateResourceCache(name, async assertActive => {
-      // Keep the final owner registered until cache removal succeeds so it can retry.
-      const shared = (await communityPacks.toCollection().primaryKeys()).some(([owner, stored]) => owner !== profileId && stored === hash);
-      if (!shared) {
-        assertActive();
-        await caches.delete(name);
-        if (await caches.has(name)) throw new Error('REMOVE_FAILED');
-      }
+    return removeInstalledPack(profileId, hash);
+  });
+}
+
+type ImportedPack = Pick<CommunityPackageRecord, 'profileId' | 'hash' | 'id' | 'installedAt'>;
+
+export function removeImportedCorpus(pack: ImportedPack) {
+  return removeResources([pack.hash], hash => removeInstalledPack(pack.profileId, hash, pack));
+}
+
+function removeInstalledPack(profileId: string, hash: string, expected?: ImportedPack) {
+  const name = communityCacheName(hash);
+  return mutateResourceCache(name, async assertActive => {
+    if (expected) {
+      const saved = await communityPacks.get([profileId, hash]);
+      if (saved?.state !== 'ready' || saved.installedAt !== expected.installedAt || saved.id !== expected.id ||
+        isSourcePack(hash) || !isCustomCorpus(saved)) throw new Error('RESOURCE_CATALOGUE_CHANGED');
+    }
+    // Keep the final owner registered until cache removal succeeds so it can retry.
+    const shared = (await communityPacks.toCollection().primaryKeys()).some(([owner, stored]) => owner !== profileId && stored === hash);
+    if (!shared) {
       assertActive();
-      await communityPacks.delete([profileId, hash]);
-    });
+      await caches.delete(name);
+      if (await caches.has(name)) throw new Error('REMOVE_FAILED');
+    }
+    assertActive();
+    await communityPacks.delete([profileId, hash]);
   });
 }

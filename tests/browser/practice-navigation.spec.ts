@@ -12,12 +12,12 @@ test('rapid edits save the latest complete answer once per queued question', asy
   await cells.first().focus();
   await page.evaluate(async () => {
     const { sessions } = await import('/src/data/db.ts' as string);
-    const update = sessions.update.bind(sessions);
     let writes = 0;
-    sessions.update = (id: string, changes: { workspace?: unknown }) => {
-      if (changes.workspace) document.documentElement.dataset.draftWrites = String(++writes);
-      return update(id, changes);
-    };
+    sessions.hook('updating', (changes: Record<string, unknown>) => {
+      if (Object.keys(changes).some(key => key === 'workspace' || key.startsWith('workspace.drafts'))) {
+        document.documentElement.dataset.draftWrites = String(++writes);
+      }
+    });
     const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
     const [first, second] = document.querySelectorAll('.answer-table textarea');
     for (const [field, value] of [[first, '1'], [first, '11:00'], [second, '9'], [second, '9:00']] as const) {

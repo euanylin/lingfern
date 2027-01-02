@@ -40,3 +40,9 @@ export async function selectPicker(page: Page, label: string, value: string) {
   await page.locator(`[id="${menuId}"]`).locator(`[role="option"][data-value="${value}"]`).click();
   await expect(page.locator('.setting-trigger').nth(index)).toHaveAttribute('data-value', value);
 }
+
+export async function changeLanguage(settings: Page, target: Page, language: 'en' | 'zh-Hans') {
+  await settings.locator('.settings-language .setting-trigger').click();
+  await settings.locator(`.settings-language [role=option][data-value="${language}"]`).click();
+  await expect(target.locator('html')).toHaveAttribute('lang', language);
+}

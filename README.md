@@ -92,7 +92,7 @@ Run `npm run check:repo` to check links and commands. After the [local build](#r
 
 [Documentation](https://lingfern.com/docs) defaults to **Use browser language**. Switching languages from the menu keeps the current article and section.
 
-Choose **Save for offline reading** to keep the articles, images and search index for this language. Download exercises separately in the Library.
+Choose **Save for offline reading** to download articles, images and the search index for this language. Wait for **Saved offline** before disconnecting. If **Update offline copy** fails, you can still read the saved copy. Download practice materials separately in the Library.
 
 <a id="readme-practice"></a>
 
@@ -100,11 +100,11 @@ Choose **Save for offline reading** to keep the articles, images and search inde
 
 On Today, choose topics, materials and question types separately for Reading and Listening, or keep **Automatic**. To adjust either starting level, open Settings → [Change starting points and interests](https://lingfern.com/start). Choices are saved per profile. Depending on the material, tasks include multiple choice, completion/gaps, evidence selection, matching, tables, sequencing and open responses.
 
-You can select several topics and question types. If you pick just one item, add another from a different work or let Lingfern choose the materials.
+You can select several topics and question types. If you choose materials yourself, select at least two from different works, or let Lingfern choose them for you.
 
-For an imported lesson, select all its materials, up to 32. Leave **Question type** on **Automatic** or include every type in the original lesson. If the selection is too large or cannot be saved, use **Search tasks** on Today to find the lesson by title. The task list lets you start or resume practice without a **Test** option.
+For an imported lesson, select all its materials, up to 32. Leave **Question type** on **Automatic** if the lesson includes short responses. Otherwise, you can also select every type used in the lesson. If the selection is too large or cannot be saved, use **Search tasks** on Today to find the lesson by title. The task list lets you start or resume practice without a **Test** option.
 
-The preview may explain why a skill was chosen automatically. **Revisit** follows consecutive errors. **Practice again** follows a mistake or use of a hint, a dictionary or an audio replay. **Review** means a review is due.
+The preview may explain why a skill was chosen automatically. **Revisit** follows consecutive errors. **Practice again** can appear after a mistake, a hint, a dictionary lookup or multiple requests to play the same recording. Resuming after a pause or retrying after a playback failure counts as another request. **Review** means a review is due.
 
 - **Practice** · Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available.
 - **Test** · Use the same set of questions without hints or AI assistance. Feedback appears after submission. You can still replay the audio or seek to a different point.
@@ -127,11 +127,13 @@ Objective questions have task-specific scores and explanations. Use built-in fee
 
 Open [History](https://lingfern.com/progress) from Today to reopen sessions, review answers or resume work. You can delete a session or a standalone synced record after confirmation. Deleting a Combined session removes both linked parts. Confirm completion times if clock-correction controls appear.
 
+Deleting a practice session keeps a record of the materials you encountered. After sync, other devices can use it to avoid repeats. **Restart** also removes this record for the selected session.
+
 In History, use the arrow next to a title to see saved answers. Open the title of a full entry to review the original questions, feedback and score. Selecting the title of a synced summary can take you straight into another attempt.
 
 To try again, expand the entry and select **Practice** if available. This resumes a matching standalone draft or starts a new attempt. The original result stays intact. Test rules still apply when you repeat a submitted test from its full record.
 
-Expand any related summaries for the same exercise. Download missing materials when prompted before going offline. If the original question is missing, a regenerated exercise may leave a different word blank.
+Expand any related summaries for the same exercise. Download missing materials when prompted before going offline. If only synced summaries remain, a new attempt may have different choices or a different sequence of steps. Without the original question text, the blank may also move.
 
 In **Settings → [Today’s companion](https://lingfern.com/settings/growth)**, choose from 40 designs, customise one or import your own. Submitted answers and saved lookups help your companion grow. Tapping the companion plays an animation without adding progress. [Work format and examples in Chinese](docs/growth.md)
 
@@ -201,7 +203,7 @@ Where supported, use your browser’s install/add-to-home-screen command to run 
 
 Switch profiles in **Settings → Backup**. Use the suggested ZIP name `lingfern-YYYY-MM-DD` or choose your own. The name saved inside the ZIP becomes the restored profile name. Renaming the downloaded file leaves that name unchanged. For profiles with the same name, check the creation time or number before switching or deleting.
 
-Keep the original ZIP. Repacking it can remove information Lingfern uses to match drafts with synced records and identify skipped questions.
+The standard ZIP saves your current draft and, when space allows, the hints you opened per question and your choice to use the browser language. Keep the original. Repacking can remove links to synced drafts and the summary of skipped questions. Select **Keep alternative answers and hints per question (older apps can’t import this ZIP)** when exporting to restore unfinished exercises offline with the alternatives you can see and the hints you’ve opened. The enhanced ZIP keeps these details even after repacking.
 
 Check the profile name and record counts before importing. The restored profile opens separately and becomes active. Deleting a local profile requires confirmation. Other profiles and remote repository copies remain. Deleting the last profile creates a new local one. If a saved document changes during confirmation, including one in the trash, review the new warning and confirm again.
 

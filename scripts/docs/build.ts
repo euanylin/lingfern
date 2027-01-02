@@ -1,6 +1,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Plugin } from 'vite';
+import { validateManifest } from '../../src/shared/docCache.ts';
 import { docsPath, docsRoute, type DocFile, type SearchEntry } from '../../src/shared/docs.ts';
 import { languages, type Language } from '../../src/shared/languages.ts';
 import { requestLocale } from '../../src/shared/locale.ts';
@@ -74,7 +75,9 @@ export function documents(set: Edition, resources: DocFile[] = []) {
   output.set('feed.xml', feed(set));
   const files = [...output].map(([key, data]) => descriptor(docsPath(locale, key), data));
   for (const url of images) files.push(descriptor(url, readFileSync('public' + url)));
-  output.set('offline.json', JSON.stringify({ locale, files: [...files, ...resources] }));
+  const manifest = { locale, files: [...files, ...resources] };
+  validateManifest(manifest, locale);
+  output.set('offline.json', JSON.stringify(manifest));
   return output;
 }
 
@@ -88,7 +91,7 @@ export function documentation(): Plugin {
       if (server.config.mode === 'test-fixtures') return;
       const cache = new Map<Language, Map<string, string>>();
       server.watcher.on('all', (_, file) => {
-        if (/[/\\]docs[/\\]|\.md$|about-(credits|packages)\.json|[/\\]docs-media[/\\]/.test(file)) cache.clear();
+        if (/[/\\]docs[/\\]|\.md$|about-(credits|packages)\.json|[/\\]messages\.json$|[/\\]docs-media[/\\]/.test(file)) cache.clear();
       });
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/docs') || !['GET', 'HEAD'].includes(req.method ?? '')) return next();
@@ -98,8 +101,6 @@ export function documentation(): Plugin {
           return res.end(docsSitemap(catalogue()));
         }
         if (!/^\/docs(?:\/|$)/.test(url.pathname)) return next();
-        // The tree editor imports the agent prompt as a Vite module, not a reader page.
-        if (url.pathname === '/docs/lingfern-agent.en.md' && url.searchParams.has('raw')) return next();
         const route = docsRoute(url.pathname, requestLocale(req.headers['accept-language'] ?? null));
         if (route) {
           if (url.pathname !== route.canonical) {

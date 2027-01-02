@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, stat, truncate } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runtimeResources } from '../scripts/runtime-resources.mjs';
@@ -39,6 +39,16 @@ test('runtime catalogue preserves complete inputs and rejects stale or changed a
   assert.deepEqual(generated.catalogue, { version: 1, offline, sources, downloads });
   assert.equal(generated.assets, 1); assert.equal(generated.publicFiles, 2);
   assert.equal((await runtimeResources({ ...options, check: true })).sha256, generated.sha256);
+  const extraAsset = join(publicRoot, 'extra.bin');
+  await writeFile(extraAsset, '');
+  await truncate(extraAsset, 20 * 1024 * 1024);
+  assert.equal((await runtimeResources({ ...options, check: true })).sha256, generated.sha256);
+  await truncate(extraAsset, 20 * 1024 * 1024 + 1);
+  for (const check of [false, true]) {
+   await assert.rejects(runtimeResources({ ...options, check }), /RESOURCE_STATIC_ASSET_LIMIT/);
+   assert.deepEqual(await readFile(generated.path), frozen);
+  }
+  await rm(extraAsset);
   await mkdir(join(publicRoot, 'source-packs/staged'), { recursive: true });
   for (const name of ['unlisted.zip', 'staged/draft.ZIP']) {
    const extra = join(publicRoot, 'source-packs', name);
@@ -50,6 +60,20 @@ test('runtime catalogue preserves complete inputs and rejects stale or changed a
    }
    await rm(extra);
   }
+  await mkdir(join(publicRoot, 'packs/staged'), { recursive: true });
+  for (const name of ['staged/draft.zip', 'UNLISTED.ZIP']) {
+   const extra = join(publicRoot, 'packs', name);
+   await writeFile(extra, 'unlisted');
+   assert.equal((await runtimeResources(options)).sha256, generated.sha256);
+   await assert.rejects(runtimeResources({ ...options, check: true }), /UNLISTED_DOWNLOAD_ASSET/);
+   assert.equal(await readFile(extra, 'utf8'), 'unlisted');
+   assert.deepEqual(await readFile(generated.path), frozen);
+   await rm(extra);
+  }
+  const retained = { ...file, id: 'reading', version: '1111111111111111', path: '/packs/reading-1111111111111111.zip' };
+  await writeFile(join(publicRoot, retained.path), bytes);
+  await writeFile(join(catalogueRoot, 'retained-resource-packs.json'), JSON.stringify({ version: 1, packs: [retained] }));
+  assert.equal((await runtimeResources({ ...options, check: true })).sha256, generated.sha256);
   await writeFile(join(publicRoot, file.path), 'changed');
   await assert.rejects(runtimeResources(options), /RESOURCE_ASSET_CHANGED/);
   assert.deepEqual(await readFile(generated.path), frozen);

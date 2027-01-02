@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { replaceWritingSelection } from '../src/app/writing/markdown';
+import { plainText, replaceWritingSelection, visibleWritingChange, writingBlocks } from '../src/app/writing/markdown';
 import { orderedRange, passageRange, tolerantRange, uniqueRange, wordSelectionRange } from '../src/app/writing/offsets';
 import { assistantSource } from '../src/shared/writingAi';
 
@@ -105,6 +105,145 @@ it('excludes link destinations and titles from selection matching', () => {
   expect(replaceWritingSelection(source, partial, 'ZZ')).toBe('[r](https://example.com)ZZpple');
   expect(pick(source, 0, 5, 'red a')).toEqual({ start:0, end:source.indexOf('pple') });
   expect(pick('![red apple](https://example.com/red)', 0, 3, 'red')).toBeUndefined();
+});
+
+it('keeps literal markers in a selection edit separate from nearby emphasis', () => {
+  for (const [source, edit, expected] of [
+    ['尺寸为旧值*cm*。', '5*10', '尺寸为5\\*10*cm*。'],
+    ['**宽度**旧值**像素**。', '5*10', '**宽度**5\\*10**像素**。'],
+    ['介绍旧值**算法**。', 'A*搜索', '介绍A\\*搜索**算法**。'],
+    ['测量旧值**像素**。', '宽度为\n5*10', '测量宽度为\n5\\*10**像素**。'],
+    ['旧值**像素**。', '5*10\n高度为', '5\\*10\n高度为**像素**。'],
+    ['旧值**像素**。', '5*10\n\n**两行\n粗体** 5*10', '5*10\n\n**两行\n粗体** 5\\*10**像素**。'],
+    ['旧值**像素**。', '说明\r\n\r\n数值\r\n5*10', '说明\r\n\r\n数值\r\n5\\*10**像素**。'],
+    ['旧值**像素**。', '- 数值\n- 5*10', '- 数值\n- 5\\*10**像素**。'],
+    ['[旧值**示例**](#a)', '5*10', '[5\\*10**示例**](#a)'],
+    ['数值旧值，请查看**结果**。', 'a*12 + **b** / 4', '数值a\\*12 + **b** / 4，请查看**结果**。'],
+    ['需要旧值~个样本~。', '1~3', '需要1\\~3~个样本~。'],
+    ['_x，旧值', 'name_ key', '_x，name\\_ key'],
+    ['旧值**像素**。', '\x60a*b\x60 5*10', '\x60a*b\x60 5\\*10**像素**。'],
+    ['旧值**算法**。', '[搜索](https://example.org/a*b) A*搜索', '[搜索](https://example.org/a*b) A\\*搜索**算法**。'],
+  ]) {
+    const text = plainText(source), offset = text.indexOf('旧值');
+    const word = { anchor: { paragraph: 0, offset }, head: { paragraph: 0, offset: offset + 2 }, text: '旧值' };
+    const range = wordSelectionRange(source, [{ text, acceptedText: text }], word)!;
+    const result = replaceWritingSelection(source, { ...range, word }, edit);
+    expect(visibleWritingChange(result, expected, true), source).toBe(false);
+  }
+});
+
+it('keeps paths and masked text inside the selected emphasis', () => {
+  for (const mark of ['*', '**', '_', '__', '~~', '***']) {
+    const source = mark + 'Drive: old' + mark + ' result.';
+    const text = plainText(source), offset = text.indexOf('old');
+    const word = { anchor: { paragraph: 0, offset }, head: { paragraph: 0, offset: offset + 3 }, text: 'old' };
+    const range = wordSelectionRange(source, [{ text, acceptedText: text }], word)!;
+    const apply = (edit: string) => replaceWritingSelection(source, { ...range, word }, edit);
+    for (const count of [1, 2, 3]) for (const space of ['', ' ', '\t', '\u00a0']) {
+      const path = 'C:' + '\\'.repeat(count);
+      const expected = source.replace('old', 'C:' + '&#92;'.repeat(Math.ceil(count / 2))).replace(' result.', space + ' result.');
+      expect(visibleWritingChange(apply(path + space), expected, true), mark + path + space).toBe(false);
+    }
+    for (const mask of ['*', '**', '***', '****', '___', '~~~']) {
+      const expected = source.replace('old', mask.replace(/./g, char => '&#' + char.charCodeAt(0) + ';'));
+      expect(visibleWritingChange(apply(mask), expected, true), mark + ' ' + mask).toBe(false);
+    }
+  }
+});
+
+it('keeps inline line breaks inside headings, compact tasks and indented code', () => {
+  for (const prefix of ['## ', '> ## ', '- ## ', '- [ ] ', '> - [x] ', '    ', '>     ', '- Item\n\n      ', '-     ']) {
+    for (const [open, close] of [['*', '*'], ['**', '**'], ['[', '](#a)'], ['\x60', '\x60'], ['<u>', '</u>']]) {
+      const source = prefix + open + 'Drive: old' + close + ' result.';
+      const start = source.indexOf('old');
+      for (const edit of ['C:\\\n', 'one\r\ntwo']) {
+        const result = replaceWritingSelection(source, { start, end: start + 3 }, edit);
+        expect(plainText(result), source + ' → ' + result).toBe(plainText(source).replace('old', edit.replace('\r\n', '\n')));
+      }
+    }
+  }
+});
+
+it('retains formatted text and continuations when inserting a second line', () => {
+  for (const source of ['## *old* result.', '> ## [**old**](#a) result.', '- ## **old** result.']) {
+    const start = source.indexOf('old');
+    for (const [edit, value] of [['first\n**bold**', 'first\nbold'], ['first\n* item', 'first\n* item']]) {
+      const result = replaceWritingSelection(source, { start, end: start + 3 }, edit);
+      expect(plainText(result), result).toBe(plainText(source).replace('old', value));
+    }
+  }
+  for (const source of ['- [x] first\n  *old* result.', '> - [ ] first\n>       *old* result.']) {
+    const start = source.indexOf('old');
+    for (const replacement of ['next\n', '\nnext']) {
+      const result = replaceWritingSelection(source, { start, end: start + 3 }, replacement);
+      expect(plainText(result), result).toBe(plainText(source).replace('old', replacement));
+    }
+  }
+  for (const source of ['- [x] old result.', '> - [ ] old result.']) {
+    const start = source.indexOf('old');
+    const result = replaceWritingSelection(source, { start, end: start + 3 }, '\nnext');
+    expect(visibleWritingChange(result, source.replace('old', 'next'), true)).toBe(false);
+  }
+});
+
+it('keeps an inline replacement from turning the rest of a line into a block', () => {
+  for (const prefix of ['', '- ', '> ', '   ']) {
+    const source = prefix + 'old value.\n\nOther content.', start = source.indexOf('old');
+    for (const edit of ['~~~', '```', '#', '##', '>', '>>>']) {
+      const result = replaceWritingSelection(source, { start, end: start + 3 }, edit);
+      expect(plainText(result), prefix + edit).toBe(plainText(source).replace('old', edit));
+    }
+  }
+});
+
+it('keeps replacement punctuation literal in compact task labels and indented code', () => {
+  for (const prefix of ['- [ ] ', '- [x] ', '> - [ ] ', '    ', '>     ', '- Item\n\n      ']) {
+    const source = prefix + '**Drive: old** result.', start = source.indexOf('old');
+    for (const edit of ['C:\\', 'C:\\ ', '****', '5*10']) {
+      expect(replaceWritingSelection(source, { start, end: start + 3 }, edit), prefix + edit).toBe(source.replace('old', edit));
+    }
+  }
+});
+
+it('keeps literal code and compact tasks intact while editing ordinary list text', () => {
+  const update = (source: string, edit = '5*10') => {
+    const start = source.indexOf('old');
+    return replaceWritingSelection(source, { start, end: start + 3 }, edit);
+  };
+  for (const source of ['- old**units**', '1. old**units**', '- [x] old**units**\n\n- [ ] more']) {
+    expect(visibleWritingChange(update(source), source.replace('old', '5\\*10'), true)).toBe(false);
+  }
+  for (const source of ['- [x] old**units**', '\x60old\x60**units**', '>     old**units**',
+    '- Item\n\n      old**units**', '~~~\nold**units**\n~~~']) {
+    expect(update(source)).toBe(source.replace('old', '5*10'));
+  }
+  expect(update('old**units**', '5\\*10')).toBe('5\\*10**units**');
+  expect(update('old**units**', '**new**')).toBe('**newunits**');
+  for (const edit of ['5*10\n\nwidth', '~~~\n5*10\n~~~\n', '* one\n* two', '- [ ] first\n- [x] 5*10']) {
+    expect(update('old**units**', edit)).toBe(edit + '**units**');
+  }
+});
+
+it('keeps punctuation literal when replacing part of an automatic link', () => {
+  for (const source of ['https://fixture.invalid/old', 'See www.example.com/old and more.', '!www.example.com/old', '<https://example.com/old>']) {
+    const start = source.indexOf('old');
+    for (const value of ['A*', '_new', 'x~', 'a_b']) {
+      const result = replaceWritingSelection(source, { start, end: start + 3 }, value);
+      expect(plainText(result), result).toBe(plainText(source).replace('old', value));
+    }
+  }
+  for (const [marker, host, value] of [
+    ['*', 'https://example.com/', '5*10'],
+    ['~~', 'https://example.com/', 'A~'],
+    ['**', 'www.example.com/', 'A*'],
+  ]) {
+    const source = marker + host + 'old' + marker;
+    const start = source.indexOf('old');
+    const result = replaceWritingSelection(source, { start, end: start + 3 }, value);
+    expect(plainText(result)).toBe(host + value);
+    expect(writingBlocks(result)[0]).toMatchObject({ tokens: [{ type: marker === '*' ? 'em' : marker === '**' ? 'strong' : 'del',
+      tokens: [{ type: 'link', href: (host.startsWith('www.') ? 'http://' : '') + host + value }] }] });
+  }
 });
 
 it('tracks a styled word across escapes, reference links and adjacent link labels', () => {

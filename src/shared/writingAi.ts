@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { graphemePrefix, graphemeSegments, segmentAt } from './graphemes';
 import { publicHost } from './publicEndpoint';
 import { dialogue, envelope, previousAction, visibleAnswer } from './assistant';
-import { writingContent, writingLimit } from './writing';
-import { checkWordTargets, editRanges, maskQuotedText, readingWordParts, formatFields, wordPatches, writingFormat, type WordTargets } from './wordAssistant';
+import { writingAttachmentTextLimit, writingContent, writingLimit } from './writing';
+import { currentEastAsianDocument, checkWordTargets, editRanges, maskQuotedText, readingWordParts, formatFields, wordPatches, writingFormat, type WordTargets } from './wordAssistant';
 export type { WritingFormat } from './wordAssistant';
 
 // Route legacy DeepSeek models through the compatible endpoint.
@@ -50,6 +50,8 @@ export const modelRefinement = (value: { provider: WritingProvider; baseUrl?: st
 };
 
 export const providerKey = z.string().regex(/^[!-~]{1,4096}$/);
+// Portable vaults can contain pre-UUID IDs. Keep the model identity separator (#) out of both formats.
+export const aiCredentialId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 export const anthropicMaxTokens = z.number().int().positive().optional();
 const writingModelShape = {
   anthropicMaxTokens,
@@ -65,7 +67,7 @@ export const effortOptions = z.object({
 export type EffortOptions = z.infer<typeof effortOptions>;
 
 const fastTier = z.enum(['fast','priority']).optional();
-export const writingModel = z.object({ ...writingModelShape, effort: effortOptions.optional(), fast:fastTier, credentialId: z.uuid().optional() }).strict().superRefine(modelRefinement);
+export const writingModel = z.object({ ...writingModelShape, effort: effortOptions.optional(), fast:fastTier, credentialId: aiCredentialId.optional() }).strict().superRefine(modelRefinement);
 export type WritingModel = z.infer<typeof writingModel>;
 export const writingModelIdentity = (choice: WritingModel) => choice.provider + '/' + choice.model + (choice.credentialId ? '#' + choice.credentialId : '');
 export const modelCap = 24;
@@ -95,7 +97,7 @@ export function assistantMessages(history: readonly WritingMessage[], content: s
 }
 
 export const pdfMime = 'application/pdf';
-export const writingAttachmentTextLimit = 200_000;
+export { writingAttachmentTextLimit };
 export const writingRequestBytes = 6_500_000;
 // Send raw base64. The Worker adds the provider-specific wrapper.
 const writingAttachment = z.discriminatedUnion('kind', [
@@ -218,7 +220,7 @@ export function assistantSource(source: string, range?: { start: number; end: nu
 }
 
 // A prohibition can narrow a request. It cannot grant permission to edit.
-const contentTarget = /(?:any (?:part )?of )?(?:(?:the|this|my|our) )?(?:(?:original|source|current|selected|entire|whole|existing) )?(?:(?:document|draft|paper|essay|article|report|manuscript)(?: text)?|text|it|file|section|passage|paragraph|writing|content|wording|tree|design|artwork|work|selection|source)/;
+const contentTarget = /(?:any (?:part )?of )?(?:(?:the|this|my|our) )?(?:(?:original|source|current|active|(?:currently )?open|selected|entire|whole|existing) )?(?:(?:word )?(?:doc(?:ument)?|file|draft|paper|essay|article|report|manuscript)(?: text)?|text|it|section|passage|paragraph|writing|content|wording|tree|design|artwork|work|selection|source)/;
 const keepUnchanged = new RegExp(String.raw`\b(?:leave|keep) ${contentTarget.source} (?:unchanged|intact)\b`, 'iu');
 const deniedAction = /\b(?:no editing|(?:do not|don['’]t|never|without) (?:ever |want you to )?(?:directly )?(?:(?:make|making|apply|applying) (?:(?:any|the) )?(?:edits?|changes?|modifications?)(?: to)?|edit(?:ing)?|rewrit(?:ing|e)|revis(?:ing|e)|modify(?:ing)?|chang(?:e|ing)|polish(?:ing)?|alter(?:ing)?|touch(?:ing)?))/;
 const deniedEnd = /(?=\s*(?:$|[,.!?;:。！？、،؛؟।—–])|\s+(?:directly|at all|in any way|in place|or\s+(?:rewrite|edit|revise|change|modify)\b))/;
@@ -226,14 +228,15 @@ const englishEnd = new RegExp(`(?: (?:yet|for now|right now|at this stage|at the
 const englishFullDenial = new RegExp(`${deniedAction.source}(?: anything(?: (?:in|on|to) ${contentTarget.source})?)?${englishEnd.source}`, 'iu');
 const englishDenial = new RegExp(`${deniedAction.source} (?:${contentTarget.source}|(?:(?:the|my|our) )?original|(?:a|one) (?:single )?word)${englishEnd.source}`, 'iu');
 // Only an object-specific prohibition can coexist with a formatting request.
-const chineseStop = /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:[给給]我)?(?:直接)?/;
+const chineseStop = /(?:不要|不必|不用|[无無]需|禁止|[别別勿])(?:[给給帮幫]我)?(?:直接)?/;
 const chineseEdit = /(?:做出?|作出?|[进進]行|[应應]用)(?:任何|任意)?(?:修改|改[动動写寫]|更改|[变變]更|[编編][辑輯]|修[订訂])(?:或改[动動])?/;
-const chineseObject = /[对對](?:我[们們]?的)?(?:[这這此本该該][个個篇份棵段]?)?(?:原文|原稿|本文|正文|文章|文[档檔件]|[内內]容|文本|文字|作品|[设設][计計]|[树樹]|[论論]文|作文|稿件)(?:的?(?:原文|正文|[内內]容|文字))?/;
 const chineseSkip = /(?:不需要|(?:先|[暂暫][时時])不)(?:直接)?/;
 const chineseFullDenial = new RegExp(`(?:${chineseStop.source}|${chineseSkip.source})(?:${chineseEdit.source}|修改|改[动動]?|更改|[变變]更|[编編][辑輯]|[动動碰](?:任何(?:[东東]西|[内內]容|文字))?)${deniedEnd.source}`, 'u');
-const chineseObjectDenial = new RegExp(`${chineseStop.source}${chineseObject.source}${chineseEdit.source}${deniedEnd.source}`, 'u');
 
-const wholeWork = /(?:我[们們]?的)?(?:[这這此本该該][个個篇份棵]?)?(?:原文|原稿|全文|本文|正文|文字|[内內]容|文本|文[档檔件稿]|稿件|文章|[论論]文|作文|作品|[设設][计計]|[树樹])/;
+const wholeWorkBase = /(?:我[们們]?的)?(?:[这這此本该該][个個篇份棵段]?)?(?:原文|原稿|全文|本文|正文|文字|[内內]容|文本|文[档檔件稿]|稿件|文章|[论論]文|作文|作品|[设設][计計]|[树樹])/;
+const wholeWork = new RegExp(`(?:${wholeWorkBase.source}|${currentEastAsianDocument.source})`, 'u');
+const chineseObjectDenial = new RegExp(
+  `(?:${chineseStop.source}|${chineseSkip.source})[对對]${wholeWork.source}(?:的?(?:原文|正文|[内內]容|文字))?${chineseEdit.source}${deniedEnd.source}`, 'u');
 const maintain = /(?:保持|[维維]持)/;
 
 // Advice alone stays in chat. A request for alternative rewrites can still use the preview.

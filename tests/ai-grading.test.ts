@@ -56,6 +56,34 @@ it('sends untrusted grading inputs as data through the same authenticated stream
   expect(await streamProvider('/api/ai/grade', body, new AbortController().signal)).toBe(output);
 });
 
+it('grades against the displayed rubric while requesting feedback in the interface language', async () => {
+  const lesson = structuredClone(fixture);
+  const [first, second] = lesson.materials.map(material => material.questions[0]);
+  first.criteria[0].en = 'x'.repeat(1800);
+  first.criteria[0]['zh-Hans'] = '译'.repeat(1801);
+  first.explanation.en = 'y'.repeat(4000);
+  const response = 'a'.repeat(4000);
+  const session = await createSession(lesson, 'grade-language-test');
+  await claimSession(session.id, 'writer');
+  for (const { question } of questions(session.lesson)) await saveWorkspaceDraft(session.id, 'writer', question.id, response);
+  const saved = await submitWorkspace(session.id, 'writer');
+  const [batch] = gradeBatches(saved.session, saved.attempts, 'zh-Hans');
+  expect(batch.locale).toBe('zh-Hans');
+  expect(batch.items.find(item => item.id === first.id)).toMatchObject({
+    criteria: first.criteria.map(row => row.en), rationale: first.explanation.en, answers: [response],
+  });
+
+  const attempts = saved.attempts.filter(record => record.questionId === second.id);
+  for (const level of ['A1', 'A2'] as const) {
+    const localized = { criteria: second.criteria.map(row => row['zh-Hans']), rationale: second.explanation['zh-Hans'] };
+    const beginner = { ...saved.session.lesson, targetLevel: level };
+    const corpus = { ...saved.session.lesson, generation: { generator: 'corpus-v1' as const, seed: 0, startingPoint: level } };
+    for (const lesson of [beginner, corpus]) {
+      expect(gradeBatches({ ...saved.session, lesson }, attempts, 'zh-Hans')[0].items[0]).toMatchObject(localized);
+    }
+  }
+});
+
 it('keeps a full passage distinct from a different question excerpt with the same input ID', async () => {
   const lesson = structuredClone(fixture);
   const [short, long] = lesson.materials;
@@ -107,6 +135,109 @@ it('checks decoded feedback for stored credentials before committing a batch',as
   expect(applied).not.toHaveBeenCalled();
   expect(fetcher).toHaveBeenCalledOnce();
   expect(await attempts.get(saved.attempts[0].id)).toEqual(saved.attempts[0]);
+});
+
+const grader = { provider: 'openai' as const, model: 'grader' };
+const credential = { id: 'test', provider: grader.provider, key: 'fixture-secret', label: 'Test' };
+
+function captureGradeRequests() {
+  const sent: GradeContext[] = [];
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    sent.push(body.context);
+    const reply = body.mcpTool ? { arguments: {} } : body.context.items.map((item: GradeContext['items'][number]) => ({
+      id: item.id, criteria: item.criteria.map(() => ({ points: 1, reason: 'Met.' })),
+    }));
+    return new Response('data: ' + JSON.stringify({ delta: { text: JSON.stringify(reply) } }) + '\n\ndata: [DONE]\n\n');
+  });
+  return sent;
+}
+
+it.each(['rubric', 'answer bytes', 'tool result'])('isolates the oversized %s without replacing an existing grade', async reason => {
+  const lesson = structuredClone(fixture);
+  const [first, second] = lesson.materials.map(material => material.questions[0]);
+  const parts = reason === 'rubric' ? 0 : reason === 'answer bytes' ? 8 : 12;
+  if (parts) Object.assign(first, { parts: Array.from({ length: parts }, (_, i) => 'Part ' + i) });
+  else first.criteria[0].en = 'x'.repeat(1801);
+  const answer = parts ? Array(parts).fill((parts === 8 ? '文' : 'a').repeat(4000)) : 'Skipped answer';
+  const session = await createSession(lesson, 'grade-skip-' + parts);
+  await claimSession(session.id, 'writer');
+  await saveWorkspaceDraft(session.id, 'writer', first.id, answer);
+  await saveWorkspaceDraft(session.id, 'writer', second.id, 'Second answer');
+  const submitted = await submitWorkspace(session.id, 'writer');
+  const prior = submitted.attempts.find(item => item.questionId === first.id)!;
+  const grade = { model: 'prior', gradedAt: new Date().toISOString(),
+    criteria: first.criteria.map(() => ({ points: 0.5 as const, reason: 'Previous feedback.' })) };
+  const [graded] = await savePracticeGrades(session.id, 'writer', [{ attemptId: prior.id, grade }]);
+  const other = submitted.attempts.find(item => item.questionId === second.id)!;
+  const reference = reason === 'tool result' ? '\\'.repeat(32_000) : 'Reviewed reference';
+  const tool = { tool: { name: 'lookup' }, keys: [], close: vi.fn(), review: vi.fn(async () => reference) };
+  const sent = captureGradeRequests();
+  const skipped = vi.fn(), saved = vi.fn();
+  await requestPracticeGrades(submitted.session, 'writer', [graded, other], 'en', grader, credential,
+    new AbortController().signal, saved, [credential.key], tool, false, skipped);
+  expect(skipped).toHaveBeenCalledExactlyOnceWith(new Set([first.id]));
+  expect(tool.close).toHaveBeenCalledOnce();
+  expect(tool.review).toHaveBeenCalledOnce();
+  expect(sent).toHaveLength(2);
+  if (reason !== 'tool result') expect(sent[0].items.map(item => item.id)).toEqual([second.id]);
+  expect(sent[1].items.map(item => item.id)).toEqual([second.id]);
+  expect(sent[1].sources).toEqual([{ id: 'material-1', text: lesson.materials[1].blocks[0].text }]);
+  expect(sent[1].externalToolResult).toBe(reference);
+  expect(saved).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: other.id, aiGrade: expect.anything() })], []);
+  expect(await attempts.get(graded.id)).toEqual(graded);
+});
+
+it('splits a reviewed tool result across smaller batches using only the submitted snapshot', async () => {
+  const lesson = structuredClone(fixture);
+  const parts = Array.from({ length: 6 }, (_, i) => 'Part ' + i);
+  for (const material of lesson.materials) Object.assign(material.questions[0], { parts });
+  const session = await createSession(lesson, 'grade-split');
+  await claimSession(session.id, 'writer');
+  const response = parts.map(() => 'a'.repeat(4000));
+  for (const { question } of questions(session.lesson)) await saveWorkspaceDraft(session.id, 'writer', question.id, response);
+  const submitted = await submitWorkspace(session.id, 'writer');
+  const reference = '\\'.repeat(32_000);
+  const review = vi.fn(async () => {
+    submitted.attempts[1].answer = parts.map(() => 'Later edits');
+    submitted.session.lesson.materials[1].blocks[0].text = 'Later edits';
+    return reference;
+  });
+  const sent = captureGradeRequests(), skipped = vi.fn();
+  await requestPracticeGrades(submitted.session, 'writer', submitted.attempts, 'en', grader, credential,
+    new AbortController().signal, vi.fn(), [credential.key], { tool: { name: 'lookup' }, keys: [], review }, false, skipped);
+  expect(review).toHaveBeenCalledOnce();
+  expect(skipped).not.toHaveBeenCalled();
+  expect(sent.map(batch => batch.items.length)).toEqual([2, 1, 1]);
+  expect(sent.slice(1).flatMap(batch => batch.items)).toEqual(sent[0].items);
+  expect(sent.slice(1).flatMap(batch => batch.sources)).toEqual(sent[0].sources);
+  for (const batch of sent.slice(1)) expect(batch.externalToolResult).toBe(reference);
+});
+
+it('closes unused tools when every item is oversized and keeps other failures fatal', async () => {
+  const lesson = structuredClone(fixture);
+  lesson.materials[0].questions[0].prompt = 'x'.repeat(4001);
+  const session = await createSession(lesson, 'grade-skip-all');
+  await claimSession(session.id, 'writer');
+  for (const { question } of questions(session.lesson)) await saveWorkspaceDraft(session.id, 'writer', question.id, 'Answer');
+  const submitted = await submitWorkspace(session.id, 'writer');
+  const [first, second] = submitted.attempts;
+  const skipped = vi.fn(), saved = vi.fn(), fetcher = vi.fn();
+  const tool = { tool: { name: 'lookup' }, keys: ['private-tool-token'], close: vi.fn(), review: vi.fn() };
+  vi.stubGlobal('fetch', fetcher);
+  const send = (rows: typeof submitted.attempts) => requestPracticeGrades(submitted.session, 'writer', rows, 'en', grader,
+    credential, new AbortController().signal, saved, [credential.key], tool, false, skipped);
+  await send([first]);
+  expect(skipped).toHaveBeenCalledExactlyOnceWith(new Set([first.questionId]));
+  await expect(send([first, { ...second, profileId: 'another' }])).rejects.toThrow('AI_GRADE_INVALID');
+  await expect(send([{ ...first, answer: credential.key }, second])).rejects.toThrow('SECRET');
+  await expect(send([{ ...first, answer: tool.keys[0] }, second])).rejects.toThrow('SECRET');
+  await expect(send([{ ...first, answer: ['missing', 'parts'] }, second])).rejects.toThrow();
+  expect(skipped).toHaveBeenCalledOnce();
+  expect(tool.close).toHaveBeenCalledTimes(5);
+  expect(tool.review).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
 });
 
 it('builds context only for answered items and preserves official scoring, abort and backup behavior', async () => {

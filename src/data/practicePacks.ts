@@ -1,3 +1,4 @@
+import { customCorpusLimit, maxInstalledCorpusBanks } from '../core/corpusLimits';
 import { communityPacks, db, type CommunityPackageRecord } from './db';
 import { loadRuntimeResources } from './runtimeResources';
 import { communityPackageReady } from './communityInstall';
@@ -31,9 +32,9 @@ export async function readingSources(profileId: string, file: import('../shared/
       if (row?.state !== 'ready') return;
       if (row.lessons.some(lesson => lesson.skill === 'reading' && !lesson.mode)) imports.push(row);
       if (!row.corpus) continue;
-      if (entries.length >= 100) return;
-      const [{ corpusSchema }, { reviewedReading }] = await Promise.all([import('../core/corpusSchema'), import('./corpus')]);
-      const local = await reviewedReading(corpusSchema.parse(row.corpus).records, maxWords);
+      if (entries.length >= customCorpusLimit) return;
+      const [{ storedCorpusSchema }, { reviewedReading }] = await Promise.all([import('../core/corpusSchema'), import('./corpus')]);
+      const local = await reviewedReading(storedCorpusSchema.parse(row.corpus).records, maxWords);
       if (local.some(record => record.passages.some(passage => passage.quoteProvenance))) return;
       for (const record of local) localRoots.add(record.rootId);
       entries.push({ hash: row.hash, local });
@@ -41,7 +42,7 @@ export async function readingSources(profileId: string, file: import('../shared/
   }
   const reading = hashes.filter(hash => known[hash] === 'reading');
   if (!reading.length) return directory;
-  if (!file || reading.length + entries.length > 512) return;
+  if (!file || reading.length + entries.length > maxInstalledCorpusBanks) return;
   const [index, catalogue] = await Promise.all([
     import('./readingArchive').then(module => module.readingSupplements(file)),
     loadRuntimeResources(),

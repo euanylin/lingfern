@@ -8,15 +8,17 @@ Suivez les [contraintes du corpus](../../../content/corpus/README.md#review-scop
 ## Définir le périmètre du traitement des données publiques {#prepare-a-scoped-public-workload}
 
 1. Vérifiez les droits et les restrictions avant de choisir les tâches dans les [fiches des sources](../../../content/corpus/README.md#recovery-and-provenance). Maintenez le blocage de PG4710. Ne transférez que les données publiques figurant explicitement dans la liste des sources autorisées.
-2. Vérifiez les entrées et sorties du script de pilotage. Pour Wikiquote, utilisez les scripts de création du paquet et d’exécution ci-dessous, les listes des éditions et œuvres autorisées et la recherche de correspondances textuelles exactes. Pour d’autres lectures, utilisez `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` et `reading-expansion-scope-colab.py` si leurs listes d’autorisation le permettent.
+2. Vérifiez les entrées et sorties du script de pilotage. Pour Wikiquote, utilisez les scripts de création du paquet et d’exécution ci-dessous, les listes des éditions et œuvres autorisées et la recherche de correspondances textuelles exactes.
 3. La première commande vérifie le ZIP de Wikiquote. S’il manque, ajoutez `--inputs private/wikiquote/colab/inputs` à la commande. Dans ce répertoire distinct, restaurez à partir de copies vérifiées le fichier `content/corpus/gutenberg.json` figé pour les 35 livres, `content/corpus/raw/` et les données de `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`). Laissez le corpus de travail intact. En local, `--self-test` utilise des ZIP synthétiques pour vérifier les chemins, le manifeste, l’intégrité des fichiers et la protection contre l’écrasement des résultats. Le test de l’analyseur de citations s’exécute dans le cloud.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 Comparez les empreintes du paquet et du manifeste aux valeurs fixées dans le script de pilotage. Distinguez le contrôle local des preuves d’exécution dans le cloud.
+
+Pour les lectures hors Wikiquote, les trois scripts nécessitent les fichiers source, les licences et les registres archivés. Copiez `reading-expansion-colab.py` sans le modifier dans `/content/reading-expansion-colab-scope-reviewed.py` avant de lancer `reading-expansion-additional-colab.py` ou `reading-expansion-scope-colab.py`. Le contrôle du périmètre accepte uniquement les 2 424 paragraphes prévus et les métadonnées du registre correspondant. Vérifiez séparément les sources et les droits d’utilisation de tout nouveau contenu.
 
 ## Exécuter dans un environnement réservé à cette tâche {#execute-on-a-task-owned-runtime}
 

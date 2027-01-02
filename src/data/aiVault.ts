@@ -69,18 +69,28 @@ export async function listAiKeys(profileId: string): Promise<AiVaultRecord[]> {
 
 type KeyInput = ProtocolOptions & Pick<AiVaultRecord, 'id' | 'provider' | 'label' | 'baseUrl' | 'model' | 'disabled'> & { key: string };
 
-export async function saveAiKey(profileId: string, input: KeyInput) {
-  const [record] = await writeKeys(profileId, [{ ...input, key: providerKey.parse(input.key) }]);
+// Replacements change the IV. A label-only edit keeps the sealed value intact.
+function editRevision(row: Pick<AiVaultRecord, 'id' | 'label'>, iv: string) {
+  return JSON.stringify([row.id, row.label, iv]);
+}
+
+function checkRevision(row: AiVaultRecord | undefined, sealed: { iv: string } | undefined, expected: string) {
+  if (!row || !sealed || editRevision(row, sealed.iv) !== expected) throw new Error('API_CONFIG_CHANGED');
+}
+
+export async function saveAiKey(profileId: string, input: KeyInput, expected?: string) {
+  const [record] = await writeKeys(profileId, [{ ...input, key: providerKey.parse(input.key) }], expected);
   return record;
 }
 
 // Encrypt first, then check the unique incoming IDs and write in one transaction.
-async function writeKeys(profileId: string, inputs: KeyInput[]) {
+async function writeKeys(profileId: string, inputs: KeyInput[], expected?: string) {
   const key = await deviceKey();
   const sealed = await Promise.all(inputs.map(input => sealValue(input.key, key, binding(profileId, input))));
   return db.transaction('rw', records, secrets, api, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const existing = await records.bulkGet(inputs.map(input => [profileId, input.id]));
+    if (expected !== undefined) checkRevision(existing[0], await secrets.get([profileId, inputs[0].id]), expected);
     const additions = existing.filter(row => !row).length;
     // Older profiles above the limit can still replace their existing keys.
     if (additions && (await records.where('profileId').equals(profileId).count()) + additions > vaultKeyLimit) throw new Error('AI_KEY_LIMIT');
@@ -147,20 +157,23 @@ export async function readApiConnection(profileId: string) {
     Promise.all([api.get(profileId), encryptedKeys(profileId)]));
   // The IV changes on replacement but survives a label edit. Keep keys out of chat state.
   const keyRevisions = new Map(snapshot.rows.map((row, i) => [row.id, snapshot.sealed[i]?.iv]));
-  return { profileId, value, keyRevisions, ...await decodeKeys(snapshot) };
+  const { credentials, unavailable } = await decodeKeys(snapshot);
+  return { profileId, value, keyRevisions, unavailable,
+    credentials: credentials.map(row => ({ ...row, revision: editRevision(row, keyRevisions.get(row.id)) })) };
 }
 
 export async function readAiCredentials(profileId: string) {
   return (await readAiCredentialState(profileId)).credentials;
 }
 
-export async function renameAiKey(profileId: string, id: string, label: string, enabled?: boolean) {
+export async function renameAiKey(profileId: string, id: string, label: string, enabled?: boolean, expected?: string) {
   return db.transaction('rw', records, secrets, device, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const current = await records.get([profileId, id]);
     if (!current) throw new Error('AI_KEY_MISSING');
     // Reset to the current key's suffix, not a stale form value.
     const sealed = await secrets.get([profileId, id]);
+    if (expected !== undefined) checkRevision(current, sealed, expected);
     const key = (await device.get('device'))?.key as CryptoKey | undefined;
     const secret=await Dexie.waitFor(openValue(sealed,key,binding(profileId,current)));
     const name=label.trim() || (secret.length>4?secret.slice(-4):'••••');
@@ -175,8 +188,9 @@ export async function renameAiKey(profileId: string, id: string, label: string, 
   });
 }
 
-export async function removeAiKey(profileId: string, id: string) {
+export async function removeAiKey(profileId: string, id: string, expected?: string) {
   await db.transaction('rw', records, secrets, async () => {
+    if (expected !== undefined) checkRevision(await records.get([profileId, id]), await secrets.get([profileId, id]), expected);
     await records.delete([profileId, id]);
     await secrets.delete([profileId, id]);
   });

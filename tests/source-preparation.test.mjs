@@ -1,14 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, mkdir, mkdtemp, readdir, writeFile, rm } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { copyFile, readFile, mkdir, mkdtemp, readdir, writeFile, rm } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { beginnerOffsets, paragraphOffsets, sha } from '../scripts/open-reading-corpus.mjs';
 import { recoveredWordSegments } from '../scripts/recovered-listening.mjs';
+import { writeAtomic } from '../scripts/atomic-file.mjs';
 
-// Run portable guards in CI and private source evidence in the local suite.
+test('the Colab candidate helper loads without local publishing scripts', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lingfern-colab-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const helper = join(dir, 'spoken-listening-clips.mjs');
+  await copyFile('scripts/spoken-listening-clips.mjs', helper);
+  const { listeningRuns } = await import(pathToFileURL(helper).href);
+  assert.equal(typeof listeningRuns, 'function');
+});
+
+test('concurrent writers preserve independent drafts and respect create-only targets', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lingfern-atomic-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'one # 资料.json');
+  const url = pathToFileURL(path);
+  await writeFile(path + '.tmp', 'draft');
+  const results = await Promise.allSettled([writeAtomic(url, 'first', true), writeAtomic(path, 'second', true)]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(results.find(result => result.status === 'rejected').reason.code, 'EEXIST');
+  assert.equal(await readFile(path, 'utf8'), results[0].status === 'fulfilled' ? 'first' : 'second');
+  await writeAtomic(url, Buffer.from('complete'));
+  assert.equal(await readFile(path, 'utf8'), 'complete');
+  assert.equal(await readFile(path + '.tmp', 'utf8'), 'draft');
+  assert.equal((await readdir(dir)).length, 2);
+});
 
 test('changed source review fails its hard pin before opening raw sources', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lingfern-pg-review-'));
@@ -135,6 +159,16 @@ test('source bytes and rewritten manifest remain bound to the frozen manifest di
  function expectMap(map,bytes) { assert.deepEqual(map.get('prepared.json'),bytes); }
 });
 
+test('source checks refuse optimized Python before processing data', t => {
+  for (const script of ['listening-colab-check.py', 'wikiquote-colab-run.py']) {
+    const result = spawnSync('python3', ['-I', '-B', '-O', join('scripts', script), '--self-test'], { encoding: 'utf8' });
+    if (result.error?.code === 'ENOENT') return t.skip('Python unavailable');
+    assert.equal(result.status, 1, script);
+    assert.match(result.stderr, /requires? Python assertions/, script);
+    assert.equal(result.stdout, '');
+  }
+});
+
 test('Wikiquote replay verifies the frozen ZIP before touching an expanded reading corpus', async t => {
   const { zipSync } = await import('fflate');
   const root = await mkdtemp(join(tmpdir(), 'lingfern-quote-replay-'));
@@ -220,21 +254,31 @@ test('regenerating a smaller quote catalogue removes only obsolete numbered chun
   assert.deepEqual(await readdir(chunkRoot), ['000.json']);
   assert.equal(run('--check').status, 0);
 
-  // The former writer could already have saved the new index while leaving an orphan.
+  // A valid orphan can remain after an interrupted cleanup.
   await writeFile(join(chunkRoot, '001.json'), oldChunk);
   assert.match(run('--check').stderr, /Unexpected quote chunk file: 001.json/);
   assert.deepEqual(await readFile(join(chunkRoot, '001.json')), oldChunk);
   assert.equal(run().status, 0);
   assert.equal(run('--check').status, 0);
 
-  const unrelated = join(chunkRoot, 'notes.json');
-  await writeFile(unrelated, 'Unrelated file');
   const previousIndex = await readFile(join(content, 'daily-quote-index.json'));
+  const output = join(chunkRoot, '000.json');
+  const current = await readFile(output);
+  const pending = join(content, 'daily-quote-index.json.tmp');
+  await writeFile(pending, 'Independent draft');
+  assert.equal(run().status, 0);
+  assert.equal(await readFile(pending, 'utf8'), 'Independent draft');
   await setCount(65);
-  assert.match(run().stderr, /Unexpected quote chunk file: notes.json/);
-  assert.equal(await readFile(unrelated, 'utf8'), 'Unrelated file');
-  assert.deepEqual(await readFile(join(content, 'daily-quote-index.json')), previousIndex);
-  assert.deepEqual((await readdir(chunkRoot)).sort(), ['000.json', 'notes.json']);
+  for (const [name, contents] of [['notes.json', 'Unrelated file'], ['099.json', '[]'], ['999.json', '[{"id":"draft"}]']]) {
+    const unrelated = join(chunkRoot, name);
+    await writeFile(unrelated, contents);
+    assert(run().stderr.includes('Unexpected quote chunk file: ' + name));
+    assert.equal(await readFile(unrelated, 'utf8'), contents);
+    assert.deepEqual(await readFile(output), current);
+    assert.deepEqual(await readFile(join(content, 'daily-quote-index.json')), previousIndex);
+    assert.deepEqual((await readdir(chunkRoot)).sort(), ['000.json', name]);
+    await rm(unrelated);
+  }
 });
 
 test('base packaging requires the expansion manifest before touching existing outputs', async t => {

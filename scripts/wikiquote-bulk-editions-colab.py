@@ -1,5 +1,9 @@
 """Acquire public editions in the owned bulk job; discovery grants no admission."""
 import argparse, datetime, hashlib, importlib.util, json, pathlib, subprocess, tarfile, time, urllib.request, xml.etree.ElementTree as ET, zipfile
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 BASE = pathlib.Path('/content/lingfern-quote-editions-fast')
 CATALOG = 'https://www.gutenberg.org/cache/epub/feeds/rdf-files.tar.bz2'
 NS = {'pg':'http://www.gutenberg.org/2009/pgterms/', 'dc':'http://purl.org/dc/terms/', 'rdf':'http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rel':'http://id.loc.gov/vocabulary/relators/'}

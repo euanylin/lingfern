@@ -2,8 +2,9 @@ import { createMcpHandler, McpServer, type CallToolResult } from '@modelcontextp
 import { z } from 'zod';
 import { version } from '../package.json';
 import { agentCatalogue } from '../src/shared/agentMcp';
-import { agentRoute, browserTask, encodeCatalogue, finishAgentTask, nextAgentTask, waitForAgent, webAction } from './agents';
-import { ApiError, boundedBody, digest, privateJson, randomSecret } from './auth';
+import { activePair, agentRoute, browserTask, encodeCatalogue, finishAgentTask, nextAgentTask, waitForAgent, webAction } from './agents';
+import { ApiError, digest, privateJson, randomSecret } from './auth';
+import { boundedJson } from './body';
 import { agentToolNames, registerAgentTools } from './mcp';
 import type { SharingEnv } from './sharing';
 import schema from './migrations/0010_agent_pairs.sql';
@@ -34,8 +35,7 @@ async function call(operation:()=>Promise<Record<string,unknown>>):Promise<CallT
 async function serve(request:Request,env:SharingEnv,db:D1DatabaseSession) {
   const bearer=request.headers.get('Authorization')?.replace(/^Bearer +/i,'');
   if (!bearer?.startsWith(pairToken) || !valid(bearer.slice(pairToken.length))) throw new ApiError('AGENT_CONNECTION',401);
-  const link=await db.prepare(`SELECT connection_id AS id FROM mcp_agent_pairs
-    WHERE proof=? AND expires_at>unixepoch() AND (available_until>unixepoch() OR deadline>unixepoch())`)
+  const link=await db.prepare(`SELECT connection_id AS id FROM mcp_agent_pairs WHERE proof=? AND ${activePair}`)
     .bind(await digest(bearer)).first<{id:string}>();
   if (!link) throw new ApiError('AGENT_CONNECTION',401);
   const handler=createMcpHandler(()=>{
@@ -77,7 +77,7 @@ async function createInvite(request:Request,db:D1DatabaseSession,ticket:string,b
     db.prepare('DELETE FROM mcp_agent_pairs WHERE browser=? AND ticket IS NOT NULL').bind(browser),
     db.prepare(`INSERT INTO mcp_agent_pairs(connection_id,browser,bucket,ticket,expires_at)
       SELECT ?,?,?,?,unixepoch()+300
-      WHERE (SELECT count(*) FROM mcp_agent_pairs WHERE browser=?)<8
+      WHERE (SELECT count(*) FROM mcp_agent_pairs WHERE browser=? AND ${activePair})<8
       AND (SELECT count(*) FROM mcp_agent_pairs WHERE bucket=?)<60`).bind(id,browser,bucket,code,browser,bucket),
   ]);
   if (!result[2].meta.changes) throw new ApiError('AGENT_BUSY',429);
@@ -135,8 +135,7 @@ export async function agentPairRoute(request:Request,env:SharingEnv) {
       const pending=request.headers.get('X-Lingfern-Invite');
       if (browser && pending && z.uuid().safeParse(pending).success) await waitForClaim(db,browser,pending,request.signal);
       const rows=browser?await db.prepare(`SELECT connection_id AS id,name,catalogue FROM mcp_agent_pairs
-        WHERE browser=? AND catalogue IS NOT NULL AND expires_at>unixepoch()
-        AND ((proof IS NOT NULL AND available_until>unixepoch()) OR deadline>unixepoch()) ORDER BY expires_at DESC LIMIT 8`)
+        WHERE browser=? AND catalogue IS NOT NULL AND ${activePair} ORDER BY expires_at DESC LIMIT 8`)
         .bind(browser).all<{id:string;name:string;catalogue:string}>():undefined;
       const clients=rows?.results.map(({id,name,catalogue})=>({id,name,models:JSON.parse(catalogue),paired:true}))??[];
       return await agentRoute(request,env,{pairing:true,clients});
@@ -148,7 +147,7 @@ export async function agentPairRoute(request:Request,env:SharingEnv) {
       return await serve(request,pairEnv,db);
     }
     const limit=path!==pairPath ? 6_000_000 : native ? 64_000 : 1024;
-    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(request.body,limit)));
+    const data=await boundedJson(request, limit);
     if (path===pairPath) {
       const body=pairing.parse(data);
       if (body.action==='claim') {

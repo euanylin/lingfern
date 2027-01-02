@@ -9,7 +9,9 @@ description: "Return to unfinished questions from History, start a fresh attempt
 4. In History, use the arrow next to a title to see saved answers. Open the title of a full entry to review the original questions, feedback and score. Selecting the title of a synced summary can take you straight into another attempt.
 5. To try again, expand the entry and select **Practice** if available. This resumes a matching standalone draft or starts a new attempt. The original result stays intact. Test rules still apply when you repeat a submitted test from its full record.
 
-If you need to correct a completion time, enter it in this device’s local time. If the saved time changes while you edit, choose **Use saved time**. To submit your entry instead, choose **Keep my entry** and then **Use this time**.
+If only synced summaries remain, a new attempt may have different choices or a different sequence of steps. Without the original question text, the blank may also move.
+
+If you need to correct a completion time, enter it in this device’s local time. If the saved time or the device’s time zone changes while you edit, choose **Use saved time**. To submit your entry instead, choose **Keep my entry** and then **Use this time**.
 
 ## Recovering work after a failed save {#check}
 

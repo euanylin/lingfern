@@ -13,6 +13,7 @@ import { WritingIcon } from './WritingIcon';
 
 export type Proposal = {
   id: string; turn:number; base?: WritingRevision; title: string; before: string; after: string; full: string;
+  storyNumbers?: ReadonlyMap<string, number>;
   wordPatches?: WordPatches; format?: WritingFormat; word?: DocumentSelection['word']; start?:number; end?:number; alternative?:boolean; summary?:string;
 };
 
@@ -84,24 +85,25 @@ export function formatSummary(format:WritingFormat,t:WritingCopy) {
   return formatRows(format,t).map(({scope,values})=>[scope,...values.map(({label,value})=>label+' '+value)].filter(Boolean).join(' · ')).join('\n');
 }
 
-function wordLocation(target:string,t:WritingCopy) {
+function wordLocation(target:string,t:WritingCopy,storyNumbers?:Proposal['storyNumbers']) {
   const labels:Record<string,string>={header:t.wordHeader,footer:t.wordFooter,
     footnote:t.wordFootnote,endnote:t.wordEndnote,comment:t.wordComment};
   const [,kind,number,paragraph]=/^([a-z]+)(\d+)(?:\.(\d+))?$/.exec(target) ?? [];
   const location=t.paragraphRange.replace('{range}',paragraph ?? number);
   if (kind==='p') return location;
-  return labels[kind]+' '+(kind==='comment' ? Number(number)+1 : number)+' · '+location;
+  const ordinal=storyNumbers?.get(kind+number);
+  return labels[kind]+(ordinal ? ' '+ordinal : '')+' · '+location;
 }
 
-export function patchSummary(patches:WordPatches,t:WritingCopy) {
-  return patches.map(({target,before,after})=>wordLocation(target,t)+' · '+before+' → '+after).join('\n');
+export function patchSummary(patches:WordPatches,t:WritingCopy,storyNumbers?:Proposal['storyNumbers']) {
+  return patches.map(({target,before,after})=>wordLocation(target,t,storyNumbers)+' · '+before+' → '+after).join('\n');
 }
 
 function ChangePreview({item,t}:{item:Proposal;t:WritingCopy}) {
   const {format,wordPatches,before}=item;
   if (wordPatches) return <div className="writing-target-changes">
     {wordPatches.map((patch,index)=><section key={index}>
-      <strong>{wordLocation(patch.target,t)}</strong>
+      <strong>{wordLocation(patch.target,t,item.storyNumbers)}</strong>
       <WritingDiff change={patch} literal t={t}/>
     </section>)}
   </div>;

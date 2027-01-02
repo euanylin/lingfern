@@ -1,4 +1,5 @@
 import { activityUnits, unfold } from '../core/fern';
+import { nearInteger } from '../shared/measurements';
 import type { Work } from './work';
 
 // A completed practice contributes one unit, a complete test three. Keep the
@@ -7,7 +8,7 @@ const thresholds = [0, 1, 3, 8, 16, 32];
 const seasonLength = 12;
 const maturity = thresholds.at(-1)!;
 export function growthAt(units: number) {
-  const amount = Number.isFinite(units) ? Math.max(0, units) : 0;
+  const amount = Number.isFinite(units) ? nearInteger(Math.max(0, units)) : 0;
   const i = thresholds.findIndex(value => value > amount);
   const extension = Math.max(0, amount - maturity) / seasonLength;
   const progress = i < 0 ? 1 : (i - 1 + (amount - thresholds[i - 1]) / (thresholds[i] - thresholds[i - 1])) / (thresholds.length - 1);

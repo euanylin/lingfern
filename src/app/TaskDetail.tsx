@@ -3,24 +3,26 @@ import { useTaskDialog } from './useTaskDialog';
 import { contentText, instructionCopy, messages } from '../locales';
 import { audioAttribution } from './teachingCopy';
 import { GutenbergLicence } from './GutenbergLicence';
-import { practiceLocale } from '../shared/content';
+import { materialPackageId, practiceLocale } from '../shared/content';
+import { withDeadline } from '../shared/deadline';
 import { forPackageFiles } from '../data/packageFiles';
 import { additionalCredits, previewFiles } from './taskPreview';
 import { workspaceMaterialOrder } from '../shared/practiceWorkspace';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Lesson, Locale } from '../shared/content';
-import { communityPacks, type CommunityPackageRecord } from '../data/db';
-import { communityCacheName } from '../data/communityInstall';
+import { communityCacheName, communityOwnerReader, pairedRecording, recordingPair } from '../data/communityInstall';
 import { checkPreviewMedia, stagedRecording } from '../data/exerciseRecording';
 
 const labels = messages('taskDetail');
 const materialCredits = (lesson: Lesson) => lesson.generation?.generator === 'corpus-v1' || lesson.generation?.generator === 'corpus-check-v1';
 type Source = { title: string; author: string; license: string; additional?: ReturnType<typeof additionalCredits> };
 
-export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, onCheck, onClose, startError, available, practiceReason, additionalLesson, heading }: { additionalLesson?: Lesson; heading?: string; practiceReason?: 'reteach' | 'retry' | 'review'; available: boolean; startError: string; lesson: Lesson; locale: Locale; profileId: string; action: string; busy: boolean; onStart: (lesson: Lesson) => Promise<void>; onCheck?: (lesson: Lesson) => Promise<void>; onClose: () => void }) {
+export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, onCheck, onClose, startError, available, practiceReason, additionalLesson, heading, prepareCatalogue }: { prepareCatalogue?: boolean; additionalLesson?: Lesson; heading?: string; practiceReason?: 'reteach' | 'retry' | 'review'; available: boolean; startError: string; lesson: Lesson; locale: Locale; profileId: string; action: string; busy: boolean; onStart: (lesson: Lesson) => Promise<void>; onCheck?: (lesson: Lesson) => Promise<void>; onClose: () => void }) {
   const t = labels[locale];
   const previews = useMemo(() => additionalLesson ? [lesson, additionalLesson] : [lesson], [lesson, additionalLesson]);
+  const [prepared, setPrepared] = useState<{ source: Lesson; lesson: Lesson }>();
+  const practice = !prepareCatalogue ? lesson : prepared?.source === lesson ? prepared.lesson : undefined;
   const [sources, setSources] = useState<(Source | undefined)[]>([]);
   const [resourceState, setResourceState] = useState<'loading' | 'ready' | 'failed'>(() => {
     const needsResources = previews.some(preview => !preview.generation || !!preview.communityPackageId
@@ -39,13 +41,10 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
   useLayoutEffect(() => {
     let disposed = false;
     const controller = new AbortController();
-    const owners = new Map<string, Promise<CommunityPackageRecord | undefined>>();
+    // The active session can disappear while this catalogue dialog is open.
+    if (prepareCatalogue) setResourceState('loading');
+    const readOwner = communityOwnerReader(profileId);
     const stores = new Map<string, Promise<Cache>>();
-    const readOwner = (hash: string) => {
-      const pending = owners.get(hash) ?? communityPacks.get([profileId, hash]);
-      owners.set(hash, pending);
-      return pending;
-    };
     void (async () => {
       const credits = await Promise.all(previews.map(async preview => {
         if (!preview.communityPackageId) {
@@ -55,21 +54,38 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
         }
         const pack = await readOwner(preview.communityPackageId);
         const source = pack?.sources.find(item => `community:${pack.hash}:${item.id}` === preview.sourceId);
-        if (!source && !((pack?.spoken || pack?.preview) && materialCredits(preview))) throw new Error('MISSING_SOURCE');
+        // The original credits stay on the lesson. Check the replacement audio below.
+        const reissued = !pack && preview.skill === 'listening' && recordingPair(preview.communityPackageId)
+          && preview.materials.some(material => material.audio && materialPackageId(preview, material) === preview.communityPackageId);
+        if (!source && !((pack?.spoken || pack?.preview || reissued) && materialCredits(preview))) throw new Error('MISSING_SOURCE');
         return source && pack && !materialCredits(preview)
           ? { ...source, additional: additionalCredits(preview, source, pack.sources) } : source;
       }));
       controller.signal.throwIfAborted();
       setSources(credits);
-      await forPackageFiles(previewFiles(previews), async ({ hash, file }) => {
+      // A new community task can gain or lose question types during assembly.
+      // Keep the original catalogue entry for credits and reuse the exact preview when starting.
+      if (prepareCatalogue) {
+        const { organizePractice } = await import('../core/practiceOrganization');
+        controller.signal.throwIfAborted();
+        setPrepared({ source: lesson, lesson: organizePractice(lesson) });
+      }
+      await forPackageFiles(previewFiles(previews), async ({ hash, file, material }) => {
         try {
           const kind = 'author' in file ? 'audio/' : 'image/';
           if (!hash) return await checkPreviewMedia(controller.signal, kind, signal => fetch(file.src, { signal }));
           const owner = await readOwner(hash);
           controller.signal.throwIfAborted();
-          if (owner?.state === 'staged' && 'author' in file) {
-            await stagedRecording(owner, file);
-            return;
+          if ('author' in file) {
+            if (owner?.state === 'staged') {
+              await stagedRecording(owner, file);
+              return;
+            }
+            const paired = pairedRecording(profileId, hash, material, readOwner);
+            if (paired) {
+              if (!await withDeadline(controller.signal, 30_000, () => paired, 'MISSING_MEDIA')) throw new Error('MISSING_MEDIA');
+              return;
+            }
           }
           if (owner?.state !== 'ready') throw new Error('MISSING_MEDIA');
           const name = communityCacheName(hash);
@@ -89,7 +105,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       }
     })().catch(() => { controller.abort(); if (!disposed) setResourceState('failed'); });
     return () => { disposed = true; controller.abort(); };
-  }, [previews, profileId, retry]);
+  }, [previews, profileId, retry, prepareCatalogue, lesson]);
   // Start media reads before the native dialog lays out its focus target.
   const { open, close, dialogProps, bodyProps } = useTaskDialog(lesson.id, onClose);
   const warmPlayer = !!lesson.communityPackageId && lesson.skill === 'listening' ||
@@ -114,7 +130,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
   const titleLang = title === lesson.title.en ? 'en' : undefined;
   const goal = instructionCopy(lesson.goal, contentLocale);
   const additionalTitle = additionalLesson && contentText(additionalLesson.title, locale);
-  const mediaReady = resourceState === 'ready';
+  const mediaReady = resourceState === 'ready' && !!practice;
   const preparing = useBriefReferenceWait(available && !retry && resourceState === 'loading');
   const focus = lesson.generation?.generator === 'corpus-v1' ? lesson.generation.focus : undefined;
   const chooseMode = !!onCheck && !lesson.mode;
@@ -154,7 +170,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       {heading && <h3 lang={titleLang}>{title}</h3>}
       <p lang={goal.lang}>{goal.text}</p>
       {practiceReason && focus && <p className="muted">{t[practiceReason]}: {t.kinds[focus]}</p>}
-      {details(lesson)}
+      {practice && details(practice)}
       {additionalLesson && <section><p className="eyebrow">{skillLabels[additionalLesson.skill]}</p><h3 lang={additionalTitle === additionalLesson.title.en ? 'en' : undefined}>{additionalTitle}</h3>{details(additionalLesson)}</section>}
       {!mediaReady && <p role="status" className={resourceState === 'failed' ? 'error' : 'sr-only'}>{resourceState === 'loading' ? messages('practiceOptions')[locale].loading : available ? messages('corpusPractice')[locale].failed : t.unknown}</p>}
       {available && !mediaReady && (resourceState === 'failed' || retry > 0) && <button ref={retryButton} type="button" className="button" aria-disabled={resourceState === 'loading'} onClick={() => {
@@ -164,7 +180,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       {startError && <p className="error" role="alert">{startError}</p>}
       <div data-awaiting-controls={preparing || undefined} className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
         {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice"
-          aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>
+          aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => { if (practice) void onStart(practice); }}>
           {chooseMode ? messages('taskDetail_practice')[locale] : action}
         </button> : <a className="button primary" href="/library">{action}</a>}
         {chooseMode && <button type="button" className="button" data-mode="test" disabled={!available || busy || !open || !mediaReady} onClick={() => void onCheck(lesson)}>{(messages('taskDetail_test')[locale])}</button>}

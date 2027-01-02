@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { db, profiles, settings, savePreferences, saveSetting, projectPreferences, bootstrapSyncEvents, syncEvents, syncClocks } from '../src/data/db';
+import { db, profiles, settings, saveLanguage, savePreferences, saveSetting, projectPreferences, bootstrapSyncEvents, syncEvents, syncClocks } from '../src/data/db';
 import { initialPreferences, preferencesSchema } from '../src/shared/preferences';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
 import { selectPractice } from '../src/data/practice';
@@ -32,6 +32,24 @@ it('persists separate practice selections atomically, validates IDs, and retains
 });
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
+it('keeps the browser language override across profile transfers without syncing it', async () => {
+  await profiles.add({ id: 'local', name: 'Local', createdAt: new Date().toISOString() });
+  await saveLanguage('local', 'fr');
+  await saveLanguage('local', 'browser');
+  const snapshot = await inspectBackup(await exportBackup('local'));
+  expect(snapshot.records.syncEvents.map(row => row.payload)).toEqual([{ key: 'locale', value: 'fr' }]);
+  const restored = await importBackup(snapshot);
+  const preferences = await projectPreferences(restored);
+  expect(preferences.followBrowser).toBe(true);
+  expect(preferences.values.get('locale')).toBe('fr');
+  await saveLanguage(restored, 'ja');
+  const copy = await importBackup(await inspectBackup(await exportBackup(restored)));
+  const explicit = await projectPreferences(copy);
+  expect(explicit.followBrowser).toBe(false);
+  expect(explicit.values.get('locale')).toBe('ja');
+  expect((await projectPreferences('local')).followBrowser).toBe(true);
+});
+
 it('saves profile choices and locale atomically and restores them without altering the original', async () => {
   await profiles.add({ id: 'one', name: 'One', createdAt: new Date().toISOString() });
   const preferences = { ...initialPreferences, reading: 'C2' as const, listening: 'A1' as const, step: 4, completed: true };

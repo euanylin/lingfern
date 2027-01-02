@@ -30,7 +30,8 @@ export function subscribeToResources(changed: () => void, followCatalogue: () =>
       const [sent, scope] = event.newValue.split(':');
       if (!channel || sent === 'fallback') receive(scope === 'catalogue');
     };
-    const resume = () => receive(true);
+    // A peer can install or remove files without changing the catalogue.
+    const resume = () => receive(false);
     window.addEventListener('storage', stored);
     if (!channel) window.addEventListener('focus', resume);
     stopWatching = () => {

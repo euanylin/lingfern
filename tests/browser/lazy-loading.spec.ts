@@ -285,6 +285,38 @@ test('reloading changes the quotation while keeping English LTR and the source k
 });
 
 
+for (const laterFails of [true, false]) test(`a completed language save stays in sync when a later choice ${laterFails ? 'fails' : 'succeeds'}`, async ({ page }) => {
+  await page.route(/\/src\/data\/db\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+      const writeLanguage = saveLanguage;
+      saveLanguage = async (profile, value) => {
+        await writeLanguage(profile, value);
+        if (value === 'fr') await new Promise(resolve => window.finishFrench = resolve);
+      };` });
+  });
+  if (laterFails) await page.route(/\/src\/locales\/ja\/teaching\.json/, route => route.abort('failed'));
+  await page.goto('/settings');
+  const trigger = page.locator('.settings-language .setting-trigger');
+  const choose = async (value: string) => {
+    await trigger.click();
+    await page.getByRole('listbox').locator(`[data-value="${value}"]`).click();
+  };
+  await choose('fr');
+  await page.waitForFunction(() => typeof Reflect.get(window, 'finishFrench') === 'function');
+  await choose('ja');
+  if (laterFails) await expect(page.locator('.settings-language [role=alert]')).toBeVisible();
+  else await expect(trigger).toHaveAttribute('data-value', 'ja');
+  await page.evaluate(() => Reflect.get(window, 'finishFrench')());
+  const expected = laterFails ? 'fr' : 'ja';
+  await expect(trigger).toHaveAttribute('data-value', expected);
+  await expect(page.locator('html')).toHaveAttribute('lang', expected);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lingfern-interface-v1')!)))
+    .toMatchObject({ locale: expected, followBrowser: false });
+  await page.reload();
+  await expect(trigger).toHaveAttribute('data-value', expected);
+});
+
 test('a slower earlier teaching request cannot overwrite the latest saved language', async ({ page }) => {
   let release!: () => void, started!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });

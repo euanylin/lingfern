@@ -3,7 +3,7 @@ import { readWithReconnect } from '../src/app/useReferenceData';
 import { serveDocument } from '../src/docs/service';
 import { loadSearch } from '../src/docs/search';
 import { recentDocs } from '../src/shared/docCache';
-import { referenceJson } from '../src/shared/referenceJson';
+import { readJsonStream, referenceJson } from '../src/shared/referenceJson';
 import { lookupDictionary, lookupDictionarySense, suggestDictionary } from '../src/shared/dictionary';
 import { loadWordNetPos } from '../src/shared/wordnet-pos';
 
@@ -137,6 +137,20 @@ it('allows retry despite a fetch ignoring abort and discards the late body', asy
   expect((await lookupDictionary('xylophone')).senses[0].definition).toBe('retry');
   expect(read).toHaveBeenCalledTimes(2);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['abort', 'limit', 'progress'])('unlocks a reference stream after %s even if cleanup stalls', async reason => {
+  const stop = new AbortController(), cancel = vi.fn(() => new Promise<void>(() => {}));
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(Uint8Array.of(123, 125)); }, cancel,
+  });
+  const pending = readJsonStream(stream, stop.signal, () => {
+    if (reason === 'progress') throw Error('PROGRESS');
+  }, reason === 'limit' ? 1 : 2);
+  if (reason === 'abort') stop.abort(Error('ABORTED'));
+  await expect(pending).rejects.toThrow(reason === 'abort' ? 'ABORTED' : reason === 'limit' ? 'REFERENCE_SIZE' : 'PROGRESS');
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(stream.locked).toBe(false);
 });
 
 it.each(['abort', 'idle'] as const)('stops a reference body on %s without extending the deadline for empty chunks', async reason => {

@@ -206,7 +206,7 @@ export async function commitGarden(profileId:string, expected:string, edit:Garde
         throw new WorkError('revision','older');
     }
   }
-  return db.transaction('rw',[profiles,settings,syncEvents,syncClocks],async ()=>{
+  return db.transaction('rw',[profiles,settings,syncEvents,syncClocks,...('remove' in edit?[db.table('syncBatches')]:[])],async ()=>{
     if(!await profiles.get(profileId))throw new WorkError('profile','conflict');
     const current=await rows(profileId);
     if(stamp(current)!==expected)throw new WorkError('revision','conflict');

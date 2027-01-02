@@ -1,5 +1,9 @@
 """Run whole-programme ASR/alignment diagnostics while retaining every acceptance hold."""
 import datetime, hashlib, importlib.util, json, pathlib, time
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT=pathlib.Path('/content/lingfern-listening-20261009')
 def run():
     from faster_whisper import WhisperModel

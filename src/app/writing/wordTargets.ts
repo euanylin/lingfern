@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { editRanges, groupWordEdits, type WordPatches } from '../../shared/wordAssistant';
 import { writingDocxLimit } from '../../shared/writing';
 import { isEditableParagraph, parseXml, word, WordEditUnsupported } from './wordRoundTrip';
-import { hiddenWordRuns } from './wordPrivacy';
+import { hiddenWordRuns } from './wordVisibility';
 import { requestedStoryScope, stories, type Story } from './wordScope';
 
 export { requestedStories, wordHistory } from './wordScope';
@@ -30,8 +30,8 @@ export const canPatch = (p:Element,body:Element,text:string) => !!text && nodesF
 
 // References are ordered by the body, independently of XML IDs and ZIP
 // entry order. Never renumber around a missing, hidden or ambiguous item.
-function orderedTargets(files:Parts,body:Element,kind:Story,positions:Set<number>,links:Element[],hidden:Set<Element>) {
-  const empty = new Set<string>();
+function orderedTargets(files:Parts,body:Element,kind:Story,links:Element[],hidden:Set<Element>) {
+  const empty: string[] = [];
   const page = kind==='header' || kind==='footer';
   const refs = elements(body,kind+'Reference');
   if (!refs.length) return empty;
@@ -76,16 +76,10 @@ function orderedTargets(files:Parts,body:Element,kind:Story,positions:Set<number
     }
   }
   if (ids.some(id=>!names.get(id))) return empty;
-  const selected=new Set<string>();
-  for (const index of positions) {
-    const id = index && ids.at(index<0 ? index : index-1);
-    if (!id) return empty;
-    selected.add(names.get(id)!);
-  }
-  return selected;
+  return ids.map(id=>names.get(id)!);
 }
 
-function auxiliary(files:Parts,body:Element,requested:readonly Story[],positions?:Map<Story,Set<number>>) {
+function auxiliary(files:Parts,body:Element,requested:readonly Story[],positions?:Map<Story,Set<number>>,storyNumbers?:Map<string,number>) {
   const rows = new Map<string,{name:string;node:Element;container:Element;text:string}>();
   const links = files['word/_rels/document.xml.rels'];
   if (!requested.length || !links) return rows;
@@ -100,8 +94,15 @@ function auxiliary(files:Parts,body:Element,requested:readonly Story[],positions
   };
   const relationships = [...parseXml(links).documentElement.children];
   const selected = new Map<Story,Set<string>>();
-  for (const [kind,order] of positions ?? []) {
-    if (requested.includes(kind)) selected.set(kind,orderedTargets(files,body,kind,order,relationships,hiddenBody));
+  for (const kind of requested) {
+    const positionsForKind = positions?.get(kind);
+    if (!positionsForKind && !storyNumbers) continue;
+    const order = orderedTargets(files,body,kind,relationships,hiddenBody);
+    if (storyNumbers) order.forEach((id,i)=>storyNumbers.set(id,i+1));
+    if (positionsForKind) {
+      const ids = [...positionsForKind].map(index=>index ? order.at(index<0 ? index : index-1) : undefined);
+      selected.set(kind,new Set(ids.every(id=>id!==undefined) ? ids : []));
+    }
   }
   for (const link of relationships) {
     const kind = requested.find(story=>link.getAttribute('Type') === relationship + '/' +
@@ -150,9 +151,9 @@ function auxiliary(files:Parts,body:Element,requested:readonly Story[],positions
   return rows;
 }
 
-export function readStories(files:Parts,body:Element,instruction:string) {
+export function readStories(files:Parts,body:Element,instruction:string,storyNumbers?:Map<string,number>) {
   const {kinds,positions} = requestedStoryScope(instruction);
-  return [...auxiliary(files,body,kinds,positions)].map(([target,{text}])=>({target,text}));
+  return [...auxiliary(files,body,kinds,positions,storyNumbers)].map(([target,{text}])=>({target,text}));
 }
 
 function patch(nodes:Element[], start:number, end:number, after:string) {

@@ -95,7 +95,8 @@ it('merges verified local choices only for the active profile and reflects remov
   vi.stubGlobal('fetch', fetch);
   const bank: Corpus = JSON.parse(readFileSync('public/corpus/gutenberg-2.json', 'utf8'));
   const record = bank.records.find(item => item.passages.some(p => p.wordCount <= 300 && !p.startingPoints))!;
-  const local = { ...record, id: 'gutenberg-9000000', rootId: 'gutenberg-book-9000000', title: 'Synthetic local text' };
+  const local = { ...record, id: 'gutenberg-9000000', originalUrl: 'https://www.gutenberg.org/ebooks/9000000',
+    downloadUrl: 'https://www.gutenberg.org/cache/epub/9000000/pg9000000.txt', rootId: 'gutenberg-book-9000000', title: 'Synthetic local text' };
   const readLocal = async (id: string) => (await materialChoices(id, 'reading', undefined, [], [])).filter(item => item.value === local.rootId);
   const hash = 'f'.repeat(64);
   try {

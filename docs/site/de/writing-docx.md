@@ -11,6 +11,8 @@ Wähle **Einfügen → Grafik**, ziehe ein Bild auf eine Seite oder füge es an 
 
 Wähle **DOCX**, um die Originalmedien zu behalten. Öffne die Datei in einem Programm, das die eingebetteten Bildformate unterstützt. Ältere Programme zeigen SVG oder WebP unter Umständen nicht an. **Drucken oder als PDF speichern** nutzt die Druckfunktion des Browsers.
 
+Beim Export als HTML, RTF oder ODT werden BMP-Dateien und statische SVG-Bilder in PNG umgewandelt. Große Bilder können verkleinert werden.
+
 | Inhalt | Verhalten |
 | --- | --- |
 | Unveränderte DOCX-Datei | Beim Speichern als Word-Datei lädst du das Original bytegenau herunter. |

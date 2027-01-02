@@ -1,14 +1,15 @@
 import { catalogueChanged, downloadError, resourceSize as size, transferMeter, useDownloadFocus, useResourceDownload } from './resourceDownload';
 import { SingleLineField } from './SingleLineField';
+import { preventRepeatedEnter } from './ime';
 import { DisclosurePanel } from './DisclosurePanel';
 import { AnimatedDetails } from './AnimatedDetails';
-import { closeModal, isBackdropClick, showModal } from './modal';
+import { ResourceRemovalDialog } from './ResourceRemovalDialog';
 import { contentLocale } from '../shared/locale';
 import { messages } from '../locales';
 import { catalogueRevision, loadCachedRuntimeResources, loadRuntimeResources, runtimeResources, watchResourceChanges } from '../data/runtimeResources';
 import { sourcePacks, sourcePackInventory, removeSourcePack } from '../data/sourcePacks';
-import { createPortal } from 'react-dom';
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMessageKey } from './useMessageKey';
 import { topicSchema, type Locale } from '../shared/content';
 import type { TreeForm } from '../shared/tree-diagram';
 import { firstRunCopy } from './FirstRun';
@@ -143,7 +144,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
   const [collapsedMatches, setCollapsedMatches] = useState<Set<string>>(new Set());
   const [removal, setRemoval] = useState<{ groups: typeof downloadableGroups; revision: number }>();
   const confirmingRemoval = !!removal;
-  const removalDialog = useRef<HTMLDialogElement>(null), removalCancel = useRef<HTMLButtonElement>(null), removalTrigger = useRef<HTMLButtonElement>(null);
+  const removalDialog = useRef<HTMLDialogElement>(null), removalTrigger = useRef<HTMLButtonElement>(null);
   const [installing, setInstalling] = useState(false);
   const actionsVisible = installing || (catalogueReady && selected.size > 0);
   const actions = useRef<HTMLDivElement>(null);
@@ -154,7 +155,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
   const { preparing, downloadResource } = useResourceDownload();
   const [total, setTotal] = useState(0);
   const [active, setActive] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useMessageKey(t);
   const controller = useRef<AbortController | null>(null), busy = useRef(false), progressTime = useRef(0);
   useEffect(() => {
     if (initialInstalled) {
@@ -305,8 +306,6 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
     const matches = matching(candidates, term);
     if (matches.length) selectGroups(matches.map(group => group.id));
   }
-  useEffect(() => { if (confirmingRemoval) { showModal(removalDialog.current); removalCancel.current?.focus(); } }, [confirmingRemoval]);
-  function closeRemoval() { if (deleting) return; closeModal(removalDialog.current, () => { setRemoval(undefined); removalTrigger.current?.focus(); }); }
   const togglePackage = useCallback((id: string) => {
     setSelected(previous => {
       const next = new Set(previous);
@@ -382,13 +381,13 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
     } catch (cause) {
       if (request.signal.aborted && cause instanceof Error && cause.name === 'AbortError') cancelled = true;
       else if (catalogueChanged(cause)) failCatalogue();
-      else setError(t[downloadError(cause)]);
+      else setError(downloadError(cause));
     } finally {
       busy.current = false;
       const state = await refresh();
       if (cancelled && state) {
         if (currentGroup && state.found.has(currentGroup)) finished.add(currentGroup);
-        if (finished.size < packages.length) setError(t.cancelled);
+        if (finished.size < packages.length) setError('cancelled');
       }
       setSelected(previous => new Set([...previous].filter(id => !finished.has(id))));
       setInstalling(false); setActive(''); controller.current = null;
@@ -400,7 +399,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
     try {
       if (removableSources.length) await removeSourcePack(removableSources.map(group => group.id), profileId, removal.revision);
       if (removablePublic.length) await removeOfflineResources(removablePublic.map(group => group.id), removal.revision);
-    } catch { setError(t.removeFailed); }
+    } catch { setError('removeFailed'); }
     finally {
       busy.current = false;
       const state = await refresh();
@@ -413,7 +412,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
     return watchResourceChanges(() => { if (!busy.current) void refresh(); });
   }, [refresh]);
   const meter = transferMeter(t, preparing, progress, total);
-  return <section ref={section} className="offline-install" data-picker-region="" data-nosnippet="" aria-label={t.title} aria-busy={checking}>
+  return <section ref={section} className="offline-install" onKeyDownCapture={preventRepeatedEnter} data-picker-region="" data-nosnippet="" aria-label={t.title} aria-busy={checking}>
     <h2>{t.title}</h2>
     {checking && downloadableGroups.length > 0 && <p role="status" className="sr-only">{t.checking}</p>}
     {catalogueState === 'failed' && <p role="alert" className="error">{t.catalogueFailed} <button ref={retryButton} className="button" type="button" onClick={() => { restoreCatalogueFocus.current = true; setCatalogueState('loading'); setCatalogueAttempt(previous => previous + 1); }}>{messages('app')[locale].retry}</button></p>}
@@ -437,7 +436,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialChec
         <progress max={meter.max} value={meter.value} aria-label={meter.label}/>
         <button className="button" type="button" onClick={() => controller.current?.abort()}>{t.cancel}</button></div> : <div className="offline-actions">{removable.length > 0 && <button className="button offline-remove" aria-label={t.remove} ref={removalTrigger} type="button" disabled={deleting || removable.length === 0} onClick={() => { captureActionFocus(); setRemoval({ groups: removable, revision }); }}>{deleting ? t.removing : ui.removeAction}</button>}{chosen.length > 0 && <button aria-label={t.start} className="primary" type="button" disabled={deleting || !online || chosen.length === 0} onClick={() => void install()}>{ui.downloadAction}</button>}</div>}</div>}
       {catalogueReady && zipLinks.length > 0 && <AnimatedDetails className="resource-pack-tools"><summary>{t.zip}</summary><div className="resource-pack-links">{zipLinks.map(({ id, path }) => <a key={id} href={path} download>{name(id)} · {t.zipDownload}</a>)}</div></AnimatedDetails>}
-      {confirmingRemoval && createPortal(<dialog role="alertdialog" ref={removalDialog} className="offline-remove-dialog" aria-labelledby="offline-remove-title" aria-describedby="offline-remove-detail" onCancel={event => { event.preventDefault(); closeRemoval(); }} onClick={event => { if (isBackdropClick(event)) closeRemoval(); }}><h2 id="offline-remove-title">{ui.removeTitle}</h2><p id="offline-remove-detail">{removalDetail}</p><div className="offline-remove-dialog-actions"><button className="button" ref={removalCancel} type="button" disabled={deleting} onClick={closeRemoval}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={deleting} onClick={() => { closeModal(removalDialog.current, () => { setRemoval(undefined); }); void removeSelected(); }}>{t.remove}</button></div></dialog>, document.body)}
+      {confirmingRemoval && <ResourceRemovalDialog locale={locale} dialog={removalDialog} title={ui.removeTitle} detail={removalDetail} busy={deleting}
+        onConfirm={() => void removeSelected()} onClose={confirmed => { setRemoval(undefined); if (!confirmed) removalTrigger.current?.focus(); }}/>}
       {catalogueReady && !online && chosen.length > 0 && <p className="muted">{t.online}</p>}{error && <p role="alert" className="error">{error}</p>}
   </section>;
 }

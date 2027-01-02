@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unzipSync } from 'fflate';
 import { graphemePrefix } from '../src/shared/graphemes.ts';
-import { resourceCatalogueSchema, catalogueMaxBytes, cataloguePath, resourceMaxBytes } from '../src/shared/resourceCatalogue.ts';
+import { publicAssetMaxBytes } from './release-paths.ts';
+import { resourceCatalogueSchema, catalogueMaxBytes, cataloguePath } from '../src/shared/resourceCatalogue.ts';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -42,19 +43,29 @@ export async function runtimeResources({ publicRoot = 'public', catalogueRoot = 
  const text = JSON.stringify(catalogue, null, 2) + '\n';
  if (Buffer.byteLength(text) > catalogueMaxBytes) throw Error('RESOURCE_CATALOGUE_LIMIT');
  // The portable build omits the private source preparation pass.
- const sourceDirectory = join(publicRoot, 'source-packs') + sep;
- const sourcePaths = new Set(catalogue.sources.packs.map(pack => join(publicRoot, pack.path.slice(1))));
+ const sourcePaths = new Set(catalogue.sources.packs.map(pack => pack.path));
+ const downloadPaths = new Set(catalogue.downloads.packs.map(pack => pack.path));
+ // Fixture generation overlays its own packs on a copy of the published assets.
+ if (check) {
+  const retained = await load('retained-resource-packs.json').catch(error => {
+   if (error.code === 'ENOENT') return { packs: [] };
+   throw error;
+  });
+  for (const pack of retained.packs) downloadPaths.add(pack.path);
+ }
  let count = 0;
- const walk = async path => {
+ const walk = async (path, prefix = '') => {
   for (const entry of await readdir(path, { withFileTypes: true })) {
    const pathname = join(path, entry.name);
-   if (entry.isDirectory()) await walk(pathname);
+   const asset = prefix + '/' + entry.name;
+   if (entry.isDirectory()) await walk(pathname, asset);
    else if (entry.isFile()) {
-    if (pathname.startsWith(sourceDirectory) && /\.zip$/i.test(entry.name) && !sourcePaths.has(pathname)) {
-     throw Error('UNLISTED_SOURCE_ASSET: ' + pathname);
+    if (/\.zip$/i.test(entry.name)) {
+     if (asset.startsWith('/source-packs/') && !sourcePaths.has(asset)) throw Error('UNLISTED_SOURCE_ASSET: ' + pathname);
+     if (check && asset.startsWith('/packs/') && !downloadPaths.has(asset)) throw Error('UNLISTED_DOWNLOAD_ASSET: ' + pathname);
     }
     count++;
-    if ((await stat(pathname)).size > resourceMaxBytes) throw Error('RESOURCE_STATIC_ASSET_LIMIT: ' + pathname);
+    if ((await stat(pathname)).size > publicAssetMaxBytes) throw Error('RESOURCE_STATIC_ASSET_LIMIT: ' + pathname);
    } else throw Error('RESOURCE_STATIC_ASSET_TYPE: ' + pathname);
   }
  };

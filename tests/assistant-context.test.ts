@@ -229,6 +229,10 @@ it('blocks an unexpected patch or undo after an explicit prohibition followed by
   const relabel=JSON.stringify({intent:'edit',edits:[{op:'set',id:tree.root,label:'XP'}]});
   expect(treePlan(relabel,'auto',tree).kind).toBe('change');
   for (const text of [
+    '先别动当前文档，列出语法错误。', '请不要对当前文档进行任何修改。', '不用帮我改，告诉我哪里不通顺就可以。',
+    'Do not edit the open document.', 'Please do not make changes to the active document.',
+    '请不要对这份文稿进行任何修改。', '先别动正在编辑的文稿，检查有没有错别字。',
+    'Do not modify the currently open Word document.', 'Leave the active Word file unchanged.',
     '请别动原文，给我修改建议。','請勿動我的文章。','先别动我的文稿。','不需要修改原文。',
     '給我建議，不需要修改這份文件。','别动我的作品。','请勿动这棵树。','请不要动原文，说明如何调整字号。',
     '请勿对本文作任何修改。','請勿對我的稿件作任何改動。','请不要对原稿作任何修改。','只校对，不要给我改原文。',
@@ -258,6 +262,7 @@ it('blocks an unexpected patch or undo after an explicit prohibition followed by
   for (const text of ['Fix the verb; do not make any changes to the numbers.',
     'Fix the verb. Do not change the original title.', 'Revise the text without changing the source code.',
     '请润色，不要改变原文意思。','请润色，不要改变这段话的意思。','請潤色，別動原文的語氣。',
+    '先别动当前文档的标题，只改正文。', 'Do not edit the open document title. Fix the verb.',
     '请修改文字，不需要修改原文的标题。','别动原文中的数字，只修改语法。','把标题改成“别动原文”。',
     '请修正错字，勿对本文标题做任何修改。','请润色，不要对我的原意做任何改动。',
     'Correct the verb. Don’t change anything else for now.', 'Fix the verb. Do not change the draft title yet.',

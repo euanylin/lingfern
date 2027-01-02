@@ -1,5 +1,5 @@
-import { sha256Hex } from './shared/digest';
-import { renderPageHtml } from './shared/seo';
+import { sha256Hex } from './shared/digest.ts';
+import { renderPageHtml } from './shared/seo.ts';
 
 export function startupAssets(html: string, origin: string) {
   return new Set(Array.from(html.matchAll(/(?:src|href)="(\/[^"]+\.(?:m?js|css))"/g), match => origin + match[1]));

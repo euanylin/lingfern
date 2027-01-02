@@ -1,5 +1,9 @@
 """Verify frozen cloud paragraphs against source dependencies without editing them."""
 import pathlib,json,hashlib,importlib.util,re,time,os,zipfile
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 PARSER=pathlib.Path('/content/reading-expansion-colab-scope-reviewed.py')
 assert hashlib.sha256(PARSER.read_bytes()).hexdigest()=='83913a54ff90345a8cfec41d876a5ba38ef7785fc0582ed934d287cba5704b35'
 s=importlib.util.spec_from_file_location('source_rules',PARSER);p=importlib.util.module_from_spec(s);s.loader.exec_module(p)

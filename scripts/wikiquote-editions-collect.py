@@ -12,6 +12,8 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
 
 def sha(data):
     return hashlib.sha256(data.encode() if isinstance(data, str) else data).hexdigest()

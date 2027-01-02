@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer, type Plugin } from 'vite';
 import type { Corpus } from '../src/core/corpus.ts';
+import { startingBounds } from '../src/core/corpusBounds.ts';
 import { readingFiles, resourceCatalogueSchema } from '../src/shared/resourceCatalogue.ts';
 import { generatorInputs } from './generator-inputs.ts';
 import { dictionaryModule } from './build-chunks.ts';
@@ -37,15 +38,19 @@ export async function readingMaterials(root: string, topics: Topic[], publish?: 
   const files = readingFiles(catalogue);
   const server = await modules();
   try {
-    const rules = await server.ssrLoadModule('/src/core/corpus.ts') as typeof import('../src/core/corpus');
+    const { corpusSchema } = await server.ssrLoadModule('/src/core/corpusSchema.ts') as typeof import('../src/core/corpusSchema');
     const { reviewedReading } = await server.ssrLoadModule('/src/data/corpus.ts') as typeof import('../src/data/corpus');
-    const practice = await server.ssrLoadModule('/src/core/corpusPractice.ts') as typeof import('../src/core/corpusPractice');
-    const { startingBounds } = practice;
-    const { topicSchema } = await server.ssrLoadModule('/src/shared/content.ts') as typeof import('../src/shared/content');
     const { records: short } = JSON.parse(await readFile('content/corpus/short-reading-scopes.json', 'utf8')) as typeof import('../content/corpus/short-reading-scopes.json');
     const labels = new Map(topics.map(item => [item.rootId, item]));
-    const draw = publish && readingDrawBuilder(files, labels, short, rules, practice, topicSchema.options, publish, binary);
-    const extensions = draw && readingSupplements(rules, practice, reviewedReading, topicSchema.options, labels, short, draw.quotePositions);
+    let draw: ReturnType<typeof readingDrawBuilder> | undefined;
+    let extensions: ReturnType<typeof readingSupplements> | undefined;
+    if (publish) {
+      const rules = await server.ssrLoadModule('/src/core/corpus.ts') as typeof import('../src/core/corpus');
+      const practice = await server.ssrLoadModule('/src/core/corpusPractice.ts') as typeof import('../src/core/corpusPractice');
+      const { topicSchema } = await server.ssrLoadModule('/src/shared/content.ts') as typeof import('../src/shared/content');
+      draw = readingDrawBuilder(files, labels, short, rules, practice, topicSchema.options, publish, binary);
+      extensions = readingSupplements(rules, practice, reviewedReading, topicSchema.options, labels, short, draw.quotePositions);
+    }
     const limits = new Set(Object.values(startingBounds).flatMap(bounds => bounds.words));
     const rows: typeof import('virtual:reading-materials').default.rows = [];
     const seen = new Set<string>();
@@ -53,7 +58,7 @@ export async function readingMaterials(root: string, topics: Topic[], publish?: 
       const bytes = await readFile(join(root, file.path));
       if (bytes.length !== file.bytes || createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw Error('Source changed: ' + file.path);
       const raw = JSON.parse(bytes.toString('utf8'));
-      const { records } = rules.corpusSchema.parse(raw);
+      const { records } = corpusSchema.parse(raw);
       const byRoot = new Map<string, { ordinary: number; a1: number; a2: number }>();
       function include({ rootId, passages }: Corpus['records'][number]) {
         const min = byRoot.get(rootId) ?? { ordinary: Infinity, a1: Infinity, a2: Infinity };

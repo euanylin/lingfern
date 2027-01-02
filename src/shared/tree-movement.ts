@@ -19,7 +19,7 @@ export function writtenGapSuffix(label:string) {
 export const isTenseFeature = (label: string) => /^(?:past|pres|inf|modal|subj)$/u.test(label);
 export function silentFeature(label: string, parent?: string) {
   return label === '∅' || label === 'C[∅]' || label === 'T[∅]' || label.startsWith('T[') && label.endsWith(']') && isTenseFeature(label.slice(2, -1))
-    || (parent === 'T' || parent === 'I') && isTenseFeature(label);
+    || !!parent && isTenseFeature(label) && /^(?:T|I)$/u.test(syntaxCategory(parent));
 }
 
 export function subscript(value: number) {
@@ -56,6 +56,11 @@ export function withIndex(label: string, index: number, preserveLexicalSubscript
 
 export function withoutIndex(label: string): string {
   return splitIndex(label).base;
+}
+
+// Clipboard notation uses ^0 for the displayed head mark ⁰.
+export function syntaxCategory(label: string) {
+  return withoutIndex(label).split('|',1)[0].replace(/(?:\^0|⁰)$/u,'');
 }
 
 // Control indices may coincide with a subject's movement index.
@@ -198,7 +203,7 @@ export function anchorMovements(tree: TreeDiagram): TreeDiagram {
   type Node = TreeDiagram['nodes'][number];
   const nodes = new Map(tree.nodes.map(n=>[n.id,n]));
   const parents = new Map(tree.nodes.flatMap(n=>n.children.map(id=>[id,n] as const)));
-  const category = (node:Node) => withoutIndex(node.label).split('|')[0].replace(/⁰$/u,'');
+  const category = (node:Node) => syntaxCategory(node.label);
   const labels = new Map<string,string>();
   const gaps = new Map<number,Set<string>>();
   for (const {trace,index} of pairs) {
@@ -216,7 +221,7 @@ export function anchorMovements(tree: TreeDiagram): TreeDiagram {
       // Earlier generated diagrams attached head indices to T, C, I or V.
       if (!/^(?:T|I|C|V|Aux)$/u.test(category(source)) || source.children.length !== 1) continue;
       const token = nodes.get(source.children[0])!;
-      if (token.children.length || isTraceLabel(token.label) || silentFeature(token.label, category(source))) continue;
+      if (token.children.length || isTraceLabel(token.label) || silentFeature(token.label, source.label)) continue;
       target = token;
     } else {
       const word = category(source);

@@ -1,7 +1,20 @@
 import { graphemePrefix } from './graphemes';
-import type { TreeDiagram } from './tree-diagram';
+import { maxRankedReadings, type TreeDiagram } from './tree-diagram';
 
 type Candidate = { title?: string; source?: string; diagram: TreeDiagram };
+
+// Extend a saved group only if all its readings still exist, including the active edit.
+export function addedWordReadings<T extends Candidate>(saved: Candidate[], incoming: T[]) {
+  if (saved.length < maxRankedReadings || saved.length >= incoming.length) return;
+  const original = incoming[0].diagram.analysis?.original;
+  const additions = new Map(incoming.map(item=>[item.diagram.analysis?.reading,item]));
+  if (additions.size !== incoming.length || additions.has(undefined)) return;
+  for (const {diagram:{analysis}} of saved) {
+    if (!analysis?.reading || analysis.original !== original || !additions.delete(analysis.reading)) return;
+  }
+  return [...additions.values()];
+}
+
 type Span = { text: string; words: number; label: string; parent: string };
 
 type Contrast = { modifier: string; first: string; second: string } | { word: string };

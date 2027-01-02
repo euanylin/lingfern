@@ -1,3 +1,4 @@
+import type { TextKey } from '../useMessageKey';
 import type { WritingCopy } from '../writing/copy';
 import { retryRead } from './retry';
 import { agentProgress, assistantBody } from './request';
@@ -29,41 +30,50 @@ async function failure(response: Response) {
   } catch { return new ProviderFailure(fallback(response.status), response.status); }
 }
 
-function providerFailureText(error: unknown, t: WritingCopy, fallback: string) {
-  if (!(error instanceof Error)) return fallback;
-  const code = error.message;
-  const message = code === 'PROVIDER_AUTH' ? t.errorAuth : code === 'PROVIDER_RATE' ? t.errorRate
-    : code === 'PROVIDER_QUOTA' ? t.errorQuota : code === 'PROVIDER_MODEL' ? t.errorModel : fallback;
-  return error instanceof ProviderFailure ? `HTTP ${error.status} · ${message}` : message;
+export type ReplyFailure = {
+  structure?: TextKey<ReturnType<typeof messages<'structure'>>['en']>;
+  writing?: TextKey<WritingCopy>;
+  status?: number;
+};
+
+// Store only known keys and status codes so late replies follow the current language.
+export function describeReplyFailure(error: unknown): ReplyFailure {
+  if (!(error instanceof Error)) return {};
+  const status = error instanceof ProviderFailure ? error.status : undefined;
+  if (error.name === 'TimeoutError' || status === 408 || status === 504) return { structure: 'timeout' };
+  switch (error.message) {
+    case 'PROVIDER_INTERRUPTED': return { structure: 'incompleteReply' };
+    case 'PROVIDER_INVALID': case 'INVALID_TOOL': return { structure: 'replyFormat' };
+    case 'PROVIDER_EMPTY': return { structure: 'emptyReply' };
+    case 'PROVIDER_OUTPUT_LIMIT': case 'PROVIDER_CAPACITY': return { structure: 'outputLimit' };
+    case 'PROVIDER_BLOCKED': return { structure: 'blockedReply' };
+    case 'PROVIDER_ERROR': return { structure: 'providerError' };
+    case 'PROVIDER_NETWORK': return { structure: 'connectionError' };
+    case 'PROVIDER_UNAVAILABLE': return { structure: 'connectionError', status };
+    case 'PROVIDER_AUTH': return { writing: 'errorAuth', status };
+    case 'PROVIDER_RATE': return { writing: 'errorRate', status };
+    case 'PROVIDER_QUOTA': return { writing: 'errorQuota', status };
+    case 'PROVIDER_MODEL': return { writing: 'errorModel', status };
+    case 'AGENT_BUSY': return { writing: 'agentBusy' };
+    case 'SHARING_RATE_LIMITED': return { writing: 'errorRate' };
+    case 'MCP_CHANGED': return { writing: 'mcpReconnect' };
+    case 'MCP_ENDPOINT_DISABLED': return { writing: 'mcpDisabled' };
+    case 'AGENT_CONNECTION': return { writing: 'agentConnection' };
+    case 'AGENT_FAILED': return { writing: 'agentFailure' };
+    case 'CONTEXT': return { writing: 'contextLimit' };
+    case 'SECRET': return { structure: 'privateData' };
+    case 'SKILL_UNAVAILABLE': return { structure: 'skillUnavailable' };
+    default: return { status };
+  }
 }
 
-// Replies share one protocol, even when the surface has its own validation errors.
+export function formatReplyFailure({ structure, writing, status }: ReplyFailure, locale: Locale, fallback: string) {
+  const message = structure ? messages('structure')[locale][structure] : writing ? messages('writing')[locale][writing] : fallback;
+  return status === undefined ? message : `HTTP ${status} · ${message}`;
+}
+
 export function replyFailureText(error: unknown, locale: Locale, fallback: string) {
-  const t = messages('structure')[locale], writing = messages('writing')[locale];
-  if (error instanceof Error) {
-    if (error.name === 'TimeoutError' || error instanceof ProviderFailure && (error.status===408 || error.status===504)) return t.timeout;
-    switch (error.message) {
-      case 'PROVIDER_INTERRUPTED': return t.incompleteReply;
-      case 'PROVIDER_INVALID': case 'INVALID_TOOL': return t.replyFormat;
-      case 'PROVIDER_EMPTY': return t.emptyReply;
-      case 'PROVIDER_OUTPUT_LIMIT': return t.outputLimit;
-      case 'PROVIDER_BLOCKED': return t.blockedReply;
-      case 'PROVIDER_ERROR': return t.providerError;
-      case 'PROVIDER_NETWORK': return t.connectionError;
-      case 'PROVIDER_UNAVAILABLE': return providerFailureText(error,writing,t.connectionError);
-      case 'PROVIDER_CAPACITY': return t.outputLimit;
-      case 'AGENT_BUSY': return writing.agentBusy;
-      case 'SHARING_RATE_LIMITED': return writing.errorRate;
-      case 'MCP_CHANGED': return writing.mcpReconnect;
-      case 'MCP_ENDPOINT_DISABLED': return writing.mcpDisabled;
-      case 'AGENT_CONNECTION': return writing.agentConnection;
-      case 'AGENT_FAILED': return writing.agentFailure;
-      case 'CONTEXT': return writing.contextLimit;
-      case 'SECRET': return t.privateData;
-      case 'SKILL_UNAVAILABLE': return t.skillUnavailable;
-    }
-  }
-  return providerFailureText(error, writing, fallback);
+  return formatReplyFailure(describeReplyFailure(error), locale, fallback);
 }
 
 export async function listModels(input: WritingModelListRequest, signal: AbortSignal) {

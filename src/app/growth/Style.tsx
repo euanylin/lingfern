@@ -17,11 +17,11 @@ function radius(p:Part) {
   return Number.isFinite(left)?Math.max(4,Math.min(13,p.pivot![0]-left)):7;
 }
 
-// Children of an omitted legacy layer are also absent from the SVG.
-export function layerParts(work:Work,alternate=false) {
+// Hiding a layer also hides its descendants.
+export function layerParts(work:Work,alternate=false,effectsHidden=false) {
   const visible=new Set<string>(),layer=alternate?'alternate':'standard';
   return work.parts.filter(p=>{
-    if((p.variant && p.variant!==layer) || (p.parent && !visible.has(p.parent)))return false;
+    if((p.variant && p.variant!==layer) || (p.effect && effectsHidden) || (p.parent && !visible.has(p.parent)))return false;
     visible.add(p.id);
     return true;
   });

@@ -10,11 +10,14 @@ export const maxLabel = 200;
 export const maxRole = 80;
 export const maxStructureLength = 4_000_000;
 export const maxTreeSourceLength = 200_000;
+export const maxRankedReadings = 6;
 
 // Permit internal joiners in words such as Persian verbs. Reject standalone joiners and other
 // controls.
-export const validTreeText = (text:string) =>
-  !/\p{C}/u.test(text.replace(/(?<=[\p{L}\p{M}])[\u200c\u200d](?=\p{L})/gu,''));
+export function validTreeText(text:string) {
+  if (!/\p{C}/u.test(text)) return true;
+  return /[\u200c\u200d]/u.test(text) && !/\p{C}/u.test(text.replace(/(?<=[\p{L}\p{M}])[\u200c\u200d](?=\p{L})/gu,''));
+}
 const labelSchema = z.string().trim().min(1).max(maxLabel).refine(validTreeText);
 const roleSchema = z.string().trim().min(1).max(maxRole).regex(/^[^\p{C}]+$/u);
 export const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
@@ -109,13 +112,15 @@ const graph = z.object({
     if (morphology && (node.role !== undefined || node.order !== undefined)) {
       ctx.addIssue({ code: 'custom', message: 'Unexpected dependency fields' }); return;
     }
-    const seen = new Set<string>();
-    for (const { target, relation, range } of node.morph?.links ?? []) {
-      const key = JSON.stringify([target,relation,range ?? '']);
-      if (target === node.id || !byId.has(target) || seen.has(key)) {
+    const links = node.morph?.links;
+    if (!links?.length) continue;
+    const seen = links.length > 1 ? new Set<string>() : undefined;
+    for (const { target, relation, range } of links) {
+      const key = seen ? JSON.stringify([target,relation,range ?? '']) : '';
+      if (target === node.id || !byId.has(target) || seen?.has(key)) {
         ctx.addIssue({ code: 'custom', message: 'Invalid morphological link' }); return;
       }
-      seen.add(key);
+      seen?.add(key);
     }
   }
   const parent = new Set<string>();

@@ -140,7 +140,7 @@ El sustantivo que sigue a un verbo de percepción admite a veces dos lecturas. A
 
 ## Analizar una palabra {#分析单词}
 
-Al abrir **Árbol morfológico** por primera vez, el campo de entrada y el árbol muestran `ungrammatically`. La secuencia desde la raíz hasta la palabra completa es `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Al igual que en el árbol sintáctico, puedes deshacer el vaciado. Si dejas el árbol en blanco y vuelves a abrir la página, se recupera el ejemplo.
+Al abrir **Árbol morfológico** por primera vez, el campo de entrada y el árbol muestran `ungrammatically`. La secuencia desde la raíz hasta la palabra completa es `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. En ambos modos, si dejas el árbol en blanco después de vaciarlo, volverás a ver el ejemplo al abrir de nuevo el editor. Si inicias un chat en el árbol vacío, se conservan tanto el árbol como el chat.
 
 Abre **Teoría → Idioma analizado** para elegir el idioma y escribe una palabra. Las secciones siguientes indican qué puedes analizar en cada idioma y ofrecen ejemplos.
 
@@ -156,7 +156,7 @@ Escribe otra palabra y pulsa Intro para cambiar el ejemplo. En `unlockable`, `un
 | Límites entre morfemas | `govern + ment + al`, `happy + -ness` | Busca una secuencia de formación compatible. Si solo se conocen los límites, coloca las partes una junto a otra para que compruebes la jerarquía. |
 | Orden de formación | `govern → government → governmental` | Crea los niveles intermedios en el orden indicado. También puedes usar `->`. Revisa los pasos que has indicado. |
 | Jerarquía conocida o plantilla propia | `[blackboards [blackboard black board] -s]` | Conserva el orden de las ramas. |
-| Construcción manual | Edita `X` en un árbol vacío | Añade nodos hijos nivel a nivel desde el menú del nodo. Si hace falta, guarda primero el borrador. Puedes deshacer el vaciado del árbol. |
+| Construcción manual | Edita `X` en un árbol vacío | Añade nodos hijos nivel a nivel desde el menú del nodo. Si hace falta, guarda primero el borrador. **Vaciar** abre un árbol en blanco independiente. Antes de salir del editor, pulsa **Deshacer** para recuperar el árbol anterior y su chat. |
 
 Arrastra un nodo para cambiar su nodo padre. Usa los botones de desplazamiento a la izquierda o a la derecha para reordenar los nodos que tienen el mismo padre. Haz doble clic en un nodo para editar su etiqueta. El editor recupera automáticamente el borrador actual. Antes de cambiar de palabra, pulsa **Guardar** y ponle nombre al árbol para abrirlo desde el historial. Para modificar categorías, rasgos o relaciones especiales, pídeselo al asistente o edita el JSON exportado y vuelve a importarlo.
 
@@ -362,7 +362,7 @@ Ambas fuentes usan el mismo selector de modelo. Si puedes ajustar el esfuerzo de
 
 ## Guardar, transferir y exportar {#保存迁移和导出}
 
-- Cada perfil local guarda por separado el borrador, el nodo seleccionado, los chats y el historial de cada árbol. Según el espacio disponible, al recargar podrás deshacer hasta 10 acciones y rehacer otras 10. Los borradores sin nombre y sus chats se quedan en este dispositivo. Las copias de seguridad del perfil excluyen los chats.
+- Cada perfil local guarda por separado el borrador, el nodo seleccionado, los chats y el historial de cada árbol. Según el espacio disponible, al recargar podrás deshacer hasta 10 acciones y rehacer otras 10. Si recargas la página o vuelves a abrir el editor, ya no podrás deshacer el vaciado. Los borradores sin nombre y sus chats se quedan en este dispositivo. Las copias de seguridad del perfil excluyen los chats.
 - Si otra ventana cambia el borrador, el guardado automático se detiene. Antes de recargar, exporta el árbol como JSON y copia el texto que aún no hayas convertido en árbol. Al confirmar la recarga, se abrirá el último borrador guardado en este dispositivo.
 - Elige **Guardar** y da un nombre distinto a cada análisis para volver a abrirlo desde el historial de la biblioteca. El historial muestra las 100 entradas distintas más recientes entre el diccionario, el uso del inglés, la tabla fonética IPA y los árboles. Los nombres `Lesson` y `Lesson.pdf` se guardan como entradas distintas.
 - En el **Historial de búsquedas** de la biblioteca, selecciona el nombre para abrir el árbol predeterminado. Si los árboles difieren, despliega **Árboles guardados con este nombre en otros dispositivos** y elige la fecha y la hora para descargar el JSON. De cada dispositivo se muestra, como máximo, la última copia que se pueda verificar y que no se haya eliminado. Puede ser un borrador anterior. Al borrar la entrada también se eliminan las copias sincronizadas hasta ese momento con ese nombre. Descarga antes las que quieras conservar.

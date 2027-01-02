@@ -5,6 +5,8 @@ import { version } from '../package.json';
 import { digest, revokeAccount } from '../worker/auth';
 import { webhookRoute } from '../worker/webhook';
 import { mcpFetch } from '../worker/mcp';
+import { agentPairRoute } from '../worker/agentPairs';
+import { browserTask, finishAgentTask, nextAgentTask } from '../worker/agents';
 import { cleanupShares, listSharedContexts, readSharedContext, sharingRoute, type SharingEnv } from '../worker/sharing';
 import { oauthRoute, type OAuthEnv } from '../worker/oauth';
 import { sharingConnectionsSchema } from '../src/shared/sharing';
@@ -29,8 +31,16 @@ async function fixture() {
   const database = {
     withSession(value: string) { primary.push(value); return database; },
     prepare(sql: string) {
-      let values: (string | number)[] = [];
-      const query = { bind(...parameters: (string | number)[]) { values = parameters; return query; }, async first() { beforeQuery?.(sql); return sqlite.prepare(sql).get(...values) ?? null; }, async run() { beforeQuery?.(sql); return sqlite.prepare(sql).run(...values); }, async all() { beforeQuery?.(sql); return { results: sqlite.prepare(sql).all(...values) }; } };
+      let values: (string | number | Uint8Array | null)[] = [];
+      const query = {
+        bind(...parameters: (string | number | ArrayBuffer | null)[]) {
+          values = parameters.map(value => value instanceof ArrayBuffer ? new Uint8Array(value) : value);
+          return query;
+        },
+        async first() { beforeQuery?.(sql); return sqlite.prepare(sql).get(...values) ?? null; },
+        async run() { beforeQuery?.(sql); return { meta: sqlite.prepare(sql).run(...values) }; },
+        async all() { beforeQuery?.(sql); return { results: sqlite.prepare(sql).all(...values) }; },
+      };
       return query;
     },
     async batch(queries: { run(): Promise<unknown> }[]) { sqlite.exec('BEGIN'); try { const result = []; for (const query of queries) result.push(await query.run()); sqlite.exec('COMMIT'); return result; } catch (error) { sqlite.exec('ROLLBACK'); throw error; } },
@@ -44,6 +54,113 @@ async function fixture() {
   const request = (path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}) => new Request(`http://127.0.0.1:8787${path}`, { method, headers: { Cookie: `lingfern_local_session=${cookie}`, Origin: 'http://127.0.0.1:8787', 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const create = (body: unknown = value) => sharingRoute(request('/api/ai/shares', 'POST', body), env).then(response => response!);
   return { env, sqlite, value, request, create, primary, intercept: (callback?: typeof beforeQuery) => { beforeQuery = callback; } };
+}
+
+async function pairingFixture() {
+  const f = await fixture();
+  const path = '/api/ai/agents/pair', group = crypto.randomUUID(), owner = 'p'.repeat(43);
+  const headers = { Cookie: 'lingfern_local_agent=' + owner, 'X-Lingfern-Group': group };
+  const model = { agent: 'external' as const, model: 'example' };
+  const invite = (ticket = crypto.randomUUID()) =>
+    agentPairRoute(f.request(path, 'POST', { action: 'invite', ticket }, headers), f.env).then(response => response!);
+  async function connect(register = true) {
+    const ticket = crypto.randomUUID(), response = await invite(ticket);
+    expect(response.status).toBe(200);
+    const { id } = await response.json() as { id: string };
+    const claim = new Request(f.request(path).url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'claim', client: 'External', ticket, models: register ? [model] : undefined }),
+    });
+    expect((await agentPairRoute(claim, f.env))?.status).toBe(200);
+    return id;
+  }
+  return { ...f, invite, connect, model, sender: { browser: await digest(owner + ':' + group) } };
+}
+
+test.each(['stopped', 'idle'])('%s pairings free their slots without admitting a ninth active client', async mode => {
+  const f = await pairingFixture();
+  const id = await f.connect();
+  for (let i = 0; i < 7; i++) await f.connect(i !== 0);
+  expect((await f.invite()).status).toBe(429);
+  if (mode === 'stopped') await nextAgentTask(f.env, id, { stop: true }, undefined, 'pair');
+  else f.sqlite.prepare('UPDATE mcp_agent_pairs SET available_until=unixepoch() WHERE connection_id=?').run(id);
+  await f.connect();
+  expect((await f.invite()).status).toBe(429);
+  await expect(nextAgentTask(f.env, id, {}, undefined, 'pair')).rejects.toThrow('AGENT_INACTIVE');
+});
+
+test('a pairing cannot renew an idle lease that expired between authorization and the final write', async () => {
+  const f = await pairingFixture(), id = await f.connect();
+  f.intercept(sql => {
+    if (sql.startsWith('UPDATE mcp_agent_pairs SET catalogue')) f.sqlite.exec('UPDATE mcp_agent_pairs SET available_until=0');
+  });
+  await expect(nextAgentTask(f.env, id, {}, undefined, 'pair')).rejects.toThrow('AGENT_INACTIVE');
+});
+
+test('a claimed task and its final reply keep the slot through client withdrawal until acknowledgement', async () => {
+  const f = await pairingFixture(), id = await f.connect(), job = crypto.randomUUID();
+  for (let i = 0; i < 7; i++) await f.connect();
+  const browser = (action: Parameters<typeof browserTask>[2]) => browserTask(f.env, id, action, new AbortController().signal, f.sender);
+  await browser({ action: 'send', job, task: { ...f.model, prompt: 'Review', images: [] } });
+  expect(await nextAgentTask(f.env, id, {}, undefined, 'pair')).toMatchObject({ job });
+  f.sqlite.prepare('UPDATE mcp_agent_pairs SET available_until=0 WHERE connection_id=?').run(id);
+  expect((await f.invite()).status).toBe(429);
+  await finishAgentTask(f.env, id, { ...f.model, job, text: 'Done' }, 'pair');
+  await nextAgentTask(f.env, id, { stop: true }, undefined, 'pair');
+  expect((await f.invite()).status).toBe(429);
+  expect(await (await browser({ action: 'peek', job })).json()).toEqual({ text: 'Done' });
+  await browser({ action: 'ack', job });
+  await f.connect();
+});
+
+test('stopping pairings does not reset the separate hourly invitation limit', async () => {
+  const f = await pairingFixture(), now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    for (let i = 0; i < 60; i++) await nextAgentTask(f.env, await f.connect(), { stop: true }, undefined, 'pair');
+    expect((await f.invite()).status).toBe(429);
+    clock.mockReturnValue(now + 3_600_000);
+    expect((await f.invite()).status).toBe(200);
+  } finally { clock.mockRestore(); }
+});
+
+for (const queue of ['pair', 'oauth'] as const) {
+  test.each(['disconnect', 'read error', 'cancel'])('%s during ' + queue + ' task pickup preserves the sender’s intent', async failure => {
+    const { env, sqlite, value, intercept } = await fixture();
+    const id = value.connectionId, job = crypto.randomUUID();
+    const model = { agent: 'external' as const, model: 'example' };
+    const task = { ...model, prompt: 'Review my note', images: [] };
+    const sender = queue === 'pair' ? { browser: 'local' } : { id: 1, hash: await digest('s'.repeat(43)) };
+    if (queue === 'pair') sqlite.prepare(
+      "INSERT INTO mcp_agent_pairs(connection_id,browser,bucket,proof,expires_at,available_until) VALUES(?,'local','local','test',unixepoch()+600,unixepoch()+90)"
+    ).run(id);
+    const controller = new AbortController();
+    const browser = new AbortController().signal;
+    await nextAgentTask(env, id, { models: [model] }, undefined, queue);
+    await browserTask(env, id, { action: 'send', task, job }, browser, sender);
+    intercept(sql => {
+      if (!sql.startsWith('SELECT payload')) return;
+      intercept();
+      if (failure === 'cancel') {
+        const table = queue === 'pair' ? 'mcp_agent_pairs' : 'mcp_agents';
+        sqlite.prepare(`UPDATE ${table} SET job=NULL,owner=NULL,state=NULL,deadline=NULL WHERE connection_id=?`).run(id);
+      }
+      if (failure === 'disconnect') controller.abort();
+      else throw new Error('Read interrupted');
+    });
+    await expect(nextAgentTask(env, id, {}, controller.signal, queue)).rejects.toThrow();
+    const take = () => nextAgentTask(env, id, {}, undefined, queue);
+    if (failure === 'cancel') {
+      expect(await take()).toEqual({ job: null });
+      await expect(browserTask(env, id, { action: 'peek', job }, browser, sender)).rejects.toThrow('AGENT_CONNECTION');
+      return;
+    }
+    expect(await (await browserTask(env, id, { action: 'peek', job }, browser, sender)).json()).toEqual({ pending: true, phase: 'ready' });
+    expect(await take()).toEqual({ ...task, job });
+    expect(await take()).toEqual({ job: null });
+    expect(await finishAgentTask(env, id, { ...model, job, text: 'Done' }, queue)).toEqual({ accepted: true });
+    expect(await (await browserTask(env, id, { action: 'read', job }, browser, sender)).json()).toEqual({ text: 'Done' });
+  });
 }
 
 test.each(localeSchema.options)('the standalone consent page uses %s for login and the requested sharing and agent permission', async locale => {
@@ -124,12 +241,12 @@ test('official stateless SDK serves initialization, six read-only tools and two 
   f.sqlite.exec('UPDATE mcp_connections SET materials_read=1');
   const auth = { token: 'synthetic-verified-token', clientId: 'synthetic-client', scopes: ['mcp:read', 'contexts:read', 'materials:read'], expiresAt: Math.floor(Date.now() / 1000) + 3600, resource: new URL('http://127.0.0.1:8787/mcp'), extra: { accountId: 1, connectionId: f.value.connectionId } };
   const catalogue = [{ id: 'synthetic-teaching', title: 'Public reading', goal: 'Find information', goalId: 'find', level: 'A1' as const, skill: 'reading' as const, reviewStatus: 'draft' as const }];
-  const call = async (method: string, params: unknown = {}, identity = auth) => {
+  const call = async (method: string, params: unknown = {}, identity: Parameters<typeof mcpFetch>[2] = auth) => {
     const response = await mcpFetch(new Request('http://127.0.0.1:8787/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), f.env, identity, catalogue);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     const raw = await response.text();
     const body = JSON.parse(raw.startsWith('event:') ? raw.split('\n').find(line => line.startsWith('data: '))!.slice(6) : raw);
-    return { status: response.status, body };
+    return { status: response.status, body, challenge: response.headers.get('WWW-Authenticate') };
   };
   expect((await call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'Synthetic protocol client', version: '1' } })).body.result.serverInfo).toMatchObject({ name: 'Lingfern', version });
   const tools = (await call('tools/list')).body.result.tools;
@@ -168,6 +285,12 @@ test('official stateless SDK serves initialization, six read-only tools and two 
   expect((await call('tools/call', { name: 'read_shared_context', arguments: { id: summary.id, accountId: 1 } })).body.result.isError).toBe(true);
   expect((await call('tools/call', { name: 'read_shared_context', arguments: { id: summary.id } }, { ...auth, scopes: ['mcp:read'] })).body.result.isError).toBe(true);
   for (const identity of [{ ...auth, clientId: 'foreign-client' }, { ...auth, expiresAt: 0 }, { ...auth, resource: new URL('https://other.example/mcp') }, { ...auth, extra: { ...auth.extra, accountId: 2 } }, { ...auth, scopes: [] }]) expect((await call('tools/list', {}, identity)).status).toBe(401);
+  const malformed = await call('tools/list', {}, { ...auth, extra: { ...auth.extra, connectionId: '' } });
+  expect(malformed.status).toBe(401);
+  expect(malformed.challenge).toContain('invalid_token');
+  f.intercept(() => { throw new Error('Database offline'); });
+  expect(await call('tools/list')).toEqual({ status: 503, body: { error: 'MCP_REQUEST_FAILED' }, challenge: null });
+  f.intercept();
   f.sqlite.exec('UPDATE mcp_connections SET revoked=1');
   expect((await call('tools/list')).status).toBe(401);
 });

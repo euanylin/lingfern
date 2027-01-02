@@ -1,7 +1,14 @@
 let position = 0, restoring = false, restoreTimer: ReturnType<typeof setTimeout> | undefined;
 
+function entryPosition(): number | undefined {
+  const index = window.navigation?.currentEntry?.index;
+  if (index !== undefined && index >= 0) return index;
+  const saved = history.state?.lingfernPosition;
+  return Number.isSafeInteger(saved) ? saved : undefined;
+}
+
 export function initializePageHistory() {
-  position = Number.isSafeInteger(history.state?.lingfernPosition) ? history.state.lingfernPosition : 0;
+  position = entryPosition() ?? 0;
   history.replaceState({ ...history.state, lingfernPosition: position }, '', location.href);
 }
 
@@ -98,7 +105,9 @@ export function restoreReloadScroll({ keepFragmentPosition = false, onReady }: {
 }
 
 export function pushPageHistory(state: object | null, url: string) {
-  history.pushState({ ...state, lingfernPosition: ++position }, '', url);
+  const next = position + 1;
+  history.pushState({ ...state, lingfernPosition: next }, '', url);
+  position = entryPosition() ?? next;
 }
 
 export function replacePageHistory(state: object | null, url: string) {
@@ -126,16 +135,19 @@ export function searchForProfile(profileId?: string) {
 }
 
 export function acceptPageHistory(canLeave: () => boolean) {
-  const destination = history.state?.lingfernPosition;
-  if (!Number.isSafeInteger(destination)) return true;
+  // Native fragment links create entries without the app's position marker.
+  const destination = entryPosition() ?? position + 1;
+  if (!Number.isSafeInteger(history.state?.lingfernPosition)) {
+    history.replaceState({ ...history.state, lingfernPosition: destination }, '', location.href);
+  }
   clearTimeout(restoreTimer);
   if (restoring && destination === position) { restoring = false; return false; }
-  if (!restoring && (destination === position || canLeave())) { position = destination; return true; }
+  if (!restoring && canLeave()) { position = destination; return true; }
   restoring = true;
   // Restore the existing entry after queued Back/Forward events, without replacing the history stack.
   restoreTimer = setTimeout(() => {
-    const current = history.state?.lingfernPosition;
-    if (Number.isSafeInteger(current) && current !== position) history.go(position - current);
+    const current = entryPosition();
+    if (current !== undefined && current !== position) history.go(position - current);
     else restoring = false;
   }, 0);
   return false;

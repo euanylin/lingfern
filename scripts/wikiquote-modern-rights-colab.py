@@ -1,5 +1,9 @@
 """Verify exact modern US presidential quotes against fixed official public sources."""
 import collections, concurrent.futures, datetime, hashlib, html.parser, json, pathlib, re, time, unicodedata, urllib.parse, urllib.request, zipfile
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT = pathlib.Path('/content/lingfern-modern-quotes')
 OUT = ROOT/'rights'; OUT.mkdir(exist_ok=True)
 TERMS = {'Harry S. Truman': (1945,1953), 'Dwight D. Eisenhower': (1953,1961), 'John F. Kennedy': (1961,1963), 'Lyndon B. Johnson': (1963,1969), 'Richard Nixon': (1969,1974), 'Gerald Ford': (1974,1977), 'Jimmy Carter': (1977,1981), 'Ronald Reagan': (1981,1989), 'George H. W. Bush': (1989,1993), 'Bill Clinton': (1993,2001), 'George W. Bush': (2001,2009), 'Barack Obama': (2009,2017), 'Donald Trump': (2017,2021), 'Joe Biden': (2021,2025)}

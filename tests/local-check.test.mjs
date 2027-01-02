@@ -104,14 +104,36 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   const modules = ['assets/editor.js', 'assets/worker.mjs'];
   for (const name of modules) await put(name, 'small');
   const index = { url: 'index.html', revision: createHash('sha256').update('index.html').digest('hex') };
+  const staticPages = ['404.html', 'guide.md'].map(url => ({
+    url, revision: createHash('md5').update(url).digest('hex') + (url.endsWith('.md') ? '-text-plain' : ''),
+  }));
+  await put('guide.md', 'guide.md');
   const scripts = {
-    precache: 'self.lingfernPrecache=' + JSON.stringify([index, ...modules.map(url => ({ url }))]) + ';\n',
+    precache: 'self.lingfernPrecache=' + JSON.stringify([index, ...staticPages, ...modules.map(url => ({ url }))]) + ';\n',
     runtime: 'runtime',
   };
   const asset = kind => 'assets/sw-' + kind + '-' + createHash('sha256').update(scripts[kind]).digest('hex') + '.js';
-  for (const [kind, body] of Object.entries(scripts)) await put(asset(kind), body);
-  await put('sw.js', `importScripts("/${asset('precache')}","/${asset('runtime')}");\n`);
-  assert.equal((await checkDist(dist, root)).files, 9);
+  await put(asset('runtime'), scripts.runtime);
+  const installShell = async html => {
+    const manifest = scripts.precache.replace(index.revision, createHash('sha256').update(html).digest('hex'));
+    const file = 'assets/sw-precache-' + createHash('sha256').update(manifest).digest('hex') + '.js';
+    await put('index.html', html);
+    await put(file, manifest);
+    await put('sw.js', `importScripts("/${file}","/${asset('runtime')}");\n`);
+    return file;
+  };
+  for (const path of ['appearance.js', 'assets/main-ABCDEFGH.js', 'assets/theme-12345678.css', 'assets/worker.mjs']) {
+    const file = await installShell(path.endsWith('.css') ? `<link href="/${path}">` : `<script src="/${path}"></script>`);
+    await assert.rejects(checkDist(dist, root), /Missing startup asset|Invalid chunk integrity/);
+    await rm(join(dist, file));
+  }
+  await installShell('index.html');
+  assert.equal((await checkDist(dist, root)).files, 10);
+  for (const { url } of staticPages) {
+    await put(url, 'stale');
+    await assert.rejects(checkDist(dist, root), /Mismatched precache revision/);
+    await put(url, url);
+  }
   await put('index.html', 'previous shell');
   await assert.rejects(checkDist(dist, root), /shell does not match/);
   await put('index.html', 'index.html');
@@ -129,7 +151,7 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   }
   await put('404.html', '');
   await assert.rejects(checkDist(dist, root), /empty build entry/);
-  await put('404.html', 'restored');
+  await put('404.html', '404.html');
   await put('assets/missing-from-cache.js', 'uncached');
   await assert.rejects(checkDist(dist, root), /Uncached JavaScript asset/);
   await rm(join(dist, 'assets/missing-from-cache.js'));

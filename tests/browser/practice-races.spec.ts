@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Lesson } from '../../src/shared/content';
+import type { ResourceCatalogue } from '../../src/shared/resourceCatalogue';
 
 async function start(page: Page, skill: 'reading' | 'listening') {
   const lesson = JSON.parse(readFileSync(new URL(`../fixtures/content/${skill === 'reading' ? 'b1-summary-reading' : 'c2-listening'}.json`, import.meta.url), 'utf8')) as Lesson;
@@ -35,7 +36,14 @@ test('falls back to the recording path if the browser cannot create an audio URL
     lesson.organization = 'material-v1';
     lesson.communityPackageId = hash;
     lesson.reviewStatus = 'draft';
-    lesson.materials.forEach((item, index) => { item.audio!.src = `/audio/community-${hash}/track-${index}.mp3`; });
+    // The test catalogue authenticates the exact bytes served by this checkout.
+    const catalogue = await (await fetch('/resources/catalogue.json')).json() as ResourceCatalogue;
+    const files = catalogue.offline.groups.flatMap(group => group.files);
+    lesson.materials.forEach((item, index) => {
+      const audio = item.audio!;
+      audio.sha256 = files.find(file => file.path === audio.src)!.sha256;
+      audio.src = `/audio/community-${hash}/track-${index}.mp3`;
+    });
     const path = lesson.materials[0].audio!.src;
     const { id, profileId } = await createSession(lesson);
     const recording = await (await fetch(original)).blob();
@@ -43,7 +51,7 @@ test('falls back to the recording path if the browser cannot create an audio URL
       installedAt: new Date().toISOString(), preview: { token: 'preview', recordings: { [path]: recording } } });
     return { id, path, original };
   });
-  await page.route('**' + path, route => route.fulfill({ path: 'tests/fixtures/public' + original, contentType: 'audio/mpeg' }));
+  await page.route('**' + path, route => route.continue({ url: new URL(original, route.request().url()).href }));
   await page.goto(`/learn/${id}`);
   const player = page.locator('.material-workspace audio');
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'audioURLBlocked'))).toBe(true);

@@ -8,7 +8,7 @@ description: "Configura la lectura y la escucha por separado. Si la selección m
 3. Si quieres un texto concreto, búscalo en **Materiales** y selecciónalo. En **Tipo de pregunta** elige uno o varios formatos.
 4. Vuelve a la tarjeta y pulsa **Comenzar**. Revisa la sección **Tipos de preguntas** en la vista previa. Verás las preguntas al iniciar la práctica o la prueba.
 
-Para una lección importada, selecciona todos sus materiales, hasta 32. Deja **Tipo de pregunta** en **Automático** o incluye todos los tipos de la lección original. Si superas el límite o no puedes guardar la selección, usa **Buscar actividades** en Hoy para buscar el título. La lista te permite iniciar o reanudar la práctica sin la opción **Prueba**.
+Para una lección importada, selecciona todos sus materiales, hasta 32. Si la lección incluye respuestas breves, deja **Tipo de pregunta** en **Automático**. En los demás casos, también puedes seleccionar todos los tipos de la lección original. Si superas el límite o no puedes guardar la selección, usa **Buscar actividades** en Hoy para buscar el título. La lista te permite iniciar o reanudar la práctica sin la opción **Prueba**.
 
 La vista previa puede indicar el motivo de la selección automática. **Volver a estudiar** indica errores seguidos en la misma destreza. **Practicar de nuevo** puede aparecer si te equivocas, usas una pista, consultas el diccionario o pides reproducir el mismo audio varias veces. Reanudarlo tras una pausa o volver a intentarlo tras un fallo también cuenta como otra solicitud. **Repaso** indica que ha llegado el momento de repasar.
 

@@ -1,7 +1,8 @@
 import { CLIENT_CAPABILITIES_META_KEY, CLIENT_INFO_META_KEY, PROTOCOL_VERSION_META_KEY, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { eventStreamLines } from '../src/shared/eventStream';
 import { closeMcpRequest, mcpClientInfo, modernMcp, mcpKinds, mcpRpc, sessionId, writingMcpRequest, type McpKind } from '../src/shared/writingMcp';
-import { boundedBody, privateJson } from './auth';
+import { privateJson } from './auth';
+import { boundedBody, boundedJson, discardBody } from './body';
 
 const limit = 384_000;
 const headerValue = (value:string) => /^[!-~][ -~]*$/.test(value) && !value.endsWith(' ') && !value.startsWith('=?base64?')
@@ -30,7 +31,7 @@ async function readEvents(body:ReadableStream<Uint8Array>, id:number, changed:Se
       }
     }
   } finally {
-    await reader.cancel().catch(()=>{});
+    discardBody(reader);
     reader.releaseLock();
   }
 }
@@ -39,8 +40,8 @@ async function readEvents(body:ReadableStream<Uint8Array>, id:number, changed:Se
 export async function proxyMcp(request:Request, approved='') {
   let input;
   try {
-    const raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(request.body,96_000)));
-    input=raw?.close ? closeMcpRequest.parse(raw) : writingMcpRequest.parse(raw);
+    const raw=await boundedJson(request,96_000);
+    input=raw && typeof raw==='object' && 'close' in raw ? closeMcpRequest.parse(raw) : writingMcpRequest.parse(raw);
   } catch { return privateJson({error:'INPUT'},400); }
   const {endpoint,token,session,protocol}=input;
   if (!approved.split(',').some(url=>url.trim()===endpoint)) return privateJson({error:'MCP_ENDPOINT_DISABLED'},403);
@@ -78,23 +79,23 @@ export async function proxyMcp(request:Request, approved='') {
       }
       return privateJson({error:'MCP_LEGACY'},409);
     }
-    if (!upstream.ok || !message || status===202) {
-      await upstream.body?.cancel().catch(()=>{});
-      if (!message && (upstream.ok || status===405 || status===404)) return privateJson({closed:true});
+    const complete=upstream.ok && status!==206;
+    if (!complete || !message || status===202) {
+      discardBody(upstream.body);
+      if (!message && (complete || status===405 || status===404)) return privateJson({closed:true});
       if (status===202 && message && !message.id) return privateJson({session:session??null,message:null});
       if (status===401 || status===403) return privateJson({error:'MCP_AUTH'},401);
       if (status===404 && session) return privateJson({error:'MCP_SESSION'},409);
       return privateJson({error:'MCP_UPSTREAM'},status===429?429:502);
     }
-    if (!upstream.body || !message.id) throw Error('MCP_RESPONSE');
     const type=upstream.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-    const changed=new Set<McpKind>();
-    if (type!=='text/event-stream' && type!=='application/json') {
-      await upstream.body.cancel().catch(()=>{});
+    if (!upstream.body || !message.id || type!=='text/event-stream' && type!=='application/json') {
+      discardBody(upstream.body);
       throw Error('MCP_RESPONSE');
     }
+    const changed=new Set<McpKind>();
     const raw=type==='text/event-stream' ? await readEvents(upstream.body,message.id,changed) :
-      JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(upstream.body,limit)));
+      await boundedJson(upstream,limit);
     const payload=mcpRpc.parse(raw);
     if (payload.id!==message.id) throw Error('MCP_RESPONSE');
     if (probe && payload.error?.code===ProtocolErrorCode.MethodNotFound) return privateJson({error:'MCP_LEGACY'},409);

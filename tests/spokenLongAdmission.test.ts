@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { sha256, rewriteFixture } from './fixtures/corpusEvidence';
+import { expectOfflineNotice, sha256, rewriteFixture } from './fixtures/corpusEvidence';
 import { expect, it } from 'vitest';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
@@ -47,7 +47,11 @@ it('pins real source/media packages, derives the same reference operation across
   expect(qualifiedLongSeconds([primary, held], 'C1', 75)).toBe(75);
   expect(spokenCorpusLesson(primary, new Set(), 0, 196, 'C1', [], 'choice', 'choice:reference', [held])).toBeUndefined();
 });
-it('rejects forged long identities/text/times/media/creator/rights and changed original text or offline licence notices', async () => {
+it('verifies the offline notice in both long reference packages', async () => {
+  for (const bytes of files) await expectOfflineNotice(bytes, 'long-listening-NOTICE.md');
+});
+
+it('rejects changes to long recording metadata, source text or licence files', async () => {
   const [pack] = await banks(); const bank = pack.spoken!;
   for (const edit of [
     (b: typeof bank) => { b.records[0].clips[0].text += ' '; },
@@ -61,7 +65,6 @@ it('rejects forged long identities/text/times/media/creator/rights and changed o
     (b: typeof bank) => { b.records[0].licence = 'Public domain'; },
   ]) { const broken = structuredClone(bank); edit(broken); expect(spokenCorpusSchema.safeParse(broken).success).toBe(false); }
   await expect(inspectCommunityPack(rewriteFixture(files[0], entries => { delete entries['long-listening-CC-BY-SA-4.0.txt']; }))).rejects.toThrow('COMMUNITY_SOURCE');
-  await expect(inspectCommunityPack(rewriteFixture(files[0], entries => { entries['long-listening-NOTICE.md'] = new TextEncoder().encode('Forged notice.'); }))).rejects.toThrow('COMMUNITY_SOURCE');
   await expect(inspectCommunityPack(rewriteFixture(files[0], entries => {
     const s = JSON.parse(new TextDecoder().decode(entries['spoken.json'])); s.records[0].originalText += ' Forged source.'; entries['spoken.json'] = new TextEncoder().encode(JSON.stringify(s));
   }))).rejects.toThrow('COMMUNITY_SOURCE');

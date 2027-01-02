@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { corpusMaterial } from '../src/core/corpus';
 import { corpusDates, corpusEvidence, corpusRestoration, corpusSequence, restorationWords } from '../src/core/corpusExercises';
-import { matchesSavedPrompt, restorationSentence, timedGap } from '../src/core/corpusSegments';
+import { matchesSavedPrompt, matchesShortGap, restorationSentence, timedGap } from '../src/core/corpusSegments';
 import { score } from '../src/shared/content';
 
 it('never asks for a fragment of a word as the missing word', () => {
@@ -15,6 +15,33 @@ it('never asks for a fragment of a word as the missing word', () => {
     answer: 'listen', text: text + ' Stop—________.',
     evidence: { start: sentence.indexOf('listen'), end: sentence.length - 1 },
   });
+});
+
+it.each([false, true])('keeps gap context and source coordinates around a title (spoken %s)', spoken => {
+  const title = 'Kinect Adventures! uses full body motion to play.';
+  const text = 'We tried a game today. ' + title + ' The next round starts at noon.';
+  const start = text.indexOf('motion');
+  expect(restorationSentence(text, { start, end: start + 6 }, spoken)).toMatchObject({
+    index: text.indexOf('Kinect'), gap: title.replace('motion', '________'), cue: '',
+  });
+  const repeated = title + ' ' + title.replace('motion', 'tracking');
+  const second = repeated.indexOf('tracking');
+  expect(restorationSentence(repeated, { start: second, end: second + 8 }, spoken)).toMatchObject({
+    gap: title.replace('motion', '________'), cue: 'Use match 2 of 2. ',
+  });
+});
+
+it('matches a shorter recorded gap only at its reviewed position with the same occurrence cue', () => {
+  const first = 'Kinect Adventures! uses full body motion to play.';
+  const second = first.replace('motion', 'tracking'), text = first + ' ' + second;
+  const current = 'Listen and complete the sentence:\nKinect Adventures! uses full body ________ to play.';
+  const previous = 'Use match 2 of 2 (about 8 s). Listen and complete the sentence:\nuses full body ________ to play.';
+  const evidence = { start: text.indexOf('tracking'), end: text.length, audioStart: 8.9 };
+  expect(matchesShortGap(text, current, previous, 'tracking', evidence)).toBe(true);
+  expect(matchesShortGap(text, current, previous.replace('2 of', '1 of'), 'tracking', evidence)).toBe(false);
+  expect(matchesShortGap(text, current, previous.replace('8 s', '9 s'), 'tracking', evidence)).toBe(false);
+  expect(matchesShortGap(text, current, previous, 'motion', evidence)).toBe(false);
+  expect(matchesShortGap(text, current, previous, 'tracking', { ...evidence, end: evidence.start + 1 })).toBe(false);
 });
 
 it.each(['\u00ad', '\u200b', '\u2060', '\ufeff'])('keeps copied words intact and compares their visible spelling (%j)', mark => {

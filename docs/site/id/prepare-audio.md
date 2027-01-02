@@ -12,9 +12,11 @@ Baca manifes masukan dan periksa sumber yang ditangguhkan. Gunakan kembali data 
 | Sumber | Urutan pemrosesan |
 |---|---|
 | LibriSpeech test-clean serta lima program NOAA dan NASA beserta rekamannya | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`. Jalankan semua tahap secara berurutan di ruang kerja yang sama. Tahap terakhir memerlukan hasil dari kedua sumber. Simpan skrip penyelarasan di `/content/spoken-align.py` dan letakkan `spoken-listening-clips.mjs` di folder yang sama dengan `listening-candidates-colab.mjs`. |
-| FLEURS Bahasa Inggris | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. Semua kandidat tetap ditangguhkan setelah pengambilan. |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`. Gunakan `--partition train-clean-360` saat memilih kandidat, mengekspor, dan memverifikasi secara lokal. |
-| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
+| FLEURS Bahasa Inggris | `fleurs-listening-allowlist.json` → `python3 -E listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`. Semua kandidat tetap ditangguhkan setelah pengambilan. |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 -E listening-diverse-colab.py --stage self-test` → `--stage run`. Gunakan `--partition train-clean-360` saat memilih kandidat, mengekspor, dan memverifikasi secara lokal. |
+| LibriSpeech train-clean-100 | `python3 -E listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 -E listening-scale-export.py --stage export --source-parts` |
+
+Untuk `train-clean-100` dan `train-clean-360`, simpan `listening-scale-colab.py`, `listening-original-text-colab.py`, dan `listening-asr-colab.py` di direktori yang sama dengan skrip lain untuk partisi tersebut. Pengenalan ucapan otomatis pada kedua partisi memerlukan GPU yang mendukung CUDA. Skrip utama `train-clean-360` memerlukan GPU A100.
 
 Simpan berkas FLAC asli secara utuh, transkrip, metadata, informasi edisi, dan bukti hak penggunaan. Dekode seluruh rekaman asli. Pertahankan pemeriksaan skrip atas host resmi yang ditetapkan, ekstraksi, identitas, dan prasyarat sumber.
 
@@ -35,33 +37,33 @@ Untuk tugas FLEURS baru, letakkan daftar izin, skrip pengambilan, dan `listening
 Unggah hanya daftar izin publik yang ditetapkan dan skrip pemrosesan ke runtime khusus tugas. Jalankan melalui Colab CLI yang dikonfigurasi tanpa Drive atau masukan pribadi pelajar.
 
 ```sh
-python3 listening-fleurs-colab.py --stage self-test
-python3 listening-fleurs-colab.py --stage acquire --workers 4
+python3 -E listening-fleurs-colab.py --stage self-test
+python3 -E listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-Ketiga partisi wajib tersedia dengan bita dan hash yang sama persis. Simpan arsip sumber, metadata, hasil dekode lengkap, hash berkas dan rekaman, pengecualian, hash kode, serta log pekerjaan. Perintah `python3 listening-fleurs-asr-colab.py --stage run --workers 4` memerlukan izin terpisah. Setelah memeriksa berkas asli dan metadata, skrip menjalankan diagnosis dengan revisi model yang ditentukan. Opsi `--stage self-test` memeriksa batas lokal. Catat model, opsi, dependensi, kaitan dengan sumber, sampel CPU dan GPU setelah pemanasan, kegagalan, serta durasi.
+Ketiga partisi wajib tersedia dengan bita dan hash yang sama persis. Simpan arsip sumber, metadata, hasil dekode lengkap, hash berkas dan rekaman, pengecualian, hash kode, serta log pekerjaan. Perintah `python3 -E listening-fleurs-asr-colab.py --stage run --workers 4` memerlukan izin terpisah. Setelah memeriksa berkas asli dan metadata, skrip menjalankan diagnosis dengan revisi model yang ditentukan. Opsi `--stage self-test` memeriksa batas lokal. Catat model, opsi, dependensi, kaitan dengan sumber, sampel CPU dan GPU setelah pemanasan, kegagalan, serta durasi.
 
 Untuk diagnosis GPU, verifikasi library CUDA dan cuDNN yang terlihat oleh runtime dan catat pengujian pemanasan menggunakan model yang tepat. [Kebutuhan GPU yang Diterbitkan](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## Pemeriksaan mandiri dan catatan eksekusi di cloud {#self-check-and-cloud-evidence}
 
-Jalankan `python3 listening-scale-colab.py --stage self-test` di lingkungan cloud yang menyediakan dependensi PyAV dan pengujian bingkai lengkap. Pisahkan pengambilan, pemeriksaan teks dan sumber, ASR, enkode dan dekode, serta penangguhan karena masalah makna atau media. Catat jalur dan SHA kode yang benar-benar digunakan serta durasi setiap tahap. Bekukan kode setiap tahap sebelum ekspor. Simpan pekerjaan yang terhenti, keluaran tahap yang tidak dapat diubah, serta pengecualian untuk masing-masing tahap.
+Jalankan `python3 -E listening-scale-colab.py --stage self-test` di lingkungan cloud yang menyediakan dependensi PyAV dan pengujian bingkai lengkap. Pisahkan pengambilan, pemeriksaan teks dan sumber, ASR, enkode dan dekode, serta penangguhan karena masalah makna atau media. Catat jalur dan SHA kode yang benar-benar digunakan serta durasi setiap tahap. Bekukan kode setiap tahap sebelum ekspor. Simpan pekerjaan yang terhenti, keluaran tahap yang tidak dapat diubah, serta pengecualian untuk masing-masing tahap.
 
-Sebelum mengekspor LibriSpeech, buat `processing-code/phase-code-manifest.json` di direktori tugas, yaitu `/content/lingfern-listening-scale-20261009` untuk `train-clean-100` atau `/content/lingfern-listening-diverse-20261011/librispeech-360` untuk `train-clean-360`. Buat objek JSON untuk setiap tahap (`acquire`, `text`, `asr`, `candidates`). Isi `path` dengan jalur relatif skrip yang dijalankan, diawali `processing-code/`, dan `sha256` dengan hash berkas dalam huruf kecil. Skrip utama `train-clean-360` memerlukan GPU A100.
+Sebelum mengekspor LibriSpeech, buat `processing-code/phase-code-manifest.json` di direktori tugas, yaitu `/content/lingfern-listening-scale-20261009` untuk `train-clean-100` atau `/content/lingfern-listening-diverse-20261011/librispeech-360` untuk `train-clean-360`. Buat objek JSON untuk setiap tahap (`acquire`, `text`, `asr`, `candidates`). Isi `path` dengan jalur relatif skrip yang dijalankan, diawali `processing-code/`, dan `sha256` dengan hash berkas dalam huruf kecil.
 
 Bila perlu, batasi proses latar belakang dan transfer. Jangan tampilkan status pribadi CLI. Ekspor arsip asli lengkap atau bagian sumber beserta hash-nya, hasil pemrosesan, manifes, pengecualian, halaman sumber dan hak, serta bukti diagnostik.
 
-Untuk FLEURS, jalankan `python3 listening-fleurs-export.py --stage export` di Colab setelah hasil diagnostik ketiga partisi tersedia.
+Untuk FLEURS, jalankan `python3 -E listening-fleurs-export.py --stage export` di Colab setelah hasil diagnostik ketiga partisi tersedia.
 
 ## Memeriksa berkas yang diambil ke perangkat {#local-retrieval-verification}
 
 Ganti jalur contoh dengan jalur privat dan pilih nama keluaran baru. Isi `FLEURS_MANIFEST_SHA256` dan `SCALE_MANIFEST_SHA256` dengan hash manifes yang dicatat secara terpisah di Colab untuk tiap ekspor.
 
-Pemeriksa test-clean membutuhkan arsip gabungan yang berisi catatan kelima program NOAA dan NASA. Gunakan Python 3.12+ dan catatan verifikasi test-clean yang sesuai.
+Untuk test-clean, gunakan arsip gabungan dan catatan verifikasi yang sesuai. Sertakan tepat satu catatan ASR untuk setiap kandidat yang tidak dikecualikan dan satu catatan untuk setiap program dari kelima program NOAA dan NASA. Simpan skrip menyimak dalam satu direktori. Python harus mendukung `hashlib.file_digest` dan `tarfile.data_filter`.
 
 ```sh
-python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
+python3 -E scripts/listening-colab-check.py --self-test
+python3 -E scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
 Jika data NOAA atau NASA diekspor secara terpisah, cocokkan manifes, tiap berkas arsip, sumber, audio, dan hak penggunaan dengan keluaran skrip lembaga terkait. Jangan gunakan pemeriksa test-clean untuk ekspor terpisah ini. Integritas arsip saja belum cukup untuk menerima sumber.
@@ -69,8 +71,8 @@ Jika data NOAA atau NASA diekspor secara terpisah, cocokkan manifes, tiap berkas
 Periksa berkas asli FLEURS yang lengkap dan buktinya dengan perintah berikut.
 
 ```sh
-python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
+python3 -E scripts/listening-fleurs-export.py --stage self-test
+python3 -E scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
 Jika CLI gagal mentransfer bagian berukuran besar, simpan bagian yang telah diverifikasi. Ambil kembali enam berkas resmi yang sama (arsip dan TSV) dari daftar izin tetap. Pastikan ukuran dan hash SHA sama persis dengan salinan di cloud, lalu berikan `--original-sources private/fleurs-originals` pada perintah pemeriksaan. Pulihkan berkas asli yang identik hingga setiap bita tanpa melakukan prapemrosesan korpus pengganti secara lokal. Pemeriksaan mencocokkan semua bukti, setiap berkas asli lengkap, dan setiap rekaman asli dengan metadata dan hasil diagnostik yang persis. Pertahankan catatan asal yang belum jelas dan status penangguhan. Berkas asli pribadi dan bukti di cloud memerlukan pemulihan terpisah karena tidak disertakan dalam snapshot proyek.
@@ -78,8 +80,8 @@ Jika CLI gagal mentransfer bagian berukuran besar, simpan bagian yang telah dive
 Gunakan perintah berikut untuk memeriksa hasil ekspor massal.
 
 ```sh
-python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
+python3 -E scripts/listening-scale-export.py --stage self-test
+python3 -E scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
 Saat menjalankan `--stage check`, tambahkan `--data-only` untuk melanjutkan jika arsip asli tidak ditentukan dan manifes tidak mencantumkan bagian arsip asli yang diekspor. Untuk memeriksa bagian arsip asli yang diekspor dengan `--source-parts`, hilangkan `--original-archive` beserta jalurnya. Jika Anda menentukan arsip, skrip melewati pemeriksaan bagian tersebut. Jika `completeSourceArchivePending` bernilai `true` dalam `scale-local-verification.json`, periksa arsip asli dan isinya sebelum menerima data.
@@ -92,8 +94,8 @@ Setelah mengambil dan memverifikasi hasil, lepaskan hanya runtime khusus tugas i
 
 Simpan bagian unduhan yang hash-nya salah serta berkas asli yang sudah ada. Cocokkan hash skrip pengendali dan dekoder dengan manifes eksekusi.
 
-`python3 listening-fleurs-provenance-colab.py --stage inspect` mengambil arsip resmi FLORES dan dokumentasi hak dari commit yang ditetapkan, memeriksa semua entri tar dan menyimpan arsip. Periksa tajuk metadata sebelum `--stage map`. Tahap ini menggabungkan baris berdasarkan kecocokan persis nilai `rawTranscription` dan menyimpan baris tanpa kecocokan atau dengan lebih dari satu kecocokan.
+`python3 -E listening-fleurs-provenance-colab.py --stage inspect` mengambil arsip resmi FLORES dan dokumentasi hak dari commit yang ditetapkan, memeriksa semua entri tar dan menyimpan arsip. Periksa tajuk metadata sebelum `--stage map`. Tahap ini menggabungkan baris berdasarkan kecocokan persis nilai `rawTranscription` dan menyimpan baris tanpa kecocokan atau dengan lebih dari satu kecocokan.
 
 ## Pemeriksaan buku asli dan transfer {#original-book-and-transfer-checks}
 
-Jalankan `python3 scripts/listening-original-text-colab.py --self-test` sebelum melanjutkan persiapan buku yang terhenti. Tangguhkan sumber yang gagal diproses. Berikan checksum terverifikasi untuk pemulihan sebagian dan SHA manifes yang dicatat terpisah untuk pemeriksaan lokal.
+Jalankan `python3 -E scripts/listening-original-text-colab.py --self-test` sebelum melanjutkan persiapan buku yang terhenti. Tangguhkan sumber yang gagal diproses. Berikan checksum terverifikasi untuk pemulihan sebagian dan SHA manifes yang dicatat terpisah untuk pemeriksaan lokal.

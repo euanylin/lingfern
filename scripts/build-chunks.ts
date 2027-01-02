@@ -265,6 +265,7 @@ export const browserChunks: Rolldown.CodeSplittingGroup[] = [
   { name: 'tree-notation', test: /src\/shared\/tree-(?:notation|edit|auxiliary|punctuation|dates)\.ts$/, includeDependenciesRecursively: false },
   // These dependencies are always used together, independently of the active view.
   { name: 'react', test: /node_modules\/(?:react|react-dom|scheduler)\// },
+  { name: 'dexie', test: /node_modules\/dexie\//, includeDependenciesRecursively: false },
   { name: 'quote-start', test: /src\/(?:app\/prepareDailyQuote|core\/dailyQuoteFormat|data\/resourceBytes)\.ts$/, includeDependenciesRecursively: false },
   // Keep the usual route dependencies together without pulling in optional models or editors.
   { name: 'growth-data', test: /src\/(?:growth\/(?:assets|limits|work)|data\/garden)\.ts$/, includeDependenciesRecursively: false },

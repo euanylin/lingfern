@@ -8,7 +8,7 @@ description: "Install texts, recordings or dictionaries from the Library or a co
 3. If you have a compatible ZIP, go to **Resource import** and choose **Import ZIP**. If a batch stops partway through, retry only the unfinished packs.
 4. Disconnect and reopen the installed dictionary, chart or exercise. For listening, play the audio too.
 
-A1 listening starts with individual words. To practise offline, download **IPA sounds and recordings** under **References**. For short sentences, also download **Beginner listening** under **Listening**.
+A1 listening starts with individual words. To practise offline, download **IPA sounds and recordings** under **References**. For short sentences, also download **Beginner listening** under **Listening**. [See when short sentences become available](doc:listening).
 
 If a pack changes while queued, choose **Retry**. Check the selection and total size, then choose **Download** again.
 

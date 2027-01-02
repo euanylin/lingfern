@@ -21,3 +21,6 @@ export async function loadWordReader<T>(load: () => Promise<T>, reader?: Reader 
     catch (cause) { throw new Error('WRITING_MODULE', { cause }); }
   }
 }
+
+export const loadWritingFormats = () => loadWordReader(() => import('./formats'), 'formats');
+export const loadOfficeImport = () => loadWordReader(() => import('./officeImport'), 'officeImport');

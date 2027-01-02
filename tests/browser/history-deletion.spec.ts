@@ -57,6 +57,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     await page.screenshot({ path: test.info().outputPath(`history-delete-confirm-${width}.png`), fullPage: true });
     await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
     await expect(page.locator('.history-grid .history')).toHaveCount(0);
+    await expect(page.locator('#main')).toBeFocused();
     expect(await page.evaluate(async id => (await import('/src/data/db.ts' as string)).sessions.get(id), id)).toBeUndefined();
     await page.reload(); await expect(page.locator('.history-grid .history')).toHaveCount(0);
     await page.goto('/library'); await page.locator('.library-history-entry a').click();
@@ -76,10 +77,46 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
       await page.locator('.lookup-history-list .history-delete').first().click();
       await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
       await expect(page.locator('.lookup-history-list .history')).toHaveCount(count - 1);
+      await expect(page.locator('#main')).toBeFocused();
     }
     await expect(page.getByText('暂无查询记录。')).toBeVisible();
     await page.reload(); await expect(page.getByText('暂无查询记录。')).toBeVisible();
   } finally { await context.close(); }
+});
+
+for (const next of ['dialog', 'page']) test(`late history deletion keeps focus in the next ${next}`, async ({ page }) => {
+  await page.route(/\/src\/data\/lookupHistory\.ts(?:\?t=\d+)?$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      export * from '/src/data/lookupHistory.ts?original';
+      import { removeLookup as remove } from '/src/data/lookupHistory.ts?original';
+      export async function removeLookup(...args) {
+        await remove(...args);
+        await new Promise(resolve => window.finishRemoval = resolve);
+      }
+    `,
+  }));
+  await page.goto('/library/history');
+  await expect(page.locator('.records-back')).toBeVisible();
+  await page.evaluate(async () => {
+    const { recordLookup } = await import('/src/data/lookupHistory.ts' as string);
+    for (const word of ['first', 'second']) await recordLookup('local-guest', 'dictionary', word);
+  });
+  const buttons = page.locator('.history-delete');
+  await expect(buttons).toHaveCount(2);
+  await buttons.first().press('Enter');
+  await page.locator('dialog .offline-remove-confirm').press('Enter');
+  await expect(buttons).toHaveCount(1);
+  await page.waitForFunction(() => typeof Reflect.get(window, 'finishRemoval') === 'function');
+  const target = next === 'dialog' ? page.getByRole('button', { name: '取消', exact: true }) : page.locator('.library-history-entry a');
+  if (next === 'dialog') await buttons.first().press('Enter');
+  else { await page.locator('.records-back').press('Enter'); await target.focus(); }
+  await expect(target).toBeFocused();
+  await page.evaluate(async () => {
+    Reflect.get(window, 'finishRemoval')();
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(target).toBeFocused();
 });
 
 test('a failed linked-session deletion keeps both rows and permits retry', async ({ page }) => {

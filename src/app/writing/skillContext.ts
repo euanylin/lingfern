@@ -11,6 +11,17 @@ type Selected = {
   custom: WritingExtension[];
 };
 
+export function sameWritingSkills(before: Selected, after: Selected) {
+  const same = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((item, i) => item === b[i]);
+  return same(before.builtIn, after.builtIn) && same(before.research, after.research) &&
+    before.custom.length === after.custom.length && before.custom.every((item, i) => {
+      const current = after.custom[i];
+      return item === current || item.id === current.id && item.kind === current.kind && item.name === current.name &&
+        item.content === current.content && item.description === current.description && item.files.length === current.files.length &&
+        item.files.every(({ path, text }, j) => path === current.files[j].path && text === current.files[j].text);
+    });
+}
+
 // An extension can change kind without changing its ID.
 export function retainedGuidance(previous: WritingExtension[], items: WritingExtension[]) {
   return previous.flatMap(({ id, kind }) => items.filter(item =>

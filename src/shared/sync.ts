@@ -261,7 +261,7 @@ export function mergeSyncEvents(existing: readonly SyncEvent[], incoming: readon
 type LookupEvent = Extract<SyncEvent, { type: 'lookup' }>;
 type TreeCopies = Map<string, Map<string, LookupEvent>>;
 
-function latestLookups(events: readonly SyncEvent[], limit = Infinity, trees?: TreeCopies) {
+function* survivingLookups(events: readonly SyncEvent[]) {
   // Clear observed versions without erasing concurrent or later lookups.
   const cleared = new Map<string, SyncCounter>(), removed = new Map<string, Map<string, SyncCounter>>();
   for (const event of events) {
@@ -271,11 +271,24 @@ function latestLookups(events: readonly SyncEvent[], limit = Infinity, trees?: T
     if (key !== undefined) removed.set(key, context);
     for (const [device, counter] of Object.entries(event.payload.seen)) context.set(device, maxSyncCounter(context.get(device) ?? 0, counter));
   }
-  const latest = new Map<string, LookupEvent>();
   for (const event of events) if (event.type === 'lookup') {
     const key = storedLookupKey(event.payload);
     const deleted = maxSyncCounter(cleared.get(event.deviceId) ?? 0, removed.get(key)?.get(event.deviceId) ?? 0);
-    if (compareSyncCounters(event.counter, deleted) <= 0) continue;
+    if (compareSyncCounters(event.counter, deleted) > 0) yield { key, event };
+  }
+}
+
+// Older clients can fold distinct titles together. Reserve every surviving
+// spelling, including peer copies and entries beyond the recent history page.
+export function activeTreeTerms(events: readonly SyncEvent[]) {
+  const terms: LookupEvent['payload'][] = [];
+  for (const { event } of survivingLookups(events)) if (event.payload.kind === 'tree') terms.push(event.payload);
+  return terms;
+}
+
+function latestLookups(events: readonly SyncEvent[], limit = Infinity, trees?: TreeCopies) {
+  const latest = new Map<string, LookupEvent>();
+  for (const { key, event } of survivingLookups(events)) {
     latest.set(key, event);
     if (trees && event.payload.kind === 'tree') {
       const devices = trees.get(key) ?? new Map<string, LookupEvent>();
@@ -290,6 +303,14 @@ function latestLookups(events: readonly SyncEvent[], limit = Infinity, trees?: T
 // Growth only needs the bounded count. The store already validated and merged these events.
 export function countMergedLookups(events: readonly SyncEvent[]) {
   return latestLookups(events, lookupHistoryLimit).size;
+}
+
+// Bookmarks and conversations target the current snapshot of each title,
+// regardless of how many new lookups are on the history page.
+export function currentTreeLookups(events: readonly SyncEvent[]) {
+  const latest = new Map<string, LookupEvent>();
+  for (const { key, event } of survivingLookups(events)) if (event.payload.kind === 'tree') latest.set(key, event);
+  return latest;
 }
 
 export function projectLookupHistory(raw: readonly SyncEvent[]) {

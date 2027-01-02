@@ -37,7 +37,9 @@ Keep the two keys distinct and stable. Losing the token key makes stored GitHub 
 | Endpoint | Purpose |
 |---|---|
 | `/api/auth/callback` | GitHub authorization callback |
-| `/api/auth/setup` | Verify the account, installation and repository |
+| `GET /api/auth/setup` | Verify the account and the permissions granted to the installed GitHub App, then return to Settings |
+| `POST /api/sync/inspect` | Confirm the selected repository is private and check access, contents and any existing profile marker |
+| `POST /api/sync/bind` | After confirmation, recheck the repository, create `profile.json` if missing and save the binding |
 | `/api/auth/webhook` | Signed GitHub webhook |
 | `/mcp` | Streamable HTTP MCP for shared snapshots, catalogue tools and agent tasks |
 | `GET /api/ai/agents?discover=1` | Check pairing availability and active clients for this browser and tab group. Signed-in users can also discover authorized OAuth clients |

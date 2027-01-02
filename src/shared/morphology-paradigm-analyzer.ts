@@ -1,7 +1,7 @@
-import { root, searchMorphology, type Candidate, type Edge, type WordOptions, type WordRules } from './morphology-engine';
+import { attach, part, root, searchMorphology, type Candidate, type Edge, type Part, type Step, type WordOptions, type WordRules } from './morphology-engine';
 import { analyzeMorphology } from './morphology-input';
 import { regularAttachment, russianPostfix } from './morphology-inflection';
-import { createWordIndex, type Cell, type ParadigmLanguage, type WordIndex, type WordPack } from './morphology-paradigms';
+import { createWordIndex, type Cell, type ParadigmCandidate, type ParadigmLanguage, type WordIndex, type WordPack } from './morphology-paradigms';
 import { analogousCells, compoundCells, compoundTree, productive, splitCompound } from './morphology-word-formation';
 import { finnishClitic, stackedCells, uralicAttachment } from './morphology-uralic';
 import { rankParadigms } from './morphology-paradigm-rank';
@@ -31,9 +31,12 @@ function recognizes(dict:WordIndex,word:string) {
     !compoundCells(dict,word).next().done || productive(dict,word).length>0;
 }
 
-function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
+function search(dict:WordIndex,input:string,explicit:boolean):ParadigmCandidate[] {
   const {id}=dict;
-  return searchMorphology(input,explicit,({word,pos,initial,steps,finish,resolve})=>{
+  const apply=(step:Step,base:Part,zero:boolean)=>id==='hu'||id==='fi'
+    ? uralicAttachment(id,step,base,zero):regularAttachment(id,step,base,zero,dict);
+  const extended:ParadigmCandidate[]=[];
+  const found=searchMorphology(input,explicit,({word,pos,initial,steps,finish,resolve})=>{
     const edges:Edge[]=[];
     if(initial) {
       const inflection=({base,pos:tag,features}:Cell,inferred=false)=>{
@@ -59,6 +62,31 @@ function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
       id==='hu' && edges.some(e=>e.features==='VerbForm=Part Tense=Pres'))) {
       for(const edge of productive(dict,word))if(!pos || edge.to===pos)edges.push(edge);
     }
+    // Expand a supported stem once, without changing the resolver used inside other compounds.
+    const stems=(initial || steps[0]?.word===input) && dict.stems.get(word);
+    if(stems)for(const edge of stems){
+      if(pos && pos!==edge.to)continue;
+      if(id==='de' && !input.includes(word))continue;
+      const {base,from,left,affix}=edge;
+      const head=left?word.slice(left.length):word;
+      const derived=attach({word:head,edge},resolve(base,from)??root(base,from),false);
+      const add=(extension:Part,bonus:number)=>{
+        const tree=steps.reduceRight((stem,step)=>apply(step,stem,explicit),extension);
+        extended.push({tree,extension,score:steps.reduce((n,{edge})=>n+edge.weight,bonus),uncertain:true});
+      };
+      if(!left)add(derived,edge.weight);
+      else {
+        add(compoundTree(dict,word,{left,right:head,link:'',surface:left},
+          (form,tag)=>form===head?derived:resolve(form,tag)),15);
+        // MorphyNet relates the compound to its verbal head. Keep the modifier in the stem
+        // realization and show the full constituent analysis first.
+        const verb=part(base,{form:base,pos:from,roles:'head',note:left+' + '+base});
+        const lexical=attach({word,edge},verb,false);
+        lexical.info.sources='MorphyNet';
+        lexical.info.note=left+' + ('+base+' + '+affix+')';
+        add(lexical,0);
+      }
+    }
     for(const tag of pos?[pos]:dict.tags){
       if(!dict.has(word,tag))continue;
       const ancestry=edges.some(edge=>edge.to===tag && !edge.features);
@@ -67,10 +95,11 @@ function search(dict:WordIndex,input:string,explicit:boolean):Candidate[] {
       if(ancestry || pair && tag==='N') {
         if(id==='hu' || !pair?.confirmed || !initial || tag!=='N')
           finish(root(word,tag),lexicalBase && tag==='N'?10:0,true);
-      } else finish(root(word,tag),dict.forms(word,tag).next().done?1:2);
+      } else finish(root(word,tag),dict.hasForms(word,tag)?2:1);
     }
     return edges;
-  },(step,base,zero)=>id==='hu'||id==='fi'?uralicAttachment(id,step,base,zero):regularAttachment(id,step,base,zero,dict));
+  },apply);
+  return extended.length?found.concat(extended):found;
 }
 
 function candidates(dict:WordIndex,word:string,explicit:boolean,depth=0):Candidate[] {
@@ -107,8 +136,31 @@ function candidates(dict:WordIndex,word:string,explicit:boolean,depth=0):Candida
   return found;
 }
 
-// Guess spellings only, then the common input layer checks every requested
-// boundary against a complete licensed tree before accepting any of them.
+// Each rewrite joins one licensed stem and suffix. Keep outer prefixes and endings intact.
+function hungarianSpellings(dict:WordIndex,tokens:string[],results:Set<string>){
+  const pending=[tokens];
+  for(const parts of pending){
+    const ending=parts.at(-1)!;
+    const base=parts.slice(0,-1).join('');
+    if(/^v(?:al|el|á|é)$/.test(ending) && /[^aáeéiíoóöőuúüű]$/.test(base))
+      results.add(base+base.at(-1)+ending.slice(1));
+    for(let i=0;i<parts.length-1;i++){
+      let stem=parts[i];
+      for(let j=i+1;j<parts.length;j++){
+        const changes=dict.rewrites.get(stem+' '+parts[j]);
+        if(changes)for(const form of changes){
+          const next=[...parts.slice(0,i),form,...parts.slice(j+1)];
+          results.add(next.join(''));
+          if(next.length>1)pending.push(next);
+          if(pending.length>=32)return;
+        }
+        stem+=parts[j];
+      }
+    }
+  }
+}
+
+// The input layer checks every requested boundary against a complete tree.
 function segmentForms(dict:WordIndex,tokens:string[]){
   if(tokens.length>12)return [];
   const results=new Set<string>();
@@ -125,8 +177,6 @@ function segmentForms(dict:WordIndex,tokens:string[]){
         }
       }
     }
-    if(dict.id==='hu' && /^v(?:al|el|á|é)$/.test(ending) && /[^aáeéiíoóöőuúüű]$/.test(base))
-      results.add(base+base.at(-1)+ending.slice(1));
     if(dict.id==='de' && /^(?:er|ern|en|e|chen|lich)$/.test(ending)){
       results.add(base.replace(/au(?=[^aeiou]*$)|[aou](?=[^aeiou]*$)/,v=>({a:'ä',o:'ö',u:'ü',au:'äu'})[v]!)+ending);
     }
@@ -134,6 +184,7 @@ function segmentForms(dict:WordIndex,tokens:string[]){
     results.add(stem+ending);
     if(dict.id==='fi' && base.endsWith('nen'))results.add(base.slice(0,-3)+'s'+ending);
   }
+  if(dict.id==='hu')hungarianSpellings(dict,tokens,results);
   return results;
 }
 
@@ -168,22 +219,23 @@ export function paradigmAnalyzer(language:ParadigmLanguage,pack:WordPack) {
   const accepts=(word:string)=>(language==='ru'?/^[а-яё]+$/u:/^\p{Script=Latin}+$/u).test(word);
   const rules:WordRules={
     language,accepts,
+    indexed:language==='de'||language==='hu',
     preferSegmentForms:language==='de',
     segmentRole:(written,actual)=>written==='suffix' &&
       (language==='fi' && actual==='clitic' || language==='de' && actual==='linker'),
     segmentForms:tokens=>segmentForms(getIndex(),tokens),
     analyze:(word,explicit)=>accepts(word)?candidates(getIndex(),word,explicit):[],
-    rank:(word,choices,options)=>rankParadigms(language,word,choices,options),
+    rank:(word,choices,options)=>rankParadigms(getIndex(),word,choices,options),
   };
   return {
     recognizes:(source:string)=>{
       const word=source.trim().normalize('NFC').toLowerCase();
       return word.length<=64 && accepts(word) && recognizes(getIndex(),word);
     },
-    analyze(input:string,options:WordOptions={language,convention:'standard'}) {
+    analyze(input:string,options:WordOptions={language,convention:'standard'},withStructures=false) {
       const capital=language==='de' && !/^[[(]/.test(input.trim()) && /\p{Lu}/u.test(input);
       const results=analyzeMorphology(input,options,capital?{...rules,
-        rank:(word,choices,opt)=>rankParadigms(language,word,choices,opt,true)}:rules);
+        rank:(word,choices,opt)=>rankParadigms(getIndex(),word,choices,opt,true)}:rules,withStructures);
       if(capital)for(const tree of results)germanCase(tree,/\+|→|->/.test(input));
       return results;
     },

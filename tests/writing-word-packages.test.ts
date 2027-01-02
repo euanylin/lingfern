@@ -61,6 +61,66 @@ it('uses local Word offsets and restores hidden runs and note suffixes only on a
   expect(() => scopedWordSource('Other index', body, copy).restore(body)).toThrow('SCOPE');
 });
 
+it('keeps Word link destinations local across selections, labels and mixed formatting', () => {
+  const copy = { files: {}, sensitive: false, slots: [], prefix: 'lingfern-hidden:', simple: true };
+  const link = '[source](<https://example.org/private(id)> "private title")';
+  const literal = '`[example](https://example.org/literal)`';
+  const body = '🌱 ' + literal + ' **' + link + '** then [a \\[b\\]](mailto:private@example.org).';
+  const source = scopedWordSource(body, body, copy);
+  expect(source.markdown).toContain(literal);
+  expect(source.markdown).not.toContain('private');
+  expect(source.restore(source.markdown.replace('source', 'article'))).toBe(body.replace('source', 'article'));
+  const start = body.indexOf(link);
+  const selection = (start: number, end: number) => scopedWordSource(body, body, copy, { start, end });
+  const selected = selection(start, start + link.length);
+  expect(selected.markdown).not.toContain('private');
+  expect(selected.restore(selected.markdown)).toBe(link);
+  for (const moved of [
+    '~~~\n' + selected.markdown + '\n~~~', '    ' + selected.markdown,
+    '<pre>\n' + selected.markdown + '\n</pre>', '$$\n' + selected.markdown + '\n$$',
+  ]) expect(() => selected.restore(moved)).toThrow('SCOPE');
+  expect(selection(start + 1, start + 7).markdown).toBe('source');
+  const cut = body.indexOf('private');
+  expect(() => selection(start, cut)).toThrow('SCOPE');
+  expect(() => selection(cut, body.length)).toThrow('SCOPE');
+});
+
+it('keeps literal Word link examples visible alongside private link destinations', () => {
+  const copy = { files: {}, sensitive: false, slots: [], prefix: 'lingfern-hidden:', simple: true };
+  const example = '[example](https://example.org/public)';
+  for (const literal of [
+    '~~~\n' + example + '\n~~~', '    ' + example, '<pre>\n' + example + '\n</pre>',
+    '$$\n' + example + '\n$$', '> ~~~\n> ' + example + '\n> ~~~',
+  ]) {
+    const body = '[before](#private)\n\n' + literal + '\n\n[after](mailto:private@example.org)';
+    const source = scopedWordSource(body, body, copy);
+    expect(source.markdown).toContain(literal);
+    expect(source.markdown).not.toContain('private');
+    expect(source.restore(source.markdown)).toBe(body);
+    const start = body.indexOf('public');
+    expect(scopedWordSource(body, body, copy, { start, end: start + 6 }).markdown).toBe('public');
+  }
+});
+
+it('keeps link targets private between unmatched backticks in different blocks', () => {
+  const copy = { files: {}, sensitive: false, slots: [], prefix: 'lingfern-hidden:', simple: true };
+  for (const marker of ['# ', '> ', '- ']) {
+    const body = '`\n' + marker + '[chapter](https://example.org/private)\n`';
+    const source = scopedWordSource(body, body, copy);
+    expect(source.markdown).not.toContain('private');
+    expect(source.restore(source.markdown)).toBe(body);
+  }
+});
+
+it('keeps user text distinct from protected Word link and image markers', () => {
+  const copy = { files: {}, sensitive: false, slots: [], prefix: 'lingfern-hidden:', simple: true };
+  const body = 'lingfern-link:1 ![image](data:image/png;base64,AAAA) [here](https://example.org/private).';
+  const source = scopedWordSource(body, body, copy);
+  expect(source.markdown.startsWith('lingfern-link:1 ')).toBe(true);
+  expect(source.markdown).not.toMatch(/AAAA|private/);
+  expect(source.restore(source.markdown)).toBe(body);
+});
+
 it('retains encoded hidden boundaries locally and keeps a later visible selection available', () => {
   const original = '**姓名：**&#26446;明\n\nPublic';
   const body = '**姓名：**:lingfern-hidden:1:\n\nPublic';

@@ -40,7 +40,9 @@ Conservez deux clés distinctes et stables. La perte de la clé des jetons rend 
 | Point d'entrée | Objectif |
 |---|---|
 | `/api/auth/callback` | Rappel d’autorisation GitHub |
-| `/api/auth/setup` | Vérification du compte, de l’installation et de la configuration du dépôt |
+| `GET /api/auth/setup` | Vérifier le compte et les autorisations de la GitHub App installée, puis revenir aux paramètres |
+| `POST /api/sync/inspect` | Vérifier les droits d’accès au dépôt sélectionné, son caractère privé, son contenu et le marqueur de profil éventuel |
+| `POST /api/sync/bind` | Après confirmation, vérifier à nouveau le dépôt, créer `profile.json` si le fichier est absent et enregistrer l’association |
 | `/api/auth/webhook` | Webhook signé par GitHub |
 | `/mcp` | MCP via Streamable HTTP pour les instantanés partagés, les outils du catalogue et les tâches des agents |
 | `GET /api/ai/agents?discover=1` | Vérifier la disponibilité de l’appairage et les clients actifs pour ce navigateur et ce groupe d’onglets. Une session ouverte permet aussi de découvrir les clients OAuth autorisés |

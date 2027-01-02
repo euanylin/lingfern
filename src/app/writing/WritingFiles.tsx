@@ -1,5 +1,6 @@
 import { SettingsPicker } from '../SettingsPicker';
 import { useEffect, useRef, useState } from 'react';
+import { useMessageKey } from '../useMessageKey';
 import { exportWriting, restoreWriting } from '../../data/writing';
 import type { WritingRevision } from '../../shared/writing';
 import { downloadTextFile } from '../downloadTextFile';
@@ -7,6 +8,7 @@ import type { WritingCopy } from './copy';
 import type { Format } from './formats';
 import { readWritingText, fileStem, importAccept, importBatch, type ChooseZipFolder } from './files';
 import { WritingIcon } from './WritingIcon';
+import { loadWritingFormats } from './wordReader';
 
 export function WritingFiles({ canImport, chooseZipFolder, archive, close, busy, setBusy, profileId, t, backupReady, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
   chooseZipFolder: ChooseZipFolder;
@@ -28,8 +30,8 @@ export function WritingFiles({ canImport, chooseZipFolder, archive, close, busy,
     { value: 'doc', label: 'Word 97–2003 (.doc)' },
     { value: 'odt', label: t.formatOdt }, { value: 'pdf', label: t.formatPdf },
   ];
-  const [error, setError] = useState('');
-  const [done, setDone] = useState('');
+  const [error, setError] = useMessageKey(t);
+  const [done, setDone] = useMessageKey({ exportOverLimit: t.exportOverLimit, restored: t.restored, backupReady });
 
   useEffect(() => {
     if (view === 'save') back.current?.focus({ preventScroll: true });
@@ -46,10 +48,10 @@ export function WritingFiles({ canImport, chooseZipFolder, archive, close, busy,
     if (busy) return;
     setBusy(true); setError(''); setDone('');
     try {
-      if (await action() === 'overImportLimit') setDone(t.exportOverLimit);
+      if (await action() === 'overImportLimit') setDone('exportOverLimit');
       else if (dismiss) close();
     }
-    catch (failure) { setError(failure instanceof Error && failure.name === 'WordEditUnsupported' ? t.wordEditUnsupported : t.error); }
+    catch (failure) { setError(failure instanceof Error && failure.name === 'WordEditUnsupported' ? 'wordEditUnsupported' : 'error'); }
     finally { setBusy(false); }
   }
 
@@ -84,25 +86,25 @@ export function WritingFiles({ canImport, chooseZipFolder, archive, close, busy,
         {format === 'doc' && <p className="writing-file-status">{t.wordLegacyNote}</p>}
         <button className="primary" type="button" disabled={busy} onClick={() => void run(async () => {
           const latest = await onReadDocument(document);
-          const { printDocument, exportLegacyWord, exportDocument } = await import('./formats');
+          const { printDocument, exportLegacyWord, exportDocument } = await loadWritingFormats();
           return format === 'pdf' ? printDocument(latest) : format === 'doc' ? exportLegacyWord(latest) : exportDocument(latest, format);
         }, true)}>{format === 'pdf' ? t.print : t.save}</button>
       </>}
       {archive && <>
-        <button className="writing-file-row" type="button" disabled={busy || !documents.some(item => !item.deleted)} onClick={() => void run(async () => (await import('./formats')).exportDocuments(documents.filter(item => !item.deleted).map(currentContent)))}><WritingIcon name="archive"/>{t.batch}</button>
+        <button className="writing-file-row" type="button" disabled={busy || !documents.some(item => !item.deleted)} onClick={() => void run(async () => (await loadWritingFormats()).exportDocuments(documents.filter(item => !item.deleted).map(currentContent)))}><WritingIcon name="archive"/>{t.batch}</button>
         <button className="writing-file-row" type="button" disabled={busy} onClick={() => void run(async () => {
           await onBackup();
           const backup = JSON.stringify(await exportWriting(profileId));
           if (new Blob([backup]).size > 64_000_000) throw new Error('WRITING_SIZE');
           downloadTextFile('lingfern-writing.json', backup, 'application/json');
-          setDone(backupReady);
+          setDone('backupReady');
         })}><WritingIcon name="download"/>{t.backup}</button>
         <label className="writing-file-row writing-file"><WritingIcon name="restore"/>{t.restoreBackup}<input type="file" disabled={!canImport || busy} accept=".json" onChange={event => {
           const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
           if (file) void run(async () => {
             if (file.size > 64_000_000) throw new Error('WRITING_SIZE');
             onImported(await restoreWriting(profileId, JSON.parse(await readWritingText(file))));
-            setDone(t.restored);
+            setDone('restored');
           });
         }}/></label>
       </>}

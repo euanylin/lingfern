@@ -28,6 +28,25 @@ const number={SG:'Sing',PL:'Plur'};
 const aspect={PFV:'Perf',IPFV:'Imp'};
 const voice={ACT:'Act',PASS:'Pass',MID:'Mid'};
 const tenses={PST:'Past',PRS:'Pres',FUT:'Fut'};
+const shortVowels={'á':'a','é':'e','í':'i','ó':'o','ő':'ö','ú':'u','ű':'ü'};
+const inseparable=/^(?:be|emp|ent|er|ge|miss|ver|zer)$/;
+
+function hungarianStem({segments,inflected,heads},known,base,word,pair,stem,affix) {
+  // A compound has to be attested with this exact modifier and deverbal head.
+  if(pair==='VN' && /^[óő]$/.test(affix) && stem.endsWith(base)){
+    const left=stem.slice(0,-base.length);
+    if(left && heads.has(left+' '+base+affix) && known(left,'N') && known(base,'V'))return {left};
+  }
+  const parts=segments.get(word);
+  if(parts?.at(-1)!==affix || base[0]!==stem[0])return;
+  if(pair==='NV' && affix==='ik' && base===stem &&
+    parts.slice(0,-1).join(' ')===(segments.get(base)??[base]).join(' '))return {};
+  if(parts.length!==2 || parts[0]!==base)return;
+  const citation=pair[0]==='V'?base.replace(/ik$/,''):base;
+  const shortened=citation.replace(/[áéíóőúű]/g,v=>shortVowels[v]);
+  // Other stem alternations require the same boundary in an inflected training form.
+  if(stem===shortened || pair==='VV' && inflected.has(base+' '+affix))return {};
+}
 
 function grammar(id,tag) {
   // All 2,771 pairs with this truncated tag also carry a past
@@ -203,8 +222,7 @@ async function compile(id) {
         for(const end of ['e','er','es','em','en'])store(base,word.slice(3,-2)+end,'J','Degree=Sup');
         return;
       }
-      // Some rows for a separable verb contain only its second part.
-      // Recover the particle from the infinitive of that very paradigm.
+      // Recover a missing prefix only from the infinitive of the same paradigm.
       if(tag.startsWith('V')){
         if(tag==='V;NFIN' && base!==word && base.endsWith(word))particles.set(base,base.slice(0,-word.length));
         if(tag==='V;NFIN;LGSPEC01'){
@@ -213,7 +231,13 @@ async function compile(id) {
         }
         const particle=particles.get(base);
         if(particle && word.endsWith(' '+particle))word=word.slice(0,-particle.length-1);
-        if(particle && !word.startsWith(particle)){word=particle+word;stats.corrections++}
+        if(particle && !word.startsWith(particle)){
+          if(tag==='V.PTCP;PST' && inseparable.test(particle) && word.startsWith('ge') && !base.startsWith(particle+'ge')){
+            // A prefixed verb can be strong even when its simple counterpart is weak.
+            word=base==='erlöschen'?'erloschen':particle+word.slice(2);
+          }else word=particle+word;
+          stats.corrections++;
+        }
       }
       if(tag.startsWith('N;') && base.length-word.length>2 && !word.startsWith(base.slice(0,2))){
         stats.excluded++;return;
@@ -304,11 +328,17 @@ async function compile(id) {
   }
   supplement(id,store);
   const evidence=new Set(),compounds=new Map(),simple=new Set();
+  const training={segments:new Map(),inflected:new Set(),heads:new Set()};
   const linked=[...russianCompounds];
   if(hu||ru)await read(code+'.word.train.tsv',3,(word,split,type)=>{
     if(!valid(word))return;
     const parts=split.split(' @@');
     if(type==='000' && word===split)simple.add(word);
+    if(hu && type==='010')training.segments.set(word,parts);
+    if(hu && parts.length>2){
+      if(type==='110')training.inflected.add(parts[0]+' '+parts[1]);
+      if(type==='101' && word.startsWith(parts[0]+parts[1]))training.heads.add(parts[0]+' '+parts[1]);
+    }
     if(ru && (type==='001' && parts.length===2 || type==='101' && parts.length===3) && parts.every(valid))
       linked.push([word,parts[0],parts[1]]);
     if(parts.length!==2 || !parts.every(valid))return;
@@ -320,7 +350,7 @@ async function compile(id) {
 
   const relations=new Map(),seen=new Set();
   const known=(word,pos)=>paradigms[pos].has(word);
-  const rows=[];
+  const rows=[],stems=[];
   function relation(base,word,from,to,affix,position='suffix') {
     if(de){
       const lower=base===base.toLowerCase();
@@ -352,6 +382,10 @@ async function compile(id) {
     if(!prefix) {
       const stem=word.slice(0,-surface.length);
       const [drop,add]=spelling(base,stem);
+      const blockedIk=hu && affix==='ik' && from+to==='NV' && known(word,'V') && !known(base,'V');
+      const secondaryStem=de && from+to==='NN' && affix==='en' && base===stem?{}:
+        hu && (base.length-drop.length<2 || blockedIk) && hungarianStem(training,known,base,word,from+to,stem,affix);
+      if(secondaryStem)stems.push({base,word,from,to,affix,...secondaryStem});
       const alternate=ru && base[0]?.replace('е','ё')===stem[0]?.replace('е','ё') && (base[1]===stem[1] || base.endsWith('йцо')) ||
         pl && /as$/.test(base) && stem===base.slice(0,-2)+'eś';
       if((base.length-drop.length<2 && stem!==base && !de && !alternate) || Math.max(drop.length,add.length)>7) {stats.excluded++;return}
@@ -408,6 +442,14 @@ async function compile(id) {
     }))continue;
     compounds.set(word,[left,right,link].join(' '));
   }
+  // Check both lexemes after collecting the ordinary relations. A training root can supply
+  // a missing citation form, but never a new inflectional paradigm.
+  const supported=new Set();
+  for(const {base,word,from,to,affix,left} of stems){
+    if(!known(word,to) || !known(base,from) && !simple.has(base))continue;
+    lemma(base,from);
+    supported.add([from+to,base,word,affix,left].filter(Boolean).join(' '));
+  }
   const forms=new Map();
   for(const [tag,lexicon] of Object.entries(paradigms)) {
     for (const [word,indices] of lexicon) {
@@ -419,13 +461,14 @@ async function compile(id) {
   const grouped=map=>[...map].map(([key,list])=>key+'\t'+sort(list));
   const data={cells,rules,patterns:grouped(forms),derivations:grouped(relations),
     compounds:[...compounds].map(([word,pair])=>word+' '+pair).sort()};
+  if(supported.size)data.stems=[...supported].sort();
   // All five paradigms fit in the offline cache without expanding millions
   // of individual word forms. Only the chosen language is inflated.
   const raw=Buffer.from(JSON.stringify(data));
   const packed=Buffer.from(zlibSync(raw,{level:9})).toString('base64');
   const bytes=save(id,{attribution,language:id,inputs,size:raw.length,packed});
   console.log(id,{...stats,lemmas:[...forms.values()].reduce((n,list)=>n+list.length,0),
-    patterns:forms.size,rules:rules.length,cells:cells.length,compounds:compounds.size,bytes});
+    patterns:forms.size,rules:rules.length,cells:cells.length,compounds:compounds.size,stems:supported.size,bytes});
   return profiles;
 }
 

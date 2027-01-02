@@ -40,7 +40,9 @@ Halte die beiden Schlüssel getrennt und stabil. Geht der Token-Schlüssel verlo
 | Endpunkt | Zweck |
 |---|---|
 | `/api/auth/callback` | GitHub-Autorisierungs-Callback |
-| `/api/auth/setup` | Konto, App-Installation und Repository-Konfiguration prüfen |
+| `GET /api/auth/setup` | Konto und Berechtigungen der installierten GitHub App prüfen und zu den Einstellungen zurückkehren |
+| `POST /api/sync/inspect` | Sicherstellen, dass das ausgewählte Repository privat ist, und Zugriffsrechte, Inhalt sowie eine etwaige Profilmarkierung prüfen |
+| `POST /api/sync/bind` | Nach der Bestätigung das Repository erneut prüfen, `profile.json` anlegen, falls die Datei fehlt, und die Verknüpfung speichern |
 | `/api/auth/webhook` | Signierter GitHub-Webhook |
 | `/mcp` | MCP über Streamable HTTP für freigegebene Momentaufnahmen, Katalogwerkzeuge und Agentenaufträge |
 | `GET /api/ai/agents?discover=1` | Kopplungsmöglichkeiten und aktive Clients für diesen Browser und diese Tabgruppe ermitteln. Nach der Anmeldung sind auch autorisierte OAuth-Clients sichtbar |

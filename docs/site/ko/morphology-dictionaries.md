@@ -31,7 +31,7 @@ Lingfern은 언어, 문자 체계와 지원 품사에 따라 항목을 선별하
 
 Lingfern은 [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project)를 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 라이선스에 따라 사용합니다. 저작권은 James William Breen과 Electronic Dictionary Research and Development Group에 있습니다. [EDRDG 라이선스 안내](https://www.edrdg.org/edrdg/licence.html), [HTML 소스 형식의 로컬 사본](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt), [위키 형식의 로컬 프로젝트 문서](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)를 참조하세요.
 
-Lingfern은 [JMdict의 영어판 JSON 데이터](https://github.com/scriptin/jmdict-simplified)를 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)에서 가져옵니다. 철자, 읽는 법, 품사, 자주 쓰이는 형태, 동사와 형용사의 분류를 위키낱말사전의 일본어 자료와 합칩니다. JMdict의 뜻풀이는 제외합니다.
+Lingfern은 [JMdict의 영어판 JSON 데이터](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)를 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)에서 가져옵니다. 철자, 읽는 법, 품사, 자주 쓰이는 형태, 동사와 형용사의 분류를 위키낱말사전의 일본어 자료와 합칩니다. JMdict의 뜻풀이는 제외합니다.
 
 ## 현대 표준 아랍어 {#modern-standard-arabic}
 

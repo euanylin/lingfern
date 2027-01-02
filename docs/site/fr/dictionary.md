@@ -14,7 +14,9 @@ Si vous cherchez `children` dans le dictionnaire, la forme au pluriel apparaît 
 
 Le dictionnaire privilégie les correspondances exactes. Comme `tallest` et `singed` n’ont pas d’entrée propre, la recherche renvoie respectivement à `tall` et à `singe`.
 
-Si la forme de base est incertaine, une suggestion peut apparaître. Sélectionnez-la pour consulter le mot proposé.
+Pour les expressions, la recherche de `took place` renvoie à `take place` et celle de `ice skated` à `ice skate`.
+
+Si plusieurs formes de base sont possibles, sélectionnez une suggestion pour consulter ses définitions. Par exemple, si `routed` décrit un trajet, ouvrez `route`. Le favori conserve le sens sous l’entrée choisie.
 
 Pour consulter les définitions hors ligne, [téléchargez le dictionnaire sur votre appareil](doc:offline-resources).
 

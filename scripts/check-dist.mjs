@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { unpackZip } from '../src/data/zip.ts';
 import { hasBuildPath } from './build-paths.mjs';
+import { publicAssetMaxBytes } from './release-paths.ts';
 import { buildManifest } from './deploy-verified.mjs';
 import { isBuildAsset } from '../src/workerAssetHistory.ts';
+import { startupAssets } from '../src/workerShell.ts';
 
 // Inspect the payload as well as the container. Report only the public asset.
 export function checkBuildPaths(name, bytes, depth = 0) {
@@ -23,7 +25,6 @@ export function checkBuildPaths(name, bytes, depth = 0) {
 
 export async function checkDist(directory = 'dist', source = 'public') {
   const files = await buildManifest(directory);
-  for (const { path } of files) checkBuildPaths(path, await readFile(join(directory, path)));
   const scripts = files.filter(file => /^assets\/.*\.m?js$/.test(file.path));
   for (const { path, bytes } of scripts) {
     assert(bytes <= 500_000, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
@@ -35,7 +36,7 @@ export async function checkDist(directory = 'dist', source = 'public') {
   // _headers is a control file and is intentionally outside the public manifest.
   for (const name of ['_headers', 'appearance.js']) {
     const bytes = await readFile(join(directory, name));
-    assert(bytes.length && bytes.length <= 20 * 1024 * 1024 && bytes.equals(await readFile(join(source, name))), 'Stale or invalid build copy: ' + name);
+    assert(bytes.length && bytes.length <= publicAssetMaxBytes && bytes.equals(await readFile(join(source, name))), 'Stale or invalid build copy: ' + name);
   }
   const entry = await readFile(join(directory, 'sw.js'), 'utf8');
   const imports = entry.trim().match(/^importScripts\("(\/assets\/sw-precache-[a-f0-9]{64}\.js)","(\/assets\/sw-runtime-[a-f0-9]{64}\.js)"\);$/);
@@ -50,8 +51,19 @@ export async function checkDist(directory = 'dist', source = 'public') {
   const entries = JSON.parse(assignment[1]);
   assert.equal(entries.find(item => item.url === 'index.html')?.revision, byPath.get('index.html').sha256,
     'Service Worker shell does not match index.html');
-  const cached = new Set(entries.map(item => item.url));
+  const cached = new Map(entries.map(item => [item.url, item.revision]));
   assert.equal(cached.size, entries.length, 'Duplicate precache URL');
+  for (const { path } of files) {
+    const bytes = await readFile(join(directory, path));
+    checkBuildPaths(path, bytes);
+    if (!cached.has(path) || path === 'index.html' || path.startsWith('assets/')) continue;
+    // Workbox uses the file's MD5 as a cache key. Text notices also carry a content-type suffix.
+    const revision = createHash('md5').update(bytes).digest('hex');
+    assert.equal(cached.get(path), path.startsWith('licenses/') || path.endsWith('.md') ? revision + '-text-plain' : revision,
+      'Mismatched precache revision: ' + path);
+  }
+  const startup = startupAssets(await readFile(join(directory, 'index.html'), 'utf8'), '');
+  for (const path of startup) assert(cached.has(path.slice(1)), 'Missing startup asset: ' + path);
   const notices = entries.find(item => item.notices)?.notices;
   if (notices) {
     const path = 'assets/notices-' + notices.sha256 + '.json';
@@ -67,7 +79,7 @@ export async function checkDist(directory = 'dist', source = 'public') {
     const file = byPath.get(url);
     assert(file, 'Missing precache asset: ' + url);
     assert(file.bytes, 'Empty precache asset: ' + url);
-    if (!refs && !integrity && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
+    if (!refs && !integrity && !startup.has('/' + url) && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
     assert(integrity === 'sha256-' + Buffer.from(file.sha256, 'hex').toString('base64'), 'Invalid chunk integrity: ' + url);
     if (!refs) continue;
     assert(Array.isArray(refs) && refs.every(index => Number.isInteger(index) && entries[index]?.url.startsWith('assets/')),

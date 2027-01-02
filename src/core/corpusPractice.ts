@@ -366,7 +366,11 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     const due = review?.state === 'review_due' && !!review.nextSuggestedAt && Date.parse(review.nextSuggestedAt) <= now;
     if (last.correct && !due && (!last.helped || completedTransfer(last, roots))) return [];
     const reteach = recent.length >= 2 && recent.slice(-2).every(answer => !answer.correct);
-    return [{ kind: last.kind, operation, reason: reteach ? 'reteach' as const : due ? 'review' as const : 'retry' as const, at: due ? review!.nextSuggestedAt! : last.at }];
+    return [{
+      kind: last.kind, operation, goalId: lesson.goalId, targetLevel: lesson.targetLevel,
+      reason: reteach ? 'reteach' as const : due ? 'review' as const : 'retry' as const,
+      at: due ? review!.nextSuggestedAt! : last.at,
+    }];
   }).sort((a, b) => Number(b.reason === 'reteach') - Number(a.reason === 'reteach') || Number(b.reason === 'review') - Number(a.reason === 'review') || (a.reason === 'review' && b.reason === 'review' ? compareTimestamps(a.at, b.at) : compareTimestamps(b.at, a.at)));
   return { seen, ...support, focus: focusCandidates[0] };
 }

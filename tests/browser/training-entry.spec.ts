@@ -146,6 +146,7 @@ for (const phase of ['playing', 'starting', 'failed'] as const) {
     if (phase === 'starting') expect(await element.getAttribute('data-cancelled')).toBe('true');
     else if (phase === 'playing') expect(await element.evaluate(node => (node as HTMLAudioElement).paused)).toBe(true);
     await page.reload();
+    await expect(page.locator('header.session-header')).toBeVisible({ timeout: 10_000 });
     await expect(result).toHaveText('Check ended');
     await expect(page.locator('.workspace-player-bar,.workspace-player [role=alert]')).toHaveCount(0);
   });

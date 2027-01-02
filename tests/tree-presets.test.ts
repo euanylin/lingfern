@@ -46,6 +46,21 @@ it('ignores object key order when checking edits and queuing preset changes',asy
   await expect(writePreferences('p','syntax',equivalent,current)).rejects.toThrow('TREE_DRAFT_CHANGED');
 });
 
+it.each(['syntax', 'morphology'] as const)('blocks stale %s preset changes after switching profiles', async mode => {
+  await settings.put({ key: 'activeProfile', value: 'p' });
+  const initial = await readPreferences('p', mode);
+  const preset = mode === 'syntax' ? fresh() : { ...fresh(), theory: theoryPresets.distributed, language: 'auto' };
+  const saved = await writePreferences('p', mode, initial, { ...initial, presets: [preset] });
+  const events = await readSyncEvents('p');
+  await settings.put({ key: 'activeProfile', value: 'q' });
+  for (const presets of [[], [{ ...preset, name: 'Renamed' }]]) {
+    await expect(writePreferences('p', mode, saved, { ...saved, presets })).rejects.toThrow('TREE_DRAFT_SCOPE_CHANGED');
+  }
+  expect(await readPreferences('p', mode)).toEqual(saved);
+  expect(await readSyncEvents('p')).toEqual(events);
+  expect(await readSyncEvents('q')).toEqual([]);
+});
+
 it('isolates modes, detects stale edits and never sends a name containing a credential',async()=>{
   const old=await readPreferences('p','morphology');
   const preset={...fresh(),theory:theoryPresets.distributed,language:'auto'};

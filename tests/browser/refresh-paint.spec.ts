@@ -93,6 +93,33 @@ for (const width of [390, 1366]) test(`documentation restores the article before
   } finally { await context.close(); }
 });
 
+test('a late article fragment does not undo scrolling while the reader loads', async ({ browser }) => {
+  const page = await browser.newPage({
+    baseURL: 'http://127.0.0.1:8787', viewport: { width: 1366, height: 830 },
+    locale: 'en', reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  const reader = Promise.withResolvers<void>();
+  try {
+    await page.route(/\/assets\/reader-[^/]+\.js$/, async route => {
+      await reader.promise;
+      await route.continue();
+    });
+    await page.goto('/docs/en/guide#readme-start', { waitUntil: 'commit' });
+    await expect(page.locator('main')).toBeVisible();
+    await page.mouse.move(710, 505);
+    await page.mouse.wheel(0, 1570);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1100);
+    const before = await page.evaluate(() => scrollY);
+    reader.resolve();
+    await page.waitForLoadState();
+    await expect(page.locator('html')).toHaveAttribute('data-enhanced', '');
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  } finally {
+    reader.resolve();
+    await page.close();
+  }
+});
+
 test('WebKit keeps the top of an article on reload after leaving a deep link', async () => {
   const browser = await webkit.launch({ channel: '' });
   try {

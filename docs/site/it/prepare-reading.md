@@ -8,15 +8,17 @@ Segui i [vincoli del corpus](../../../content/corpus/README.md#review-scope) per
 ## Definire l’ambito del lavoro sui dati pubblici {#prepare-a-scoped-public-workload}
 
 1. Controlla i diritti e i blocchi prima di scegliere le opere dai [registri delle fonti](../../../content/corpus/README.md#recovery-and-provenance). Mantieni il blocco su PG4710. Carica solo i dati pubblici presenti nell’elenco degli input esplicitamente autorizzati.
-2. Verifica gli ingressi e le uscite dello script di controllo. Per Wikiquote usa gli script di creazione del pacchetto e di esecuzione riportati sotto, gli elenchi di edizioni e opere autorizzate e i controlli di corrispondenza testuale esatta. Per altre letture usa `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` e `reading-expansion-scope-colab.py` se i rispettivi elenchi di autorizzazione lo consentono.
+2. Verifica gli ingressi e le uscite dello script di controllo. Per Wikiquote usa gli script di creazione del pacchetto e di esecuzione riportati sotto, gli elenchi di edizioni e opere autorizzate e i controlli di corrispondenza testuale esatta.
 3. Il primo comando verifica lo ZIP di Wikiquote. Se manca, aggiungi `--inputs private/wikiquote/colab/inputs` al comando. In questa directory separata ripristina da copie verificate il file `content/corpus/gutenberg.json` previsto per i 35 libri, `content/corpus/raw/` e i dati di `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`). Lascia intatto il corpus di lavoro. In locale `--self-test` usa ZIP sintetici per verificare i percorsi, il manifesto, l’integrità dei file e la protezione dalla sovrascrittura dei risultati. Il test del parser delle citazioni viene eseguito nel cloud.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 Confronta gli hash del pacchetto e del manifesto con i valori fissati nello script di controllo. Tieni separato il controllo locale dalle prove di esecuzione nel cloud.
+
+Per le letture esterne a Wikiquote, i tre script richiedono i file di origine, le licenze e i registri archiviati. Prima di eseguire `reading-expansion-additional-colab.py` o `reading-expansion-scope-colab.py`, copia `reading-expansion-colab.py` senza modificarlo in `/content/reading-expansion-colab-scope-reviewed.py`. Il controllo dell’ambito accetta solo i 2.424 paragrafi prestabiliti e i metadati del registro corrispondente. Verifica separatamente le fonti e i diritti d’uso di ogni nuovo materiale.
 
 ## Eseguire nell’ambiente riservato all’attività {#execute-on-a-task-owned-runtime}
 

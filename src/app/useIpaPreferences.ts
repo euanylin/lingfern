@@ -35,6 +35,11 @@ export function selectLanguages(current: IpaPreferences, selected: string[], det
   return { primary, marks, phonemesOnly, comparison: isLanguage(comparison) && comparison !== primary ? comparison : undefined };
 }
 
+type IpaChange = { selected: string[]; detailed: boolean } | { marks: boolean; phonemesOnly: boolean };
+function applyChange(current: IpaPreferences, change: IpaChange): IpaPreferences {
+  return 'selected' in change ? selectLanguages(current, change.selected, change.detailed) : { ...current, ...change };
+}
+
 // IPA preferences stay on this device.
 export function useIpaPreferences(profileId: string, disabled: boolean) {
   const key = `profile:${profileId}:ipaChart`;
@@ -43,9 +48,11 @@ export function useIpaPreferences(profileId: string, disabled: boolean) {
   const [reload, setReload] = useState(0);
   const [pending, setPending] = useState(false);
   const revision = useRef(0);
+  const unsaved = useRef<IpaChange[]>([]);
   useEffect(() => {
     if (disabled) return;
     const request = ++revision.current;
+    unsaved.current = [];
     setError(undefined);
     setValue(undefined);
     setPending(false);
@@ -57,28 +64,37 @@ export function useIpaPreferences(profileId: string, disabled: boolean) {
     return () => { revision.current++; };
   }, [key, disabled, reload]);
 
-  function save(next: IpaPreferences) {
+  function save(change?: IpaChange) {
     if (!value || disabled || pending) return;
     const request = ++revision.current;
+    const changes = change ? [...unsaved.current, change] : unsaved.current;
     setPending(true);
     setError(undefined);
     void db.transaction('rw', settings, profiles, async () => {
-      const [active, profile] = await Promise.all([settings.get('activeProfile'), profiles.get(profileId)]);
+      const [active, profile, row] = await Promise.all([settings.get('activeProfile'), profiles.get(profileId), settings.get(key)]);
       if (active?.value !== profileId || !profile) throw new Error('IPA_PROFILE_CHANGED');
+      // Replay only this tab's edits against the latest selection, including on retry.
+      const next = changes.reduce(applyChange, readIpaPreferences(row?.value));
       await settings.put({ key, value: JSON.stringify(next) });
-    }).catch(() => {
-      if (revision.current === request) setError('write');
-    }).finally(() => {
-      // Show the selection after the write settles and keep it for retry on failure.
+      return next;
+    }).then(next => {
       if (revision.current !== request) return;
+      unsaved.current = [];
       setValue(next);
+    }, () => {
+      if (revision.current !== request) return;
+      unsaved.current = changes;
+      if (change) setValue(applyChange(value, change));
+      setError('write');
+    }).finally(() => {
+      if (revision.current !== request) return;
       setPending(false);
     });
   }
   function retry() {
     if (disabled || pending) return;
     if (error === 'read') setReload(previous => previous + 1);
-    else if (error === 'write' && value) save(value);
+    else if (error === 'write') save();
   }
   return { preferences: value ?? defaults, ready: (!!value || error === 'read') && !disabled, pending, error, save, retry };
 }

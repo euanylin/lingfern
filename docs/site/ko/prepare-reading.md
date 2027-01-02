@@ -8,15 +8,17 @@ description: "지문과 인용문을 따로 처리하고 공개 자료의 표본
 ## 공개 데이터 처리 범위 설정 {#prepare-a-scoped-public-workload}
 
 1. 이용 권한과 사용 보류 대상을 확인한 뒤 [출처 기록](../../../content/corpus/README.md#recovery-and-provenance)에서 처리할 자료를 고르세요. PG4710은 계속 사용을 보류하고 업로드하지 마세요. 허용 목록에 명시된 공개 자료만 업로드할 수 있습니다.
-2. 처리 스크립트의 입력과 출력을 확인하세요. Wikiquote에는 아래 패키지 생성 및 실행 스크립트, 판본과 저작물의 허용 목록, 원문 일치 여부를 검사하는 도구를 사용합니다. Wikiquote 이외의 새 읽기 자료에는 각 스크립트의 허용 목록에 해당하는 경우 `reading-expansion-colab.py`, `reading-expansion-additional-colab.py`, `reading-expansion-scope-colab.py`를 사용하세요.
+2. 처리 스크립트의 입력과 출력을 확인하세요. Wikiquote에는 아래 패키지 생성 및 실행 스크립트, 판본과 저작물의 허용 목록, 원문 일치 여부를 검사하는 도구를 사용합니다.
 3. 첫 번째 명령은 기존 Wikiquote ZIP 파일을 검증합니다. 파일이 없으면 명령 끝에 `--inputs private/wikiquote/colab/inputs` 옵션을 추가하세요. 지정한 별도 디렉터리에 검증된 사본에서 35권으로 고정된 `content/corpus/gutenberg.json` 파일과 `content/corpus/raw/`, `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`)의 입력 자료를 복원하세요. 작업 중인 말뭉치는 그대로 두세요. 로컬 `--self-test`는 합성 ZIP 파일로 경로, 매니페스트, 파일 무결성, 결과 덮어쓰기 방지 기능을 검사합니다. 인용문 파서 테스트는 클라우드에서 실행합니다.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 생성한 패키지와 매니페스트의 해시를 실행 스크립트에 지정된 값과 각각 대조하세요. 로컬 자체 검사 결과와 클라우드 실행 증거를 구분해 기록하세요.
+
+Wikiquote 이외의 읽기 자료를 처리하는 세 스크립트에는 보관해 둔 원본 파일, 라이선스 문서, 출처 기록이 필요합니다. `reading-expansion-additional-colab.py` 또는 `reading-expansion-scope-colab.py`를 실행하기 전에 `reading-expansion-colab.py`를 수정하지 않고 `/content/reading-expansion-colab-scope-reviewed.py`에 복사하세요. 범위 검사에는 지정된 2,424개 문단과 해당 출처 기록의 메타데이터만 사용할 수 있습니다. 새 자료의 출처와 사용 권한은 별도로 확인하세요.
 
 ## 작업 전용 런타임에서 실행 {#execute-on-a-task-owned-runtime}
 

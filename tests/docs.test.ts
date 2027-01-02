@@ -27,7 +27,9 @@ import { languages, type Language } from '../src/shared/languages';
 import { chatPartLimit, practicePartLimit, practicePartSize } from '../src/shared/sync';
 import { workspacePageSlots, workspaceQuestionLimit } from '../src/shared/practiceWorkspace';
 import { writingSyncLimit } from '../src/shared/writing';
+import { writingAttachmentBudget } from '../src/shared/writingAi';
 import { serveDocs } from '../worker/docs';
+import morphologySources from '../scripts/morphology-dictionaries-sources.json';
 import englishChart from '../public/ipa/entries.json';
 import soundChart from '../public/ipa/full-sounds.json';
 import recordings from '../public/ipa/LANGUAGE_SOURCES.json';
@@ -208,6 +210,7 @@ it('saves both screenshot themes in the selected offline edition', () => {
   const output = documents(set);
   const files = validateManifest(JSON.parse(output.get('offline.json')!), set.locale);
   const images = files.filter(file => file.url.startsWith('/docs-media/'));
+  expect(() => documents(set, [{ ...images[0], url: '/docs-media/en/extra.webp' }])).toThrow('DOCS_URL');
   for (const slug of ['first-steps', 'levels', 'ipa', 'usage', 'offline-resources', 'syntax', 'word', 'companion', 'backup-sync']) {
     const base = '/docs-media/zh-hans/' + slug;
     const light = images.find(file => file.url === base + '.webp');
@@ -316,6 +319,10 @@ it('uses the menu names for syntax presets and morphology frameworks in every tr
 it('preserves rendered headings, destinations, reference code and section controls in all translations', { timeout: 30_000 }, () => {
   checkEditions(catalogue(), { js: '/reader.js', css: [] }, ({ locale, articles }) => {
     const ui = languagePacks[locale];
+    const licensing = articles.find(doc => doc.slug === 'licensing')!.html;
+    expect(licensing, locale).toContain(`href="${docsPath(locale, 'credits')}#syntax"`);
+    expect(licensing, locale).toContain('href="/THIRD_PARTY_NOTICES.md"');
+    expect(licensing, locale).not.toMatch(/href="\/[^"]+\.md#/);
     for (const slug of ['guide', 'development']) {
       const html = articles.find(doc => doc.slug === slug)!.html;
       expect(html, locale + '/' + slug).toContain('<code dir="ltr">http://127.0.0.1:8787/today</code>');
@@ -355,6 +362,33 @@ it('retains the dictionary source and its archive checksum across reading editio
     expect(doc.sourceLink).toBe(item.source!.slice('public'.length));
     for (const term of ['SHA-256', checksum, 'OEWN', 'headwords.json', 'WNDB_License.txt'])
       expect(doc.markdown, locale).toContain(term);
+  }
+});
+
+it('links the JMdict data and the repository name to their respective destinations', () => {
+  const item = catalogue().find(doc => doc.slug === 'morphology-dictionaries')!;
+  for (const locale of languages) {
+    const { markdown, path } = article(item, locale, labels(locale));
+    expect(markdown, path).toContain('[scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)');
+    const archive = [...markdown.matchAll(/\[([^\]\n]+)\]\(([^)]+)\)/g)].find(match => match[2] === morphologySources.ja.extra.url);
+    expect(archive?.[1], path).toContain('JMdict');
+  }
+});
+
+it('states one JavaScript file limit and the separate combined attachment limit in every language', () => {
+  const items = catalogue();
+  const development = items.find(doc => doc.slug === 'development')!;
+  const writing = items.find(doc => doc.slug === 'writing')!;
+  const limits = (line = '') => line.replace(/(\d)[.,\u00a0\u202f ](?=\d)/g, '$1').match(/\d{3,}/g)?.map(Number);
+  for (const locale of languages) {
+    const t = labels(locale);
+    const build = article(development, locale, t);
+    const assets = build.markdown.split('\n').find(line => line.includes('dist/assets'));
+    expect(limits(assets), build.path).toEqual([500_000]);
+    const guide = article(writing, locale, t);
+    const budget = guide.markdown.split('\n').find(line => line.includes('Base64'));
+    expect(limits(budget), guide.path).toEqual([writingAttachmentBudget]);
+    for (const term of ['UTF-16', 'PDF']) expect(budget, guide.path).toContain(term);
   }
 });
 
@@ -477,7 +511,7 @@ it('matches documented controls to the interface in every language', () => {
       const names = new Set([...text.matchAll(/\*\*([^*]+)\*\*/g)].flatMap(match => match[1].split(/\s*[←→]\s*/)));
       expect(expected.filter(label => !names.has(label)), locale + '/' + slug).toEqual([]);
     };
-    controls('guide', guide, [t.save, ui.firstRun_firstRunCopy.today, ui.app_training.title, ui.api.vaultBackup,
+    controls('guide', guide, [t.save, t.saved, t.update, ui.firstRun_firstRunCopy.today, ui.app_training.title, ui.api.vaultBackup,
       ui.api.backupGithub, ui.api.importKeys, ui.api.grade, ui.writing.modelTest, ui.writing.retry,
       ui.aiHandoff.title, ui.githubIdentity_disconnectLabels.action]);
     const modelActions = [ui.writing.fetchModels, ui.writing.addSelectedModels, ui.writing.addModel];
@@ -533,6 +567,9 @@ it('escapes raw HTML, supports inline labels in CJK, and rejects invalid or unsa
   expect(plain(render('Open [Today](/today), then **Reading**.'))).toBe('Open Today, then Reading.');
   expect(render('- **見出し**　説明 `例　文`')).toContain('<strong>見出し</strong> 説明 <code>例　文</code>');
   expect(render('<script>throw 1</script>')).not.toContain('<script>');
+  for (const path of ['image.png', 'image.jpg', 'nested/image.webp']) {
+    expect(() => render(`![Test](/docs-media/en/${path})`)).toThrow('Invalid documentation image');
+  }
   const table = render('| **Tool** | "A" & B | Result |\n|---|---|---|\n| One | Two | Three |');
   expect(table).toContain('data-label="&quot;A&quot; &amp; B"');
   expect(plain(table)).toBe('Tool "A" & B Result One Two Three');
@@ -631,8 +668,8 @@ it('highlights overlapping search terms without splitting or repeating the sourc
 });
 
 const descriptor = (url: string, text = 'A') => ({ url, bytes: Buffer.byteLength(text), sha256: digest(text) });
-const manifest = (text = 'A'): DocsManifest => ({
-  locale: 'ja', files: [descriptor('/docs/ja', text), descriptor('/docs/ja/search.json'), descriptor('/docs/ja/guide')],
+const manifest = (text = 'A', index = 'A'): DocsManifest => ({
+  locale: 'ja', files: [descriptor('/docs/ja', text), descriptor('/docs/ja/search.json', index), descriptor('/docs/ja/guide')],
 });
 
 it('confines downloads to the selected language, without caching private, partial or invalid requests', () => {
@@ -676,6 +713,45 @@ it.each(['', ' \n\t', 'live'])('forwards cold headers and caches only a nonempty
   expect(put).toHaveBeenCalledTimes(text.trim() ? 1 : 0);
 });
 
+it.each([
+  ['text/html', 'en'], ['text/html', ''], ['text/plain', 'ja'], ['text/html-extra', 'ja'],
+])('uses a readable matching edition when HTTP 200 has unexpected headers (%s, %s)', async (type, language) => {
+  const url = new URL('https://lingfern.test/docs/ja/guide');
+  const name = 'lingfern-docs-ja-full', cancel = vi.fn(), waitUntil = vi.fn();
+  vi.stubGlobal('caches', { match: async (key: string, { cacheName }: { cacheName: string }) => {
+    if (cacheName === installedDocs) return Response.json({ ...manifest(), name });
+    if (key !== url.pathname) return;
+    if (cacheName === name) return new Response('wrong edition', { headers: { 'Content-Type': 'text/html', 'Content-Language': 'fr' } });
+    if (cacheName === recentDocs) return new Response('<html lang="ja">saved</html>', {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': 'ja' },
+    });
+  } });
+  const headers = new Headers({ 'Content-Type': type });
+  if (language) headers.set('Content-Language', language);
+  vi.stubGlobal('fetch', async () => new Response(new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('live')); controller.close(); }, cancel,
+  }), { headers }));
+  const page = await serveDocument(new Request(url), url, { waitUntil } as unknown as FetchEvent);
+  expect(page.headers.get('Content-Language')).toBe('ja');
+  expect(await page.text()).toBe('<html data-docs-fallback lang="ja">saved</html>');
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(waitUntil).not.toHaveBeenCalled();
+});
+
+it.each(['missing', 'blank', 'invalid UTF-8', 'wrong language', 'redirected'])('keeps the live response for unexpected headers (%s)', async problem => {
+  const url = new URL('https://lingfern.test/docs/ja/guide');
+  vi.stubGlobal('caches', { match: async (_: string, { cacheName }: { cacheName: string }) => {
+    if (cacheName !== recentDocs || problem === 'missing') return;
+    const headers = { 'Content-Type': 'text/html', 'Content-Language': problem === 'wrong language' ? 'en' : 'ja' };
+    return new Response(problem === 'blank' ? '  ' : problem === 'invalid UTF-8' ? Uint8Array.of(0xff) : 'saved', { headers });
+  } });
+  const live = new Response('live');
+  if (problem === 'redirected') Object.defineProperty(live, 'redirected', { value: true });
+  vi.stubGlobal('fetch', async () => live);
+  expect(await serveDocument(new Request(url), url, { waitUntil: vi.fn() } as unknown as FetchEvent)).toBe(live);
+  expect(await live.text()).toBe('live');
+});
+
 it.each([0, docFileMaxBytes])('keeps a recent page when a blank response arrives in chunks (%i bytes of padding)', async size => {
   const url = new URL('https://lingfern.test/docs/ja/guide');
   const put = vi.fn(), pending: Promise<unknown>[] = [];
@@ -696,6 +772,44 @@ it.each([0, docFileMaxBytes])('keeps a recent page when a blank response arrives
   expect(put).not.toHaveBeenCalled();
 });
 
+it.each([true, false])('rejects oversized pages from the recent cache (warm: %s)', async warm => {
+  const url = new URL('https://lingfern.test/docs/ja/guide');
+  const put = vi.fn(), pending: Promise<unknown>[] = [];
+  const event = { waitUntil: (work: Promise<unknown>) => pending.push(work) } as unknown as FetchEvent;
+  vi.stubGlobal('caches', {
+    match: async (_: string, { cacheName }: { cacheName: string }) =>
+      warm && cacheName === recentDocs ? new Response('saved') : undefined,
+    open: async () => ({ put }),
+  });
+  const body = 'live'.padEnd(docFileMaxBytes + 1);
+  vi.stubGlobal('fetch', async () => new Response(body, { headers: { 'Content-Type': 'text/html', 'Content-Language': 'ja' } }));
+  const page = await serveDocument(new Request(url), url, event);
+  expect((await page.text()).length).toBe(warm ? 5 : body.length);
+  await Promise.all(pending);
+  expect(put).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('checks UTF-8 across page chunks before replacing recent HTML (complete: %s)', async complete => {
+  const url = new URL('https://lingfern.test/docs/ja/guide');
+  const put = vi.fn(), pending: Promise<unknown>[] = [];
+  const event = { waitUntil: (work: Promise<unknown>) => pending.push(work) } as unknown as FetchEvent;
+  vi.stubGlobal('caches', {
+    match: async (_: string, { cacheName }: { cacheName: string }) => cacheName === recentDocs ? new Response('saved') : undefined,
+    open: async () => ({ put }),
+  });
+  vi.stubGlobal('fetch', async () => new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      const bytes = new TextEncoder().encode('ab文');
+      controller.enqueue(bytes.subarray(0, 4));
+      if (complete) controller.enqueue(bytes.subarray(4));
+      controller.close();
+    },
+  }), { headers: { 'Content-Type': 'text/html', 'Content-Language': 'ja' } }));
+  expect(await (await serveDocument(new Request(url), url, event)).text()).toBe(complete ? 'ab文' : 'saved');
+  await Promise.all(pending);
+  expect(put).toHaveBeenCalledTimes(complete ? 1 : 0);
+});
+
 it('keeps saved HTML unread on a successful live visit', async () => {
   const url = new URL('https://lingfern.test/docs/ja/guide');
   const saved = new Response('saved'), name = 'lingfern-docs-ja-full';
@@ -713,7 +827,7 @@ it('keeps saved HTML unread on a successful live visit', async () => {
   expect(saved.bodyUsed).toBe(false);
 });
 
-it.each(['blank', 'interrupted'])('checks the whole offline page before switching languages (%s)', async problem => {
+it.each(['blank', 'interrupted', 'invalid UTF-8'])('checks the whole offline page before switching languages (%s)', async problem => {
   const path = '/docs/ja/guide', name = 'lingfern-docs-ja-full';
   let recent = false;
   vi.stubGlobal('caches', { match: async (key: string, { cacheName }: { cacheName: string }) => {
@@ -721,6 +835,7 @@ it.each(['blank', 'interrupted'])('checks the whole offline page before switchin
     if (key !== path) return;
     if (cacheName === recentDocs) return recent ? new Response('recent') : undefined;
     if (problem === 'blank') return new Response(' \n\t\u3000');
+    if (problem === 'invalid UTF-8') return new Response(new Uint8Array([0xe4, 0xb8]));
     return new Response(new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(new TextEncoder().encode('<html>'));
@@ -734,7 +849,7 @@ it.each(['blank', 'interrupted'])('checks the whole offline page before switchin
   expect(await page?.text()).toBe('recent');
 });
 
-it.each(['empty', 'whitespace', 'unreadable', 'missing'])('falls back to recent HTML when an installed page is %s', async problem => {
+it.each(['empty', 'whitespace', 'unreadable', 'missing', 'oversized'])('falls back to recent HTML when an installed page is %s', async problem => {
   const url = new URL('https://lingfern.test/docs/ja/guide');
   const name = 'lingfern-docs-ja-full';
   vi.stubGlobal('caches', { match: async (path: string, { cacheName }: { cacheName: string }) => {
@@ -744,12 +859,13 @@ it.each(['empty', 'whitespace', 'unreadable', 'missing'])('falls back to recent 
     if (problem === 'missing') throw Error('Missing entry');
     if (problem === 'whitespace') return new Response(' \n\t');
     if (problem === 'empty') return new Response('');
+    if (problem === 'oversized') return new Response('damaged'.padEnd(docFileMaxBytes + 1));
     return new Response(new ReadableStream({ start(controller) { controller.error(Error('Unreadable')); } }));
   } });
   vi.stubGlobal('fetch', async () => new Response('Unavailable', { status: 503 }));
   const result = await serveDocument(new Request(url), url, { waitUntil: vi.fn() } as unknown as FetchEvent);
   expect(result.bodyUsed).toBe(false);
-  expect(await result.text()).toBe('recent');
+  expect((await result.text()).slice(0, 10)).toBe('recent');
 });
 
 it('uses a recent screenshot when the installed image fails after its first chunk', async () => {
@@ -800,6 +916,24 @@ it('uses another installed edition only for neutral links on server errors or a 
   vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
   expect(await (await read('/docs/guide')).text()).toBe('A');
   await expect(read('/docs/fr/guide')).rejects.toThrow('Offline');
+});
+
+it.each([204, 205, 206])('uses a saved article when a full request receives HTTP %i', async status => {
+  const url = new URL('https://lingfern.test/docs/ja/guide');
+  const read = () => serveDocument(new Request(url), url, { waitUntil: vi.fn() } as unknown as FetchEvent);
+  let installed = true;
+  vi.stubGlobal('caches', { match: async (_: string, { cacheName }: { cacheName: string }) =>
+    installed && cacheName === recentDocs ? new Response('saved') : undefined });
+  const cancel = vi.fn();
+  vi.stubGlobal('fetch', async () => new Response(status === 206 ? new ReadableStream({ cancel }) : null, { status }));
+  const page = await read();
+  expect(page.status).toBe(200);
+  expect(await page.text()).toBe('saved');
+  if (status === 206) expect(cancel).toHaveBeenCalledOnce();
+  installed = false;
+  const live = await read();
+  expect(live.status).toBe(status);
+  await live.body?.cancel();
 });
 
 it('keeps the original document response or network error when cache access fails', async () => {
@@ -862,13 +996,32 @@ it.each(['missing', 'empty', 'corrupt', 'unreadable'])('uses another saved langu
   expect(await result?.text()).toBe('valid');
 });
 
-it.each(['[', '[]'])('searches recent documents when a downloaded index is damaged (%s)', async body => {
+it.each([false, true])('checks a downloaded search index against its edition before use (damaged: %s)', async damaged => {
+  const name = 'lingfern-docs-ja-full';
+  const path = '/docs/ja/search.json';
+  const index = (title: string) => JSON.stringify([{ slug: 'guide', title, description: '', group: 'start', sections: [] }]);
+  const edition = manifest('A', index('Saved edition'));
+  vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
+  vi.stubGlobal('caches', { match: async (key: string, { cacheName }: { cacheName: string }) => {
+    if (cacheName === installedDocs) return Response.json({ ...edition, name });
+    if (key !== path) return;
+    if (cacheName === name) return new Response(index(damaged ? 'Other edition' : 'Saved edition'));
+    if (cacheName === recentDocs) return new Response(index('Recent copy'));
+  } });
+  const search = await loadSearch('ja', {});
+  expect(search(damaged ? 'recent' : 'saved').hits).toMatchObject([{ entry: { slug: 'guide' } }]);
+});
+
+it.each(['[', '[]', 'oversized'])('searches recent documents when a downloaded index is damaged (%s)', async body => {
   const name = 'lingfern-docs-ja-full';
   vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
   vi.stubGlobal('caches', { match: async (path: string, { cacheName }: { cacheName: string }) => {
     if (cacheName === installedDocs) return Response.json({ ...manifest(), name });
     if (path !== '/docs/ja/search.json') return;
-    if (cacheName === name) return new Response(body);
+    if (cacheName === name) {
+      const index = [{ slug: 'guide', title: 'Damaged', description: '', group: 'start', sections: [] }];
+      return new Response(body === 'oversized' ? JSON.stringify(index).padEnd(docFileMaxBytes + 1) : body);
+    }
     if (cacheName === recentDocs) return Response.json([{ slug: 'guide', title: 'Saved guide', description: '', group: 'start', sections: [] }]);
   } });
   const search = await loadSearch('ja', {});
@@ -910,6 +1063,25 @@ it('keeps recent search results when a 200 response contains an unusable index',
     const search = await loadSearch('ja', { start: 'Introduction' });
     expect(search('saved').hits).toMatchObject([{ id: 'steps', entry: { slug: 'guide' } }]);
   }
+  const broken = new TextEncoder().encode(valid);
+  broken[valid.indexOf('Saved')] = 0xff;
+  vi.stubGlobal('fetch', async () => new Response(broken, { headers }));
+  await (await serveDocument(new Request(url), url, event)).arrayBuffer();
+  await Promise.all(pending);
+  expect(await stored.get(path)?.clone().text()).toBe(valid);
+  expect((await loadSearch('ja', {}))('saved').hits).toHaveLength(1);
+  vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
+  expect((await loadSearch('ja', {}))('saved').hits).toHaveLength(1);
+});
+
+it.each(['partial', 'oversized'])('ignores a valid JSON search response that is %s', async failure => {
+  const entry = { slug: 'guide', title: 'Saved guide', description: '', group: 'start', sections: [] };
+  const live = JSON.stringify([{ ...entry, title: 'Incomplete' }]);
+  vi.stubGlobal('fetch', async () => failure === 'partial' ? new Response(live, { status: 206 })
+    : new Response(live.padEnd(docFileMaxBytes + 1)));
+  vi.stubGlobal('caches', { match: async (_: string, { cacheName }: { cacheName: string }) =>
+    cacheName === recentDocs ? Response.json([entry]) : undefined });
+  expect((await loadSearch('ja', {}))('saved').hits).toHaveLength(1);
 });
 
 it.each(['interrupted', 'stalled'])('searches the saved language when a live index is %s', async failure => {
@@ -919,7 +1091,7 @@ it.each(['interrupted', 'stalled'])('searches the saved language when a live ind
       sections: [{ id: 'steps', heading: 'Instructions', text: 'Saved chapter' }] }];
     const name = 'lingfern-docs-ja-example';
     vi.stubGlobal('caches', { match: async (key: string, options: { cacheName: string }) => {
-      if (key === '/docs/ja/offline.json') return Response.json({ ...manifest(), name });
+      if (key === '/docs/ja/offline.json') return Response.json({ ...manifest('A', JSON.stringify(index)), name });
       if (key === '/docs/ja/search.json' && options.cacheName === name) return Response.json(index);
     } });
     vi.stubGlobal('fetch', async () => new Response(new ReadableStream<Uint8Array>({
@@ -935,16 +1107,19 @@ it.each(['interrupted', 'stalled'])('searches the saved language when a live ind
   } finally { vi.useRealTimers(); }
 });
 
-it.each(['file', 'manifest'])('cancels unsuccessful offline %s responses', async failure => {
+it.each(['file', 'manifest'].flatMap(target => ['error', 'partial', 'redirected'].map(problem => ({ target, problem }))))
+('cancels unsuccessful offline $target responses ($problem)', async ({ target, problem }) => {
   const cancel = vi.fn(), put = vi.fn();
   vi.stubGlobal('caches', { open: async () => ({ put }), match: async () => undefined, delete: vi.fn() });
   vi.stubGlobal('navigator', {});
   vi.stubGlobal('fetch', async (path: string) => {
-    if (failure === 'file' && path.endsWith('offline.json')) return Response.json(manifest());
-    if (failure === 'file' && path !== '/docs/ja') return new Response('A');
-    return new Response(new ReadableStream({ cancel }), { status: 503 });
+    if (target === 'file' && path.endsWith('offline.json')) return Response.json(manifest());
+    if (target === 'file' && path !== '/docs/ja') return new Response('A');
+    const response = new Response(new ReadableStream({ cancel }), { status: problem === 'error' ? 503 : problem === 'partial' ? 206 : 200 });
+    if (problem === 'redirected') Object.defineProperty(response, 'redirected', { value: true });
+    return response;
   });
-  await expect(saveOffline('ja', vi.fn())).rejects.toThrow(failure === 'manifest' ? 'DOCS_CATALOGUE' : 'DOCS_DOWNLOAD');
+  await expect(saveOffline('ja', vi.fn())).rejects.toThrow(target === 'manifest' ? 'DOCS_CATALOGUE' : 'DOCS_DOWNLOAD');
   expect(cancel).toHaveBeenCalledOnce();
   expect(put.mock.calls.some(([key]) => key === '/docs/ja/offline.json')).toBe(false);
 });
@@ -1074,6 +1249,69 @@ it('recovers only interrupted locked editions while preserving current, complete
   expect(stores.has(stale)).toBe(false);
   expect([...stores.keys()]).toEqual(expect.arrayContaining([current.name, legacy, other, complete, unknown]));
   expect(await savedEdition('ja')).toEqual(current);
+});
+
+it('restores verified response headers on new installs, offline reads and reuse of an old edition', async () => {
+  const rows = [
+    ['/docs/ja', 'text/html; charset=utf-8'], ['/docs/ja/guide', 'text/html; charset=utf-8'],
+    ['/docs/ja/feed.xml', 'application/rss+xml; charset=utf-8'], ['/docs/ja/search.json', 'application/json; charset=utf-8'],
+    ['/docs-media/ja/guide.webp', 'image/webp'], ['/assets/reader-12345678.js', 'text/javascript'],
+    ['/assets/chunk-12345678.mjs', 'text/javascript'], ['/assets/reader-12345678.css', 'text/css'],
+  ];
+  const data = { locale: 'ja', files: rows.map(([path]) => descriptor(path)) };
+  const stale = () => new Response('A', { headers: { 'Content-Type': 'text/plain', 'Content-Language': 'fr', Vary: 'Accept-Language' } });
+  const stores = new Map<string, Map<string, Response>>();
+  vi.stubGlobal('caches', {
+    open: async (name: string) => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      return { put: async (path: string, response: Response) => stores.get(name)!.set(path, response) };
+    },
+    match: async (path: string, { cacheName }: { cacheName: string }) => stores.get(cacheName)?.get(path)?.clone(),
+    delete: async (name: string) => stores.delete(name),
+  });
+  vi.stubGlobal('navigator', {});
+  const download = vi.fn(async (path: string) => path.endsWith('/offline.json') ? Response.json(data) : stale());
+  const check = (path: string, type: string, response?: Response) => {
+    expect(response?.headers.get('Content-Type'), path).toBe(type);
+    expect(response?.headers.get('Content-Language'), path).toBe(path.startsWith('/assets/') ? null : 'ja');
+    expect(response?.headers.has('Vary'), path).toBe(false);
+  };
+  vi.stubGlobal('fetch', download);
+  await saveOffline('ja', vi.fn());
+  const installed = stores.get((await savedEdition('ja'))!.name)!;
+  vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
+  for (const [path, type] of rows) {
+    check(path, type, installed.get(path));
+    installed.set(path, stale());
+    const url = new URL(path, 'https://lingfern.test');
+    const copy = path.startsWith('/assets/') ? await savedAsset(path)
+      : await serveDocument(new Request(url), url, { waitUntil: vi.fn() } as unknown as FetchEvent);
+    check(path, type, copy);
+    expect(await copy?.text()).toBe('A');
+    expect(installed.get(path)?.headers.get('Content-Type')).toBe('text/plain');
+  }
+  vi.stubGlobal('fetch', download.mockClear());
+  await saveOffline('ja', vi.fn());
+  expect(download.mock.calls.map(([path]) => path)).toEqual(['/docs/ja/offline.json']);
+  const reused = stores.get((await savedEdition('ja'))!.name)!;
+  for (const [path, type] of rows) check(path, type, reused.get(path));
+});
+
+it.each(['unlisted', 'redirected', 'wrong digest'])('does not repair an invalid installed article (%s) or promote recent bytes', async problem => {
+  const url = new URL('https://lingfern.test/docs/ja/guide'), name = 'lingfern-docs-ja-full';
+  const data = manifest();
+  if (problem === 'unlisted') data.files.pop();
+  vi.stubGlobal('caches', { match: async (path: string, { cacheName }: { cacheName: string }) => {
+    if (cacheName === installedDocs) return Response.json({ ...data, name });
+    if (path !== url.pathname) return;
+    if (cacheName === recentDocs) return new Response('A', { headers: { 'Content-Type': 'text/plain' } });
+    const installed = new Response(problem === 'wrong digest' ? 'B' : 'A');
+    if (problem === 'redirected') Object.defineProperty(installed, 'redirected', { value: true });
+    return installed;
+  } });
+  const live = new Response('unverified');
+  vi.stubGlobal('fetch', async () => live);
+  expect(await serveDocument(new Request(url), url, { waitUntil: vi.fn() } as unknown as FetchEvent)).toBe(live);
 });
 
 it('re-fetches only unreadable files when updating a saved language', async () => {

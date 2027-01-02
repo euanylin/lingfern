@@ -11,8 +11,20 @@ const hasTag = (tag: string, ...options: string[]) => options.includes(tag);
 
 const listBlock = (child: Element) => hasTag(child.tagName, 'P', 'PRE', 'DIV', 'UL', 'OL', 'TABLE', 'HR', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6');
 
+// Compact lists and table cells can mix bare text with block elements.
+function* blockParts(element: Element) {
+  let inline: Node[] = [];
+  for (const child of element.childNodes) {
+    if (child instanceof HTMLElement && listBlock(child)) {
+      if (inline.length) { yield inline; inline = []; }
+      yield child;
+    } else inline.push(child);
+  }
+  if (inline.length) yield inline;
+}
+
 type Raster = { data: Uint8Array<ArrayBuffer>; width: number; height: number; alt: string; format: 'png' | 'jpg' };
-async function rasterize(img: HTMLImageElement, preserve: boolean): Promise<Raster> {
+export async function rasterize(img: HTMLImageElement, preserve: boolean): Promise<Raster> {
   await img.decode();
   if (!img.naturalWidth || !img.naturalHeight) throw new Error('WRITING_IMAGE');
   const display = Math.min(1, 590 / img.naturalWidth, 720 / img.naturalHeight);
@@ -76,13 +88,14 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
   }
 
   // A continuation needs the list depth but no number of its own.
-  function continuation(depth: number, children: ParagraphChild[], tag = 'P') {
-    const id = 'LingfernList' + depth + tag;
-    continuations.set(id, { id, name: 'Lingfern List ' + depth + ' ' + tag, basedOn: tag === 'P' ? 'Normal' : 'Heading' + tag[1] });
-    return new Paragraph({ style: id, indent: { left: (depth + 1) * 720 }, children });
+  function continuation(depth: number, children: ParagraphChild[], quoted: boolean, tag = 'P') {
+    const id = (quoted ? 'LingfernQuoteList' : 'LingfernList') + depth + tag;
+    const name = (quoted ? 'Lingfern Quote List ' : 'Lingfern List ') + depth + ' ' + tag;
+    continuations.set(id, { id, name, basedOn: tag === 'P' ? 'Normal' : 'Heading' + tag[1] });
+    return new Paragraph({ style: id, indent: { left: (depth + (quoted ? 2 : 1)) * 720 }, children });
   }
 
-  function list(element: Element, depth: number): (Paragraph | Table)[] {
+  function list(element: Element, depth: number, quote?: string): (Paragraph | Table)[] {
     // A fresh numbering definition per HTML list preserves restarts. Both
     // decimal and bullet entries use their actual nesting level in Word.
     if (depth > 8) throw new Error('WRITING_FORMAT');
@@ -96,31 +109,27 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
         level: depth, start: ordered ? first : 1,
         format: ordered ? LevelFormat.DECIMAL : LevelFormat.BULLET,
         text: ordered ? '%' + (depth + 1) + '.' : '•', alignment: AlignmentType.LEFT,
-        style: { paragraph: { indent: { left: (depth + 1) * 720, hanging: 360 } } },
+        style: { paragraph: { indent: { left: (depth + (quote ? 2 : 1)) * 720, hanging: 360 } } },
       }],
     });
-    return [...element.children].flatMap(item => {
+    return [...element.children].flatMap((item, index) => {
       // Keep continuation paragraphs and nested lists in reading order.
       const content: (Paragraph | Table)[] = [];
-      let runs: ParagraphChild[] = [];
       const paragraph = (children: ParagraphChild[]) => {
-        content.push(content.length ? continuation(depth, children) : new Paragraph({ numbering: { reference, level: depth }, children }));
+        const style = quote && (index ? 'LingfernQuote' : quote);
+        content.push(content.length ? continuation(depth, children, !!quote) : new Paragraph({ style, numbering: { reference, level: depth }, children }));
       };
-      for (const child of item.childNodes) {
-        if (!(child instanceof HTMLElement && listBlock(child))) {
-          for (const run of inline(child)) runs.push(run);
-          continue;
-        }
-        if (runs.length) { paragraph(runs); runs = []; }
-        if (child.tagName === 'P') paragraph(inline(child));
-        else if (content.length && /^H[1-6]$/.test(child.tagName)) content.push(continuation(depth, inline(child), child.tagName));
+      for (const child of blockParts(item)) {
+        if (Array.isArray(child)) paragraph(child.flatMap(node => inline(node)));
+        else if (child.tagName === 'P') paragraph(inline(child));
+        else if (content.length && /^H[1-6]$/.test(child.tagName)) content.push(continuation(depth, inline(child), !!quote, child.tagName));
         else {
           if (!content.length) paragraph([]);
-          const parts = hasTag(child.tagName, 'OL', 'UL') ? list(child, depth + 1) : blocks(child);
+          const parts = hasTag(child.tagName, 'OL', 'UL') ? list(child, depth + 1, quote && 'LingfernQuote') : blocks(child);
           for (const part of parts) content.push(part);
         }
       }
-      if (runs.length || !content.length) paragraph(runs);
+      if (!content.length) paragraph([]);
       return content;
     });
   }
@@ -132,16 +141,31 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
     if (tagName === 'HR') return [new Paragraph({
       style: 'LingfernSceneBreak', alignment: AlignmentType.CENTER, text: '* * *',
     })];
-    if (tagName === 'BLOCKQUOTE' && [...element.children].every(child => child.tagName === 'P')) {
-      return [...element.children].map(child => new Paragraph({
-        style: 'LingfernQuote', indent: { left: 720, right: 720 }, children: inline(child),
-      }));
+    if (tagName === 'BLOCKQUOTE' && [...element.children].every(child => /^(?:P|H[1-6]|OL|UL)$/.test(child.tagName))) {
+      const adjacent = element.previousElementSibling?.tagName === 'BLOCKQUOTE';
+      return [...element.children].flatMap((child, index) => {
+        // Adjacent quotations need distinct blocks when the document is read again.
+        const start = adjacent && !index;
+        const heading = child.tagName.startsWith('H') ? child.tagName : '';
+        const style = 'LingfernQuote' + (start ? 'Start' : '') + heading;
+        if (start || heading) continuations.set(style, {
+          id: style, name: ('Lingfern Quote' + (start ? ' Start' : '') + ' ' + heading).trim(),
+          basedOn: heading ? 'Heading' + heading[1] : 'LingfernQuote',
+        });
+        if (hasTag(child.tagName, 'OL', 'UL')) return list(child, 0, style);
+        return [new Paragraph({ style, indent: { left: 720, right: 720 }, children: inline(child) })];
+      });
     }
     if (hasTag(tagName, 'ARTICLE', 'DIV', 'BLOCKQUOTE') && element.childElementCount && !(element as HTMLElement).dataset.latex) return [...element.children].flatMap(blocks);
     if (tagName === 'TABLE') {
       const rows = [...(element as HTMLTableElement).rows].filter(row => row.cells.length).map(row => new TableRow({
         tableHeader: [...row.cells].every(cell => cell.tagName === 'TH') || undefined,
-        children: [...row.cells].map(cell => new TableCell({ children: [new Paragraph({ children: inline(cell) })], columnSpan: cell.colSpan })),
+        children: [...row.cells].map(cell => {
+          const children = [...blockParts(cell)].flatMap(part => Array.isArray(part)
+            ? [new Paragraph({ children: part.flatMap(node => inline(node)) })] : blocks(part));
+          if (!children.length || children.at(-1) instanceof Table) children.push(new Paragraph({}));
+          return new TableCell({ children, columnSpan: cell.colSpan });
+        }),
       }));
       return rows.length ? [new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows })] : [];
     }
@@ -177,11 +201,23 @@ function rtfContent(node: Node, images: Map<Element, Raster>, fonts: Map<string,
     return `{\\pict\\${image.format === 'jpg' ? 'jpegblip' : 'pngblip'}\\picwgoal${image.width * 15}\\pichgoal${image.height * 15}\n${hex}}\\par `;
   }
   if (node.dataset.latex !== undefined) return rtfText(node.dataset.latex) + (node.tagName === 'DIV' ? '\\par\n' : '');
-  if (node.tagName === 'OL') {
-    const start = (node as HTMLOListElement).start;
-    return [...node.children].map((item, index) => rtfContent(item, images, fonts, start + index)).join('');
+  if (hasTag(node.tagName, 'OL', 'UL')) {
+    const start = node.tagName === 'OL' ? (node as HTMLOListElement).start : undefined;
+    return [...node.children].map((item, index) => rtfContent(item, images, fonts, start === undefined ? undefined : start + index)).join('');
   }
   if (node.tagName === 'TR') return [...node.children].map(cell => rtfContent(cell, images, fonts)).join('\\tab ') + '\\par\n';
+  if (hasTag(node.tagName, 'LI', 'BLOCKQUOTE', 'TD', 'TH')) {
+    const render = (part: Node) => rtfContent(part, images, fonts);
+    let body = '';
+    for (const part of blockParts(node)) {
+      const text = Array.isArray(part) ? part.map(render).join('') : render(part);
+      if (!text) continue;
+      body += text.endsWith('\\par\n') ? text : text + '\\par\n';
+    }
+    if (hasTag(node.tagName, 'TD', 'TH')) return body.replace(/\\par\n$/, '');
+    const prefix = node.tagName === 'LI' ? ordinal === undefined ? '\\bullet  ' : ordinal + '. ' : '';
+    return prefix + (body || '\\par\n');
+  }
   const content = [...node.childNodes].map(child => rtfContent(child, images, fonts)).join('');
   if (node.tagName === 'SPAN') {
     const { family, size } = typography(node);
@@ -197,13 +233,6 @@ function rtfContent(node: Node, images: Map<Element, Raster>, fonts: Map<string,
   if (node.tagName === 'U') return '{\\ul ' + content + '}';
   if (hasTag(node.tagName, 'S', 'DEL')) return '{\\strike ' + content + '}';
   if (/^H[1-6]$/.test(node.tagName)) return '{\\b\\fs28 ' + content + '}\\par\n';
-  // The inner paragraph already terminates list items and quotes. Between
-  // table cells only a tab should remain, without an intervening paragraph.
-  if (hasTag(node.tagName, 'TD', 'TH')) return content.replace(/\\par\n$/, '');
-  if (hasTag(node.tagName, 'LI', 'BLOCKQUOTE')) {
-    const prefix = node.tagName === 'LI' ? ordinal === undefined ? '\\bullet  ' : ordinal + '. ' : '';
-    return prefix + (content.endsWith('\\par\n') ? content : content + '\\par\n');
-  }
   return content + (hasTag(node.tagName, 'P', 'PRE', 'IMG') ? '\\par\n' : '');
 }
 
@@ -225,6 +254,16 @@ function odtContent(root: HTMLElement, images: Map<Element, Raster>, onImportLim
   const faces = new Map<string, string>();
   const textStyles = new Map<string, string>();
   let tableNumber = 0, imageNumber = 0;
+  function blockBody(node: Element) {
+    let body = '';
+    for (const part of blockParts(node)) {
+      if (Array.isArray(part)) {
+        const text = part.map(transform).join('');
+        if (text) body += '<text:p>' + text + '</text:p>';
+      } else body += transform(part);
+    }
+    return body || '<text:p/>';
+  }
   function transform(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE) return odtText(node.textContent ?? '');
     if (!(node instanceof HTMLElement)) return '';
@@ -239,25 +278,21 @@ function odtContent(root: HTMLElement, images: Map<Element, Raster>, onImportLim
       const formula = odtText(node.dataset.latex);
       return tagName === 'DIV' ? '<text:p>' + formula + '</text:p>' : formula;
     }
-    // Transform each list item once. Rewalking a subtree duplicates every
-    // embedded picture and doubles the work at each additional level.
+    if (hasTag(tagName, 'TH', 'TD')) return '<table:table-cell office:value-type="string">' + blockBody(node) + '</table:table-cell>';
+    if (hasTag(tagName, 'BLOCKQUOTE', 'DIV')) return blockBody(node);
+    if (node instanceof HTMLOListElement && node.start < 0) {
+      // ODT cannot start a list below zero. Preserve the labels as text.
+      return [...node.children].map((item, index) => {
+        const body = blockBody(item);
+        const prefix = '<text:p>' + (node.start + index) + '.';
+        return body.startsWith('<text:p>') ? prefix + ' ' + body.slice(8) : prefix + '</text:p>' + body;
+      }).join('');
+    }
     if (tagName === 'LI') {
       const list = node.parentElement;
-      const start = list?.tagName === 'OL' && list.firstElementChild === node ? (list as HTMLOListElement).start : 1;
-      const restart = Number.isSafeInteger(start) && start >= 0 && start !== 1 ? ' text:start-value="' + start + '"' : '';
-      let body = '', inline = '';
-      const flush = () => {
-        if (inline) body += '<text:p>' + inline + '</text:p>';
-        inline = '';
-      };
-      for (const child of node.childNodes) {
-        if (child instanceof HTMLElement && listBlock(child)) {
-          flush();
-          body += transform(child);
-        } else inline += transform(child);
-      }
-      flush();
-      return '<text:list-item' + restart + '>' + (body || '<text:p/>') + '</text:list-item>';
+      const start = list instanceof HTMLOListElement && list.firstElementChild === node ? list.start : 1;
+      const restart = start !== 1 ? ' text:start-value="' + start + '"' : '';
+      return '<text:list-item' + restart + '>' + blockBody(node) + '</text:list-item>';
     }
     const children = [...node.childNodes].map(transform).join('');
     if (tagName === 'SPAN') {
@@ -290,7 +325,6 @@ function odtContent(root: HTMLElement, images: Map<Element, Raster>, onImportLim
       return node.rowIndex === 0 && [...node.cells].every(cell => cell.tagName === 'TH')
         ? '<table:table-header-rows>' + row + '</table:table-header-rows>' : row;
     }
-    if (hasTag(tagName, 'TH', 'TD')) return '<table:table-cell office:value-type="string">' + (node.querySelector(':scope > p') ? children : '<text:p>' + children + '</text:p>') + '</table:table-cell>';
     return children;
   }
   const body = [...root.childNodes].map(node => {

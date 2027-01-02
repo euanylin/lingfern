@@ -45,13 +45,13 @@ Untuk rilis biasa, jangan jalankan kembali migrasi yang sudah diterapkan dan jan
 
 Untuk deployment dari komputer lokal, gunakan sesi Cloudflare yang sudah ada dan jalankan [fungsi rilis terlindungi](../../../scripts/deploy-verified.mjs) dengan operasi Wrangler terautentikasi. Titik masuk CLI dan `npm run deploy` memerlukan lingkungan GitHub Actions yang terlindungi. [Pengujian staging, peralihan ke produksi, dan rollback](../../../tests/deployment.test.mjs)
 
-1. Catat deployment saat ini, konfigurasi, serta hash berkas awal dan Service Worker.
+1. Catat deployment dan konfigurasi saat ini. Berikan ID versi Worker yang aktif ke `capturePublicEntry`. Untuk `/today`, nilai `X-Lingfern-Version` harus sesuai dengan ID itu. Isi respons `/today` dan `/sw.js` tidak boleh kosong. Simpan ukuran dalam bita dan hash kedua respons untuk diperiksa saat pemulihan.
 2. Bandingkan kandidat di staging dan situs setelah pengalihan lalu lintas dengan hasil build yang sama dan sudah dikunci. Periksa lagi apakah ada perubahan bersamaan sebelum menerima hasilnya.
 3. Verifikasi kontrol produksi yang terdampak dengan profil terisolasi dan data sintetis. Bila relevan, uji pembaruan aplikasi yang terpasang, penggunaan luring, dan penyimpanan data. Pertahankan sumber daya tetap yang dibutuhkan snapshot terpasang yang didukung. Jangan melihat atau menimpa catatan pelajar sungguhan.
 
 Cloudflare memilih Worker dan himpunan aset per permintaan. Verifikasi biasa yang berhasil mencakup lokasi yang menangani probe. Permintaan terkait mungkin secara singkat menggunakan versi yang berbeda selama perubahan arus lalu lintas. [Perbedaan versi Cloudflare dan aset statis](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-Jika gagal, proses bersama hanya boleh membatalkan deployment staging atau produksi miliknya sendiri yang memiliki penanda unik. Periksa berkas awal dan Service Worker asli. Jangan timpa deployment operator lain. Jika waktu habis atau hasilnya belum jelas, periksa operasi yang sedang berlangsung sebelum mengulangi unggahan, pengalihan lalu lintas, atau push. Hentikan perubahan jika layanan ditangguhkan, kredensial tidak valid, atau akses ditolak. Ikuti petunjuk penyedia tentang percobaan ulang atau pengaturan ulang tanpa mengganti akun atau token.
+Jika gagal, proses bersama hanya boleh membatalkan deployment staging atau produksi miliknya sendiri yang memiliki penanda unik. Periksa ID Worker asli di `/today` dan bandingkan ukuran dalam bita serta hash kedua respons dengan nilai yang disimpan. Jangan timpa deployment operator lain. Jika waktu habis atau hasilnya belum jelas, periksa operasi yang sedang berlangsung sebelum mengulangi unggahan, pengalihan lalu lintas, atau push. Hentikan perubahan jika layanan ditangguhkan, kredensial tidak valid, atau akses ditolak. Ikuti petunjuk penyedia tentang percobaan ulang atau pengaturan ulang tanpa mengganti akun atau token.
 
 ## 4. Sinkronkan GitHub tanpa menjalankan CI {#4-synchronize-github-without-ci}
 

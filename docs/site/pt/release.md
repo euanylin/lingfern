@@ -45,13 +45,13 @@ Em uma publicação normal, não repita migrações já aplicadas nem exporte da
 
 Para publicar do computador local, use a sessão atual da Cloudflare e chame as [funções de publicação protegidas](../../../scripts/deploy-verified.mjs) com operações autenticadas do Wrangler. O ponto de entrada da CLI e `npm run deploy` exigem um ambiente protegido do GitHub Actions. [Testes de homologação, entrada em produção e reversão](../../../tests/deployment.test.mjs)
 
-1. Registre a implantação atual, a configuração e os hashes do arquivo de entrada e do Service Worker.
+1. Registre a implantação e a configuração atuais. Passe o ID da versão ativa do Worker para `capturePublicEntry`. Em `/today`, `X-Lingfern-Version` deve corresponder a esse ID. As respostas de `/today` e `/sw.js` devem ter conteúdo. Guarde os tamanhos em bytes e os hashes para conferir na recuperação.
 2. Compare o site em homologação e o site em produção com a mesma compilação verificada e preservada sem alterações. Antes de aceitar o resultado, confira novamente se houve alterações simultâneas.
 3. Verifique os controles afetados em produção com perfis isolados e dados sintéticos. Conforme o caso, teste a atualização do aplicativo instalado, o uso offline e a preservação dos dados. Mantenha os recursos imutáveis exigidos pelos instantâneos instalados compatíveis. Não consulte nem sobrescreva registros de alunos reais.
 
 Cloudflare escolhe o Worker e seu conjunto de ativos por solicitação. Uma verificação ordinária bem-sucedida cobre os locais que processaram as solicitações de teste. Solicitações relacionadas podem usar brevemente versões diferentes durante mudanças de tráfego. [Desalinhamento de versão do Cloudflare e ativos estáticos](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-Em caso de falha, o processo compartilhado só pode reverter a própria implantação de homologação ou produção identificada por uma marca exclusiva. Verifique o arquivo de entrada e o Service Worker originais. Nunca sobrescreva a implantação de outro operador. Se o prazo expirar ou o resultado for incerto, confira a operação em andamento antes de repetir um envio, uma mudança de tráfego ou um push. Suspenda as alterações em caso de bloqueio, credenciais inválidas ou acesso negado. Siga as instruções do provedor sobre novas tentativas ou redefinições sem trocar de conta ou de token.
+Em caso de falha, o processo compartilhado só pode reverter a própria implantação de homologação ou produção identificada por uma marca exclusiva. Verifique o ID original do Worker em `/today` e compare os tamanhos em bytes e os hashes das duas respostas com os valores salvos. Nunca sobrescreva a implantação de outro operador. Se o prazo expirar ou o resultado for incerto, confira a operação em andamento antes de repetir um envio, uma mudança de tráfego ou um push. Suspenda as alterações em caso de bloqueio, credenciais inválidas ou acesso negado. Siga as instruções do provedor sobre novas tentativas ou redefinições sem trocar de conta ou de token.
 
 ## 4. Sincronizar o GitHub sem executar a CI {#4-synchronize-github-without-ci}
 

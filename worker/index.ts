@@ -9,7 +9,9 @@ import { writingRoute, writingMcpRoute, writingExtensionRoute } from './writing'
 import { requestLocale } from '../src/shared/locale';
 import { agentRoute } from './agents';
 import { agentPairRoute } from './agentPairs';
-import { serveDocs } from './docs';
+import { serveDocs, unavailableAsset } from './docs';
+import { discardBody } from './body';
+import { readDocumentText } from '../src/shared/docCache';
 import { listeningStream } from './listeningStream';
 
 function unindexed(response: Response) {
@@ -57,10 +59,11 @@ export default {
       const asset = await env.ASSETS.fetch(new Request(new URL(page || '/', request.url), { method: request.method, headers }));
       if (!asset.ok) return asset;
       let html: string | null = null;
-      if (request.method === 'HEAD') await asset.body?.cancel().catch(() => {});
-      else {
-        const template = await asset.text();
-        if (template.length > (page ? 1024 * 1024 : 65536)) throw Error('HTML_SHELL_TOO_LARGE');
+      if (asset.status !== 200 || request.method === 'HEAD') discardBody(asset.body);
+      if (asset.status !== 200) return unavailableAsset();
+      if (request.method !== 'HEAD') {
+        const template = await readDocumentText(asset).catch(() => '');
+        if (!template.trim() || template.length > (page ? 1024 * 1024 : 65536)) return unavailableAsset();
         html = renderPageHtml(template, pathname, search, locale);
       }
       const seo = pageSeo(pathname, search, locale);
@@ -77,12 +80,12 @@ export default {
     const response = await env.ASSETS.fetch(request);
     if (response.status !== 404 || !['GET', 'HEAD'].includes(request.method) || !/text\/html|application\/xhtml\+xml/.test(accept)) return response;
     const page = await env.ASSETS.fetch(new Request(new URL('/404', request.url), { method: request.method })).catch(() => undefined);
-    if (!page?.ok) {
-      await page?.body?.cancel().catch(() => {});
+    if (page?.status !== 200 || (request.method === 'GET' && !page.body)) {
+      discardBody(page?.body);
       return response;
     }
-    await response.body?.cancel().catch(() => {});
-    if (request.method === 'HEAD') await page.body?.cancel().catch(() => {});
+    discardBody(response.body);
+    if (request.method === 'HEAD') discardBody(page.body);
     const headers = new Headers(page.headers);
     for (const key of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(key);
     headers.set('X-Robots-Tag', 'noindex, nofollow');

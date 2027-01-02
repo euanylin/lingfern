@@ -14,10 +14,11 @@ The adapted dictionaries in `content/morphology-{de,ru,pl,hu,fi}.json`, the char
 
 Lingfern normalizes spelling to NFC and retains single words, typed derivations, feature bundles and attested lemma-specific edits. It deduplicates rows, excludes unsupported multiword and negative paradigms, groups identical edits and compresses each dictionary separately. The character counts order possible Latin-script lookups. They never establish a derivation. Compound guesses, productive extensions and competing readings are marked uncertain.
 
-- German lookup folds case. The compiler restores separable particles from infinitive evidence, excludes truncated compounds and adds modern unmarked dative forms alongside surviving forms in -e. The analyzer distinguishes a linking element from a case suffix and handles a discontinuous participial marker.
+- German lookup ignores case but uses capitalization to rank readings. The compiler restores missing prefixes from infinitives, omits participial ge- after inseparable prefixes, excludes truncated compounds and keeps both the unmarked dative and surviving forms in -e. The analyzer distinguishes linking elements from case endings and recognizes discontinuous participle markers. A noun in -en can have a separate derivation if both nouns and the link are attested. A following capitalized noun can guide agreement for adjectives in -er or -em. The editor lists up to six ranked readings. When a reading allows more than one structure, up to two additional trees appear at the end of the list.
 - Russian lookup admits a missing ё mark as a fallback. The compiler modernizes final hard signs, fills gaps across sources and filters truncated tense labels that duplicate past participles. A reflexive postfix can follow a separately attested finite form. Linked nouns retain their full forms and the surface stems around о or е. Reviewed suppletive forms are listed separately.
 - Polish tags for second-person forms in -sz and -cie are aligned to singular and plural. Synthetic non-past forms of perfective verbs receive future tense. Affirmative participles and verbal nouns retain their declension. The compiler also excludes negative active participles with a missing final NEG label.
-- Hungarian uses attested possessives with outer case markers, including assimilated suffixes. Finnish permits case before possession and bounded clitic sequences. The compiler filters examples that cite possessed or declined words as new lemmas. It extends the selected Finnish inflection classes to käsi, vuosi, kieli, päivä and sade. Finnish agent nouns use separate classes for -aja/-äjä and -ija/-ijä.
+- Hungarian case endings follow possessive markers and can assimilate to the stem. Explicit boundaries can recover attested stem changes and derivations in -ik. A noun with its own paradigm may rank above a compound if a short constituent changes stem in the plural. The compound remains selectable. Where a compound and a derivation from its verbal head are both supported, the full compound comes before the reading labeled MorphyNet. Both retain the modifier.
+- Finnish permits case before possession and bounded clitic sequences. The compiler filters examples that cite possessed or declined words as new lemmas. It extends the selected Finnish inflection classes to käsi, vuosi, kieli, päivä and sade. Finnish agent nouns use separate classes for -aja/-äjä and -ija/-ijä.
 - `scripts/morphology-supplements.mjs` lists additional paradigms, typed corrections and relations given lower priority. These analyses describe selected readings of isolated words. Lexicalized meanings, dialects, names, unusual compounds and highly productive forms can require manual analysis.
 
 ## Reproduction
@@ -28,7 +29,7 @@ Use the project’s Node.js environment and dependencies, plus `xz`. Save the fi
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -37,6 +38,8 @@ node scripts/morphology-paradigms-benchmark.mjs de /path/to/files/deu.inflection
 node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
-Omit `--check` to regenerate the dictionaries and lookup profile. Ordinary builds and local analysis need no access to the source repositories.
+Omit `--check` from the compiler command to regenerate the dictionaries and lookup profile. Ordinary builds and local analysis need no access to the source repositories.
+
+The benchmark applies the same limits to each set in each language with `--check`. At least 170 of 200 analyses must match on the first reading, and at most 3 of 100 controls may be split.
 
 Within each language, the regression, review and unfiltered samples have separate annotated vocabularies. The review set excludes forms with competing case analyses and compounds without marked boundaries. The unfiltered sample keeps them for diagnosis. SIGMORPHON comparisons check leaf sequences only. They cannot verify attachment, part of speech or inflection. The separate German MorphyNet and Polish UniMorph files measure noun dictionary overlap by lemma, spelling, case and number. The upstream sources overlap.

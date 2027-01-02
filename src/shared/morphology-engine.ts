@@ -1,4 +1,4 @@
-import { treeDiagramSchema, type Analysis, type Morphology, type TreeDiagram } from './tree-diagram';
+import { maxDepth, maxLabel, maxNodes, morphologySchema, nodeSchema, treeDiagramSchema, type Analysis, type Morphology, type TreeDiagram } from './tree-diagram';
 
 export type Category = 'N' | 'V' | 'Adj' | 'Adv';
 export type Edge = {
@@ -25,20 +25,56 @@ function affix(word: string, base: Part, form: string, pos: string, position: 'p
   return combine(word, { form: word, pos, operation: features ? 'inflection' : 'derivation', features },
     prefix ? aff : stem, prefix ? stem : aff, 'attaches', undefined, !prefix);
 }
-export function diagram(tree: Part, analysis: Analysis): TreeDiagram {
+
+const textFields = (Object.keys(morphologySchema.shape) as (keyof Morphology)[])
+  .filter(key => key !== 'links')
+  .map(key => ({key, limit: morphologySchema.shape[key].unwrap().maxLength!}));
+const relationLimit = morphologySchema.shape.links.unwrap().element.shape.relation.maxLength!;
+
+// Copy plain dictionary fields in schema order. Other shapes use the full parser.
+function indexedFields(info: Morphology) {
+  const fields: Morphology = {};
+  let count = 0;
+  for (const {key,limit} of textFields) {
+    if (!Object.hasOwn(info,key)) continue;
+    const value = info[key];
+    if (value !== undefined && (typeof value !== 'string' || value.length > limit)) return;
+    fields[key] = value;
+    count++;
+  }
+  return count === Object.keys(info).length ? fields : undefined;
+}
+
+export function diagram(tree: Part, analysis: Analysis, indexed = false): TreeDiagram {
   const nodes: TreeDiagram['nodes'] = [];
-  const visit = (p: Part): string => {
+  const visit = (p: Part, depth: number): TreeDiagram['nodes'][number] => {
+    if (depth > maxDepth || nodes.length >= maxNodes) throw Error('MORPH_INPUT');
     const id = 'n' + (nodes.length + 1);
-    const node: TreeDiagram['nodes'][number] = { id, label: p.label, morph: { ...p.info }, children: [] };
+    const fields = indexed ? indexedFields(p.info) : undefined;
+    if (!fields) indexed = false;
+    const label = indexed && !(typeof p.label === 'string' && p.label.length <= maxLabel && /^[-\p{L}∅]+$/u.test(p.label))
+      ? nodeSchema.shape.label.parse(p.label) : p.label;
+    const node: TreeDiagram['nodes'][number] = { id, label, children: [], morph: fields ?? { ...p.info } };
     nodes.push(node);
-    node.children = p.children.map(visit);
+    if (!p.children.length && !p.references) return node;
+    const children = p.children.map(child => visit(child,depth+1));
+    node.children = children.map(child => child.id);
     for (const ref of p.references ?? []) {
-      const from = nodes.find(item => item.id === node.children[ref.from])!.morph!;
-      from.links = [...from.links ?? [], { target: node.children[ref.to], relation: ref.relation, range: ref.range }];
+      const source = children[ref.from];
+      const target = node.children[ref.to];
+      if (!source?.morph || typeof target !== 'string') throw Error('MORPH_INPUT');
+      const {morph} = source;
+      if (indexed && (source.id === target || morph.links || ref.range !== undefined ||
+        typeof ref.relation !== 'string' || ref.relation.length > relationLimit || !/^[a-z]+$/.test(ref.relation))) indexed = false;
+      morph.links = [...morph.links ?? [], { target, relation: ref.relation, range: ref.range }];
     }
-    return id;
+    return node;
   };
-  return treeDiagramSchema.parse({ root: visit(tree), nodes, analysis });
+  const root = visit(tree,0).id;
+  // Fresh IDs, one parent per visit and single sibling links guarantee a connected tree.
+  if (indexed && analysis.mode === 'morphology' && !analysis.theory && !analysis.preference)
+    return { nodes, root, analysis: treeDiagramSchema.shape.analysis.parse(analysis) };
+  return treeDiagramSchema.parse({ root, nodes, analysis });
 }
 
 export function zero(base: Part, pos: string, explicit: boolean, features?: string) {
@@ -104,8 +140,13 @@ export function searchMorphology(input: string, explicit: boolean, expand: (path
 }
 
 export type WordOptions = Pick<Analysis, 'convention' | 'context' | 'pos'> & { language?: string };
+export type WordReading = {
+  tree: Part; reading: string; priority: number; score: number; uncertain?: boolean;
+  alternate?: WordReading;
+};
 export type WordRules = {
   language: string;
+  indexed?: boolean;
   normalize?: (text:string) => string;
   accepts: (word: string) => boolean;
   extraInput?: (word:string) => boolean;
@@ -119,7 +160,5 @@ export type WordRules = {
   // A discontinuous exponent may occupy two positions in written input.
   segmentView?: (tree: TreeDiagram) => TreeDiagram;
   segmentRole?: (written: string, actual?: string) => boolean;
-  rank: (word: string, parts: Candidate[], options: WordOptions) => {
-    tree: Part; reading: string; priority: number; score: number; uncertain?: boolean;
-  }[];
+  rank: (word: string, parts: Candidate[], options: WordOptions) => WordReading[];
 };

@@ -31,7 +31,7 @@ Lingfern भाषा, लिपि और शब्दभेद के आध�
 
 इस अनुप्रयोग का उपयोग [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) करता है, जिसका अधिकार जेम्स विलियम ब्रीन और इलेक्ट्रॉनिक डिक्शनरी रिसर्च एंड डेवलपमेंट ग्रुप के द्वारा है, जिसके अधीन [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)। [EDRDG लाइसेंस स्टेटमेंट](https://www.edrdg.org/edrdg/licence.html), [HTML स्रोत फॉर्मेट में लोकल कॉपी](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt) और [विकी फॉर्मेट में लोकल प्रोजेक्ट डॉक्यूमेंटेशन](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt) के बारे में देखें।
 
-Lingfern [JMdict के अंग्रेज़ी JSON डेटा](https://github.com/scriptin/jmdict-simplified) को [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) से लेता है। वर्तनी, उच्चारण, शब्दभेद, प्रचलित रूप और क्रिया व विशेषण के वर्गों को विक्शनरी के जापानी डेटा से मिलाता है। JMdict की अर्थ-व्याख्याएँ शामिल नहीं हैं।
+Lingfern [JMdict के अंग्रेज़ी JSON डेटा](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) को [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) से लेता है। वर्तनी, उच्चारण, शब्दभेद, प्रचलित रूप और क्रिया व विशेषण के वर्गों को विक्शनरी के जापानी डेटा से मिलाता है। JMdict की अर्थ-व्याख्याएँ शामिल नहीं हैं।
 
 ## आधुनिक मानक अरबी {#modern-standard-arabic}
 

@@ -161,7 +161,7 @@ const unavailableAudio=[];
 for(let index=topicInputs.length-1;index>=0;index--){
  const entry=topicInputs[index];if(entry.skill!=='listening')continue;
  const result=excludeUnavailableAudio([entry.record],clip=>{
-  for(let seed=0;seed<Math.max(24,clip.wordCount*2);seed++)if(readingRules.corpusRestoration(clip.text,seed,clip.language)||readingRules.corpusSequence(clip.text,seed)||readingRules.corpusQualification(clip.text,seed)||readingRules.corpusAttribution(clip.text,seed)||readingRules.corpusDates(clip.text,seed)||readingRules.corpusOutcome(clip.text,seed)||spokenCondition(clip.text,seed)||spokenAttributionPairs(clip.text,seed))return true;
+  for(let seed=0;seed<Math.max(24,clip.wordCount*2);seed++)if(readingRules.corpusRestoration(clip.text,seed,clip.language,false,entry.record.rootId)||readingRules.corpusSequence(clip.text,seed)||readingRules.corpusQualification(clip.text,seed)||readingRules.corpusAttribution(clip.text,seed)||readingRules.corpusDates(clip.text,seed)||readingRules.corpusOutcome(clip.text,seed)||spokenCondition(clip.text,seed)||spokenAttributionPairs(clip.text,seed))return true;
   return false;
  });
  unavailableAudio.push(...result.excluded);

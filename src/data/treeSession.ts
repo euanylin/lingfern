@@ -150,8 +150,10 @@ export function createTreeSession(worker:AnalysisWorker, registry = analyzers, o
         syntax.dispose();
         const trees = await morphology.run(load,{source,language:resolved.language,convention,pos,context,signal});
         if (!trees.length) throw Error('MORPH_INPUT');
+        const original = source.trim();
+        const language = resolved.language.split('-')[0].toLowerCase();
+        const dictionary = Object.hasOwn(dictionaries,language);
         return trees.map(tree=>{
-          const original = source.trim();
           if (tree.analysis && (tree.analysis.mode!=='morphology' || tree.analysis.original!==original)) throw Error('MORPH_INPUT');
           const diagram = treeDiagramSchema.parse({...tree,analysis:{
             ...tree.analysis,mode:'morphology',original,...resolved,convention,pos,context,
@@ -159,10 +161,10 @@ export function createTreeSession(worker:AnalysisWorker, registry = analyzers, o
           const root = diagram.nodes.find(node=>node.id===diagram.root)!;
           // An internal space or half-space can be contrastive in a single
           // dictionary entry. The generic matcher deliberately folds spaces.
-          const language=resolved.language.split('-')[0].toLowerCase();
-          if (Object.hasOwn(dictionaries,language) &&
-              (root.morph?.form??root.label).normalize('NFC')!==original.normalize('NFC')) throw Error('MORPH_INPUT');
-          if (!matchesWordForm(root,original)) throw Error('MORPH_INPUT');
+          if (root.morph?.form !== original) {
+            if (dictionary && (root.morph?.form??root.label).normalize('NFC')!==original.normalize('NFC')) throw Error('MORPH_INPUT');
+            if (!matchesWordForm(root,original)) throw Error('MORPH_INPUT');
+          }
           return diagram;
         });
       });

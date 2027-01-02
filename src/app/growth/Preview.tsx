@@ -5,7 +5,6 @@ import { RangeInput } from '../RangeInput';
 import { PlaybackIcon } from '../PlaybackIcon';
 import { RefreshIcon } from '../RefreshIcon';
 import { previewAt, stageInfo, type Growth } from '../../growth/progress';
-import { capabilities } from '../../growth/work';
 import type { Appearance } from '../../growth/appearance';
 import type { Prepared } from '../../growth/assets';
 import type { Locale } from '../../shared/locale';
@@ -79,9 +78,9 @@ export const Preview=memo(function Preview({draft,state,locale,reducedMotion}: {
   const reduced=reducedMotion || look.intensity===0;
   const [value,set]=useState<number>(),[play,setPlay]=useState(false);
   const elapsed=useRef(0),range=useRef<HTMLInputElement>(null);
-  const info=useMemo(()=>capabilities(work),[work]);
+  const growth=work.stages.length>1;
   const [replay,setReplay]=useState(false);
-  const frame=useMemo(()=>value===undefined || !info.growth?state:replay?previewAt(value):inspectFrame(value,state),[state,value,info.growth,replay]);
+  const frame=useMemo(()=>value===undefined || !growth?state:replay?previewAt(value):inspectFrame(value,state),[state,value,growth,replay]);
   const lastFrame=useRef(frame);
   const [travel,setTravel]=useState<{work:typeof work;read:(dt:number)=>PreviewFrame}>();
   const transition=travel?.work===work && !reduced?travel.read:undefined;
@@ -104,8 +103,8 @@ export const Preview=memo(function Preview({draft,state,locale,reducedMotion}: {
   }
   function pause(){if(play){setPlay(false);set(timeAt(elapsed.current/msPerUnit));}}
   useEffect(()=>{
-    if(play && (reduced || !info.growth)){setPlay(false);set(timeAt(elapsed.current/msPerUnit));}
-  },[play,reduced,info.growth]);
+    if(play && (reduced || !growth)){setPlay(false);set(timeAt(elapsed.current/msPerUnit));}
+  },[play,reduced,growth]);
   // Artwork owns the only frame clock. Pausing or leaving the viewport
   // suspends both the subject and this timeline, including the four seasons.
   const advance=useCallback((dt:number)=>{
@@ -128,11 +127,11 @@ export const Preview=memo(function Preview({draft,state,locale,reducedMotion}: {
   },[work]);
   return <section className="growth-preview" data-picker-head="" aria-label={t.preview} aria-description={t.results}>
     <div className="growth-preview-picture">
-      <Artwork key={work.id} reducedMotion={reducedMotion} prepared={prepared} state={frame} look={look} label={info.tap && !reduced?t.interaction+' · '+name:name} interactive={info.tap} advance={play && info.growth && !reduced?advance:transition}/>
+      <Artwork key={work.id} reducedMotion={reducedMotion} prepared={prepared} state={frame} look={look} label={name} tapLabel={t.interaction+' · '+name} interactive advance={play && growth && !reduced?advance:transition}/>
     </div>
     <div className="growth-preview-body">
       <h3 className="growth-title" title={name}><bdi>{name}</bdi></h3>
-      {info.growth?<>
+      {growth?<>
         <div className="growth-slider">
           {!reduced && <button type="button" className="growth-icon" aria-label={play?messages('app')[locale].pause:t.play} onClick={()=>{
             if(play){pause();return;}

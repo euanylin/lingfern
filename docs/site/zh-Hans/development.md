@@ -23,7 +23,7 @@ npm run check -- --full --browser
 
 [检查范围](../../../scripts/local-check.mjs)由尚未提交的文件决定。使用 `--full` 检查整个项目，使用 `--browser` 加入浏览器交互测试，使用 `--serial` 将 Vitest 和 Playwright 分别限制为一个工作进程。Node 内置测试仍按自身的并发设置运行。完整检查包括静态分析、不依赖私有原始材料的测试、源码导出校验、构建、资源检查、部署预演和隔离 Worker 验证，全程不会发布网站。
 
-Wikiquote 和词典的资料准备测试使用 Python 标准库。找不到 `python3` 时，测试程序会将这两项标为已跳过。
+资料准备测试使用 Python 标准库。找不到 `python3` 时，测试程序会跳过依赖 Python 的检查。请用 `python3 -E` 运行校验脚本，不加 `-O` 或 `-OO`，这样即使设置了 `PYTHONOPTIMIZE`，断言也会生效。
 
 | 独立检查 | 何时使用 |
 | --- | --- |
@@ -43,7 +43,7 @@ Wikiquote 和词典的资料准备测试使用 Python 标准库。找不到 `pyt
 
 ### 生产环境的构建文件 {#production-bundles}
 
-依次运行 `npm run build` 和 `npm run check:dist`。[资源检查](../../../scripts/check-dist.mjs)会校验 Service Worker 和公开文件。`dist/assets` 中每个 JavaScript 文件默认上限为 500,000 字节，模块 Worker 也受此限制。图表布局、图表解析器和 Graphviz 分块的上限分别为 600,000、680,000 和 850,000 字节。[分块规则](../../../scripts/build-chunks.ts)让功能数据和编辑器代码按需加载。[引擎拆分脚本](../../../scripts/bundle-modules.ts)处理预打包的 ESM 依赖。更换这些依赖后，请在构建后的预览中验证 Word 编辑、PDF 导入和离线恢复。
+依次运行 `npm run build` 和 `npm run check:dist`。[资源检查](../../../scripts/check-dist.mjs)会校验 Service Worker 和公开文件。`dist/assets` 中每个 JavaScript 文件都不得超过 500,000 字节，包括模块 Worker 和图表分块。[分块规则](../../../scripts/build-chunks.ts)让功能数据和编辑器代码按需加载。[引擎拆分脚本](../../../scripts/bundle-modules.ts)处理预打包的 ESM 依赖。更换这些依赖后，请在构建后的预览中验证 Word 编辑、PDF 导入和离线恢复。
 
 下载包更新中断时，请保留 `content/resource-packs.json.retiring.tmp`，用相同的输入文件重新运行 `npm run packs:build`。如果有未登记的 ZIP 文件导致更新停止，请先核实文件来源，再决定是否移走。
 
@@ -71,7 +71,7 @@ Wikiquote 和词典的资料准备测试使用 Python 标准库。找不到 `pyt
 
 [网站配对](../../../worker/agentPairs.ts)与 [OAuth 客户端](../../../docs/mcp-clients.md#use-a-native-mcp-connector)共用[任务队列实现](../../../worker/agents.ts)，各自使用独立的数据表和授权。一次性代码仅用于绑定任务接收方。浏览器访问需要同源 HttpOnly Cookie 以及当前标签页和档案对应的分组。Worker 对邀请码、客户端令牌和浏览器凭据计算摘要后再存储。待处理的任务正文和回复使用 AES-GCM 加密，并将接收方、任务和传输方向绑定为附加数据。每个队列只接收一个未过期的任务。领取任务时原子更新状态。[D1 批处理](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)一起提交队列状态和加密分块，确认接收后清除加密分块。[部署前提](../../../worker/identity-setup.md#writing-mcp-connections)
 
-构建网站后，运行 `npm run test:mcp` 测试 OAuth、网站配对、选项校验、回复传递和取消。[隔离浏览器测试](../../../tests/agent-pairs.mjs)拦截发往公开站点的全部请求，并用模拟代理执行受信任的[设置代码](../../../docs/lingfern-agent.en.md)。[命令行适配器测试](../../../tests/browser/agent-pairing.spec.ts)使用 Python 3 和独立 PATH 中的模拟程序。这两项测试均无法证明外部模型可用。[Codex 应用服务器](https://developers.openai.com/codex/app-server)提供元数据。仅当相应代理运行可选辅助程序时，才会通过 [Codex exec](https://developers.openai.com/codex/cli/reference) 或 [Claude Code 的 print 模式](https://code.claude.com/docs/en/cli-reference)生成内容。进程参数中不要包含任务或图片数据。
+构建网站后，运行 `npm run test:mcp` 测试 OAuth、网站配对、选项校验、回复传递和取消。[隔离浏览器测试](../../../tests/agent-pairs.mjs)拦截发往公开站点的全部请求，并用模拟代理执行受信任的[设置代码](../../../docs/lingfern-agent.en.md)。[命令行适配器测试](../../../tests/browser/agent-pairing.spec.ts)使用 `python3` 和独立 PATH 中的模拟程序。这两项测试均无法证明外部模型可用。[Codex 应用服务器](https://developers.openai.com/codex/app-server)提供元数据。仅当相应代理运行可选辅助程序时，才会通过 [Codex exec](https://developers.openai.com/codex/cli/reference) 或 [Claude Code 的 print 模式](https://code.claude.com/docs/en/cli-reference)生成内容。进程参数中不要包含任务或图片数据。
 
 [请求管理](../../../src/app/api/request.ts)和[结果校验](../../../src/app/api/turn.ts)参考 Vercel 的[聊天模块](https://github.com/vercel/ai/blob/main/packages/ai/src/ui/chat.ts)与[工具解析器](https://github.com/vercel/ai/blob/main/packages/ai/src/generate-text/parse-tool-call.ts)处理取消和修正。已取消或被替代的请求无法完成后续轮次。校验失败时可以修正一次，传输中断则结束本轮。
 

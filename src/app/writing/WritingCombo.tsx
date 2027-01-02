@@ -5,7 +5,7 @@ import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { textEntry } from '../cardInteraction';
 import { WritingIcon } from './WritingIcon';
 import { detectCommonFonts } from './commonFonts';
-import { chineseSizes } from '../../shared/wordSizes';
+import { chineseSizes, wordSizePoints } from '../../shared/wordSizes';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
 type LocalFace = { family: string; fullName: string; postscriptName: string };
@@ -93,12 +93,18 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const all = kind === 'size' ? sizeChoices() : kind === 'font' ? [...families.values()]
     : options.map<Choice>(n => ({ label: n, value: n }));
   const current = all.find(item => item.value === value);
+  const committed = (kind === 'size' ? current?.label : undefined) ?? value;
   const raw = kind === 'size' ? draft?.normalize('NFKC').trim().replace(/(pt|磅|點|点)$/i, '').trim() : draft?.trim();
   const query = normalize(raw ?? '');
   const items = query ? all.filter(item => [item.label, item.detail, item.value, ...item.aliases ?? []].some(
     text => text && normalize(text).includes(query))) : all;
   const typed = raw && (kind === 'font' ? !fonts?.length || !items.length : /^-?\d+(?:[.,]\d+)?$/.test(raw));
   if (kind !== 'font' && raw && typed && !items.length) items.push({ label: raw, value: raw });
+  // Accept named sizes even when the menu displays only point values.
+  if (kind === 'size' && raw && !items.length && /^\p{Script=Han}/u.test(raw)) {
+    const size = wordSizePoints(raw);
+    if (typeof size === 'number') items.push({ label: raw, value: String(size), detail: size + ' pt' });
+  }
   const exact = items.find(item => normalize(item.value) === query || normalize(item.label) === query)
     ?? (query ? items.find(item => item.aliases?.some(alias => normalize(alias) === query)) : undefined);
 
@@ -186,7 +192,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         name={folder ? 'folder' : undefined} autoFocus={folder && !document.documentElement.hasAttribute('data-touch-input')}
         dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
         className={folder ? undefined : kind === 'font' ? 'writing-word-font' : 'writing-word-number'} data-kind={kind}
-        value={draft ?? (kind === 'size' ? current?.label : undefined) ?? value}
+        value={draft ?? committed} data-committed={!folder && draft !== undefined ? committed : undefined}
         inputMode={kind === 'number' ? 'decimal' : 'text'} placeholder={editor || kind === 'number' ? '—' : label.replace(/\s*[(（].*$/, '')}
         disabled={disabled} aria-invalid={invalid || undefined}
         onFocus={event => {

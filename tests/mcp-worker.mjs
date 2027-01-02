@@ -221,6 +221,13 @@ try {
   assert.equal((await modern('tools/list')).tools.length,8);
   assert.equal((await modern('tools/call',{name:'list_shared_contexts',arguments:{}})).structuredContent.contexts.length,1);
   const listed = await rpc('tools/list'); assert.equal(listed.body.result.tools.length, 8);
+  for (const [name, limit] of [['search', 65_536], ['agent_reply', 4_100_000]]) {
+    const { response, body } = await rpc('tools/call', { name, arguments: { text: '字'.repeat(Math.ceil(limit / 3)) } });
+    assert.equal(response.status, 413);
+    assert.equal(body.error, 'MCP_REQUEST_SIZE');
+    assert.equal(response.headers.get('WWW-Authenticate'), null);
+    assert.match(response.headers.get('Cache-Control'), /no-store/);
+  }
   const exchange=async(name,args)=>(await rpc('tools/call',{name,arguments:args})).body.result;
   const client=async(data,cookies=jar)=>request('/api/ai/agents/'+connection.id,{method:'POST',headers:{Origin:origin,'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify(data)},cookies);
   const models=[{agent:'codex',model:'test-codex',effort:{levels:['low','high']},fast:true},

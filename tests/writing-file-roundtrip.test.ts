@@ -3,8 +3,9 @@ import { downloadBlob, downloadTextFile } from '../src/app/downloadTextFile';
 import { attachmentDocumentText } from '../src/app/writing/attachmentDocument';
 import { createDocumentSearch } from '../src/app/writing/documentSearch';
 import { fileStem } from '../src/app/writing/files';
-import { exportDocument, exportDocuments, importDocument, importWritingFiles, importZip } from '../src/app/writing/formats';
+import { exportDocument, exportDocuments, importDocument, importWritingFiles, importZip, wordSelectionRange } from '../src/app/writing/formats';
 import { plainText, replaceWritingSelection, visibleWritingChange, writingBlocks } from '../src/app/writing/markdown';
+import { onlyInlineCodeComments } from '../src/app/writing/wordDocument';
 import { writingBranchCopy } from '../src/data/writingBranches';
 import { writingContent, type WritingRevision } from '../src/shared/writing';
 
@@ -12,6 +13,24 @@ vi.mock('../src/app/downloadTextFile', () => ({ downloadBlob: vi.fn(), downloadT
 afterEach(() => { vi.clearAllMocks(); });
 
 describe('Writing document files', () => {
+  it('allows visible HTML comment examples in inline code without dropping hidden notes', () => {
+    const allowed = (markdown: string, ...code: string[]) => onlyInlineCodeComments(markdown, writingBlocks(markdown), code);
+    const example = 'Show `<!-- example -->` here.';
+    expect(allowed(example, '<!-- example -->')).toBe(true);
+    expect(allowed('- **`<!--`** and `-->`', '<!--', '-->')).toBe(true);
+    expect(allowed('Try ``<!-- a ` note --> <!-- b -->``', '<!-- a ` note --> <!-- b -->')).toBe(true);
+    expect(allowed('| A | B |\n| --- | --- |\n| `<!-- c -->` | D |', '<!-- c -->')).toBe(true);
+    expect(allowed(example)).toBe(false);
+    expect(allowed(example, '<!-- other -->')).toBe(false);
+    for (const hidden of ['<!-- secret -->', '<!-- unfinished', '> <!-- secret -->', '- <!-- secret -->',
+      '<!-- `example` -->', '[id]: https://example.org/ "<!-- secret -->"', '![`<!-- secret -->`](#x)']) {
+      expect(allowed(hidden), hidden).toBe(false);
+      expect(allowed(example + '\n\n' + hidden, '<!-- example -->'), hidden).toBe(false);
+    }
+    expect(allowed(example + ' <!-- private -->', '<!-- example -->', '<!-- private -->')).toBe(false);
+    expect(allowed('~~~html\n<!-- note -->\n~~~', '<!-- note -->')).toBe(false);
+  });
+
   it.each([
     ['Compute `x*y*z` today', 'Compute x*y*z today', 'Compute xyz today'],
     ['Use `<u>word</u>` now', 'Use <u>word</u> now', 'Use word now'],
@@ -69,6 +88,203 @@ describe('Writing document files', () => {
       expect(search.matches(row, 'one line\nnext line')).toBe(true);
       expect(search.matches(row, 'one line\nother line')).toBe(false);
       expect(search.matches(row, 'one line next line')).toBe(false);
+    }
+  });
+
+  it.each([
+    'Start ![photo](data:image/png;base64,AA==) end.', 'Start ![](data:image/png;base64,AA==) end.',
+    '$$x^2$$\n2) Numbered', '$$\nx^2\n$$\n---',
+    '- Alpha\n- Beta', '+ Alpha\n+ Beta', '1. Alpha\n2. Beta', '# Alpha\n\n## Beta',
+    'A. **Alpha**\nB. Beta', 'iv. Alpha\nv) Beta', 'A. B. Smith\nB. A. Lee',
+    '1. 7. Januar\n2. 8. Februar', '1. 2025. **Review**\n2. 2026. Outlook',
+    '1. - First\n2. - Second', '1. > Quoted\n2. # Heading', '1. 7. Sun\n   1. Note\n2. Next',
+    'iv) 7. Sun\n    # Notes\nv) 8. Mon', 'A. First\n\n    > Quote\nB. Second',
+    '12) 7. First\n\n **Bold**\n12) 8. Second', '1. 7. First\n\n       ---\n2. Second',
+    'A. First\n ---\nB. Second', 'Ordinary paragraph\n\n **Bold**\nA. Smith',
+    '> A. Smith\ncontinued on next line', '> a. First\nb. Second', '> i) First\nii) Second',
+    '> 1. **First**\n2. Second', '> A. Smith\n\nB. Jones',
+    '1. First\nB. Second\n2. Third', '> A. Alpha\n> B. **Beta**', 'A. Alpha\nQ\\. Beta',
+    '- A. **Alpha**\n\n- B. Beta', '- 1. Alpha\n- 2. *Beta*',
+    '> Alpha\n> Beta', 'Alpha\n=====\n\nBeta\n----', '- Alpha\n- Beta &amp; Gamma',
+    '1. [ ] Alpha\n2. [x] **Beta**', '1) [X]   **Alpha**\n\n2) [ ] Beta',
+    '4. [x] Alpha\nA. [ ] Beta', '> 12) [ ] **Alpha**\n>   iv. _Beta_',
+    'A. Alpha\n\n    - Beta', 'iv) [x] Alpha\n      + [ ] **Beta**',
+    '> A. [Alpha](#intro)\n>     - [x] Beta', '- A. **Alpha**\n   - [ ] _Beta_',
+    '- [ ] Alpha\n- [X] **Beta**', '- [X] **Alpha**\n\n- [ ] Beta',
+    '| Alpha | Beta |\n| --- | --- |\n| Gamma | Delta |',
+  ])('finds pasted lines across Markdown blocks without inline styles (%s)', markdown => {
+    const query = plainText(markdown).trim().replaceAll('\n', '\r\n');
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      const row = { title: '', folder: '', markdown, deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+      for (const padding of ['', 'An ordinary paragraph.\n\n'.repeat(400)]) {
+        row.markdown = padding + markdown + '\n\n' + padding;
+        expect(search.matches(row, 'unrelated')).toBe(false);
+        expect(search.matches(row, search.normalize(query))).toBe(true);
+        expect(search.matches(row, search.normalize(markdown))).toBe(true);
+        expect(search.matches(row, 'alpha\nnot beta')).toBe(false);
+        if (markdown.startsWith('|')) expect(search.matches(row, 'alpha\tbeta\ngamma\tdelta')).toBe(true);
+      }
+    }
+  });
+
+  it.each([
+    '- One\n- Two\n  A. First\n  B. Second',
+    '+ Parent\n  - Child\n    iii) First\n    iv) Second',
+    '> - Parent\n>   A. Child\n>     i. First\n>     ii. Second',
+    '1. Parent\n   - Child\n     a) First\n     b) Second',
+    '- Parent\n  continuation\n  A. First\n  2. Second',
+    '- Parent\n  > Quoted line\n  A. First\n  B. Second',
+    'A. Parent\n    - First\n    - Second\nB. Last',
+    '- A. Parent\n  - Child\n    A. First\n    B. Second',
+    '- [x] **Parent**\n  A. **First**\n  B. Second',
+    '- Parent\n\n      iii. First\n      iv. Second',
+    '- Parent\n\n      1. First\n      2. Second',
+  ])('finds copied lines from nested lettered and Roman lists before and after the editor loads (%s)', markdown => {
+    const row = { title: '', folder: '', markdown, deleted: true, id: 'p', revision: 'r', updatedAt: '' };
+    expect(plainText(markdown)).toMatch(/First\s+Second/);
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      expect(search.matches(row, search.normalize('First\nSecond'))).toBe(true);
+      expect(search.matches(row, search.normalize(plainText(markdown)))).toBe(true);
+    }
+  });
+
+  it.each([
+    '- A. First\n  B. Second',
+    '- A. Parent\n  A. First\n  2. Second',
+    '- Parent\n  A\\. First\n  B\\. Second',
+    '- Parent\n  ```txt\n  A. First\n  B. Second\n  ```',
+    '- Parent\n\n      code\n      A. First\n      B. Second',
+    '- Parent\n  > Quoted line\n  > A. First\n  > B. Second',
+    'Paragraph\nA. First\nB. Second',
+  ])('keeps literal labels when searching copied lines (%s)', markdown => {
+    const row = { title: '', folder: '', markdown, deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+    expect(plainText(markdown)).not.toMatch(/First\s+Second/);
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      expect(search.matches(row, 'first\nsecond')).toBe(false);
+      expect(search.matches(row, search.normalize(plainText(markdown)))).toBe(true);
+    }
+  });
+
+  it('keeps image boundaries after dense text without adding the destination or title to visible phrases', () => {
+    const image = '![Diagram](https://example.org/' + 'a'.repeat(20_000) + ' "Hidden title")';
+    const row = { title: '', folder: '', markdown: '**dense** '.repeat(1000) + 'Here ' + image + ' after.',
+      deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      expect(search.matches(row, 'here\ndiagram after.')).toBe(true);
+      expect(search.matches(row, 'here\nhidden title after.')).toBe(false);
+      expect(search.matches(row, 'here\nhttps://example.org/')).toBe(false);
+    }
+  });
+
+  it.each(['7. **Januar**', '7. [Januar](#notes)', '* Januar', '> Januar'])('keeps a second marker inside numbered prose (%s)', first => {
+    const second = first.replace('7.', '8.').replace('Januar', 'Februar');
+    const markdown = '1. ' + first + '\n2. ' + second;
+    const row = { title: '', folder: '', markdown, deleted: true, id: 'p', revision: 'r', updatedAt: '' };
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('de', tokenize);
+      expect(search.matches(row, 'januar')).toBe(true);
+      expect(search.matches(row, 'januar\nfebruar')).toBe(false);
+      expect(search.matches(row, search.normalize(plainText(markdown)))).toBe(true);
+      expect(search.matches(row, search.normalize(markdown))).toBe(true);
+    }
+  });
+
+  it('treats pasted tabs as cell boundaries only inside tables, including quoted tables', () => {
+    const table = '| **Alpha** | Beta |\n| --- | --- |\n| Gamma | Delta |';
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      for (const source of [table, table.replace(/^/gm, '> ')]) {
+        const row = { title: '', folder: '', markdown: source + '\n\nPlain\nText', deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+        expect(search.matches(row, 'alpha\tbeta\ngamma\tdelta')).toBe(true);
+        expect(search.matches(row, 'alpha\nbeta\ngamma\ndelta')).toBe(true);
+        expect(search.matches(row, 'plain\ttext')).toBe(false);
+      }
+    }
+  });
+
+  it('finds entire Word ranges and cell rectangles without changing literal tabs', () => {
+    const markdown = 'Title\tOverview\n\n|   |   |\n|---|---|\n| Code | Meaning |\n| Alpha | Beta |';
+    const row = { title: '', folder: '', markdown, deleted: true, id: 'p', revision: 'r', updatedAt: '' };
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      expect(search.matches(row, 'title\toverview\ncode\nmeaning\nalpha\nbeta')).toBe(true);
+      expect(search.matches(row, 'code\tmeaning\nalpha\tbeta')).toBe(true);
+      expect(search.matches(row, 'title\noverview\ncode\nmeaning')).toBe(false);
+      expect(search.matches(row, 'overview\tcode\nmeaning')).toBe(false);
+      expect(search.matches(row, 'code\tmeaning\talpha\tbeta')).toBe(false);
+      const tabInCell = { ...row, markdown: markdown.replace('Alpha', 'Alpha\tOne') };
+      expect(search.matches(tabInCell, 'code\nmeaning\nalpha\tone\nbeta')).toBe(true);
+      expect(search.matches(tabInCell, 'alpha\none\nbeta')).toBe(false);
+    }
+  });
+
+  it('keeps pipes inside inline code in a single table cell before and after editor loading', () => {
+    const header = '| Code | Meaning |\n| --- | --- |\n';
+    const rows = '| `cat a | sort` | Sorted |\n| ``a`||b`` | Other |';
+    const table = header + rows, long = header + '| Alpha | Beta |\n'.repeat(600) + rows;
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      for (const markdown of [table, long, table.replace(/^/gm, '> '), table.replace('| sort', '\\| sort')]) {
+        const row = { title: '', folder: '', markdown, deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+        expect(search.matches(row, 'cat a | sort\nsorted')).toBe(true);
+        expect(search.matches(row, 'cat a | sort\tsorted')).toBe(true);
+        expect(search.matches(row, 'a`||b\tother')).toBe(true);
+        expect(search.matches(row, 'cat a\tsort')).toBe(false);
+        expect(search.matches(row, search.normalize(markdown))).toBe(true);
+      }
+    }
+  });
+
+  it('finds hard line breaks across long search chunks and keeps literal backslashes', () => {
+    const row = { title: '', folder: '', markdown: '', deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      for (const ending of ['\n', '\r\n']) {
+        const source = 'Alpha\\' + ending + 'Beta';
+        for (const markdown of [source, '**a** '.repeat(800) + source + ' **b**'.repeat(800)]) {
+          row.markdown = markdown;
+          expect(search.matches(row, 'alpha\nbeta')).toBe(true);
+          expect(search.matches(row, search.normalize(source))).toBe(true);
+        }
+      }
+      for (const literal of ['Alpha\\\\\nBeta', 'Alpha\\\n\nBeta', '~~~\nAlpha\\\nBeta\n~~~']) {
+        row.markdown = literal;
+        expect(search.matches(row, 'alpha\nbeta')).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the table header and divider together across long search chunks', () => {
+    const table = 'First | Second\n--- | ---\n' + 'Gamma | Delta\n'.repeat(700) + 'Alpha | Beta';
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      for (const prefix of ['', 'p'.repeat(4090) + '\n']) {
+        const row = { title: '', folder: '', markdown: prefix + table + '\n\nLiteral | Pipe', deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+        expect(search.matches(row, 'first\nsecond\ngamma')).toBe(true);
+        expect(search.matches(row, 'delta\nalpha\nbeta')).toBe(true);
+        expect(search.matches(row, 'delta\nfirst\nsecond')).toBe(false);
+        expect(search.matches(row, 'literal\npipe')).toBe(false);
+      }
+    }
+  });
+
+  it('indexes plain block markers lazily and keeps literal list markers after an edit', () => {
+    let calls = 0;
+    const search = createDocumentSearch('en', (...args) => { calls++; return writingBlocks(...args); });
+    const row = { title: '', folder: '', markdown: '- Alpha\n- Beta', deleted: true, id: 'p', revision: 'r', updatedAt: '' };
+    expect(search.matches(row, 'missing')).toBe(false);
+    expect(calls).toBe(0);
+    expect(search.matches(row, 'alpha\nbeta')).toBe(true);
+    expect(search.matches(row, 'missing\nphrase')).toBe(false);
+    expect(calls).toBe(1);
+    for (const literal of ['~~~\n- Alpha\n- Beta\n~~~', '    - Alpha\n    - Beta', '\\- Alpha\n\\- Beta']) {
+      row.markdown = literal;
+      expect(search.matches(row, 'alpha\nbeta')).toBe(false);
+      expect(search.matches(row, '- alpha\n- beta')).toBe(true);
     }
   });
 
@@ -498,6 +714,69 @@ describe('Writing document files', () => {
 
   const remove = (source: string, word = 'old') => replace(source, word, '');
 
+  it('keeps literal punctuation outside an edited Markdown selection', async () => {
+    for (const [source, selected, edit, expected] of [
+      ['Use _temp_ID', 'ID', '(ID)', 'Use \\_temp\\_(ID)'],
+      ['foo_bar_', 'foo', 'f.', 'f.\\_bar\\_'],
+      ['Use __name__suffix', 'suffix', '', 'Use \\_\\_name\\_\\_'],
+      ['A**<u>abc</u>**B', '*<u>abc</u>*', 'Q', 'A\\*Q\\*B'],
+      ['**Use _temp_ID**', 'ID', '(ID)', '**Use \\_temp\\_(ID)**'],
+      ['[Use _temp_ID](https://example.test)', 'ID', '(ID)', '[Use \\_temp\\_(ID)](https://example.test)'],
+      ['Use _temp_ID', 'ID', '**X**', 'Use \\_temp\\_**X**'],
+      ['**A*ID_*B**', 'ID', '(ID)', '\\**A*(ID)\\_*B*\\*'],
+      ['**_underscore_*ID***', 'ID', 'q', '***underscoreq***'],
+      ['ID _temp_OK', 'ID', 'x.', 'x\\. \\_temp\\_OK'],
+    ]) {
+      const [row] = await importWritingFiles(new File([source], 'sample.md'), '', 'Untitled');
+      const result = replace(row.markdown, selected, edit);
+      expect(visibleWritingChange(result, expected, true), source).toBe(false);
+    }
+  });
+
+  it.each([
+    ['Cost: *old* USD.', '5*10', 'Cost: *5\\*10* USD.'],
+    ['Cost: *the old price*.', '5*10', 'Cost: *the 5\\*10 price*.'],
+    ['An **old**.', 'A* grade', 'An **A\\* grade**.'],
+    ['Open _old_ now.', 'name_.txt', 'Open _name\\_.txt_ now.'],
+    ['Use ~old~ here.', 'A~B', 'Use ~~A\\~B~~ here.'],
+    ['See [*old*](#cost).', '5\\*10', 'See [*5\\*10*](#cost).'],
+  ])('keeps literal replacement symbols inside the selected Word style (%s)', (source, replacement, expected) => {
+    const text = plainText(source), offset = text.indexOf('old');
+    const word = { anchor: { paragraph: 0, offset }, head: { paragraph: 0, offset: offset + 3 }, text: 'old' };
+    const range = wordSelectionRange(source, [{ text, acceptedText: text }], word)!;
+    const result = replaceWritingSelection(source, { ...range, word }, replacement);
+    expect(plainText(result)).toBe(text.replace('old', plainText(replacement)));
+    expect(visibleWritingChange(result, expected, true)).toBe(false);
+  });
+
+  it('keeps literal symbols and escapes in plain Markdown replacements', () => {
+    for (const [value, expected] of [
+      ['A*', 'A*'], ['A* grade', 'A* grade'], ['5*10', '5*10'], ['5\\*10', '5*10'],
+      ['C:\\Docs\\test_file.md', 'C:\\Docs\\test_file.md'], ['name\\_.txt', 'name_.txt'],
+    ]) {
+      expect(plainText(replace('Use old here.', 'old', value))).toBe('Use ' + expected + ' here.');
+    }
+  });
+
+  it('replaces the selected pair of visible stars without joining the surrounding marks', () => {
+    const source = '**X****<u>abc</u>****Y**';
+    const text = 'X**abc**Y';
+    const word = { anchor: { paragraph: 0, offset: 8 }, head: { paragraph: 0, offset: 6 }, text: '**' };
+    const range = wordSelectionRange(source, [{ text, acceptedText: text }], word)!;
+    const result = replaceWritingSelection(source, { ...range, word }, 'Q');
+    expect(visibleWritingChange(result, '**X**\\*\\*<u>abc</u>Q**Y**', true)).toBe(false);
+  });
+
+  it('only escapes at a changed boundary and leaves distant paragraphs unchanged', () => {
+    const prefix = '**A** and _B_.\n\n'.repeat(2000);
+    const suffix = '\n\n' + prefix;
+    const source = prefix + 'Use _temp_ID' + suffix;
+    expect(replace(source, 'ID', 'KEY')).toBe(prefix + 'Use _temp_KEY' + suffix);
+    const changed = replace(source, 'ID', '(ID)');
+    expect(changed.startsWith(prefix) && changed.endsWith(suffix)).toBe(true);
+    expect(plainText(changed.slice(prefix.length, -suffix.length))).toBe('Use _temp_(ID)');
+  });
+
   it('distinguishes an opening mark from the end of a styled label', () => {
     for (const marker of ['*', '**', '***', '~~']) {
       const marked = marker + '李明' + marker;
@@ -573,6 +852,112 @@ describe('Writing document files', () => {
     check('Use *~~old~~*`Code` now.', 'old', '`new`', 'Use `newCode` now.');
     check('Use `my`**~~old~~** now.', 'old', '`New`', 'Use `myNew` now.');
     check('`old`', 'old', '_new_', '`_new_`');
+  });
+
+  it('keeps a shortened name or section number and the punctuation outside the selection', () => {
+    const text = 'Question. What is a noun?';
+    const word = { anchor: { paragraph: 0, offset: 0 }, head: { paragraph: 0, offset: 8 }, text: 'Question' };
+    const range = wordSelectionRange(text, [{ text, acceptedText: text }], word)!;
+    const edited = replaceWritingSelection(text, { ...range, word }, 'Q');
+    expect(edited).toBe('Q\\. What is a noun?');
+    expect(plainText(edited)).toBe('Q. What is a noun?');
+    for (const [source, selected, value] of [
+      ['Question. 例句', 'uestion', 'A'], ['Question. 例句', 'Questio', 'i'], ['Question. 例句', 'uestion', ''],
+      ['> Alice. Wang', 'Alice', 'A'], ['> > 章节) 说明', '章节', '2'], ['标题。 说明', '标题', 'A'],
+      ['前言\n\nFirst. Results', 'First', '1'], ['版本. 摘要', '版本', 'IV'], ['Q! 示例', '!', '.'],
+      ['A.old Smith', 'old', ' new'], ['First.\tTitle', 'First', 'B'], ['Item text', 'Item', '+'],
+    ]) {
+      expect(plainText(replace(source, selected, value)), source).toBe(plainText(source).replace(selected, value));
+    }
+  });
+
+  it('preserves lists, task labels and deliberate list replacements', () => {
+    for (const marker of ['1.', 'B)', 'iv.', '-', '- [x]', '- [ ]']) {
+      const source = marker + ' Question. Example';
+      const result = replace(source, 'Question', 'Q');
+      expect(writingBlocks(result)[0].type, marker).toBe('list');
+      expect(plainText(result), marker).toBe(plainText(source).replace('Question', 'Q'));
+    }
+    expect(replace('1. Item', '1', '2')).toBe('2. Item');
+    expect(replace('Question', 'Question', '1. Item')).toBe('1. Item');
+    expect(remove('- [x] A.old Smith')).toBe('- [x] A. Smith');
+  });
+
+  it('preserves an indented code block or list continuation when its first word becomes an initial', () => {
+    expect(replace('>     Question. What?', 'Question', 'Answer')).toBe('>     Answer. What?');
+    for (const source of ['    Question. What?', '\tQuestion. What?\r\n\t```\r\n\r\nNext',
+      '>     Question. What?\n>     Details', '> >     Question. What?\nNext', '- Item\n  Question. What?',
+      '1. Group\n    - Item\n\n        Question. What?\n    Other\n\nNext',
+      '- Item\n\n    Question. What?', '- Item\n\n        Question. What?', '- Item\n\n\t\tQuestion. What?',
+      '1. Group\n    - Item\n\n        Question. What?\nNext', '```\n    Question. What?\n```']) {
+      const result = replace(source, 'Question', 'Q');
+      expect(plainText(result), source).toBe(plainText(source).replace('Question', 'Q'));
+      expect(writingBlocks(result)[0].type, source).toBe(writingBlocks(source)[0].type);
+    }
+  });
+
+  it.each(['', '\uE000', '\uE001', '\uE000\uE001'])('keeps numbered examples and private-use text in ordered lists (%j)', literal => {
+    const text = '1. Hello' + literal + '\nA) World';
+    const source = 'A) One' + literal + '\n\n  ~~~text\n  1. Hello' + literal + '\n  A) World\n  ~~~\n\nB) Two';
+    const [list] = writingBlocks(source);
+    expect(list.raw).toBe(source);
+    expect(list).toMatchObject({ type: 'list', ordered: true, items: [
+      { tokens: expect.arrayContaining([expect.objectContaining({ type: 'code', text })]) },
+      { raw: 'B) Two' },
+    ] });
+    expect(plainText(source).trim().split(/\n+/)).toEqual(['One' + literal, '1. Hello' + literal, 'A) World', 'Two']);
+  });
+
+  it('keeps a fence on the first line of a numbered item during edits', () => {
+    const item = 'A. ```txt\n   1. Hello\n   Q) World\n   ```';
+    const source = item + '\nB. Two';
+    expect(writingBlocks(source)[0]).toMatchObject({ raw: source, ordered: true, items: [
+      { raw: item, tokens: [{ type: 'code', lang: 'txt', text: '1. Hello\nQ) World' }] }, { raw: 'B. Two' },
+    ] });
+    const edited = replace(source, 'Hello', 'Hi');
+    expect(edited).toBe(source.replace('Hello', 'Hi'));
+    expect(plainText(edited).trim().split(/\n+/)).toEqual(['1. Hi', 'Q) World', 'Two']);
+    const unnumbered = replace(edited, '1. Hi\n   Q) World', 'Hi\n   World');
+    expect(plainText(unnumbered).trim().split(/\n+/)).toEqual(['Hi', 'World', 'Two']);
+  });
+
+  it('preserves code indentation and a real sublist after a fenced bullet', () => {
+    const source = '1. First\n   - ```\n     1. Hello\n       Q) World\n     ```\n   a) Real\n2. Tail';
+    expect(writingBlocks(source)[0]).toMatchObject({ raw: source, ordered: true, items: [
+      { tokens: [{ type: 'paragraph' }, { type: 'list', ordered: false }, { type: 'list', ordered: true }] },
+      { raw: '2. Tail' },
+    ] });
+    expect(plainText(source).trim().split(/\n+/)).toEqual(['First', '1. Hello', '  Q) World', 'Real', 'Tail']);
+  });
+
+  it('keeps a real sublist after deeply indented fence characters', () => {
+    const source = 'A. First\n       ~~~\n       example\n       ~~~\n   1. Other\nB. Tail';
+    expect(writingBlocks(source)[0]).toMatchObject({ items: [
+      { tokens: expect.arrayContaining([expect.objectContaining({ type: 'list', ordered: true })]) }, { raw: 'B. Tail' },
+    ] });
+    expect(plainText(source).split('\n')).toContain('Other');
+    for (const width of [2, 3, 4, 5, 6]) {
+      const block = ['~~~', '1. Example', '  Next', '~~~'].map(line => ' '.repeat(width) + line).join('\n');
+      const item = 'A. First\n\n' + block + '\n   1. Other\nB. Tail';
+      expect(plainText(item).trim().split(/\n+/), item).toEqual(['First', '1. Example', '  Next', 'Other', 'Tail']);
+    }
+  });
+
+  it('keeps edits in nested code literal when the new text looks like a list marker', () => {
+    for (const source of [
+      '1. First\n\n   ~~~text\n   Question. Hello\n   ~~~\n2. Tail',
+      'A. ```txt\n   Question. Hello\n   ```\nB. Tail',
+      '1. First\n  ~~~\n  Question. Hello\n  ~~~\n2. Tail',
+      '1. First\n   - ```\n     Question. Hello\n     ```',
+      '- First\n  ~~~\n  Question. Hello\n  ~~~', '> ~~~\n> Question. Hello\n> ~~~',
+    ]) {
+      expect(plainText(source).split('\n'), source).toContain('Question. Hello');
+      for (const text of ['Q', '1', 'IV', '***']) {
+        const edited = replace(source, 'Question', text);
+        expect(edited, source).toBe(source.replace('Question', text));
+        expect(plainText(edited), source).toBe(plainText(source).replace('Question', text));
+      }
+    }
   });
 
   it('keeps unselected paragraph text visible when deleting beside a block marker', () => {
@@ -737,6 +1122,50 @@ describe('Writing document files', () => {
     }
   });
 
+  it('keeps links and nested formatting when a label edit introduces literal backticks', () => {
+    for (const target of ['](https://example.org/a_(b) "Section")', '][ref]\n\n[ref]: #chapter']) {
+      for (const [label, edit, expected] of [
+        ['*old*', 'O`Connor', '*O&#96;Connor*'],
+        ['**Chapter old**', 'a`b]', '**Chapter a&#96;b\\]**'],
+        ['~~old~~', '`', '~~&#96;~~'],
+        ['<u>old</u>', 'a`b[', '<u>a&#96;b\\[</u>'],
+        ['**A *old* title**', 'x`y', '**A *x&#96;y* title**'],
+        ['**\\[key\\] old**', '<u>a`b</u>', '**\\[key\\] <u>a&#96;b</u>**'],
+        ['*old* plus \\` and `code`', 'x`y', '*x&#96;y* plus \\` and `code`'],
+        ['*old* and `x`', 'a\\`b', '*a\\`b* and `x`'],
+        ['**`code` old**', '`name` a`b', '**`code` `name` a&#96;b**'],
+        ['*old* and ``a`b``', '``x`y`` c`d', '*```x`y``` c&#96;d* and ``a`b``'],
+        ['*`old`* and ``a`b``', 'x`y', '*```x`y```* and ``a`b``'],
+      ]) {
+        const source = 'See [' + label + target;
+        const text = plainText(source), offset = text.indexOf('old');
+        const word = { anchor: { paragraph: 0, offset }, head: { paragraph: 0, offset: offset + 3 }, text: 'old' };
+        const range = wordSelectionRange(source, [{ text, acceptedText: text }], word)!;
+        const result = replaceWritingSelection(source, { ...range, word }, edit);
+        expect(plainText(result), source).toBe(text.replace('old', plainText(edit)));
+        expect(visibleWritingChange(result, 'See [' + expected + target, true), source).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the destination on both code with an internal backtick and the rest of its label', () => {
+    const url = '](https://example.org/a_(b) "Section")';
+    const nested = replace('See [**A *old* label**' + url, 'old', '``a`b`` c`d');
+    const linked = (text: string) => '[' + text + url;
+    const same = 'See **' + linked('A ') + '*' + linked('``a`b``') + linked(' c&#96;d') + '*' + linked(' label') + '**';
+    expect(plainText(nested)).toBe('See A a`b c`d label');
+    expect(visibleWritingChange(nested, same, true)).toBe(false);
+    for (const target of ['](#chapter)', '][ref]\n\n[ref]: #chapter']) {
+      for (const style of ['', '*', '**', '~~']) {
+        const source = 'See [' + style + '`old` title' + style + target;
+        const edited = replace(source, 'old', 'a`b');
+        expect(plainText(edited), source).toBe('See a`b title');
+        const expected = 'See ' + style + '[``a`b``](#chapter)[ title](#chapter)' + style;
+        expect(visibleWritingChange(edited, expected, true), source).toBe(false);
+      }
+    }
+  });
+
   it('keeps fenced code with up to three leading spaces in Markdown and ZIP files', async () => {
     const { strToU8, zipSync } = await import('fflate');
     for (const fence of ['~~~', '\x60'.repeat(3)]) {
@@ -760,6 +1189,26 @@ describe('Writing document files', () => {
     const text = 'Cost\u2002total\u2003plus\u2005reset\nNext\nLast\nEnd\n\nMore.';
     expect(plainText(await importDocument(file))).toBe(text);
     expect(await attachmentDocumentText(file, 'rtf')).toBe(text);
+  });
+
+  it.each([
+    ['A. First\n  B. Second', 'End', 'End'],
+    ['1. First\n  2. Second', '**End** of *section*', 'End of section'],
+    ['iii) First\n  iv) Second', 'See [notes](https://example.org)', 'See notes'],
+  ])('keeps the outer paragraph after a nested ordered list in TXT and search (%s)', async (items, tail, visible) => {
+    const markdown = '- One\n- Two\n  ' + items + '\n\n  ' + tail;
+    const row = { title: 'Draft', folder: '', markdown, deleted: false, id: 'p', revision: 'r', updatedAt: '' };
+    await exportDocument(row, 'txt');
+    await exportDocument(row, 'md');
+    const [txt, md] = vi.mocked(downloadTextFile).mock.calls;
+    const copied = ['One', 'Two', 'First', 'Second', visible];
+    expect(txt[1].trim().split(/\n+/)).toEqual(copied);
+    expect(md[1]).toBe(markdown);
+    for (const tokenize of [undefined, writingBlocks]) {
+      const search = createDocumentSearch('en', tokenize);
+      expect(search.matches(row, search.normalize(copied.join('\n')))).toBe(true);
+      expect(search.matches(row, search.normalize('Second' + visible))).toBe(false);
+    }
   });
 
   it('keeps headings and paragraphs after numbered lists in exports, edits and both search modes', () => {
@@ -808,6 +1257,14 @@ describe('Writing document files', () => {
     const file = new File([rtf], 'bilingual.rtf');
     expect(plainText(await importDocument(file))).toBe('A中文  \nBFallbackNote');
     expect(await attachmentDocumentText(file, 'rtf')).toBe('A中文  \nBFallback');
+  });
+
+  it('excludes RTF note separators and continuation notices from the document and its attachment text', async () => {
+    const groups = ['ftnsep', 'ftnsepc', 'ftncn', 'aftnsep', 'aftnsepc', 'aftncn']
+      .map(word => '{\\' + word + '\\pard {\\b Hidden}\\par}').join('');
+    const file = new File(['{\\rtf1\\ansi' + groups + 'Body{\\footnote Actual note}}'], 'notes.rtf');
+    expect(await attachmentDocumentText(file, 'rtf')).toBe('Body');
+    expect(plainText(await importDocument(file))).toBe('BodyActual note');
   });
 
   it('keeps literal URLs and punctuation in plain text and RTF without adding visible Markdown escapes', async () => {

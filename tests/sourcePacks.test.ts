@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import retained from '../content/corpus/retained-listening-packs.json';
 import admissions from '../content/corpus/topic-expansion-short-listening.json';
 import { spokenCorpusSchema } from '../src/core/spokenSchema';
-import { completeListeningPack, installedSourcePacks, isSourcePack, installSourcePack, listeningSourcePack, pendingListening, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
+import { completeListeningPack, installedSourcePacks, isSourcePack, installSourcePack, listeningSourcePack, pendingListening, removeImportedCorpus, removeSourcePack, sourcePacks } from '../src/data/sourcePacks';
 import { communityPacks, db } from '../src/data/db';
 import { communityPackageReady, installCommunityPack } from '../src/data/communityInstall';
 import { inspectCommunityPack } from '../src/data/communityPack';
@@ -142,6 +142,42 @@ it('removes a selected batch without deleting another profile’s shared media o
   expect(await communityPacks.get(['isolated-profile', first.sha256])).toBeUndefined();
   expect(changed).toHaveBeenCalledTimes(1);
 });
+it('requires the confirmed custom bank and keeps shared files and saved sessions', async () => {
+  const { createSession, sessions } = await import('../src/data/db');
+  const { lessonSchema } = await import('../src/shared/content');
+  const lesson = lessonSchema.parse(JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')));
+  const owner = 'custom-owner', peer = 'custom-peer', hash = 'c'.repeat(64);
+  const installed = { profileId: owner, hash, id: 'custom', lessons: [lesson], sources: [], state: 'ready' as const,
+    installedAt: '2026-12-30T00:00:00.000Z', corpus: { version: 1 as const, records: [], failures: [] } };
+  const shared = { ...installed, profileId: peer };
+  const cache = { delete: vi.fn(async () => true).mockRejectedValueOnce(new Error('CACHE_BUSY')), has: async () => false };
+  vi.stubGlobal('caches', cache);
+  const saved = await createSession(lesson, owner);
+  try {
+    const site = { ...installed, hash: entry.sha256, id: entry.id };
+    await communityPacks.bulkPut([site, installed, shared]);
+    for (const stale of [site, { ...installed, installedAt: '2026-12-29T00:00:00.000Z' }, { ...installed, id: 'other' }]) {
+      await expect(removeImportedCorpus(stale)).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    }
+    await communityPacks.put({ ...installed, corpus: undefined });
+    await expect(removeImportedCorpus(installed)).rejects.toThrow('RESOURCE_CATALOGUE_CHANGED');
+    await communityPacks.put(installed);
+    await removeImportedCorpus(installed);
+    expect(await communityPacks.get([owner, hash])).toBeUndefined();
+    expect(await sessions.get(saved.id)).toEqual(saved);
+    expect(cache.delete).not.toHaveBeenCalled();
+    await expect(removeImportedCorpus(shared)).rejects.toThrow('CACHE_BUSY');
+    expect(await communityPacks.get([peer, hash])).toEqual(shared);
+    await removeImportedCorpus(shared);
+    expect(cache.delete).toHaveBeenLastCalledWith('lingfern-community-' + hash);
+    expect(await communityPacks.get([peer, hash])).toBeUndefined();
+    expect(await communityPacks.get([owner, entry.sha256])).toEqual(site);
+  } finally {
+    await communityPacks.where('profileId').anyOf(owner, peer).delete();
+    await sessions.delete(saved.id);
+  }
+});
+
 it('keeps the last owner registered for retry when cache deletion fails', async () => {
   const profileId = 'source-removal-retry', key: [string, string] = [profileId, entry.sha256];
   const record = { profileId, hash: entry.sha256, id: entry.id, lessons: [], sources: [], state: 'ready' as const, installedAt: new Date().toISOString() };

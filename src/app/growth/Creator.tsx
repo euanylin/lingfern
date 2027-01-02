@@ -17,11 +17,12 @@ import type { Locale } from '../../shared/locale';
 import { containsCredential } from '../../shared/assistant';
 import { assistantMessages, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
-import { replyFailureText, resolveMcp, validatedReply } from '../api/provider';
+import { describeReplyFailure, formatReplyFailure, resolveMcp, validatedReply, type ReplyFailure } from '../api/provider';
 import { modelConnection, prepareAssistant } from '../api/agent';
 import { useAssistantMcp } from '../api/AssistantMcp';
 import { sameHistoryRecipient, sameRecipient, useAssistantRequests, useRecipientHistory, type HistoryRecipient } from '../api/request';
-import { growthCopy, localWork, problem, workColors, workName } from './copy';
+import { historyScope } from './history';
+import { describeProblem, formatProblem, growthCopy, localWork, workColors, workName, type WorkProblem } from './copy';
 import { previewAt } from '../../growth/progress';
 import { Artwork } from './Artwork';
 import type { Draft } from './Preview';
@@ -30,12 +31,14 @@ import '../writing/panel.css';
 import '../writing/assistant.css';
 
 type Repair={raw:string;error:string};
+export type ImportRepair={raw:string;issue:WorkProblem};
 type RepairOffer={value:Repair;imported:boolean;brief?:Brief};
+type Failure=''|'error'|'chatSaveFailed'|'copyFailed'|WorkProblem|{reply:ReplyFailure};
 type Question = {owner:Work;recipient:HistoryRecipient;detail:NonNullable<Brief['clarification']>};
 export type Composer = {id:string;text:string;reference:boolean;chatId?:string;question?:Question};
 type Props = {
   composer:RefObject<Composer|undefined>; running:boolean; start:(active:boolean)=>void;
-  draft:Draft; profileId:string; locale:Locale; revision:RefObject<number>; original?:Repair;
+  draft:Draft; profileId:string; locale:Locale; revision:RefObject<number>; original?:ImportRepair;
   saved:boolean; chatId?:string; previousChat?:Conversation; onHistory:(chat:Conversation,opened?:boolean)=>void;
   change?:{line:WritingMessage;before:Draft;undo:()=>void;locked:boolean};
   onRemoved:(id:string)=>void;
@@ -48,10 +51,18 @@ function conversation(detail:Brief['clarification']):WritingMessage[] {
 }
 export default function Creator({draft,change,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,previousChat,onHistory,onRemoved}:Props) {
   const t=growthCopy[locale],w=messages('writing')[locale],work=draft.prepared.work;
-  const [error,setError]=useState('');
-  const [status,show]=useState<''|'stopped'|'copied'|'copiedReference'>('');
+  const [failure,setError]=useState<Failure>('');
+  const error=typeof failure==='string'
+    ? failure==='copyFailed'?messages('treeDiagram')[locale].copyFailed:failure && w[failure]
+    : 'reply' in failure?formatReplyFailure(failure.reply,locale,w.error):formatProblem(failure,locale);
+  const [status,setStatus]=useState<''|'stopped'|'copied'|'copiedReference'>('');
+  const copyRequest=useRef(0);
+  function show(value:typeof status){
+    copyRequest.current++;
+    setStatus(value);
+  }
   const [checking,setChecking]=useState(false);
-  const api=useAssistantModels(profileId,()=>setError(w.error));
+  const api=useAssistantModels(profileId,()=>setError('error'));
   const trigger=useRef<HTMLButtonElement>(null);
   const back=useRef<HTMLButtonElement>(null);
   const mcpTrigger=useRef<HTMLButtonElement>(null);
@@ -89,11 +100,15 @@ export default function Creator({draft,change,profileId,locale,revision,original
   useLayoutEffect(()=>{
     if(error || status || running)response.current?.scrollIntoView({block:'nearest',behavior:'instant'});
   },[error,status,running]);
-  const [repair,setRepair]=useState<RepairOffer|undefined>(()=>original && {value:original,imported:true});
+  // Localize the import diagnosis until submission. A retry keeps the submitted request.
+  const [offer,setRepair]=useState<RepairOffer|'original'|undefined>(()=>original && 'original');
+  const repair:RepairOffer|undefined=offer==='original'
+    ? original && {value:{raw:original.raw,error:formatProblem(original.issue,locale)},imported:true}
+    : offer;
   const [attachmentSource,sendImages]=useState<Work>();
   const attach=attachmentSource===work;
   const requests=useAssistantRequests(profileId,api.active);
-  const recipientHistory=useRecipientHistory('growth/'+work.id+'/'+(previousChat?.id??''),history,api.recipient);
+  const recipientHistory=useRecipientHistory(historyScope(work.id,chatId),history,api.recipient);
   const mcp=useAssistantMcp(locale,profileId,api,w,work.id+'/'+threadId+'/'+reference,cancel);
   const images=Object.values(work.assets??{}).some(s=>s.startsWith('data:image/'));
   const secrets=api.secrets;
@@ -113,7 +128,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
       setIdeas([]);
       remember(last=>!switched && last?.owner===work?last:undefined);
       ask(undefined);sendImages(undefined);setError('');show('');
-      setRepair(original && {value:original,imported:true});
+      setRepair(original && 'original');
     }
   },[api.active,original,work]);
   const activeThread=useRef(threadId);
@@ -129,19 +144,22 @@ export default function Creator({draft,change,profileId,locale,revision,original
     if(!chatId)return;
     const subscription=liveQuery(()=>isChatRemoved({profileId,area:'growth',target:work.id},chatId)).subscribe({
       next:deleted=>{if(deleted)removed(work.id,chatId);},
-      error:()=>setError(w.chatSaveFailed),
+      error:()=>setError('chatSaveFailed'),
     });
     return ()=>subscription.unsubscribe();
-  },[profileId,work.id,chatId,w.chatSaveFailed]);
+  },[profileId,work.id,chatId]);
   function cancel(){requests.cancel();}
   async function copy(){
     setError('');show('');
+    const request=copyRequest.current;
     try{
       const content=productionPrompt(brief);
       guardPrompt(content,secrets);
       await navigator.clipboard.writeText(content);
-      show(reference?'copiedReference':'copied');
-    }catch(e){setError(e instanceof WorkError?problem(e,locale):messages('treeDiagram')[locale].copyFailed);}
+      if(request===copyRequest.current)show(reference?'copiedReference':'copied');
+    }catch(e){
+      if(request===copyRequest.current)setError(e instanceof WorkError?describeProblem(e):'copyFailed');
+    }
   }
   async function send(request:Task){
     const {active,recipient}=api;
@@ -230,11 +248,11 @@ export default function Creator({draft,change,profileId,locale,revision,original
       if(!current())return;
       restore();
       if(e instanceof WorkError){
-        setError(problem(e,locale));
+        setError(describeProblem(e));
         if(raw && !request.brief.readOnly && e.code!=='secret' && raw.length<=60_000){
           setRepair({value:{raw,error:e.message},imported:!!request.repair?.imported,brief:request.brief});
         }
-      }else setError(replyFailureText(signal.reason ?? e,locale,w.error));
+      }else setError({reply:describeReplyFailure(signal.reason ?? e)});
     }finally{
       if(op.finish())start(false);
     }
@@ -254,7 +272,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
       if(version!==revision.current || activeThread.current!==threadId || requests.pending())return;
       if(deleted && threadId)forgetChat(threadId);
       else change.undo();
-    }catch{if(version===revision.current && activeThread.current===threadId)setError(w.chatSaveFailed);}
+    }catch{if(version===revision.current && activeThread.current===threadId)setError('chatSaveFailed');}
   }
   const retry=last?.owner===work && (!text.trim() || text.trim()===last.brief.description)?last:undefined;
   const stopped=status==='stopped';
@@ -266,7 +284,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
     if(value===reference)return;
     pinThread.current=true;
     based(value);setIdeas([]);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
-    setRepair(!value && original?{value:original,imported:true}:undefined);
+    setRepair(!value && original?'original':undefined);
   }
   const currentChat=threadId && thread.length ? {id:threadId,updated:previousChat?.updated??0,messages:thread} : undefined;
   const clearChat=useClearChat(locale,currentChat,running,async()=>{

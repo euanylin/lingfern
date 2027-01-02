@@ -3,10 +3,12 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
+import { fetchUntilAborted } from '../shared/deadline';
+import { readLimitedBytes } from './resourceBytes';
 import type { AiVaultBlob } from '../shared/aiVault';
 import { contentHash, keyBackupReceiptSchema, keyBackupSchema, syncDownloadFormat, visibleSyncBatch, isMediaBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
-import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
+import { chatBatchReady, confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
 // Older bindings carried optional per-category flags. Only the profile's
 // automatic sync setting controls transfers now. Keep the existing token.
@@ -247,55 +249,22 @@ export function retryDeadline(error: unknown) {
   return cause && typeof cause === 'object' && 'retryAt' in cause && typeof cause.retryAt === 'number' && Number.isFinite(cause.retryAt) ? cause.retryAt : 0;
 }
 
-// Bound response size and duration; never store website credentials in IndexedDB.
 export async function jsonRequest(path: string, signal: AbortSignal, init: RequestInit = {}, limit = 64 * 1024) {
-  signal.throwIfAborted();
-  // A mobile network handoff can strand fetch before it returns a reader.
-  // Release the coordinator on cancellation even if the transport never settles.
-  let cancelFetch: () => void;
-  const cancelled = new Promise<never>((_, reject) => {
-    cancelFetch = () => reject(signal.reason);
-    signal.addEventListener('abort', cancelFetch, { once: true });
-  });
-  let response: Response;
-  try {
-    response = await Promise.race([fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal }), cancelled]);
-  } finally {
-    signal.removeEventListener('abort', cancelFetch!);
-  }
-  if (response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json' || !response.body) {
+  const response = await fetchUntilAborted(path, signal, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error' });
+  const type = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (response.status === 206 || type !== 'application/json' || !response.body) {
     void response.body?.cancel().catch(() => {});
     throw response.ok ? new Error('SYNC_RESPONSE_INVALID') : httpFailure(response);
   }
-  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-  // A suspended connection may leave read() pending even after fetch is aborted.
-  const cancel = () => { void reader.cancel().catch(() => {}); };
-  signal.addEventListener('abort', cancel, { once: true });
-  let length = 0;
   let result: unknown;
   try {
-    while (true) {
-      signal.throwIfAborted();
-      const { done, value } = await reader.read();
-      signal.throwIfAborted();
-      if (done) break;
-      length += value.byteLength;
-      if (length > (response.ok ? limit : 4096)) throw new Error('SYNC_RESPONSE_LIMIT');
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const bytes = await readLimitedBytes(response.body, response.ok ? limit : 4096, 'SYNC_RESPONSE_LIMIT', signal);
     result = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch (error) {
     signal.throwIfAborted();
     if (!response.ok) throw httpFailure(response);
     if (error instanceof SyntaxError) throw new SyntaxError('SYNC_RESPONSE_INVALID');
     throw error;
-  } finally {
-    signal.removeEventListener('abort', cancel);
-    cancel();
-    reader.releaseLock();
   }
   if (!response.ok) throw httpFailure(response, result);
   return result;
@@ -326,11 +295,12 @@ async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSi
     if (current.hash !== stored.hash || current.state === 'conflict') throw new Error('SYNC_LOCAL_CHANGED');
     return true;
   };
-  // Deleting an exercise can discard a sealed answer or draft. Start the request
-  // under the final read lock, then release it before waiting for the response.
-  const sending = await db.transaction('r', [settings, syncClocks, batches], async () => {
+  // A deletion can invalidate a selected answer, draft or conversation.
+  // Start the request under the final lock, then release it before waiting.
+  const chat = stored.batch.formatVersion === 7;
+  const sending = await db.transaction(chat ? 'rw' : 'r', [settings, syncClocks, batches, ...(chat ? [db.table('syncEvents')] : [])], async () => {
     await requireConsent(profileId, consent);
-    if (!await stillQueued()) return;
+    if (!await stillQueued() || !await chatBatchReady(stored)) return;
     abort.throwIfAborted();
     const request = Dexie.ignoreTransaction(() => jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: {
       'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1', 'X-Lingfern-Sync-Append': '1',
@@ -633,10 +603,14 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           // before claiming success or uploading against a potentially stale view.
           if (!page.nextCursor && !page.resumed) break;
         }
+        const received = state.needsApply;
         await apply();
         // A draft save advances the clock before it has a transferable event.
         // An empty outbox only covers edits visible when preparation began.
         const preparingRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
+        // New multipart submissions still need skip references while snapshots are paused.
+        if (capacity && (received || preparingRevision !== state.localRevision))
+          await (await import('./practiceSync')).preparePracticeUploads(profileId, consent.id, 'skips');
         const queueFailed = !capacity && await prepareUploads(profileId, consent);
         let uploaded = false;
         while (true) {
@@ -646,7 +620,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
             skipWriting: !!capacity, skipMedia: !!capacity, writingBefore: flushWriting ? Infinity : Date.now() - writingCheckpointInterval,
           });
           if (!pending) {
-            if (uploaded) break;
+            if (uploaded || capacity && preparingRevision !== completedRevision) break;
             if (queueFailed) throw new Error('WRITING_QUEUE_FAILED');
             const writingDue = capacity ? Infinity : await nextWritingCheckpoint(profileId);
             let wakeAt: number | undefined;

@@ -8,7 +8,7 @@ description: "Instale textos, gravações ou dicionários pela Biblioteca ou por
 3. Se já tem um ZIP compatível, abra **Importação de recursos** e toque em **Importar ZIP**. Se um lote parar no meio, tente de novo apenas os pacotes pendentes.
 4. Desconecte-se e abra o dicionário, a tabela ou a atividade instalada. Para escuta, reproduza também o áudio.
 
-No nível A1, você começa ouvindo palavras isoladas. Para praticar offline, baixe **Sons e gravações IPA** em **Referências**. Para ouvir frases curtas, baixe também **Escuta para iniciantes** em **Escuta**.
+No nível A1, você começa ouvindo palavras isoladas. Para praticar offline, baixe **Sons e gravações IPA** em **Referências**. Para ouvir frases curtas, baixe também **Escuta para iniciantes** em **Escuta**. [Veja quando praticar frases curtas](doc:listening).
 
 Se um pacote mudar enquanto estiver na fila, toque em **Tentar novamente**. Confira a seleção e o tamanho total e toque em **Baixar** de novo.
 

@@ -1,10 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { updateVOA } from './corpus-shards.mjs';
 import { hash, processArticle } from './corpus.mjs';
 
-export async function prepareAdditionalVOA() {
+export async function prepareAdditionalVOA(corpus) {
+  if (corpus === undefined) return updateVOA(prepareAdditionalVOA);
   const sources = JSON.parse(await readFile('content/corpus/voa-additional-sources.json', 'utf8'));
-  const corpus = JSON.parse(await readFile('public/corpus/voa.json', 'utf8'));
   for (const source of sources.records) {
     if (hash(source.text) !== source.sha256 || source.reviewer !== 'Codex/AI'
       || !/^https:\/\/learningenglish\.voanews\.com\/a\/[a-z0-9-]+\/\d+\.html$/.test(source.url)) throw new Error('VOA_SOURCE_INTEGRITY');
@@ -30,8 +31,6 @@ export async function prepareAdditionalVOA() {
       permissionReview: source.permissionReview ?? 'Official VOA own-author text and reuse policy checked2026-10-08. Captured page text only; no agency media or third-party song lyrics included.',
       processing: 'Complete specified official-page prose/conversation capture; SHA binds retained text, not HTML response bytes. Whitespace-normalised contiguous paragraphs only; configured exclusions never spliced. Codex/AI inspected retained text scope. No authored questions or CEFR calibration.', passages });
   }
-  await writeFile('public/corpus/voa.json', JSON.stringify(corpus) + '\n');
-  await writeFile('content/corpus/voa.json', JSON.stringify(corpus, null, 2) + '\n');
   return sources.records.length;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(`Prepared ${await prepareAdditionalVOA()} additional official VOA texts.`);

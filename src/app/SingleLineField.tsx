@@ -21,6 +21,7 @@ export function SingleLineField({ onChange, onKeyDown, submitOnEnter, pastedLine
     }}
     onKeyDown={event => {
       if (isImeKey(event.nativeEvent)) return;
+      if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return; }
       onKeyDown?.(event);
       if (event.defaultPrevented || event.key !== 'Enter') return;
       event.preventDefault();

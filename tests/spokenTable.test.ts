@@ -97,26 +97,33 @@ it('routes date-table errors separately and keeps table focus within duration, e
   for (const seed of [0, 1]) expect(spokenCorpusLesson(targets, new Set(), seed, 35, 'B1')!.materials.every(material => 'kind' in material.questions[0] && material.questions[0].kind === 'table')).toBe(true);
 });
 
+describe('default semantic listening rotation', () => {
+  const bank = banks[entries.findIndex(entry => entry.id === 'wikipedia-listening-001')];
+  const clips = bank.records.flatMap(source => source.clips.filter(clip => !clip.qualityFlags.length).map(clip => ({ source, clip })));
+  const eligible = clips.filter(({ clip }) => corpusQualification(clip.text, 0) || corpusAttribution(clip.text, 0));
+  function draw(seed: number, seen: Set<string>) {
+    return spokenCorpusLesson(bank, seen, seed, 91, 'C2', [], undefined, undefined, applicationBanks)!.materials;
+  }
 
-it('reaches every available semantic recording through default generation rather than tying operation to source index', async () => {
- const { inspectCommunityPack } = await import('../src/data/communityPack');
- const bank = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-001'))).spoken!;
- const clips = bank.records.flatMap(source => source.clips.filter(clip => !clip.qualityFlags.length).map(clip => ({ source, clip })));
- const eligible = clips.filter(({ clip }) => corpusQualification(clip.text,0) || corpusAttribution(clip.text,0));
- expect(eligible).toHaveLength(4);
- const reached = new Set<string>();
- for(let seed=0;seed<clips.length*4;seed++) {
-  const lesson=spokenCorpusLesson(bank, new Set(), seed, 91, 'C2', [], undefined, undefined, applicationBanks)!;
-  const first=lesson.materials[0];
-  if('kind' in first.questions[0] && first.questions[0].kind==='evidence') reached.add(first.rootId);
-  expect(new Set(lesson.materials.map(material=>material.rootId)).size).toBe(2);
- }
- expect([...reached].sort()).toEqual(eligible.map(({source})=>source.rootId).sort());
- for(const {clip} of eligible) {
-  for(let seed=0;seed<clips.length*4;seed++) expect(spokenCorpusLesson(bank, new Set([clip.id]), seed, 91, 'C2', [], undefined, undefined, applicationBanks)!.materials.every(material=>material.id!==`corpus-${clip.id}`)).toBe(true);
- }
+  it('reaches every eligible source and pairs it with a different one', () => {
+    expect(eligible).toHaveLength(4);
+    const reached = new Set<string>();
+    for (let seed = 0; seed < clips.length * 4; seed++) {
+      const materials = draw(seed, new Set());
+      const first = materials[0];
+      if ('kind' in first.questions[0] && first.questions[0].kind === 'evidence') reached.add(first.rootId);
+      expect(new Set(materials.map(material => material.rootId)).size).toBe(2);
+    }
+    expect([...reached].sort()).toEqual(eligible.map(({ source }) => source.rootId).sort());
+  });
+
+  it.each(eligible)('excludes previously heard audio from $source.title', ({ clip }) => {
+    for (let seed = 0; seed < clips.length * 4; seed++) {
+      const materials = draw(seed, new Set([clip.id]));
+      expect(materials.map(material => material.id)).not.toContain(`corpus-${clip.id}`);
+    }
+  });
 });
-
 
 describe('bounded default cycles across all 24 historical listening packages', () => {
  const totals=new Map<string,number[]>();

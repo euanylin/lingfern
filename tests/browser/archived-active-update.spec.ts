@@ -35,11 +35,11 @@ test('an open lesson releases its update-blocking lock when another tab archives
   await expect.poll(state).toEqual({ locked: false, idle: true, status: 'active', archived: true });
 });
 
-test('an open legacy exercise downloads only the surviving submission and draft', async ({ page }) => {
+for (const edited of [false, true]) test(`an open legacy exercise downloads only the surviving submission and draft (edited=${edited})`, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/today');
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
-  const { id, erased, kept, draft } = await page.evaluate(async () => {
+  const { id, erased, kept, draft } = await page.evaluate(async edited => {
     const data = await import('/src/data/db.ts' as string);
     const { questions } = await import('/src/shared/content.ts' as string);
     const { default: lesson } = await import('/tests/fixtures/content/a1-reading.json' as string);
@@ -50,9 +50,11 @@ test('an open legacy exercise downloads only the surviving submission and draft'
     const second = await data.submit(id, 'writer', 2);
     const next = await data.advance(id, 'writer');
     await data.saveDraft(id, 'writer', 1);
+    const draft = questions(next.lesson)[next.position].question.id;
+    if (edited) await data.saveWorkspaceDraft(id, 'writer', draft, 0);
     await data.releaseSession(id, 'writer');
-    return { id, erased: first.id, kept: second.questionId, draft: questions(next.lesson)[next.position].question.id };
-  });
+    return { id, erased: first.id, kept: second.questionId, draft };
+  }, edited);
   await page.goto(`/learn/${id}`);
   await expect(page.locator('.material-workspace')).toBeVisible();
   await page.evaluate(async targetId => {
@@ -61,12 +63,17 @@ test('an open legacy exercise downloads only the surviving submission and draft'
     await appendSyncEvent('local-guest', { type: 'deletion', payload: { target: 'record', targetId } });
     await purgeDeletedRecords('local-guest');
   }, erased);
-  const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下载当前答案' }).click();
-  const file = await pending;
-  expect(JSON.parse(readFileSync(await file.path(), 'utf8'))).toEqual({
-    sessionId: id, status: 'draft', answers: { [kept]: 2, [draft]: 1 }, skipped: [],
-  });
+  async function checkDownload() {
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: '下载当前答案' }).click();
+    const file = await pending;
+    expect(JSON.parse(readFileSync(await file.path(), 'utf8'))).toEqual({
+      sessionId: id, status: 'draft', answers: { [kept]: 2, [draft]: edited ? 0 : 1 }, skipped: [],
+    });
+  }
+  await checkDownload();
+  await page.reload();
+  await checkDownload();
 });
 
 for (const width of [390, 1440]) test(`a partial deletion leaves an open draft readable after reentry at ${width}px`, async ({ page }) => {

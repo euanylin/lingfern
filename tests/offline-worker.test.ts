@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { cachedFilesPresent, offlineCacheName, offlineGroupReady, offlineGroups, offlineMarker, waitForOfflineWorker } from '../src/data/offline';
+import { cachedFilesPresent, offlineCacheName, offlineGroupReady, offlineGroups, offlineInventory, offlineMarker, waitForOfflineWorker } from '../src/data/offline';
 import { communityCacheName, communityPackageReady, communityMarker, installCommunityPack } from '../src/data/communityInstall';
 import { communityPacks } from '../src/data/db';
 import { installImportedPack } from '../src/data/installImportedPack';
@@ -235,7 +235,8 @@ it.each(['before registration', 'after registration', 'repair'])('counts a cance
   };
   const storage = { has: async () => true, open: async () => cache, delete: vi.fn() };
   vi.stubGlobal('location', { origin: 'https://lingfern.test' });
-  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  const dispatchEvent = vi.fn();
+  vi.stubGlobal('window', { caches: storage, dispatchEvent }); vi.stubGlobal('caches', storage);
   vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
   const afterRegistration = (_key: unknown, record: { profileId: string }, transaction: Transaction) => {
     if (record.profileId === profileId && phase === 'after registration') transaction.on('complete', () => controller.abort());
@@ -248,6 +249,7 @@ it.each(['before registration', 'after registration', 'repair'])('counts a cance
     if (phase === 'before registration') await expect(task).rejects.toMatchObject({ name: 'AbortError' });
     else await expect(task).resolves.toBeUndefined();
     expect(controller.signal.aborted).toBe(true);
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
     expect(await communityPackageReady(pack)).toBe(true);
     expect(!!(await communityPacks.get([profileId, hash]))).toBe(phase !== 'before registration');
     expect((await communityPacks.get([other, hash]))?.state).toBe('ready');
@@ -255,8 +257,7 @@ it.each(['before registration', 'after registration', 'repair'])('counts a cance
   } finally { communityPacks.hook('creating').unsubscribe(afterRegistration); await communityPacks.bulkDelete([[profileId, hash], [other, hash]]); vi.unstubAllGlobals(); }
 });
 
-function stallFirstMarker(hash: string) {
-  const name = `lingfern-community-${hash}`, marker = communityMarker(hash);
+function stallCacheWrite(name: string, target: string) {
   const entries = new Map<string, Map<string, Response>>();
   const stalled = Promise.withResolvers<void>(), writing = Promise.withResolvers<IDBTransaction>();
   const queued = Promise.withResolvers<void>();
@@ -265,21 +266,23 @@ function stallFirstMarker(hash: string) {
   const transactionSpy = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function(this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>) {
     const current = Reflect.apply(original, this, args) as IDBTransaction;
     if (this.name === 'lingfern-resource-mutations' && current.mode === 'readwrite') {
-      if (transaction) queued.resolve();
-      else transaction = current;
+      if (first) transaction = current;
+      else queued.resolve();
     }
     return current;
   });
   const storage = {
     has: async (name: string) => entries.has(name),
+    keys: async () => [...entries.keys()],
     delete: vi.fn(async (name: string) => entries.delete(name)),
     open: async (name: string) => {
       const values = entries.get(name) ?? new Map<string, Response>();
       entries.set(name, values);
       return {
         keys: async () => [...values.keys()].map(path => new Request(new URL(path, 'https://lingfern.test'))),
+        match: async (path: string) => values.get(path)?.clone(),
         put: async (path: string, response: Response) => {
-          if (path === marker && first) {
+          if (path === target && first) {
             first = false;
             if (!transaction) throw new Error('Missing cache transaction');
             writing.resolve(transaction);
@@ -290,16 +293,36 @@ function stallFirstMarker(hash: string) {
       };
     },
   };
+  const dispatchEvent = vi.fn();
   vi.stubGlobal('location', { origin: 'https://lingfern.test' });
-  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
-  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
+  vi.stubGlobal('window', { caches: storage, dispatchEvent }); vi.stubGlobal('caches', withStoredCatalogue(storage));
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });
   const restore = () => { transactionSpy.mockRestore(); vi.unstubAllGlobals(); };
-  return { name, storage, release: stalled.resolve, writing: writing.promise, queued: queued.promise, restore };
+  return { name, storage, release: stalled.resolve, writing: writing.promise, queued: queued.promise, restore, dispatchEvent };
 }
+
+it.each(['first file', 'marker'])('refreshes inventory once after a late ZIP %s write outlives the IndexedDB lock', async stage => {
+  const group = offlineGroups.find(item => item.id === 'grammar')!;
+  const files = Object.fromEntries(group.files.map(file => [file.path.slice(1), new Uint8Array([1])]));
+  const target = stage === 'marker' ? offlineMarker(group) : group.files[0].path;
+  const { release, writing, restore, dispatchEvent } = stallCacheWrite(offlineCacheName(group), target);
+  const pack = { id: group.id, version: group.version, files };
+  const task = installImportedPack({ kind: 'resource', pack }, 'late-zip', new AbortController().signal).catch(error => error);
+  try {
+    (await writing).abort();
+    expect(await task).toBeInstanceOf(Error);
+    expect(dispatchEvent).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(dispatchEvent).toHaveBeenCalledOnce());
+    const inventory = await offlineInventory();
+    expect(inventory.stored.has(group.id)).toBe(true);
+    expect(inventory.installed.has(group.id)).toBe(stage === 'marker');
+  } finally { release(); restore(); }
+});
 
 it('preserves a completed package when another concurrent installer is cancelled', async () => {
   const profileId = 'concurrent-install-cancellation', hash = 'e'.repeat(64), controller = new AbortController();
-  const { name, storage, release, writing, queued, restore } = stallFirstMarker(hash);
+  const { name, storage, release, writing, queued, restore } = stallCacheWrite(communityCacheName(hash), communityMarker(hash));
   const pack = { id: 'concurrent-reading', hash, lessons: [], sources: [], dictionary: [], media: {} };
   const cancelled = installCommunityPack(pack, profileId, controller.signal);
   const rejected = expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
@@ -317,7 +340,7 @@ it('preserves a completed package when another concurrent installer is cancelled
 
 it('does not erase a later successful installation when an aborted transaction finishes a late marker write', async () => {
   const profileId = 'aborted-install-late-marker', hash = 'a'.repeat(64);
-  const { name, storage, release, writing, restore } = stallFirstMarker(hash);
+  const { name, storage, release, writing, restore } = stallCacheWrite(communityCacheName(hash), communityMarker(hash));
   const pack = { id: 'late-marker-reading', hash, lessons: [], sources: [], dictionary: [], media: {} };
   const aborted = installCommunityPack(pack, profileId).catch(error => error);
   try {
@@ -368,7 +391,8 @@ it.each(['community', 'resource'] as const)('repairs same-key damaged %s audio o
   });
   const registration = { active: { state: 'activated' } };
   vi.stubGlobal('location', { origin });
-  vi.stubGlobal('window', { caches: storage });
+  const dispatchEvent = vi.fn();
+  vi.stubGlobal('window', { caches: storage, dispatchEvent });
   vi.stubGlobal('caches', storage);
   vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => registration, ready: Promise.resolve(registration) } });
   vi.stubGlobal('Audio', class {
@@ -386,9 +410,11 @@ it.each(['community', 'resource'] as const)('repairs same-key damaged %s audio o
     cancel = new AbortController();
     await expect(installImportedPack(item, profileId, cancel.signal)).rejects.toMatchObject({ name: 'AbortError' });
     expect(cache.put).not.toHaveBeenCalled();
+    expect(dispatchEvent).not.toHaveBeenCalled();
     cancel = undefined;
     const install = () => installImportedPack(item, profileId, new AbortController().signal);
     await Promise.all([install(), install()]);
+    expect(dispatchEvent).toHaveBeenCalledTimes(2);
     expect(cache.put.mock.calls.map(([key]) => key)).toEqual([path]);
     expect(new Uint8Array(await entries.get(path)!.arrayBuffer())).toEqual(expected);
     if (kind === 'community') {

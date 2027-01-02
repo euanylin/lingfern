@@ -2,7 +2,8 @@ import languageRules from '../content/quote-language-rules.json' with {type:'jso
 const archaic=new RegExp(`\\b(?:${languageRules.archaicForms.join('|')})\\b`,'i');
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,readdir,unlink} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
+import {writeWikiquoteShards} from './corpus-shards.mjs';
 import {createServer} from 'vite';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 import {wikiquoteInputs} from './wikiquote-inputs.mjs';
@@ -27,10 +28,7 @@ for(const q of filtered.quotes){
 const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 try{
  const {corpusSchema}=await server.ssrLoadModule('/src/core/corpus.ts');
- const sources=[...records.values()],outputs=[];
- for(let i=0;i<sources.length;i+=100){const file=`wikiquote${i?'-'+(i/100+1):''}.json`,bank=corpusSchema.parse({version:1,records:sources.slice(i,i+100),failures:[]});outputs.push([file,JSON.stringify(bank,null,2)+'\n']);}
- // Validate all shards before public writes.
- for(const [file,bytes]of outputs)await writeFile('public/corpus/'+file,bytes);
- for(const file of await readdir('public/corpus'))if(/^wikiquote(?:-[1-9]\d*)?\.json$/.test(file)&&!outputs.some(([name])=>name===file))await unlink('public/corpus/'+file);
+ const sources=[...records.values()];
+ const outputs=await writeWikiquoteShards(sources,corpusSchema);
  console.log(JSON.stringify({quotes:sources.reduce((count,source)=>count+source.passages.length,0),pages:sources.length,shards:outputs.length,originalWorks:new Set(filtered.quotes.map(q=>q.rightsEvidence.workId)).size,noConcatenation:true,noBeginnerAssignment:true}));
 }finally{await server.close();}

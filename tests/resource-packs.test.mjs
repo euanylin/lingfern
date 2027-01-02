@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
+import { backup, restore } from '../scripts/backup.mjs';
 
 const script = resolve('scripts/resource-packs.mjs');
 const launch = (root, ...args) => promisify(execFile)(process.execPath, args, { cwd: root, env: { ...process.env, LINGFERN_RESOURCE_PUBLIC_ROOT: join(root, 'public'), LINGFERN_RESOURCE_CATALOGUE_ROOT: join(root, 'content') } });
@@ -131,6 +132,12 @@ test('resource updates delete verified superseded outputs and preserve failed up
     await assert.rejects(interrupted(root, 'unlink', oldPath), /INTERRUPTED/);
     assert.notDeepEqual(await readFile(catalogueFile), oldCatalogue);
     await assert.rejects(run('--check'), /Pending resource package retirement/);
+    const restored = join(root, 'backup/restored');
+    await restore(root, basename(await backup(root)), restored);
+    await assert.rejects(readFile(join(restored, 'content/resource-packs.json.tmp')), { code: 'ENOENT' });
+    await assert.rejects(build(restored, '--check'), /Pending resource package retirement/);
+    await build(restored);
+    assert.deepEqual((await readdir(join(restored, 'public/packs'))).sort(), ['corpus-2222222222222222.zip', 'unrelated.zip']);
     await writeFile(oldPath, 'changed after the interruption');
     await assert.rejects(run(), /Previous resource package changed/);
     assert.equal(await readFile(oldPath, 'utf8'), 'changed after the interruption');

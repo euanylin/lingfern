@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allowed, hasCredentialSignature } from '../scripts/release-files.mjs';
+import recordings from './fixtures/audio-sources.json' with { type: 'json' };
 
 test('export scans ASCII signatures in text and binary without decoding whole packs as UTF-8', () => {
   const surround = value => Buffer.concat([Buffer.from([0xff, 0, 0xe2]), Buffer.from(value), Buffer.from([0x80, 0xff])]);
@@ -19,6 +20,18 @@ test('export scans ASCII signatures in text and binary without decoding whole pa
 test('publication includes both HTML build entries', () => {
   assert.equal(allowed('index.html'), true);
   assert.equal(allowed('404.html'), true);
+});
+
+test('source exports keep listening evidence but omit every restricted fixture recording', () => {
+  assert(allowed('tests/fixtures/audio-sources.json'));
+  for (const { path, transcriptFile } of recordings) {
+    const file = 'tests/fixtures/public' + path;
+    assert(!allowed(file), file);
+    assert(allowed(file.replace(/[^/]+$/, 'README.md')));
+    assert(allowed('tests/fixtures/' + transcriptFile));
+  }
+  assert(!allowed('tests/fixtures/public/audio/a2-speech/unlisted.MP3'));
+  assert(allowed('public/audio/a1-words/word-1.mp3'));
 });
 
 test('published source retains the root instructions and excludes local skills and evaluation data', () => {

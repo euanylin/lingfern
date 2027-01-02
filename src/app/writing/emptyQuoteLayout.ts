@@ -1,24 +1,21 @@
 export const emptyQuoteMaxRem = 1.125;
 export const emptyQuoteMinRem = 0.875;
 
-// Prefer balanced lines at natural breaks.
+const words = new Intl.Segmenter('und', { granularity: 'word' });
+
 export function emptyQuoteBreakIndex(text: string, measure: (part: string) => number) {
-  const chars = [...text];
-  if (chars.length < 2) return chars.length;
-  let best = Math.ceil(chars.length / 2);
+  let best = text.length;
   let bestScore = Infinity;
-  for (let i = 1; i < chars.length; i++) {
-    const left = chars.slice(0, i).join('');
-    const right = chars.slice(i).join('');
-    let score = Math.abs(measure(left) - measure(right));
-    const before = chars[i - 1]!;
-    const after = chars[i]!;
-    if (/\s/.test(before)) score -= 12;
-    else if (/[，。、；：！？,.!?;:…]/.test(before)) score -= 8;
-    else if (/[A-Za-z0-9]/.test(before) && /[A-Za-z0-9]/.test(after)) score += 120;
+  for (const { index, isWordLike } of words.segment(text)) {
+    if (!index || !isWordLike) continue;
+    const left = text.slice(0, index);
+    if (/[\p{Ps}\p{Pi}]$/u.test(left)) continue;
+    let score = Math.abs(measure(left.trimEnd()) - measure(text.slice(index)));
+    if (/\s$/.test(left)) score -= 12;
+    else if (/[，。、；：！？,.!?;:…]$/.test(left)) score -= 8;
     if (score < bestScore) {
       bestScore = score;
-      best = i;
+      best = index;
     }
   }
   return best;
@@ -44,15 +41,12 @@ export function fitEmptyQuote(
     }
   }
   const index = emptyQuoteBreakIndex(trimmed, part => measure(part, minPx));
-  const chars = [...trimmed];
-  const left = chars.slice(0, index).join('').trimEnd();
-  const right = chars.slice(index).join('').trimStart();
-  const lines = right ? [left, right] : [left];
+  const lines = index === trimmed.length ? [trimmed] : [trimmed.slice(0, index).trimEnd(), trimmed.slice(index)];
   for (let px = maxPx; px >= minPx - 0.001; px -= step) {
     const size = Math.max(minPx, px);
     if (lines.every(line => measure(line, size) <= width + 0.5)) {
       return { fontSizeRem: Number((size / rootPx).toFixed(3)), lines };
     }
   }
-  return { fontSizeRem: emptyQuoteMinRem, lines };
+  return { fontSizeRem: emptyQuoteMinRem, lines, wrap: true };
 }

@@ -8,6 +8,8 @@ Use **Insert → Image**, drop a picture on a page or paste it at the cursor. Wr
 
 Choose **DOCX** to retain the original media. Use a reader with native support for the embedded format. Older readers may not display SVG or WebP. **Print / Save as PDF** uses the browser’s print renderer.
 
+HTML, RTF and ODT exports convert BMP and static SVG pictures to PNG and may reduce their size.
+
 | Content | Behaviour |
 | --- | --- |
 | Unchanged DOCX | Save as Word downloads the original bytes. |

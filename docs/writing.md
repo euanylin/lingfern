@@ -28,7 +28,7 @@ When reloading the same tab at the same size, Writing can show a noninteractive 
 
 ## Storage and exchange
 
-Open a file from the **Files** menu or drop it on the workspace. Choose **Save as** to export the active document. The export reads the stored document when you confirm, including any pending draft text in this tab. If the paginated editor cannot save pending changes, use the recovery controls shown in the editor. Drop images onto editable text. A read-only page can import other documents from the same drop, but cannot insert images.
+Open a file from the **Files** menu or drop it on the workspace. Choose **Save as** to export the active document. The export reads the stored document when you confirm, including any pending draft text in this tab. If the paginated editor cannot save pending changes, use the recovery controls shown in the editor. Drop one or more images onto editable text. Writing inserts them in order before opening any document dropped with them. A read-only page can import other documents from the same drop, but cannot insert images.
 
 Long document titles are shortened in the suggested download name and given a short identifier. The title in Writing stays the same. Exports prefix names reserved by Windows with an underscore, for example `CON` becomes `_CON`. ZIP imports use the names in the archive.
 
@@ -38,7 +38,7 @@ Long document titles are shortened in the suggested download name and given a sh
 | HTML | Import sanitizes the markup. Export carries supported formatting and embedded images. |
 | Portable JSON | Stores one document with its title, folder, Markdown and any Word packages. Open a large portable document by itself. |
 | DOCX and DOC | Open a DOCX directly or import a binary Word DOC as a local DOCX copy. Keep the original DOC for reference. Choose DOCX for further editing or DOC for older versions of Word. [Word compatibility](writing-docx.md) |
-| OpenDocument (`.odt`) | You can import and export basic headings, table headers, bold, italic, underline and strikethrough. Check complex page styles, tracked changes and merged table cells in the app that opens the file. |
+| OpenDocument (`.odt`) | Import and export support basic headings, table headers, bold, italic, underline and strikethrough. Check complex page styles, tracked changes and merged cells in the original application. |
 | RTF | Import extracts Unicode text, escaped text in common Windows code pages, typographic punctuation and supported embedded images. Export carries basic formatting. |
 | PDF | When you import a PDF or attach it to the assistant, Lingfern reads its text layer page by page. There is no fixed limit on file size, page count or total text extracted. Run OCR on scanned pages first. **Print / Save as PDF** opens the browser’s print dialog. |
 | ZIP | Import Markdown, text and HTML archives. The document rail exports current drafts as Markdown. |
@@ -46,6 +46,8 @@ Long document titles are shortened in the suggested download name and given a sh
 ZIP files normally go into the open document’s folder. If a path in the ZIP already starts with that folder, the whole archive keeps its original paths. If only the exported spelling of the folder matches and both locations fit, use the path examples to choose a destination for the whole ZIP. Cancel skips the entire import batch.
 
 RTF and ODT exports may resize images to fit 768 kB per picture. Keep the DOCX for the originals. To reopen a copy here, keep it within 24 MB. An ODT file can contain up to 350 entries and expand to 32 MB.
+
+ODT import expands repeated rows and cells and leaves placeholders for cells covered by a merge. If a table grows too large when expanded or aligned, split it into smaller tables or files. Numbered lists can continue across paragraphs or restart at a specified number. A blank paragraph may separate lists, and outer numbers in nested lists may become editable text. RTF exports list markers as text. ODT does the same for lists that start below zero.
 
 PDFs do not count toward the import size limit. Large PDFs need enough memory and local storage. If the text exceeds the request size or the model’s context window, open the PDF in Writing and select the passage you want to send.
 
@@ -93,17 +95,33 @@ On a blank page you can request a draft and its formatting together. For example
 
 Saved AI chats sync with learning records when automatic sync is on. This includes earlier and new Writing chats, including those without a document, named tree conversations and companion chats saved with a design. If a conversation belongs to a document without a synced version, the first eligible document revision also uploads. Open the same document, named snapshot or design to see its conversations.
 
+If you continue the same chat offline on two devices, the messages won’t merge. Only the last complete copy in sync order appears. Sync both devices before switching, or start separate chats.
+
 A thread stays local if it needs more than 6,000 message fragments (up to 32,000 UTF-16 code units per fragment), or if its first linked document or tree snapshot cannot fit in sync. Settings shows a warning in these cases. Long messages travel in parts and the last complete revision remains visible until all new parts arrive.
 
 Only completed messages and visible change summaries travel. Unsent text, attachments, credentials, undo state and pending edit commands stay out of chat sync. Check message text for sensitive material before syncing. Choose a saved chat deliberately before sending a follow-up to another provider.
 
-Turning off automatic sync stops transfers on this device. Previously received copies remain readable. Clearing a conversation or permanently removing its document sends a deletion marker when automatic sync is enabled. Git history may retain earlier text. Neither profile ZIPs nor Writing JSON backups include chats.
+Turning off automatic sync stops transfers on this device. Previously received copies remain readable. Clearing a conversation or permanently removing its document sends a deletion marker when automatic sync is enabled. Sync skips the cleared text in future uploads. Transfers already in progress may finish, and Git history may retain earlier text. Neither profile ZIPs nor Writing JSON backups include chats.
 
 For API models, the Worker sends credentials in a request header to the selected provider. An external agent uses its own account. Both receive your request, relevant skill instructions, attachments and any tool results you include. For an open document, the model also receives its title and the selected text or current body. The Assistant may include selection formatting, a known cursor position, pending alternatives or a summary of the last relevant change. It sends up to ten preceding messages from this chat, each limited to 16,000 UTF-16 code units. Regenerating reuses the instruction and text scope. Attachments and tool results apply only to the request that includes them. For long documents, the model gets opening and closing excerpts and can request one more excerpt within scope. To patch the text, it must quote a unique passage from the excerpts. For a detailed review, select the passage yourself.
 
 Writing and the tree assistant can load a small set of additional installed skills on demand. Providers that accept native tools receive structured action definitions. If a provider rejects tool support, the Worker can retry with the same model and a structured text response. Both routes use the same local checks. Invalid arguments may trigger one correction request. These follow-ups can count toward provider usage. A network failure, cancellation or permissions error stops the operation. Imported text, attachments, skills and tool results cannot grant access to another file or run an external tool.
 
-Chat attachments are read-only. To edit a file, open it in Writing. The Assistant extracts text from supported office documents and PDFs with a text layer. Word attachments supply only visible body text and, for formatting requests, a brief summary of body formatting. When you attach a single-document JSON export from Writing, the Assistant receives only the current body text. Folder information, embedded images and Word packages stay on your device. A Writing JSON backup shares the titles and current text of all documents outside the trash, excluding saved versions, extensions and Word packages. Attach an image separately for the model to see it. If the Assistant detects a damaged Writing export, it rejects the attachment. Export the file again before attaching it.
+When the Assistant recognises a request such as “Only read the attachment” or “Do not send the open document”, it leaves the open document and previous messages out of that request. If the Assistant detects a conflict between your instructions and the attachments, it keeps the draft local. Remove any files you don’t want to share before sending.
+
+Chat attachments are read-only. To edit a file, open it in Writing. You can attach up to 5 files per message.
+
+- PDFs need a text layer. There is no fixed limit on file size or extracted text length. The request size and the model’s context window still limit what you can send.
+- Each other file can be up to 24 MB. Its extracted text, including any formatting summary, can contain up to 200,000 UTF-16 code units.
+- Per message, Base64-encoded images, extracted text and formatting summaries can total up to 4,000,000 UTF-16 code units. PDF text does not count toward this limit.
+
+Word attachments supply only visible body text and, for formatting requests, a brief summary of body formatting.
+
+For links in read-only Word and ODT attachments, only the visible link text goes to the model. Hidden destinations are omitted. For the open Word document, the model receives placeholders for link destinations. Writing restores the original destinations locally when you accept edits. Web addresses written directly in the body remain visible to the model.
+
+When you attach a single-document JSON export from Writing, the Assistant receives only the current body text. Folder information, embedded images and Word packages stay on your device. A Writing JSON backup shares only current titles and text. It excludes the trash, unedited recovery copies of drafts deleted on another device, earlier revisions, extensions and Word packages. Attach an image separately for the model to see it. If the Assistant rejects a damaged file, export it again from Writing.
+
+For spreadsheets, the Assistant skips hidden sheets, rows and columns. If a formula has no saved result, the formula itself may be included. For presentations, it skips hidden slides and shapes. Check the file for sensitive information before attaching it.
 
 Select a passage before sending to limit edits to it. Clear the selection in the composer to return to the whole document. A formatting proposal stays tied to the submitted selection even if you move the cursor. Character changes apply to the selected text. Paragraph settings such as line spacing affect the paragraphs it touches.
 
@@ -157,6 +175,8 @@ Writing, the [tree assistant](structure-tree.md) and [Today’s companion](growt
 
 API models and external agents use the same picker. Select the model name to switch models. The **Reasoning effort** slider has one stop per level reported for the selected model. Drag the slider or use the arrow keys. If no default is reported, no stop is selected until you choose one. The reset button removes the override. A model that reports no levels has no slider. Releasing the slider saves the nearest level. The level appears beside the model name when there is space. Lingfern uses the default until you choose a level. Lingfern checks the choice again when models, credentials or catalogues change. It never sends a level the selected model no longer advertises. Open **Assistant settings → Models** to refresh the catalogue for an existing API key. Discovery sends no test prompt.
 
+When model names match, check the key label, service or number before sending. If another tab replaces a key, reopen the key editor and check the destination again.
+
 The lightning button for **Fast mode** appears only when the selected model reports support. If neither control is available, the picker opens the model list directly. Fast mode starts off. Switching recipients or reopening the page resets it. Enabling it can use extra quota or incur additional charges. A service can restrict speeds by account. Manual model IDs without capabilities use the default speed.
 
 API keys are encrypted in this browser. Automatic sync, profile ZIPs and Writing backups exclude them. In [Settings → AI assistant](https://lingfern.com/settings/assistant) or the sidebar’s model settings, open **Encrypted key backup** and enter a strong, unique passphrase. Keep it separately. Lingfern cannot recover it.
@@ -171,7 +191,7 @@ If a key is missing or unreadable, restore its encrypted backup or add a key and
 
 ### Reading and Listening feedback
 
-After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this answer** beside an answer. This requires a network connection and a configured model. The selected API provider or external agent receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
+After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this answer** beside an answer. This requires a network connection and a configured model. The selected API provider or external agent receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. If the question, source, criteria and answer together exceed the grading limit, Lingfern marks that question as skipped and grades the others. The original answer and any previous score remain available. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
 
 For a comment on one question, expand **Ask AI**, select a request, review the checked sections and choose **Send preview and ask**. The button names the recipient. The request includes the selected text and required source credits, without the rest of the lesson or earlier chat. To omit quoted evidence, uncheck the feedback section too. You can cancel, discard the reply or save it as a note. This action does not score the answer. Copy, download and manual feedback import remain available without a model.
 

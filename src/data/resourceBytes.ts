@@ -33,6 +33,25 @@ export async function consumeResource(stream: ReadableStream<Uint8Array>, signal
   } finally { close(); }
 }
 
+// Grow a single buffer when the decoded size is unknown.
+export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: number, sizeError: string,
+  signal?: AbortSignal, received?: () => void) {
+  let body = new Uint8Array(0), size = 0;
+  await consumeResource(stream, signal, chunk => {
+    const end = size + chunk.byteLength;
+    if (end > limit) throw new Error(sizeError);
+    if (end > body.length) {
+      const next = new Uint8Array(Math.min(limit, Math.max(end, body.length * 2)));
+      next.set(body.subarray(0, size));
+      body = next;
+    }
+    body.set(chunk, size);
+    size = end;
+    received?.();
+  });
+  return body.subarray(0, size);
+}
+
 type ReadOptions = {
   signal?: AbortSignal;
   onProgress?: (bytes: number) => void;

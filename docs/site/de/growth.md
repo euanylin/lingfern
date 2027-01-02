@@ -3,7 +3,9 @@ title: "Wachstum und Gestaltung des Begleiters"
 description: "Erfahre, wie gespeicherte Lernaktivitäten zum Wachstum beitragen und wie du eigene Motive erstellst, importierst, verwaltest und sicherst."
 ---
 
-Wähle unter **Einstellungen → Präferenzen → [Begleiter des Tages](https://lingfern.com/settings/growth)** einen Begleiter aus. Zu Beginn siehst du einen Bostonfarn. Mit **Speichern und anwenden** aktualisierst du [Heute](https://lingfern.com/today). Zurück und Abbrechen verwerfen ungespeicherte Änderungen.
+Wähle unter **Einstellungen → Präferenzen → [Begleiter des Tages](https://lingfern.com/settings/growth)** einen Begleiter aus. Zu Beginn siehst du einen Bostonfarn. Mit **Speichern und anwenden** aktualisierst du [Heute](https://lingfern.com/today). Zurück und Abbrechen verwerfen ungespeicherte Änderungen. Speichere oder verwirf deine Änderungen am Werk, bevor du die Website aktualisierst. Ist das Update blockiert, schließe die Bearbeitung ab oder prüfe noch nicht gesendete Entwürfe und versuche es erneut.
+
+Wenn du in einem anderen Tab das Profil wechselst, bleiben ungespeicherte Änderungen im Editor des ursprünglichen Profils. Speichere oder kopiere dein Werk, bevor du die Seite verlässt.
 
 Tippe auf den Begleiter oder den Farntrieb auf der Einführungsseite, um eine Reaktion auszulösen. Tippen, Vorschau und Begleiterwechsel bringen keine Wachstumspunkte. Deine Lerndaten findest du unter [Verlauf und Fortschritt](../../../docs/README.zh-CN.md#readme-history).
 

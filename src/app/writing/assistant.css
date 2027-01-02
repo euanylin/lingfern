@@ -1,3 +1,4 @@
+#writing-refresh-chrome .writing-chat { visibility: visible; }
 .writing-chat {
   height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   --assistant-inset: 12px; container-type: inline-size;
@@ -58,7 +59,6 @@
   width: min(100%, 36rem); max-width: 36rem; text-align: center; box-sizing: border-box;
 }
 .writing-chat-empty > .writing-assistant-mark { width: 56px; height: 56px; }
-/* EmptyQuote fits the text to two lines. */
 .writing-chat-empty-quote {
   margin: 0; justify-self: stretch; width: 100%; max-width: 100%; font-size: 1.125rem; line-height: 1.55; color: var(--muted);
   text-wrap: balance; overflow-wrap: normal; hyphens: none;

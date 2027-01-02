@@ -77,6 +77,8 @@ export function productive(dict:WordIndex,w:string):Edge[] {
     const suffix=w.match(/(?:ság|ség|talan|telen|atlan|etlen|tlan|tlen|ás|és)$/)?.[0];
     if(suffix){
       const base=w.slice(0,-suffix.length);
+      // After a consonant, a short privative needs a recorded stem change.
+      if(/^tl[ae]n$/.test(suffix) && !/[aáeéiíoóöőuúüű]$/.test(base))return edges;
       if(/[aáoóuú]/.test(base) && /[eé]/.test(suffix) || /[öőüű]/.test(base) && !/[aáoóuú]/.test(base) && /[aá]/.test(suffix))return edges;
       if(suffix==='ság'||suffix==='ség')tryBase(base,'Adj','N','-'+suffix);
       else if(suffix==='ás'||suffix==='és')tryBase(base,'V','N','-'+suffix);

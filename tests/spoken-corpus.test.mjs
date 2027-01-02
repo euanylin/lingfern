@@ -4,7 +4,25 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { saveProcessing } from '../scripts/spoken-process.mjs';
-import { recording, counts, articleIdentity, acquisitionOrder } from '../scripts/spoken-corpus.mjs';
+import { recording, counts, articleIdentity, acquisitionOrder, download } from '../scripts/spoken-corpus.mjs';
+
+test('spoken sources reject partial and oversized responses without waiting for cleanup', { timeout: 5000 }, async t => {
+  const url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Example.ogg';
+  let reply;
+  t.mock.method(globalThis, 'fetch', async () => reply);
+  for (const [status, headers, error] of [[206, {}, /HTTP_206/], [200, { 'Content-Length': '6' }, /SOURCE_TOO_LARGE/], [200, {}, /SOURCE_TOO_LARGE/]]) {
+    let cancelled = false;
+    reply = new Response(new ReadableStream({
+      start(controller) { controller.enqueue(Uint8Array.of(1, 2, 3, 4)); },
+      cancel() { cancelled = true; return new Promise(() => {}); },
+    }), { status, headers });
+    await assert.rejects(download(url, 3), error);
+    assert(cancelled);
+    assert(!reply.body.locked);
+  }
+  reply = new Response(Uint8Array.of(1, 2, 3));
+  assert.deepEqual([...await download(url, 3)], [1, 2, 3]);
+});
 
 test('bulk spoken corpus requires explicit rights, recorded revision and complete human source; counts never imply review', async () => {
   const page = { pageid: 12, imageinfo: [{ url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Example.ogg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Example.ogg', sha1: 'a'.repeat(40), size: 100, duration: 180, extmetadata: { LicenseShortName: { value: 'CC BY-SA 3.0' }, ImageDescription: { value: '<a href="https://en.wikipedia.org/wiki/Example?oldid=123">Example</a>' }, Categories: { value: 'Spoken English Wikipedia' } } }] };
@@ -20,6 +38,9 @@ test('bulk spoken corpus requires explicit rights, recorded revision and complet
   assert.equal(recording(badEvidence), null);
   const missingRevision = structuredClone(page); missingRevision.imageinfo[0].extmetadata.ImageDescription.value = '<a href="https://en.wikipedia.org/wiki/Example">Example</a>';
   assert.equal(recording(missingRevision), null);
+  const malformed = structuredClone(page);
+  malformed.imageinfo[0].extmetadata.ImageDescription.value = '<a href="https://en.wikipedia.org/wiki/Bad%?oldid=123">Bad</a>';
+  assert.equal(recording(malformed), null);
   const unknownLicence = structuredClone(page); unknownLicence.imageinfo[0].extmetadata.LicenseShortName.value = 'All rights reserved';
   assert.equal(recording(unknownLicence), null);
   for (const value of ['CC BY 2.5', 'CC BY-SA 2.5']) {

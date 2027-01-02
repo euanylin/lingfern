@@ -51,6 +51,6 @@ export async function copyProfileForAccount(profileId: string, accountId: number
   if (!await profiles.get(profileId)) throw new Error('NOT_FOUND');
   const { exportBackup, importBackup, inspectBackup } = await import('./backup');
   const localEdits = new Map<string, string>();
-  const snapshot = await inspectBackup(await exportBackup(profileId, undefined, localEdits));
+  const snapshot = await inspectBackup(await exportBackup(profileId, undefined, { localEdits, recovery: expectedActiveProfile === profileId }));
   return importBackup(snapshot, accountId, expectedActiveProfile, signal, profileId, localEdits);
 }

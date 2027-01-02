@@ -14,7 +14,9 @@ Se cerchi `children` nel dizionario, nella cronologia trovi la forma plurale. Og
 
 Il dizionario dà la precedenza alle corrispondenze esatte. Poiché `tallest` e `singed` non hanno una voce propria, la ricerca rimanda rispettivamente a `tall` e `singe`.
 
-Se la forma di base è incerta, può apparire un suggerimento. Selezionalo per cercare la parola proposta.
+Per le espressioni, cercando `took place` trovi `take place` e cercando `ice skated` trovi `ice skate`.
+
+Se sono possibili più forme di base, seleziona un suggerimento per leggerne le definizioni. Ad esempio, se `routed` descrive un itinerario, apri `route`. Il segnalibro salva il significato sotto la voce scelta.
 
 Per consultare le definizioni offline, [scarica prima il dizionario sul dispositivo](doc:offline-resources).
 

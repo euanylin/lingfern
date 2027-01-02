@@ -8,15 +8,17 @@ Ikuti [ketentuan korpus](../../../content/corpus/README.md#review-scope) tentang
 ## Menentukan cakupan pemrosesan data publik {#prepare-a-scoped-public-workload}
 
 1. Periksa hak penggunaan dan materi yang ditangguhkan sebelum memilih pekerjaan dari [catatan sumber](../../../content/corpus/README.md#recovery-and-provenance). Penggunaan PG4710 tetap ditangguhkan. Jangan mengunggahnya. Hanya unggah masukan publik yang tercantum secara tegas dalam daftar izin.
-2. Periksa masukan dan keluaran skrip pemrosesan. Untuk Wikiquote, gunakan skrip pengemasan dan eksekusi di bawah ini, daftar edisi dan karya yang diizinkan, serta alat pencocokan teks secara persis. Untuk materi bacaan baru di luar Wikiquote, gunakan `reading-expansion-colab.py`, `reading-expansion-additional-colab.py`, dan `reading-expansion-scope-colab.py` jika materinya tercakup dalam daftar izin masing-masing skrip.
+2. Periksa masukan dan keluaran skrip pemrosesan. Untuk Wikiquote, gunakan skrip pengemasan dan eksekusi di bawah ini, daftar edisi dan karya yang diizinkan, serta alat pencocokan teks secara persis.
 3. Perintah pertama memeriksa ZIP Wikiquote yang sudah ada. Jika berkas itu tidak ada, tambahkan `--inputs private/wikiquote/colab/inputs` di akhir perintah. Di direktori terpisah tersebut, pulihkan berkas `content/corpus/gutenberg.json` yang ditetapkan untuk 35 buku, `content/corpus/raw/` dan masukan di `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`) dari salinan terverifikasi. Biarkan korpus kerja tetap utuh. Pengujian lokal `--self-test` menggunakan ZIP sintetis untuk memeriksa jalur arsip, manifes, integritas berkas, dan pencegahan penimpaan hasil. Pengurai kutipan diuji di cloud.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 Bandingkan hash paket dan manifes yang dihasilkan dengan nilai masing-masing yang ditetapkan dalam skrip eksekusi. Catat hasil pemeriksaan lokal secara terpisah dari bukti eksekusi di cloud.
+
+Untuk bacaan di luar Wikiquote, ketiga skrip memerlukan berkas sumber, lisensi, dan catatan sumber yang telah diarsipkan. Salin `reading-expansion-colab.py` tanpa perubahan ke `/content/reading-expansion-colab-scope-reviewed.py` sebelum menjalankan `reading-expansion-additional-colab.py` atau `reading-expansion-scope-colab.py`. Pemeriksaan cakupan hanya menerima kumpulan 2.424 paragraf yang telah ditetapkan beserta metadata catatan sumber yang sesuai. Verifikasi sumber dan hak penggunaan materi baru secara terpisah.
 
 ## Menjalankan di lingkungan khusus tugas {#execute-on-a-task-owned-runtime}
 

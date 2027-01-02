@@ -1,12 +1,29 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { writingRoute } from '../worker/writing';
 import { streamProvider, validatedReply } from '../src/app/api/provider';
+import type { HistoryBoundaries } from '../src/app/api/request';
+import { historyScope, inheritHistory } from '../src/app/growth/history';
 import { applyResponse, artworkDiscussion, artworkAnswer, artworkIntent, artworkQuestion, assistantInput, assistantReply } from '../src/growth/assistant';
 import { productionPrompt, template } from '../src/growth/instructions';
 import { WorkError } from '../src/growth/work';
 import { builtins } from '../src/growth/catalogue';
 import { loadBuiltin } from '../src/growth/library';
 import { writingMessageLimit } from '../src/shared/writingAi';
+
+it('keeps recipient cutoffs independent when a companion chat moves to a new artwork',()=>{
+  const prior={model:'painter',connection:Symbol(),count:2};
+  const boundaries:HistoryBoundaries=new Map([[historyScope('boston-fern','chat'),prior]]);
+  inheritHistory(boundaries,'boston-fern','first','chat');
+  inheritHistory(boundaries,'first','second','chat');
+  inheritHistory(boundaries,'first','third','other');
+  inheritHistory(boundaries,'first','blank');
+  expect(boundaries.size).toBe(3);
+  const copy=boundaries.get(historyScope('first','chat'))!;
+  expect(copy).toEqual(prior);
+  copy.count=0;
+  expect(prior.count).toBe(2);
+  expect(boundaries.get(historyScope('second','chat'))).toEqual(prior);
+});
 
 function startDiscussion(description: string, followUp = false) {
   const readOnly = artworkQuestion(description, followUp);

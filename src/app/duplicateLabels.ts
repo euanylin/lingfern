@@ -4,7 +4,7 @@ export function profileName(name: string, local: string, custom?: true) {
   return custom ? name : name.replace('Local profile', local);
 }
 
-const visibleName = (name: string) => name.normalize().trim().replace(/\s+/gu, ' ');
+export const visibleName = (name: string) => name.normalize().trim().replace(/\s+/gu, ' ');
 type Choice = { value: string; label: string; createdAt?: string | number };
 
 export function duplicateLabels<T extends Choice>(options: T[], locale: Locale): (T & { detail?: string })[] {
@@ -16,7 +16,7 @@ export function duplicateLabels<T extends Choice>(options: T[], locale: Locale):
   }
   if (!duplicates.size) return options;
 
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = options.some(option => option.createdAt != null) && new Intl.DateTimeFormat(locale, {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   });
   const details = new Map<string, string>(), ordinals = new Map<string, number>();
@@ -27,7 +27,7 @@ export function duplicateLabels<T extends Choice>(options: T[], locale: Locale):
   });
   repeated.sort((a, b) => a.timestamp - b.timestamp || a.option.value.localeCompare(b.option.value, 'en'));
   for (const { option, timestamp } of repeated) {
-    const stamp = Number.isFinite(timestamp) ? ` · ${date.format(timestamp)}` : '';
+    const stamp = date && Number.isFinite(timestamp) ? ` · ${date.format(timestamp)}` : '';
     const base = visibleName(option.label + stamp);
     let next = ordinals.get(base) ?? 1;
     let detail = stamp;

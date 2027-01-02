@@ -8,15 +8,17 @@ Beachte die [Korpusvorgaben](../../../content/corpus/README.md#review-scope) zu 
 ## Verarbeitung öffentlicher Daten eingrenzen {#prepare-a-scoped-public-workload}
 
 1. Prüfe Nutzungsrechte und Sperrvermerke, bevor du Material aus den [Quellennachweisen](../../../content/corpus/README.md#recovery-and-provenance) auswählst. PG4710 bleibt gesperrt. Lade PG4710 nicht hoch. Lade nur öffentliche Eingaben hoch, die ausdrücklich auf der Freigabeliste stehen.
-2. Prüfe die Ein- und Ausgaben des Steuerskripts. Für Wikiquote gelten die unten aufgeführten Skripte zum Packen und Ausführen, die Freigabelisten für Ausgaben und Werke sowie der exakte Textabgleich. Verwende für neue Lesetexte aus anderen Quellen `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` und `reading-expansion-scope-colab.py`, soweit die jeweilige Freigabeliste das Material abdeckt.
+2. Prüfe die Ein- und Ausgaben des Steuerskripts. Für Wikiquote gelten die unten aufgeführten Skripte zum Packen und Ausführen, die Freigabelisten für Ausgaben und Werke sowie der exakte Textabgleich.
 3. Der erste Befehl prüft das vorhandene Wikiquote-ZIP. Fehlt es, hänge `--inputs private/wikiquote/colab/inputs` an den Befehl an. Stelle in diesem separaten Verzeichnis die festgelegte Datei `content/corpus/gutenberg.json` mit 35 Büchern, `content/corpus/raw/` und die Eingaben unter `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`) aus geprüften Kopien wieder her. Lass das Arbeitskorpus unverändert. `--self-test` prüft lokal mit synthetischen ZIP-Dateien Archivpfade, Manifest, Dateiinhalte und den Schutz vor dem Überschreiben von Ergebnissen. Der Test des Zitatparsers läuft in der Cloud.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 Vergleiche die Hashwerte des erzeugten Pakets und des Manifests mit den im Steuerskript hinterlegten Werten. Halte die lokale Selbstprüfung und die Nachweise für die Ausführung in der Cloud getrennt.
+
+Für Lesetexte außerhalb von Wikiquote benötigen die drei Skripte die archivierten Quelldateien, Lizenzen und Quellenverzeichnisse. Kopiere `reading-expansion-colab.py` unverändert nach `/content/reading-expansion-colab-scope-reviewed.py`, bevor du `reading-expansion-additional-colab.py` oder `reading-expansion-scope-colab.py` ausführst. Die Prüfung ist auf die 2.424 festgelegten Absätze und die zugehörigen Metadaten des Quellenverzeichnisses beschränkt. Prüfe Quellen und Nutzungsrechte für neues Material gesondert.
 
 ## In der für diese Aufgabe reservierten Umgebung ausführen {#execute-on-a-task-owned-runtime}
 

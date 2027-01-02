@@ -1,13 +1,13 @@
 /* Theme the chrome without changing authored colours. */
 .writing-page .writing-main .writing-paged .docx-editor {
-  --doc-surface: var(--bg); --doc-bg: var(--raised); --doc-bg-subtle: var(--raised); --doc-card: var(--raised);
+  --doc-surface: var(--bg); --doc-bg: var(--raised); --doc-bg-subtle: var(--raised);
   --doc-bg-input: var(--button-surface); --doc-bg-hover: var(--interactive-hover);
   --doc-text: var(--ink); --doc-text-muted: var(--writing-muted); --doc-text-subtle: var(--writing-muted);
   --doc-text-placeholder: var(--writing-muted); --doc-border: var(--line); --doc-border-light: var(--line);
   --doc-border-input: var(--line); --doc-border-dark: var(--control);
   --doc-primary: var(--writing-accent); --doc-primary-hover: var(--primary-hover); --doc-on-primary: var(--on-accent);
   --doc-accent: var(--writing-accent); --doc-focus-ring: var(--focus); --doc-primary-light: var(--selection);
-  --doc-accent-bg: var(--selection); --doc-toggle-active-bg: var(--selection); --doc-toggle-active-fg: var(--writing-accent);
+  --doc-toggle-active-bg: var(--selection); --doc-toggle-active-fg: var(--writing-accent);
   --doc-popover-bg: var(--bg); --doc-popover-fg: var(--ink);
   --doc-selection: var(--writing-selection);
   --doc-cell-selection: color-mix(in srgb, var(--writing-accent) 22%, transparent);

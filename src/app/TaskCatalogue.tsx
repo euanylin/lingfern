@@ -1,7 +1,7 @@
 import { SingleLineField } from './SingleLineField';
 import { AnimatedDetails } from './AnimatedDetails';
 import { contentLocale } from '../shared/locale';
-import { taskMinutes } from '../shared/practiceWorkspace';
+import { authoredCommunityLesson, taskMinutes } from '../shared/practiceWorkspace';
 import { contentText, instructionCopy, messages } from '../locales';
 import { useEffect, useMemo, useState } from 'react';
 import type { Attempt, Session } from '../data/db';
@@ -32,7 +32,7 @@ function lessonHistory(history: Session[]) {
   return { completed, active };
 }
 
-export function TaskCatalogue({ selections, onSelection, preferences, locale, lessons, history, records, historyRecords, online, installedGroups, localCorpus = false, localSpoken = false, busy, onStart, profileId, startError }: { selections: Record<'reading' | 'listening', PracticeSelection>; onSelection: (skill: 'reading' | 'listening', value: PracticeSelection) => Promise<void>; preferences?: Preferences; localCorpus?: boolean; localSpoken?: boolean; startError: string; profileId: string; locale: Locale; lessons: readonly Lesson[]; history: Session[]; records: Attempt[]; historyRecords: Attempt[]; online: boolean; installedGroups: ReadonlySet<string>; busy: boolean; onStart: (lesson: Lesson) => Promise<void> }) {
+export function TaskCatalogue({ selections, onSelection, preferences, locale, lessons, history, records, historyRecords, online, installedGroups, localCorpus = false, localSpoken = false, busy, onStart, profileId, startError }: { selections: Record<'reading' | 'listening', PracticeSelection>; onSelection: (skill: 'reading' | 'listening', value: PracticeSelection) => Promise<void>; preferences?: Preferences; localCorpus?: boolean; localSpoken?: boolean; startError: string; profileId: string; locale: Locale; lessons: readonly Lesson[]; history: Session[]; records: Attempt[]; historyRecords: Attempt[]; online: boolean; installedGroups: ReadonlySet<string>; busy: boolean; onStart: (lesson: Lesson, source?: 'preview') => Promise<void> }) {
   const t = labels[locale], c = copy[locale];
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<Lesson>();
@@ -46,6 +46,8 @@ export function TaskCatalogue({ selections, onSelection, preferences, locale, le
   function change(patch: Partial<typeof empty>) { const next = { ...controls, ...patch }; setDraft(next); if (desktop) setApplied(next); }
   const local = (lesson: Lesson) => lesson.skill === 'reading' || !!lesson.communityPackageId || installedGroups.has(`audio-${lesson.targetLevel.toLowerCase()}`);
   const { completed, active } = useMemo(() => lessonHistory(history), [history]);
+  const resume = detail && active.get(resumeKey(detail));
+  const preview = useMemo(() => resume ?? (detail?.communityPackageId ? authoredCommunityLesson(detail) : detail), [resume, detail]);
   const actionFor = (lesson: Lesson) => !online && !local(lesson) ? t.install : active.has(resumeKey(lesson)) ? c.resume : lesson.skill === 'reading' ? c.start : c.startListening;
   useEffect(() => {
     if (!detail || lessons.includes(detail)) return;
@@ -88,7 +90,9 @@ export function TaskCatalogue({ selections, onSelection, preferences, locale, le
           <button type="button" className="primary" disabled={busy} onClick={() => { previews?.cancel(); setDetail(lesson); }}>{actionFor(lesson)}</button>
         </section>)}
     </div></div>
-    {detail && <TaskDetail key={detail.id} lesson={active.get(resumeKey(detail)) ?? detail} action={actionFor(detail)} available={online || local(detail)} locale={locale} profileId={profileId} busy={busy} startError={startError} onStart={onStart} onClose={() => setDetail(undefined)}/>}
+    {preview && <TaskDetail key={preview.id} lesson={preview} prepareCatalogue={!!preview.communityPackageId && !resume}
+      action={actionFor(preview)} available={online || local(preview)} locale={locale} profileId={profileId} busy={busy} startError={startError}
+      onStart={preview.communityPackageId ? lesson => onStart(lesson, 'preview') : onStart} onClose={() => setDetail(undefined)}/>}
     {skill !== 'listening' && (theme === 'all' || theme === 'culture') && (!query.trim() || /english|英语|英語|原文|liter|gutenberg|wiki|b2/i.test(query)) && (applied.downloaded !== 'local' || installedGroups.has('corpus') || installedGroups.has('corpus-open-reading') || localCorpus) && <CorpusPractice selection={selections.reading} onSelection={value => onSelection('reading', value)} preferences={preferences} key={profileId} locale={locale} profileId={profileId} history={history} records={records} historyRecords={historyRecords} online={online} busy={busy} onStart={onStart} startError={startError}/> }
     {localSpoken && skill !== 'reading' && (theme === 'all' || theme === 'culture') && (!query.trim() || /english|英语|英語|原声|原聲|听力|聽力|listen|wiki|b2/i.test(query)) && <CorpusPractice selection={selections.listening} onSelection={value => onSelection('listening', value)} preferences={preferences} key={`spoken:${profileId}`} skill="listening" locale={locale} profileId={profileId} history={history} records={records} historyRecords={historyRecords} online={online} busy={busy} onStart={onStart} startError={startError}/> }
     {import.meta.env.MODE === 'test-fixtures' && skill !== 'listening' && (theme === 'all' || theme === 'travel') && (!query.trim() || generatedPracticeLabels[contentLocale(locale)].title.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))) && <GeneratedPractice locale={locale} history={history} busy={busy} onStart={onStart}/>}

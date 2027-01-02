@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expect, test } from '@playwright/test';
 
 test.use({ isMobile: true, hasTouch: true });
@@ -138,8 +139,7 @@ test.describe('320px IPA chart', () => {
     await page.getByRole('button', { name: '详细版', exact: true }).click();
     const chart = page.locator('.ipa-table-scroll');
     const button = chart.getByRole('button', { name: '听音标 [p]', exact: true });
-    // WebKit's default macOS tab mode needs Option-Tab to include buttons.
-    const nextControl = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+    const nextControl = tabKey(browserName);
     await page.keyboard.press(nextControl);
     await chart.focus();
     await button.evaluate(element => element.scrollIntoView({ block: 'center' }));

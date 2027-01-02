@@ -1,5 +1,6 @@
 import { Marked, type Links, type Token, type Tokens } from 'virtual:writing-marked';
 import type { WritingRevision } from '../../shared/writing';
+import { numberedLine, unwrapOrdinals } from './markdownLists';
 import { emphasisBeforeStrike, startsPrice } from './inlineMarkdown';
 
 const named = new Map([['&amp;', '&'], ['&lt;', '<'], ['&gt;', '>'], ['&quot;', '"']]);
@@ -18,6 +19,21 @@ function decodeReference(token: string) {
 
 // Use the Markdown lexer without rendering HTML or opening a Word package.
 const parser = new Marked({
+  tokenizer: {
+    // Keep pipes inside code spans in the same cell, even before the editor loads.
+    table(source): Tokens.Table | false | undefined {
+      const raw = this.rules.block.table.exec(source)?.[0];
+      if (!raw) return;
+      if (!raw.includes('`')) return false;
+      const escaped = raw.replace(/\\.|(`+)(?!`).*?(?<!`)\1(?!`)|`+/g,
+        (part, fence) => fence ? part.replace(/(?<!\\)\|/g, '\\|') : part);
+      if (escaped === raw) return false;
+      const table = tokenizeTable.call(this, escaped);
+      if (!table) return false;
+      table.raw = raw;
+      return table;
+    },
+  },
   extensions: [{
     name: 'emphasisBeforeStrike', level: 'inline',
     tokenizer(source, tokens) {
@@ -32,6 +48,14 @@ const parser = new Marked({
       if (match) return { type: 'underline', raw: match[0], tokens: this.lexer.inlineTokens(match[1]) };
     },
   }, {
+    // Match the editor's block boundary before lists and thematic breaks.
+    name: 'blockMath', level: 'block',
+    start: source => source.indexOf('$$'),
+    tokenizer(source) {
+      const match = /^\$\$([^$]+)\$\$/.exec(source);
+      if (match) return { type: 'blockMath', raw: match[0], latex: match[1].trim() };
+    },
+  }, {
     name: 'math', level: 'inline',
     start: source => source.indexOf('$'),
     tokenizer(source, tokens) {
@@ -42,30 +66,60 @@ const parser = new Marked({
     },
   }],
 });
+const tokenizeTable = new parser.Tokenizer().table;
 
-function visible(tokens: Token[], blocks = false): string {
+type Layout = 'textLines' | 'tableLines';
+
+function visible(tokens: Token[], blocks = false, layout?: Layout): string {
   return tokens.map(token => {
     switch (token.type) {
-      case 'def': return '';
+      case 'def': case 'checkbox': return '';
       case 'inlineMath': return '$' + token.latex + '$';
       case 'blockMath': return '$$\n' + token.latex + '\n$$';
       case 'br': return '\n';
       case 'hr': return '* * *';
-      case 'code': case 'codespan': case 'escape': case 'image': case 'math': return token.text;
-      case 'list': return (token as Tokens.List).items.map(item => visible(item.tokens, true)).join('\n');
+      // The editor starts a block at each image. Keep inline searches unchanged.
+      case 'image': return layout ? '\n' + token.text : token.text;
+      case 'code': case 'codespan': case 'escape': case 'math': return token.text;
+      case 'list': {
+        const list = token as Tokens.List;
+        return list.items.map(item => {
+          // A bullet containing only an ordered list keeps its labels in the editor.
+          const inner = item.tokens[0];
+          if (layout && !list.ordered && !item.task && item.tokens.length === 1 && inner?.type === 'list' && inner.ordered)
+            return visible(parser.Lexer.lexInline(item.text, parser.defaults), false, layout);
+          if (!item.task) return visible(item.tokens, true, layout);
+          const compact = item.tokens[0]?.type === 'checkbox';
+          const parts = compact ? item.tokens.slice(1) : item.tokens;
+          // The editor keeps numbered checkboxes and shows compact task text literally.
+          if (list.ordered) {
+            const marker = item.raw.match(/^\s*\d+[.)]\s+(\[[ xX]\][ \t]+)/)?.[1] ?? '';
+            return marker + visible(parts, true, layout);
+          }
+          if (compact) return parts.map(part => part.type === 'text' ? part.text : visible([part], true, layout)).join('\n');
+          return visible(parts, true, layout);
+        }).join('\n');
+      }
       case 'table': {
         const table = token as Tokens.Table;
-        return [table.header, ...table.rows].map(row => row.map(cell => visible(cell.tokens)).join('\t')).join('\n');
+        // Editors separate cells with line breaks, spreadsheet clipboards with tabs.
+        const separator = layout === 'textLines' ? '\n' : '\t';
+        return [table.header, ...table.rows].map(row => row.map(cell => visible(cell.tokens, false, layout)).join(separator)).join('\n');
       }
       default:
-        if ('tokens' in token && token.tokens) return visible(token.tokens, token.type === 'blockquote');
+        if ('tokens' in token && token.tokens) return visible(token.tokens, token.type === 'blockquote', layout);
         return token.type === 'text' ? token.raw.replace(references, decodeReference) : token.raw;
     }
   }).join(blocks ? '\n' : '');
 }
 
-const syntax = /(?:^|[^\\])(?:\\\\)*[*_~`\[<$]/;
+const syntax = /(?:^|[^\\])(?:\\\\)*(?:[*_~`\[<$]|\\\n)/;
 const indented = /^(?: {4}| {0,3}\t)/m;
+const blockMarker = /^ {0,3}(?:>|(?:#{1,6}|[*+-]|\d{1,9}[.)])(?:[ \t]|$)|(?:=+|-+)[ \t]*$)/m;
+const tableDivider = /^ {0,3}(?:\|[ \t]*)?:?-+:?[ \t]*\|/m;
+const listStart = /^[ \t]*(?:[*+-]|[a-z\d]+[.)])[ \t]/i;
+const listContinuation = /^(?:[ \t]|[*+-][ \t])/;
+const hasBlocks = (text: string) => blockMarker.test(text) || numberedLine.test(text) || tableDivider.test(text) || text.includes('![');
 const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm;
 const decode = (text: string) => !/[&\\]/.test(text) ? text
   : text.replace(escapes, token => token[0] === '\\' ? token[1] : decodeReference(token));
@@ -75,7 +129,7 @@ const trimPlain = /[*_~`\[\]<>$\\&]/;
 
 // Shorten long plain runs without splitting nested emphasis across lexer calls.
 // Number the gaps because a link may hide its entire destination.
-function sparseLine(source: string, lex: (text: string) => string) {
+function sparseLine(source: string, lex: (text: string) => string, layout?: Layout) {
   if (/\uE000|&#(?:0{0,2}57344|x0{0,2}e000);/i.test(source)) return;
   const gaps: string[] = [];
   let start = 0, short = '';
@@ -85,10 +139,12 @@ function sparseLine(source: string, lex: (text: string) => string) {
     gaps.push(run.slice(16, -16));
   }
   const lastBracket = source.lastIndexOf(']');
+  // A long embedded image after dense markup still needs its destination shortened.
+  const scanLimit = layout && source.includes('![') ? Math.max(limit, lastBracket + 3) : limit;
   // Keep long code and math spans intact when their contents resemble prose.
   const runs = /(?<![\\\x60])(\x60+)[^\x60\r\n]+\1(?!\x60)|(?<![\\$])([$]{1,2})[^$\r\n]+\2(?![$])|[^*_~\x60\[\]()<>$\\&\r\n]+|\[+/g;
   for (const { index, 0: part, 2: math } of source.matchAll(runs)) {
-    if (short.length + index - start > limit) break;
+    if (short.length + index - start > scanLimit) break;
     // Unmatched opening brackets after the final link are plain text.
     if (part.length < 128 || part[0] === '[' && index < lastBracket) continue;
     const before = source[index - 1];
@@ -97,7 +153,7 @@ function sparseLine(source: string, lex: (text: string) => string) {
     if (before === '(' || before === '<') {
       // Preserve whitespace between the destination and optional title.
       for (const match of part.matchAll(/\S{128,}/g)) {
-        if (short.length + index + match.index - start > limit) break;
+        if (short.length + index + match.index - start > scanLimit) break;
         shorten(index + match.index, match[0]);
       }
     } else shorten(index, part);
@@ -129,8 +185,8 @@ function longLine(source: string) {
 }
 
 // An unbroken run can leave no safe split point. Keep the lexer available for nearby prose.
-function isolatedRuns(text: string, tokenize: Tokenize, links?: Links) {
-  const prose = (part: string) => part.length > limit * 2 ? longLine(part) : visible(tokenize(part, links, true));
+function isolatedRuns(text: string, tokenize: Tokenize, links?: Links, layout?: Layout) {
+  const prose = (part: string) => part.length > limit * 2 ? longLine(part) : visible(tokenize(part, links, true), false, layout);
   let start = 0, result = '';
   for (const { index, 0: run } of text.matchAll(/\S+/g)) {
     if (run.length < limit) continue;
@@ -141,7 +197,7 @@ function isolatedRuns(text: string, tokenize: Tokenize, links?: Links) {
 }
 
 // Cut dense paragraphs in plain text, keeping links, code and nested styles together.
-function denseLine(text: string, tokenize: Tokenize, links?: Links) {
+function denseLine(text: string, tokenize: Tokenize, links?: Links, layout?: Layout) {
   const boundary = /(?<=[\s。！？、，；：])|(?<=[\p{L}\p{N}_])(?=[\p{L}\p{N}])/u;
   const separator = /[\s。！？、，；：\p{Lo}\[\]\x60<>$\\]/u;
   if (!/[\s。！？、，；：]|\p{Lo}\p{Lo}|\)\[|\]\[|[)*~>\x60]\p{Lo}/u.test(text)) return longLine(text);
@@ -157,7 +213,7 @@ function denseLine(text: string, tokenize: Tokenize, links?: Links) {
         if (split >= 0) {
           const end = skip + split;
           if (pos + end > maximum) break;
-          return { used: pos + end, text: visible(tokens.slice(0, i)) + token.raw.slice(0, end).replace(references, decodeReference) };
+          return { used: pos + end, text: visible(tokens.slice(0, i), false, layout) + token.raw.slice(0, end).replace(references, decodeReference) };
         }
       }
       pos += token.raw.length;
@@ -166,7 +222,7 @@ function denseLine(text: string, tokenize: Tokenize, links?: Links) {
       const next = tokens[i + 1];
       if (token.type === 'link' && next?.type === 'link'
         || token.type !== 'text' && next?.type === 'text' && /^[\p{L}\p{N}]/u.test(next.raw)) {
-        return { used: pos, text: visible(tokens.slice(0, i + 1)) };
+        return { used: pos, text: visible(tokens.slice(0, i + 1), false, layout) };
       }
     }
   }
@@ -194,23 +250,28 @@ function denseLine(text: string, tokenize: Tokenize, links?: Links) {
       } else {
         // Allow one longer span to close without losing the rest of the paragraph.
         const wider = text.slice(start, start + limit * 2);
-        if (start + wider.length === text.length) return result + visible(tokenize(wider, links, true));
+        if (start + wider.length === text.length) return result + visible(tokenize(wider, links, true), false, layout);
         step = cut(wider);
-        if (!step) return result + isolatedRuns(text.slice(start), tokenize, links);
+        if (!step) return result + isolatedRuns(text.slice(start), tokenize, links, layout);
       }
     }
     result += step.text;
     start += step.used;
   }
-  return result + visible(tokenize(text.slice(start), links, true));
+  return result + visible(tokenize(text.slice(start), links, true), false, layout);
 }
 
 type Tokenize = (text: string, links?: Links, inline?: boolean) => Token[];
 
-function searchBlocks(text: string, links?: Links, inline = false) {
+function searchBlocks(text: string, links?: Links, inline = false, layout?: Layout) {
   const lexer = new parser.Lexer(parser.defaults);
   if (links) lexer.tokens.links = links;
-  return inline ? lexer.inlineTokens(text) : lexer.lex(text);
+  if (inline) return lexer.inlineTokens(text);
+  const tokens = lexer.lex(text);
+  if (layout && /[a-z\d][.)][ \t]/i.test(text)) {
+    unwrapOrdinals(tokens, value => lexer.inlineTokens(value), body => searchBlocks(body, lexer.tokens.links));
+  }
+  return tokens;
 }
 
 // A definition and the text referring to it need separate lines.
@@ -237,20 +298,22 @@ function referencesIn(source: string) {
   } catch { return; }
 }
 
-function prose(source: string, tokenize: Tokenize) {
+function prose(source: string, tokenize: Tokenize, blocks?: Layout) {
   if (source.includes('\r')) source = source.replace(/\r\n?/g, '\n');
   const links = source.length > limit ? referencesIn(source) : undefined;
+  const parse = (text: string) => tokenize === searchBlocks
+    ? searchBlocks(text, links, false, blocks) : tokenize(text, links);
   function lex(text: string) {
-    try { return visible(tokenize(text, links), true); }
+    try { return visible(parse(text), true, blocks); }
     catch { return text; }
   }
-  if (!/[&\\*_~`\[<$]/.test(source)) return source;
-  if (!syntax.test(source) && !indented.test(source)) return decode(source);
+  if (!blocks && !/[&\\*_~`\[<$]/.test(source)) return source;
+  if (!blocks && !syntax.test(source) && !indented.test(source)) return decode(source);
   if (source.length <= limit) return lex(source);
 
   // Keep linked labels next to emphasis in the lexer. Otherwise strip simple
   // links and word-only emphasis only when every marker is accounted for.
-  if (/[\[*]/.test(source) && !/[\\`~$<]|[!*]\[|\)\*/.test(source) && !indented.test(source)) {
+  if (!blocks && /[\[*]/.test(source) && !/[\\`~$<]|[!*]\[|\)\*/.test(source) && !indented.test(source)) {
     // Repeated groups can exhaust the regex stack on very long URLs or phrases.
     const labels = source.replace(/\[([^\[\]\n]+)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)?\)/g, '$1');
     if (!/[\[_]/.test(labels)) {
@@ -261,21 +324,23 @@ function prose(source: string, tokenize: Tokenize) {
   }
 
   // Keep the lexer available for sparse formatting even in a long paragraph.
-  const first = source.search(trimPlain);
-  const last = Math.max(...Array.from(marks, mark => source.lastIndexOf(mark)));
-  const from = Math.max(0, first - 128), to = Math.min(source.length, last + 128);
-  if (to - from <= limit && !indented.test(source)) {
-    return source.slice(0, from) + lex(source.slice(from, to)) + source.slice(to);
+  if (!blocks) {
+    const first = source.search(trimPlain);
+    const last = Math.max(...Array.from(marks, mark => source.lastIndexOf(mark)));
+    const from = Math.max(0, first - 128), to = Math.min(source.length, last + 128);
+    if (to - from <= limit && !indented.test(source)) {
+      return source.slice(0, from) + lex(source.slice(from, to)) + source.slice(to);
+    }
   }
 
   const previous = new Map<string, string>();
   function block(text: string): string {
-    if (!syntax.test(text) && !indented.test(text)) return decode(text);
+    if (!syntax.test(text) && !indented.test(text) && !(blocks && hasBlocks(text))) return decode(text);
     if (indented.test(text) && !/[\r\n]/.test(text)) return text;
     if (text.length > limit) {
       try {
-        const dense = (line: string) => denseLine(line, tokenize, links);
-        return sparseLine(text, line => line.length <= limit ? lex(line) : dense(line)) ?? dense(text);
+        const dense = (line: string) => denseLine(line, tokenize, links, blocks);
+        return sparseLine(text, line => line.length <= limit ? lex(line) : dense(line), blocks) ?? dense(text);
       } catch { return longLine(text); }
     }
     const cached = previous.get(text);
@@ -287,13 +352,34 @@ function prose(source: string, tokenize: Tokenize) {
 
   function paragraphs(text: string) {
     if (text.length <= limit) return block(text);
-    let start = 0, result = '';
-    for (const end of text.matchAll(/\n+/g)) {
-      if (end.index - start < limit / 2 && end[0].length === 1) continue;
-      result += block(text.slice(start, end.index)) + end[0];
-      start = end.index + end[0].length;
+    const tables = blocks && tableDivider.test(text);
+    let start = 0, result = '', header = '';
+    function chunk(part: string) {
+      // Continue a long table with its original column count, without indexing the header twice.
+      if (tables && part.length <= limit && (header || tableDivider.test(part))) {
+        try {
+          const tokens = parse(header + part);
+          if (header && tokens[0]?.type === 'table') tokens[0].header = [];
+          const last = tokens.at(-1);
+          header = last?.type === 'table' ? last.raw.split('\n', 2).join('\n') + '\n' : '';
+          return visible(tokens, true, blocks);
+        } catch { /* Fall back to the regular bounded search. */ }
+      }
+      header = '';
+      return block(part);
     }
-    return result + block(text.slice(start));
+    for (const end of text.matchAll(/\n+/g)) {
+      const size = end.index - start;
+      if (end[0].length === 1 && (text[end.index - 1] === '\\' || size < limit / 2 || tables && size < limit
+        && tableDivider.exec(text.slice(end.index + 1, start + limit))?.index === 0)) continue;
+      // Keep checkboxes and indented continuations with their parent list.
+      const next = end.index + end[0].length;
+      if (size < limit / 2 && listStart.test(text.slice(start, start + 32)) && listContinuation.test(text.slice(next, next + 2))) continue;
+      result += chunk(text.slice(start, end.index)) + end[0];
+      if (end[0].length > 1) header = '';
+      start = next;
+    }
+    return result + chunk(text.slice(start));
   }
 
   // Fenced blocks may contain blank lines and delimiters that resemble markup.
@@ -325,8 +411,16 @@ function searchLines(value: string) {
 }
 
 export function createDocumentSearch(locale: string, tokenize: Tokenize = searchBlocks) {
-  const cache = new WeakMap<WritingRevision, { source: string; raw: string; text?: string; rawLines?: string; textLines?: string }>();
+  type Body = { source: string; raw: string; text?: string; blocks?: boolean; rawLines?: string; textLines?: string; tableLines?: string };
+  const cache = new WeakMap<WritingRevision, Body>();
   const normalize = (value: string) => value.normalize('NFC').toLocaleLowerCase(locale);
+  function inlineText(body: Body) {
+    if (body.text === undefined) {
+      const text = prose(body.source, tokenize);
+      body.text = text === body.source ? body.raw : normalize(text);
+    }
+    return body.text;
+  }
   let lastQuery = '', lines = '';
   function matches(row: WritingRevision, query: string) {
     if (!query || normalize(row.title).includes(query) || normalize(row.folder).includes(query)) return true;
@@ -337,21 +431,31 @@ export function createDocumentSearch(locale: string, tokenize: Tokenize = search
     }
     // Keep source searches, including link targets, and decode imports only on a miss.
     if (includes(body.raw, query)) return true;
-    if (body.text === undefined) {
-      const text = prose(body.source, tokenize);
-      body.text = text === body.source ? body.raw : normalize(text);
-    }
-    if (body.text !== body.raw && includes(body.text, query)) return true;
     if (query !== lastQuery) {
       lastQuery = query;
-      lines = /[\r\n]/.test(query) ? searchLines(query) : '';
+      lines = /[\r\n\t]/.test(query) ? searchLines(query) : '';
     }
-    if (!lines) return false;
+    // Inline decoding alone can strip a literal list label from a pasted range.
+    if (!lines) {
+      const text = inlineText(body);
+      return text !== body.raw && includes(text, query);
+    }
     body.rawLines ??= searchLines(body.raw);
     if (includes(body.rawLines, lines)) return true;
-    if (body.text === body.raw) return false;
-    body.textLines ??= searchLines(body.text);
-    return includes(body.textLines, lines);
+    // Only pasted lines need block markers removed. Keep single-line searches on the fast path.
+    const tabbed = lines.includes('\t');
+    const layouts: Layout[] = tabbed ? ['tableLines'] : ['textLines'];
+    // A Word range separates cells with newlines and keeps literal tabs in paragraphs.
+    if (tabbed && lines.includes('\n') && body.source.includes('|')) layouts.push('textLines');
+    for (const layout of layouts) {
+      if (body[layout] === undefined) {
+        body.blocks ??= hasBlocks(body.source);
+        const text = body.blocks ? normalize(prose(body.source, tokenize, layout)) : inlineText(body);
+        body[layout] = text === body.raw ? body.rawLines : searchLines(text);
+      }
+      if (body[layout] !== body.rawLines && includes(body[layout], lines)) return true;
+    }
+    return false;
   }
   return { normalize, matches };
 }

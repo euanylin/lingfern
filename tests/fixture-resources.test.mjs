@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { fixtureBase, fixtureDist, offlineFixtures } from '../scripts/fixture-paths.ts';
+import recordings from './fixtures/audio-sources.json' with { type: 'json' };
 
 test('fixture builds isolate checkouts, keep public assets intact and survive a failed rebuild', async t => {
   const root = await mkdtemp(join(tmpdir(), 'lingfern-fixture-test-'));
@@ -27,7 +28,14 @@ test('fixture builds isolate checkouts, keep public assets intact and survive a 
     await writeFile(join(root, 'tests/fixtures/public/sample'), mode);
     const result = prepare(mode === 'offline');
     assert.equal(result.status, 0, result.stderr);
+    for (const { path, duration } of recordings) {
+      const bytes = await readFile(join(root, fixtureBase, mode, 'public', path));
+      assert.deepEqual([...bytes.subarray(0, 4)], [0xff, 0xfb, 0x14, 0xc0]);
+      assert.equal(bytes.length, Math.ceil(duration / 0.024) * 96);
+    }
   }
+  assert.deepEqual(await readdir(join(root, 'public')), ['sample']);
+  assert.deepEqual(await readdir(join(root, 'tests/fixtures/public')), ['sample']);
   await writeFile(join(root, 'tests/fixtures/public/sample'), 'incomplete');
   await writeFile(join(root, 'scripts/runtime-resources.mjs'), 'process.exitCode = 1;');
   assert.match(prepare(true).stderr, /Fixture resource build failed: runtime-resources/);
@@ -37,6 +45,13 @@ test('fixture builds isolate checkouts, keep public assets intact and survive a 
     await rename(dirname(process.env.LINGFERN_RESOURCE_PUBLIC_ROOT), 'unavailable');
   `);
   assert.match(prepare(true).stderr, /ENOENT/);
+  for (const [index, { path }] of recordings.entries()) {
+    const target = join(root, 'tests/fixtures/public', path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, 'damaged recording');
+    if (!index) assert.match(prepare(false).stderr, /Incomplete or unexpected fixture recordings/);
+  }
+  assert.match(prepare(true).stderr, /Fixture recording changed/);
   const value = dir => readFile(join(root, dir, 'sample'), 'utf8');
   assert.equal(await value('public'), 'public');
   assert.equal(await value(fixtureDist), 'dist');

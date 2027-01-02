@@ -1,6 +1,10 @@
 """Prepare four allowlisted public native windows in cloud without accepting them."""
 import datetime, hashlib, shutil, importlib.metadata, json, pathlib, re, subprocess, sys, tarfile, time, urllib.request
 from urllib.parse import urlsplit
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT = pathlib.Path('/content/lingfern-short-gpu-20261013-v2')
 ALLOWLIST = pathlib.Path('/content/lingfern-short-gpu-allowlist.json')
 SCOPE_SHA256 = '94a752ea04170bfbac37434208dfd2301a6116c5a579de29583f6ff03728ccfd'

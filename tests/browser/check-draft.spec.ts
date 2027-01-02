@@ -4,6 +4,7 @@ import { languagePacks } from '../../src/locales';
 import { readFileSync } from 'node:fs';
 import type { StoredBatch } from '../../src/data/sync';
 import { selectPicker } from './picker';
+import { failNextSessionWrite } from './workspace';
 
 const draft = JSON.parse(readFileSync(new URL('../fixtures/content/a1-check-reading.json', import.meta.url), 'utf8'));
 
@@ -22,17 +23,7 @@ for (const mode of ['retained check', 'ordinary practice'] as const) {
     const questionId: string = lesson.materials.at(-1).questions.at(-1).id;
     const choice = page.locator(`#prompt-${questionId}`).locator('..').getByRole('radio').nth(1);
     await expect(choice).toBeVisible();
-    await page.evaluate(async questionId => {
-      const { sessions } = await import('/src/data/db.ts' as string);
-      const update = sessions.update.bind(sessions);
-      sessions.update = (id: string, changes: { workspace?: { drafts: Record<string, unknown> } }) => {
-        if (changes.workspace?.drafts[questionId] === 1) {
-          sessions.update = update;
-          throw new Error('DISK_FULL');
-        }
-        return update(id, changes);
-      };
-    }, questionId);
+    await failNextSessionWrite(page);
 
     const { app, workspace } = languagePacks.en;
     async function verifyExport(container: Locator) {

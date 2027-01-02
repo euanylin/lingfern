@@ -11,8 +11,10 @@ const encode = (xml: XMLDocument) => strToU8(new XMLSerializer().serializeToStri
 const same = (a?: Element, b?: Element) => a ? a.isEqualNode(b ?? null) : !b;
 const paragraph = (html: Element) => /^(?:P|H[1-6])$/.test(html.tagName);
 const list = (html: Element) => html.tagName === 'UL' || html.tagName === 'OL';
-const rowCount = (html: Element) => html.tagName === 'BLOCKQUOTE' ? html.childElementCount
-  : list(html) ? html.querySelectorAll('li, li > :is(p,h1,h2,h3,h4,h5,h6):not(:first-child)').length : 1;
+function rowCount(html: Element): number {
+  if (html.tagName === 'BLOCKQUOTE') return [...html.children].reduce((count, block) => count + rowCount(block), 0);
+  return list(html) ? html.querySelectorAll('li, li > :is(p,h1,h2,h3,h4,h5,h6):not(:first-child)').length : 1;
+}
 
 // Mammoth skips empty paragraphs. A drawing, field or revision with no
 // projected text must never be mistaken for the empty editor placeholder.
@@ -197,7 +199,8 @@ function addParagraphStyles(files: Parts, generated: Parts, source: Element) {
   const key = 'word/styles.xml';
   if (!files[key] || !generated[key]) return;
   const needed = new Set<string | null>(elements(source,'pStyle').map(p=>p.getAttributeNS(word,'val'))
-    .filter(id => id === 'LingfernSceneBreak' || id === 'LingfernQuote' || /^LingfernList[0-8](?:P|H[1-6])$/.test(id ?? '')));
+    .filter(id => /^Lingfern(?:SceneBreak|Quote(?:Start)?(?:H[1-6])?|(?:Quote)?List[0-8](?:P|H[1-6]))$/.test(id ?? '')));
+  if ([...needed].some(id => id?.startsWith('LingfernQuote'))) needed.add('LingfernQuote');
   if (!needed.size) return;
   const dest = parseXml(files[key]);
   for (const style of elements(dest.documentElement,'style')) needed.delete(style.getAttributeNS(word,'styleId'));
@@ -214,7 +217,7 @@ export async function writeWordBlocks(files: Parts, body: Element, before: Docum
   const changes = changedIntervals(old,[...after.children]);
   const fragment = document.createElement('div');
   for (const {added} of changes) for (const block of added) {
-    const quote = block.tagName === 'BLOCKQUOTE' && [...block.children].every(child => child.tagName === 'P');
+    const quote = block.tagName === 'BLOCKQUOTE' && [...block.children].every(child => paragraph(child) || list(child));
     if ((!paragraph(block) && !list(block) && !quote && block.tagName !== 'HR' && block.tagName !== 'TABLE') || block.querySelector('img,code,[data-latex]')) {
       throw new WordEditUnsupported('unsupported block');
     }

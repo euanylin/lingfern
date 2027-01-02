@@ -1,5 +1,6 @@
-import type { Candidate, Category, Part, WordOptions } from './morphology-engine';
-import type { ParadigmLanguage } from './morphology-paradigms';
+import type { Category, Part, WordOptions, WordReading as Reading } from './morphology-engine';
+import { maxRankedReadings } from './tree-diagram';
+import type { ParadigmCandidate, ParadigmLanguage, WordIndex } from './morphology-paradigms';
 
 const posNames:Record<string,Category>={
   n:'N',noun:'N',nomen:'N',substantiv:'N',существительное:'N',rzeczownik:'N',főnév:'N',substantiivi:'N',名词:'N',名詞:'N',
@@ -44,10 +45,16 @@ function reading(tree:Part,capital:boolean) {
   return [pos,...bases,values].join(' · ');
 }
 
-export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[],options:WordOptions,capital=false) {
+type StemReading=Reading & { extension:Part };
+const byPriority=(a:Reading,b:Reading)=>b.priority-a.priority || b.score-a.score;
+
+export function rankParadigms(dict:WordIndex,word:string,choices:ParadigmCandidate[],options:WordOptions,capital=false) {
+  const {id}=dict;
   const pos=posNames[options.pos?.trim().toLowerCase()??''];
-  const context=options.context?.normalize('NFC').toLowerCase()??'';
-  const tokens:string[]=context.match(id==='de'?/\p{L}+|[.,:;!?]/gu:/\p{L}+/gu)??[];
+  const sentence=options.context?.normalize('NFC')??'';
+  const context=sentence.toLowerCase();
+  const written=id==='de' && sentence?sentence.match(/\p{L}+|[.,:;!?]/gu):null;
+  const tokens:string[]=written?written.map(t=>t.toLowerCase()):context.match(/\p{L}+/gu)??[];
   const index=tokens.indexOf(word);
   let end=index<0?tokens.length:index;
   if(id==='de' && index<0)while(end && !/\p{L}/u.test(tokens[end-1]))end--;
@@ -67,7 +74,10 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
   const targetCase=governed[id]?.[determiner||prior] ?? (determiner && governed.de?.[tokens[articleAt-1]]);
   const plural=/plural|复数|複數|множественное|monikko|többes|liczba mnoga/.test(context) ||
     article && /^(?:te|ci|tych|эти|те|nämä|nuo|ne)$/.test(prior);
-  let ranked=choices.map(({tree,score,uncertain})=>{
+  const scored:Reading[]=[],extended:StemReading[]=[];
+  for(const choice of choices){
+    const {tree,uncertain,extension}=choice;
+    let score=choice.score;
     const {pos:tag,features='',operation}=tree.info;
     const match=(key:string,value:string)=>features.includes(key+'='+value);
     let priority=pos?pos===tag?80:-80:0;
@@ -100,8 +110,11 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
       if(definiteObject && match('Definite','Def'))priority+=5;
       if(id==='de' && !capital && !features && /en$/.test(word))priority+=5;
       if(id==='de' && !capital && stem && /^(?:sein|haben|werden|können|dürfen|müssen|wollen|sollen|mögen)$/.test(stem.label))priority+=4;
-      if(id==='hu' && stem?.label==='van')priority+=4;
-      if(id==='hu' && stem?.label==='menik')priority-=2;
+      if(id==='hu' && features){
+        const lemma=lexeme(tree)?.label;
+        if(lemma==='van')priority+=4;
+        if(lemma==='menik')priority-=2;
+      }
       if(id==='fi' && match('Mood','Cnd'))priority+=2;
     }
     if(tag==='N'){
@@ -133,12 +146,75 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
       const noun=features?stem:tree;
       if(noun?.children[1]?.label==='-er' && noun.children[0].info.pos==='V')score+=3;
     }
-    return {tree,reading:reading(tree,capital),priority,score,uncertain:uncertain||!!pos && pos!==tag};
-  });
-  if(ranked.length<=6)return ranked;
+    // Only qualify the additional reading so existing picker keys stay stable.
+    const title=reading(tree,capital);
+    const label=extension?.info.sources?extension.info.sources+' · '+extension.info.note+' · '+title:
+      extension && extension!==tree?extension.children.map(c=>c.label).join(' + ')+' · '+title:title;
+    const result={tree,reading:label,priority,score,uncertain:uncertain||!!pos && pos!==tag};
+    if(extension)extended.push({...result,extension});
+    else scored.push(result);
+  }
+  const ranked=scored.length>maxRankedReadings?reserveAlternatives(id,scored,!!pos || !!context || capital):scored;
+  const standard=!capital && options.convention!=='zero';
+  if(standard && ranked.length>1 && (id==='de' || id==='hu')){
+    const head=index>=0?written?.[index+1]:undefined;
+    const attributive=head && /e[rm]$/.test(word) && /^\p{Lu}/u.test(head) && (!pos || pos==='Adj');
+    if(ranked.length<=maxRankedReadings)ranked.sort(byPriority);
+    if(attributive)preferAgreement(dict,head.toLowerCase(),targetCase,ranked);
+    else {
+      const readings=ranked.length>maxRankedReadings?ranked.slice(0,maxRankedReadings):ranked;
+      const preferred=id==='hu'?hungarianDefault(dict,word,readings,!!pos || !!context):
+        !context && !pos && germanDefault(dict,word,readings);
+      if(preferred)preferred.priority=readings[0].priority+1;
+    }
+  }
+  return extended.length?includeStem(ranked,extended,id,pos,capital):ranked;
+}
+
+function expandsLeaf(tree:Part,extension:Part):boolean {
+  return tree.children.length?tree.children.some(child=>expandsLeaf(child,extension)):
+    tree.label===extension.label && tree.info.pos===extension.info.pos;
+}
+
+function includeStem(ranked:Reading[],extended:StemReading[],id:ParadigmLanguage,requested:Category|undefined,capital:boolean) {
+  ranked.sort(byPriority);
+  extended.sort(byPriority);
+  // A lexical alternative can coexist with the zero-marked cells of the same noun.
+  const option=id==='de'?extended.find(r=>r.extension===r.tree)??extended[0]:extended[0];
+  const first=ranked[0]?.tree.info,{pos,features,operation}=option.tree.info;
+  const visible=ranked.slice(0,maxRankedReadings);
+  let at=ranked.length;
+  if(!requested || requested===pos){
+    if(requested){
+      const other=visible.findIndex(r=>r.tree.info.pos!==requested);
+      if(other>=0)at=other;
+    }
+    if(at>=maxRankedReadings && id==='de' && option.tree===option.extension &&
+      !visible.some(r=>r.tree.info.pos===pos && r.tree.info.operation===operation)){
+      // Exchange a repeated cell, keeping the first reading and every distinct feature bundle.
+      for(let i=visible.length-1;i>0;i--){
+        const spare=visible[i];
+        const anchor=visible.slice(0,i).find(earlier=>
+          spare.tree.info.features && earlier.reading===spare.reading || capital && !spare.tree.children.length &&
+            !earlier.tree.info.features && earlier.tree.info.pos===spare.tree.info.pos);
+        if(!anchor)continue;
+        anchor.alternate=spare;
+        ranked.push(...ranked.splice(i,1));
+        at=maxRankedReadings-1;
+        break;
+      }
+    }
+    if(at<maxRankedReadings && first && first.pos===pos && first.features===features && operation!=='zero inflection' &&
+      expandsLeaf(ranked[0].tree,option.extension) && (id==='hu' || first.operation==='derivation' || first.features))at=0;
+  }
+  ranked.splice(at,0,option);
+  return ranked.concat(extended.filter(r=>r!==option)).map((r,i)=>({...r,priority:-i}));
+}
+
+function reserveAlternatives(id:ParadigmLanguage,ranked:Reading[],focused:boolean) {
   // Limit syncretic case readings to leave room for other supported categories unless context
   // rules them out.
-  ranked.sort((a,b)=>b.priority-a.priority || b.score-a.score);
+  ranked.sort(byPriority);
   const variants:typeof ranked=[];
   if(id==='de' && ranked[0].tree.info.features){
     // Keep alternate stem structures for the top reading and reserve room for other cases.
@@ -155,10 +231,16 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
       return true;
     });
     ranked=unique.concat(variants);
+    // A participle can take both stem slots before a finite verb of the same spelling.
+    if(ranked[0].tree.info.features?.startsWith('VerbForm=Part')){
+      for(const entry of unique.slice(0,maxRankedReadings)){
+        if(entry.tree.info.features?.startsWith('Mood='))entry.alternate=variants.find(v=>v.reading===entry.reading);
+      }
+    }
   }
   const represented=new Set(ranked.slice(0,4).map(r=>r.tree.info.pos));
   const alternatives:typeof ranked=[];
-  const cutoff=pos || context || capital?ranked[0].priority-3:0;
+  const cutoff=focused?ranked[0].priority-3:0;
   for(const choice of ranked.slice(4)){
     if(choice.priority<cutoff || alternatives.length===2)break;
     if(choice.score<=0 || represented.has(choice.tree.info.pos))continue;
@@ -168,4 +250,140 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
   if(!alternatives.length && !variants.length)return ranked;
   const remaining=ranked.slice(4).filter(r=>!alternatives.includes(r));
   return [...ranked.slice(0,4),...alternatives,...remaining].map((r,i)=>({...r,priority:-i}));
+}
+
+function preferAgreement(dict:WordIndex,head:string,targetCase:string|undefined,readings:Reading[]) {
+  const nouns=[...dict.cells(head,'N')];
+  const priority=readings[0].priority+1,lemmas=new Set<string>();
+  // Homonymous noun cases can fill the picker before the first agreeing adjective.
+  for(const entry of readings){
+    const {tree}=entry;
+    const {pos,features}=tree.info;
+    if(pos!=='Adj' || !features?.includes('Case=') || targetCase && !features.includes('Case='+targetCase))continue;
+    const lemma=tree.children[0]?.label;
+    if(!lemma || lemmas.has(lemma))continue;
+    const agreement=features.split(' ');
+    if(!nouns.some(noun=>agreement.every(f=>noun.features.includes(f))))continue;
+    lemmas.add(lemma);
+    entry.priority=priority;
+  }
+}
+
+function relationalAdjective(dict:WordIndex,stem:Part) {
+  if(stem.children.length)return stem.children[0].info.pos==='V';
+  const word=stem.label;
+  for(let i=3;i<=word.length-3;i++){
+    if(!dict.has(word.slice(0,i),'N'))continue;
+    const head=word.slice(i);
+    if(dict.derivations.has(head))continue;
+    if(dict.has(head,'Adj'))return true;
+    if(head.endsWith('end'))for(const cell of dict.cells(head,'V')){
+      if(cell.features==='VerbForm=Part Tense=Pres')return true;
+    }
+  }
+  return false;
+}
+
+function germanDefault(dict:WordIndex,word:string,readings:Reading[]) {
+  const [first]=readings;
+  const {pos,features}=first.tree.info;
+  const stem=first.tree.children[0];
+  // Umlaut and the extra dative -n jointly support a plural, even beside a bare infinitive.
+  if(!stem && (pos==='V' || pos==='N') && /[äöü].*n$/.test(word)){
+    const dative=readings.find(({tree})=>{
+      const plural=tree.children[0];
+      const base=plural?.children[0];
+      if(tree.info.pos!=='N' || !tree.info.features?.startsWith('Case=Dat') ||
+        plural?.info.features!=='Number=Plur' || !base)return false;
+      const stem=plural.label.slice(0,base.label.length);
+      return stem!==base.label && stem.replace(/[äöü]/g,v=>({ä:'a',ö:'o',ü:'u'})[v]!)===base.label;
+    });
+    if(dative)return dative;
+  }
+  if(pos==='V'){
+    if(features==='VerbForm=Part Tense=Pres')
+      return readings.find(({tree,uncertain})=>!uncertain && tree.info.pos==='V' &&
+        tree.info.operation==='derivation' && tree.children[1]?.label==='-end');
+    // After a sibilant, the second person can share -t with a participle.
+    if(features==='VerbForm=Part Tense=Past' && stem && !stem.children.length && /[sßxz]t$/.test(word))
+      return readings.find(({tree})=>tree.info.features==='Mood=Ind Tense=Pres Person=2 Number=Sing' && tree.children[0]?.label===stem.label);
+    if(first.uncertain)return readings.find(({tree,uncertain})=>!uncertain && tree.info.pos==='N' && tree.info.operation==='derivation');
+  }
+  // Prefer overt number only when the inflected readings agree on a plural noun.
+  if(pos==='N' && !stem && readings.every(({tree})=>tree.info.pos==='N' &&
+    (!tree.info.features || tree.info.operation==='zero inflection' || tree.info.features.includes('Number=Plur'))))
+    return readings.find(({tree})=>tree.info.operation==='inflection' && tree.info.features?.includes('Case=Nom'));
+  if(pos!=='Adj' || !features || !stem)return;
+  // With no head, prefer the impersonal reading of a strong dative in -em.
+  if(word.endsWith('em') && features.startsWith('Case=Dat')){
+    const neuter=readings.filter(({tree})=>tree.info.pos==='Adj' &&
+      tree.info.features==='Case=Dat Gender=Neut Number=Sing');
+    return neuter.find(({tree})=>tree.children[0]?.label+'em'===word)??neuter[0];
+  }
+  // A recorded inflection has firmer support than a guessed prefix inside its stem.
+  if(first.uncertain && stem.info.operation==='derivation' && !dict.derivations.has(stem.label))
+    return readings.find(({tree})=>tree.info.pos==='Adj' && tree.info.features===features &&
+      tree.children[0]?.label===stem.label && !tree.children[0].children.length);
+  // Prefer agreement without an assumed gender for attributive -er. Keep distinct comparatives.
+  if(word===stem.label+'er' && (features.includes('Gender=') || features==='Degree=Cmp' && relationalAdjective(dict,stem)))
+    return readings.find(({tree})=>tree.info.pos==='Adj' && tree.children[0]?.label===stem.label &&
+      tree.info.features?.includes('Case=') && !tree.info.features.includes('Gender='));
+}
+
+function hungarianDefault(dict:WordIndex,word:string,readings:Reading[],focused:boolean) {
+  const [first]=readings;
+  if(!focused){
+    const {pos,features}=first.tree.info;
+    if(pos==='N' && !first.tree.children.length){
+      const possessives=readings.filter(r=>r.tree.info.pos==='N' && r.tree.info.features?.includes('Person[psor]'));
+      if(possessives.length===1){
+        const noun=possessives[0].tree;
+        const verb=readings.find(r=>pairedConjugation(dict,r,noun));
+        if(verb)return verb;
+      }
+    }
+    if(first.uncertain && features){
+      // An explicit derivative outranks an inflection projected from a shorter word.
+      const recorded=readings.find(({tree,uncertain})=>!uncertain && tree.info.operation==='derivation' &&
+        (tree.info.pos==='Adv' || tree.info.pos==='V' && pos==='V'));
+      if(recorded)return recorded;
+    }
+    if(pos==='V' && features?.includes('Tense=Past')){
+      const stem=lexeme(first.tree);
+      // Prefer a directly recorded past in -ott/-ett/-ött over a derivation followed by -t.
+      if(stem?.children[0]?.info.pos==='V' && /^-[oeö]t$/.test(stem.children[1]?.label))
+        return readings.find(({tree,uncertain})=>!uncertain && tree.info.features===features &&
+          lexeme(tree)?.label===stem.children[0].label);
+    }
+  }
+  if(first.tree.info.operation!=='compound')return;
+  const pair=dict.compounds.get(word);
+  const noun=readings.find(({tree})=>tree.info.pos==='N' && !tree.children.length);
+  if(!pair || !noun || dict.forms(word,'N').next().done)return;
+  // Keep the lexical noun first if a short constituent has no regular plural stem.
+  for(const part of pair){
+    if(part.length>=3)continue;
+    const stem=part.replace(/a$/,'á').replace(/e$/,'é');
+    const plurals=[...dict.forms(part,'N')].filter(f=>f.features.includes('Case=Nom Number=Plur'));
+    if(plurals.length && plurals.every(f=>!f.word.startsWith(stem)))return noun;
+  }
+}
+
+// Resolve a shared possessive and verbal ending only when both conjugations
+// independently attest the same person and number on this stem.
+function pairedConjugation(dict:WordIndex,{tree,uncertain}:Reading,noun:Part) {
+  const f=tree.info.features,base=tree.children[0]?.label;
+  if(uncertain || tree.info.pos!=='V' || !base || base!==noun.children[0]?.label ||
+    !f?.startsWith('Mood=Ind Tense=Pres'))return false;
+  const person=f.match(/Person=(\d) Definite=(Ind|Def) Number=(Sing|Plur)/);
+  if(!person || !noun.info.features?.includes('Person[psor]='+person[1]+' Number[psor]='+person[3]))return false;
+  const other=f.replace('Definite='+person[2],person[2]==='Ind'?'Definite=Def':'Definite=Ind');
+  for(const {word,features} of dict.forms(base,'V'))if(word!==tree.label && features.includes(other))return true;
+  return false;
+}
+
+function lexeme(tree:Part):Part|undefined {
+  let node:Part|undefined=tree;
+  while(node?.info.features)node=node.children.find(child=>child.info.pos);
+  return node;
 }

@@ -140,7 +140,7 @@ O substantivo que segue um verbo de percepção pode ter duas leituras. Analise 
 
 ## Analisar uma palavra {#分析单词}
 
-Na primeira vez que você abre **Árvore morfológica**, o campo de entrada e a árvore mostram `ungrammatically`. Da raiz à palavra completa, a sequência é `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Assim como na árvore sintática, você pode desfazer a limpeza. Se deixar a árvore vazia e reabrir a página, o exemplo reaparece.
+Na primeira vez que você abre **Árvore morfológica**, o campo de entrada e a árvore mostram `ungrammatically`. Da raiz à palavra completa, a sequência é `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. Nos dois modos, se você deixar a árvore em branco após a limpeza, o exemplo reaparecerá ao reabrir o editor. Se iniciar uma conversa na árvore vazia, o editor manterá a árvore e a conversa.
 
 Escolha o idioma em **Teoria → Idioma de análise** e digite uma palavra. As seções a seguir mostram exemplos e o alcance da análise em cada idioma.
 
@@ -156,7 +156,7 @@ Introduza outra palavra e pressione Enter para mudar de exemplo. Em `unlockable`
 | Limites entre morfemas | `govern + ment + al`, `happy + -ness` | Procura etapas de formação compatíveis. Se só houver evidência dos limites, coloca as partes lado a lado para você verificar a hierarquia. |
 | Ordem de formação | `govern → government → governmental` | Cria os níveis intermediários na ordem indicada. Também é possível usar `->`. Confira as etapas que você forneceu. |
 | Hierarquia conhecida ou modelo personalizado | `[blackboards [blackboard black board] -s]` | Mantém a ordem dos ramos. |
-| Construção manual | Edite `X` em uma árvore vazia | Adicione nós filhos pelo menu do nó, um nível por vez. Se necessário, salve o rascunho antes. É possível desfazer a limpeza da árvore. |
+| Construção manual | Edite `X` em uma árvore vazia | Adicione nós filhos pelo menu do nó, um nível por vez. Se necessário, salve o rascunho antes. **Limpar** abre uma árvore vazia separada. Antes de sair do editor, use **Desfazer** para recuperar a árvore anterior e a conversa associada a ela. |
 
 Arraste um nó para mudar o nó pai. Use os botões de deslocamento para a esquerda e para a direita para reordenar os nós que têm o mesmo pai. Clique duas vezes em um nó para editar o rótulo. O editor restaura automaticamente o rascunho atual. Antes de mudar de palavra, escolha **Guardar** e dê um nome à árvore para reabri-la pelo histórico. Para alterar classes gramaticais, traços ou relações especiais, peça ao assistente ou edite o JSON exportado e importe-o novamente.
 
@@ -362,7 +362,7 @@ As duas fontes usam o mesmo seletor de modelo. Um controle deslizante aparece se
 
 ## Salvar, transferir e exportar {#保存迁移和导出}
 
-- Cada perfil local guarda em separado o rascunho, o nó selecionado, as conversas e o histórico de cada árvore. Depois de recarregar a página, é possível desfazer até 10 ações e refazer até 10, conforme o espaço disponível. Os rascunhos sem nome e as respetivas conversas ficam neste dispositivo. As cópias de segurança do perfil excluem as conversas.
+- Cada perfil local guarda em separado o rascunho, o nó selecionado, as conversas e o histórico de cada árvore. Depois de recarregar a página, é possível desfazer até 10 ações e refazer até 10, conforme o espaço disponível. Depois de recarregar a página ou reabrir o editor, você não poderá mais desfazer a limpeza. Os rascunhos sem nome e as respetivas conversas ficam neste dispositivo. As cópias de segurança do perfil excluem as conversas.
 - Se outra janela alterar o rascunho, a gravação automática para. Antes de recarregar a página, exporte a árvore em JSON e copie o texto que ainda não converteu numa árvore. Ao confirmar, abre o último rascunho guardado neste dispositivo.
 - Use **Guardar** e dê um nome diferente a cada análise para a reabrir no histórico da Biblioteca. O histórico mostra as 100 entradas distintas mais recentes do dicionário, do dicionário de uso do inglês, da tabela IPA e das árvores em conjunto. Os nomes `Lesson` e `Lesson.pdf` geram registros separados.
 - No **Histórico de consultas** da Biblioteca, selecione o nome para abrir a árvore padrão. Se as árvores forem diferentes, expanda **Árvores guardadas com este nome noutros dispositivos** e use a data e a hora da cópia para baixar o JSON. De cada dispositivo, só pode aparecer a última cópia verificável que não tenha sido apagada. Pode ser um rascunho antigo. Ao apagar a entrada, você também remove as cópias já sincronizadas com esse nome. Baixe antes as que quiser manter.

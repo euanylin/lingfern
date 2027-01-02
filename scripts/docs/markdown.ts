@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { Marked, Renderer, type TokenizerAndRendererExtension } from 'marked';
 import { renderToString } from 'katex';
+import { mediaPath } from '../../src/shared/docCache.ts';
 import { escapeMarkup as escape } from '../../src/shared/markup.ts';
 import type { Article, Chapter, Publication, Text, links } from './content.ts';
 
@@ -115,7 +116,7 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
   };
   renderer.image = ({ href, text }) => {
     const { url } = resolve(doc, href);
-    if (!/^\/docs-media\/[\w/-]+\.(?:webp|png|jpg)$/.test(url) || !text.trim()) throw Error('Invalid documentation image: ' + doc.path);
+    if (!mediaPath.test(url) || !text.trim()) throw Error('Invalid documentation image: ' + doc.path);
     const first = images.length === 0;
     const size = screenshotSize(url);
     if (first && size) cover = { src: url, alt: text, width: size.width, height: size.height };

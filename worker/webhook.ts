@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { boundedBody, digest, privateJson, randomSecret, type AuthEnv } from './auth';
+import { digest, privateJson, randomSecret, type AuthEnv } from './auth';
+import { boundedBody } from './body';
 
 export async function webhookRoute(request: Request, env: AuthEnv): Promise<Response | undefined> {
   if (new URL(request.url).pathname !== '/api/auth/webhook') return;
@@ -15,7 +16,7 @@ export async function webhookRoute(request: Request, env: AuthEnv): Promise<Resp
     const signed = Uint8Array.from(signature.slice(7).match(/../g)!, byte => parseInt(byte, 16));
     if (!await crypto.subtle.verify('HMAC', key, signed, raw)) return privateJson({ error: 'WEBHOOK_SIGNATURE' }, 401);
     const kind = request.headers.get('X-GitHub-Event');
-    const rawEvent: unknown = JSON.parse(new TextDecoder().decode(raw));
+    const rawEvent: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
     const hash = await digest(raw), db = env.AUTH_DB;
     const guard = 'EXISTS(SELECT 1 FROM webhook_deliveries WHERE id=? AND body_hash=? AND applied=0)';
     const changes: D1PreparedStatement[] = [];

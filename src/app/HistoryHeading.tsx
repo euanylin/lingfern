@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { localCalendar, useLocalCalendar } from './useLocalCalendar';
 import { messages } from '../locales';
 import type { Locale } from '../shared/content';
 
@@ -15,21 +16,33 @@ export function useHistoryDisclosure(expanded: Set<string>, id: string) {
   return { open, toggle, panelId: id.replace(/[%\s]/g, encodeURIComponent) };
 }
 
-const formats = new Map<Locale, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
-function historyTime(timestamp: string, locale: Locale) {
-  const date = new Date(timestamp);
-  if (!Number.isFinite(date.getTime())) return date.toString();
-  let format = formats.get(locale);
-  if (!format) {
-    const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
-    format = {
-      time: new Intl.DateTimeFormat(locale, clock),
-      date: new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', ...clock }),
-    };
-    formats.set(locale, format);
-  }
-  return date.toDateString() === new Date().toDateString()
-    ? `${todayLabel[locale]} ${format.time.format(date)}` : format.date.format(date);
+function historyDates(locale: Locale, { day, timeZone }: ReturnType<typeof localCalendar>) {
+  const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
+  const time = new Intl.DateTimeFormat(locale, clock);
+  const dateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', ...clock });
+  const format = (date: Date, full = false) => {
+    if (full) return date.toLocaleString(locale, { timeZone });
+    if (!Number.isFinite(date.getTime())) return date.toString();
+    return date.toDateString() === day ? `${todayLabel[locale]} ${time.format(date)}` : dateFormat.format(date);
+  };
+  return { dateFormat, format };
+}
+
+export function useHistoryDates(locale: Locale) {
+  const calendar = useLocalCalendar();
+  return useMemo(() => historyDates(locale, calendar), [locale, calendar]);
+}
+
+const DateLabel = createContext<ReturnType<typeof historyDates>['format'] | null>(null);
+
+export function HistoryCalendar({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const { format } = useHistoryDates(locale);
+  return <DateLabel value={format}>{children}</DateLabel>;
+}
+
+export function HistoryTime({ timestamp, locale, full }: { timestamp: string; locale: Locale; full?: boolean }) {
+  const format = useContext(DateLabel) ?? historyDates(locale, localCalendar()).format;
+  return <time dateTime={timestamp}>{format(new Date(timestamp), full)}</time>;
 }
 
 type Props = {
@@ -39,8 +52,7 @@ type Props = {
 
 export function HistoryHeading(props: Props) {
   const { title, english, timestamp, locale, label, panelId, open, toggle, children } = props;
-  const time = historyTime(timestamp, locale);
-  const content = <><span dir="auto" lang={english ? 'en' : undefined}>{title}</span><time dateTime={timestamp}>{time}</time></>;
+  const content = <><span dir="auto" lang={english ? 'en' : undefined}>{title}</span><HistoryTime timestamp={timestamp} locale={locale}/></>;
   return <div className="history-entry-heading">
     {'href' in props
       ? <a className="history-entry-link" href={props.href} title={title}>{content}</a>

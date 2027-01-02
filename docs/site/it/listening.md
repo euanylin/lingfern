@@ -8,6 +8,8 @@ description: "Ascolta una prima volta per cogliere il senso, poi cerca informazi
 3. Leggi le domande sulla registrazione. Metti in pausa o trascina il cursore per ritrovare una frase. Cambiando domanda conservi posizione e bozze.
 4. Premi **Invia esercizio**. Per ogni errore, confronta le parole che non avevi colto con la tua prima interpretazione.
 
+Al livello **A1** inizi con parole singole. Per passare alle frasi brevi, scrivi correttamente la seconda parola di almeno due serie, compresa la più recente. Ogni volta deve essere una parola su cui non ti sei mai esercitato. Nell’ultima serie devi scrivere correttamente anche la prima parola. Ascolta ogni registrazione per intero una sola volta, senza suggerimenti né dizionario. Se sbagli, riascolti l’audio o usi un aiuto per completare una frase, esercitati così con un’altra serie di parole nuove.
+
 ## Riconoscere una correzione {#check}
 
 In `Meet at six, no, at seven.` annota entrambi gli orari e individua quello corretto dal parlante. Al secondo ascolto concentrati sulle parole dopo `no`.

@@ -1,10 +1,11 @@
+import Dexie from 'dexie';
 import { z } from 'zod';
-import { db, settings, syncClocks, syncEvents } from './db';
+import { db, requireActiveProfile, settings, syncClocks, syncEvents } from './db';
 import { profileIdSchema } from '../shared/repository';
 import { identifier } from '../growth/appearance';
 import { canonicalJson, chatFragmentLength, chatFragments, compareSyncEvents, type SyncEvent } from '../shared/sync';
-import { appendSyncEvent, chatKey, growthChatBoundaries, growthChatEventId, type StoredEvent } from './sync';
-import { storedSyncConsent } from './syncClient';
+import { appendSyncEvent, chatBatchReady, chatKey, growthChatBoundaries, growthChatEventId, type StoredBatch, type StoredEvent } from './sync';
+import { activeSyncLease, storedSyncConsent } from './syncClient';
 
 export const chatLine = z.object({
   role: z.enum(['user','assistant']),
@@ -155,9 +156,8 @@ export async function indexChatEvents(profileId: string, changes: ChatChange[], 
   return groups;
 }
 
-// Clearing a UUID is final. Recover partial transfers from the last complete revision
-// regardless of file order or clock skew.
-export function projectChats(rows: ChatEvent[], target: Destination) {
+// A deletion wins over every revision. Skip incomplete transfers.
+function projectChats(rows: ChatEvent[], target: Destination) {
   const parts = new Map<string, Part>(), chats = new Map<string, Conversation>(), removed = new Set<string>();
   for (const { type, payload, id } of rows) {
     if (payload.scope.area !== target.area || payload.scope.target !== target.target) continue;
@@ -187,7 +187,7 @@ export function projectChats(rows: ChatEvent[], target: Destination) {
     const parsed = schema(target.area).safeParse({ id: change.id, updated: change.updated, messages });
     if (parsed.success) chats.set(change.id, parsed.data);
   }
-  return { chats, removed };
+  return chats;
 }
 
 export async function syncedChats(profileId: string, target: Destination, rows: ChatChange[], only?: string) {
@@ -208,7 +208,7 @@ export async function syncedChats(profileId: string, target: Destination, rows: 
       if (!versions.length) revisions.delete(id);
     }
     const parts = await referencedParts(profileId, latest);
-    for (const [id, chat] of projectChats([...latest, ...parts], target).chats) {
+    for (const [id, chat] of projectChats([...latest, ...parts], target)) {
       chats.set(id, chat);
       revisions.delete(id);
     }
@@ -226,7 +226,7 @@ async function publishedTreeChat(scope: ChatScope, chat: Conversation, rows: Cha
     && row.payload.id === chat.id && 'parts' in row.payload && row.payload.updated === chat.updated);
   if (!changes.length) return false;
   const parts = indexed ? rows.filter(row => row.type === 'assistant_part') : await referencedParts(scope.profileId, changes);
-  return changes.some(change => sameConversation(chat, projectChats([change, ...parts], target).chats.get(chat.id)));
+  return changes.some(change => sameConversation(chat, projectChats([change, ...parts], target).get(chat.id)));
 }
 
 type Removals = Awaited<ReturnType<typeof chatRemovals>>;
@@ -333,8 +333,10 @@ export function removeTargetChats(scope: ChatScope) {
 function clearChats(scope: ChatScope, only?: string, previous?: Conversation) {
   const { profileId } = scope;
   const prefix = chatPrefix(scope);
-  return db.transaction('rw', settings, syncEvents, syncClocks, async () => {
+  const batches = db.table<StoredBatch, [string, string, string]>('syncBatches');
+  return db.transaction('rw', settings, syncEvents, syncClocks, batches, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    await requireActiveProfile(profileId);
     if (previous) {
       if (previous.id !== only) throw new Error('CHAT_CHANGED');
       await assertCurrentChat(scope, previous);
@@ -353,19 +355,31 @@ function clearChats(scope: ChatScope, only?: string, previous?: Conversation) {
     const ids = new Set<string>(), removed = new Set<string>();
     if (local.length && await syncEnabled(profileId)) for (const id of local) ids.add(id);
     // A partial transfer can contain just fragments or just the message index.
-    const pending: string[][] = [];
+    const pending: string[][] = [], sealed = new Set<string>();
     const rows = syncEvents.where('[profileId+type]').anyOf([[profileId, 'assistant_chat'], [profileId, 'assistant_part']]);
-    await rows.each(({ id, batchId, payload }: ChatEvent) => {
+    await rows.each(({ id, deviceId, batchId, payload }: ChatEvent) => {
       if (payload.scope.area !== target.area || payload.scope.target !== target.target || only && payload.id !== only) return;
       if ('remove' in payload) removed.add(payload.id);
       else {
         ids.add(payload.id);
         if (!batchId) pending.push([profileId, id]);
+        else sealed.add(deviceId + '/' + batchId);
       }
     });
     if (pending.length) await syncEvents.bulkDelete(pending);
     for (const id of ids) if (!removed.has(id))
       await appendSyncEvent(profileId, { type: 'assistant_chat', payload: { scope: target, id, remove: true } });
+    // Clear local pending copies even while sync is paused. Leave an in-flight
+    // request to its send/receipt checks. Settings stay locked until this commits.
+    if (!sealed.size) return;
+    const waiting = (await batches.where('[profileId+state]').equals([profileId, 'pending']).primaryKeys())
+      .filter(([, deviceId, batchId]) => sealed.has(deviceId + '/' + batchId));
+    if (!waiting.length) return;
+    const lease = await settings.get(`profile:${profileId}:syncLease`);
+    if (lease && activeSyncLease(lease.value)) return;
+    if (typeof navigator !== 'undefined' && navigator.locks && !await Dexie.waitFor(
+      navigator.locks.request(`lingfern-sync:${profileId}`, { ifAvailable: true }, lock => !!lock).catch(() => false))) return;
+    for (const row of await batches.bulkGet(waiting)) if (row) await chatBatchReady(row);
   });
 }
 

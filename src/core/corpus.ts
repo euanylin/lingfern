@@ -73,6 +73,7 @@ import type { Preferences } from '../shared/preferences';
 import { lessonSchema, levelSchema, type Lesson, type CorpusQuestionKind } from '../shared/content';
 
 type ReadingSource = Corpus['records'][number];
+type ReadingPassage = ReadingSource['passages'][number];
 type SourceRange = { start: number; end: number; long: boolean };
 const shortReadingIds = new Set(shortReadingScopes.records.map(scope => scope.sha256));
 const shortReadingParents = new Set(shortReadingScopes.records.map(scope => scope.parentId));
@@ -164,10 +165,22 @@ type ReadingDraw = TopicDraw<{ source: Corpus['records'][number] }>;
 
 /** Keep candidates source-rooted and local; infer no ability. */
 export function selectCorpusPassage(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 500, interests: Preferences['interests'] = [], startingPoint?: Preferences['reading'], draw?: ReadingDraw) {
+  return drawPassage(corpus.records, seed, maxWords, interests, startingPoint, draw, seen);
+}
+
+function drawPassage(records: ReadingSource[], seed: number, maxWords: number, interests: Preferences['interests'],
+  startingPoint: Preferences['reading'], draw?: ReadingDraw, seen?: ReadonlySet<string>) {
   if (!Number.isSafeInteger(seed) || seed < 0 || !Number.isInteger(maxWords) || maxWords < 120 || maxWords > maxCorpusWords) throw new Error('INVALID_CORPUS_SELECTION');
-  const candidates = corpus.records.flatMap(source => unseenCorpusPassages(source, seen).map(passage => ({ source, passage })))
-    .filter(({ passage }) => passage.wordCount <= maxWords && (startingPoint !== 'C1' && startingPoint !== 'C2' || passage.wordCount >= 120));
-  return pickReadingPassage(candidates, seed, startingPoint, item => item.passage.wordCount, item => item.source.id.split('-')[0],
+  const candidates: { source: ReadingSource; passage: ReadingPassage }[] = [];
+  const minimum = startingPoint === 'C1' || startingPoint === 'C2' ? 120 : 0;
+  for (const source of records) {
+    // Lesson generation has already filtered exposure and length in eligibleReading.
+    const passages = seen ? unseenCorpusPassages(source, seen) : source.passages;
+    for (const passage of passages) {
+      if (passage.wordCount >= minimum && passage.wordCount <= maxWords) candidates.push({ source, passage });
+    }
+  }
+  return pickReadingPassage(candidates, seed, startingPoint, item => item.passage.wordCount, item => item.source.id.split('-', 1)[0],
     pool => corpusPreferencePool(pool, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint), draw);
 }
 
@@ -1455,11 +1468,13 @@ function rotateFocus(cycle: typeof defaultFocus, seed: number, candidateCount: n
 
 // Seeds change which valid example is shown, not whether these tasks exist.
 const textChecks = {
+  restoration: (text: string) => hasRestoration(text),
+  beginnerRestoration: (text: string) => hasRestoration(text, undefined, true),
+  dates: corpusDates, apartments: corpusApartments,
   sequence: corpusSequence, qualification: corpusQualification, attribution: corpusAttribution, evaluation: corpusEvaluation,
   concession: corpusConcession, assignment: corpusAssignment, condition: corpusCondition,
 };
 type TextCheck = keyof typeof textChecks;
-type ReadingPassage = ReadingSource['passages'][number];
 const availableTasks = new WeakMap<ReadingPassage, { text: string } & Partial<Record<TextCheck, boolean>>>();
 
 function supportsTask(passage: ReadingPassage, seed: number, check: TextCheck) {
@@ -1474,10 +1489,16 @@ function supportsTask(passage: ReadingPassage, seed: number, check: TextCheck) {
   return tasks[check] ??= !!generate(text, seed);
 }
 
+function supportsRestoration(passage: ReadingPassage, seed: number, beginner: boolean) {
+  // Token annotations can change independently of the passage text.
+  return passage.language ? hasRestoration(passage.text, passage.language, beginner)
+    : supportsTask(passage, seed, beginner ? 'beginnerRestoration' : 'restoration');
+}
+
 export function corpusCanFocus(passage: ReadingPassage, value: number, startingPoint?: z.infer<typeof levelSchema>, preferred?: CorpusQuestionKind, preferredOperation?: string) {
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
   return !passage.task && (
-    preferred === 'completion' ? hasRestoration(passage.text, passage.language, beginner)
+    preferred === 'completion' ? supportsRestoration(passage, value, beginner)
     : preferred === 'sequence' ? supportsTask(passage, value, 'sequence')
     : preferred === 'evidence' ? !beginner && (
       (!preferredOperation || preferredOperation === `evidence:${qualificationPrompt}`) && supportsTask(passage, value, 'qualification')
@@ -1499,7 +1520,7 @@ export function corpusCanFocus(passage: ReadingPassage, value: number, startingP
       || (!preferredOperation || preferredOperation === pairedRelianceOperation) && !!corpusRoleActions(passage.text, value)
       || (!preferredOperation || preferredOperation === `matching:${attributionMatchingPrompt}`) && !!corpusAttributionPairs(passage.text, value))
     : preferred === 'choice' ? beginner ? (startingPoint === 'A2' && (['need', 'preference', 'update', 'reason', 'rule', 'integration'] as const).some(kind => preferredOperation === `choice:personal-${kind}` && personalGoalScopes[kind].some(scope => scope.passageId === passage.id) && !!corpusPersonalGoal(passage.text, value, kind)) || startingPoint === 'A2' && preferredOperation === 'choice:planned-order' && orderScopes.records.some(scope => scope.passageId === passage.id) && !!corpusPlannedOrder(passage.text, value) || preferredOperation === 'choice:stated-time' && meaningScopes.time.some(scope => scope.passageId === passage.id) && !!corpusTime(passage.text, value) || preferredOperation === 'choice:small-quantity' && meaningScopes.quantity.some(scope => scope.passageId === passage.id) && !!corpusQuantity(passage.text, value) || preferredOperation === 'choice:detail-verification' && meaningScopes.verification.some(scope => scope.passageId === passage.id) && !!corpusVerification(passage.text, value) || preferredOperation === 'choice:stated-location' && meaningScopes.location.some(scope => scope.passageId === passage.id) && !!corpusLocation(passage.text, value) || preferredOperation === 'choice:basic-instruction' && meaningScopes.instruction.some(scope => scope.passageId === passage.id) && !!corpusInstruction(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:requested-address') && !!corpusAddress(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:work-phone') && !!corpusPhone(passage.text, value) || startingPoint === 'A2' && (!preferredOperation || preferredOperation === 'choice:stated-origin') && !!corpusStatedOrigin(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:stated-intention') && !!corpusStatedIntention(passage.text, value)) : (startingPoint === 'B1' && preferredOperation === 'choice:procedural-plan' && b1ProcedureScopes.records.some(scope => scope.passageId === passage.id) && !!corpusProceduralPlan(passage.text, value) || startingPoint === 'B1' && preferredOperation === 'choice:specific-intention' && b1IntentionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusSpecificIntention(passage.text, value) || startingPoint === 'B1' && preferredOperation === 'choice:narrative-motive' && b1MotiveScopes.records.some(scope => scope.passageId === passage.id) && !!corpusNarrativeMotive(passage.text, value) || startingPoint === 'B1' && preferredOperation === 'choice:condition-outcome' && b1ConditionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusConditionalMeaning(passage.text, value) || startingPoint === 'B1' && preferredOperation === 'choice:main-point' && b1MainPointScopes.records.some(scope => scope.passageId === passage.id) && !!corpusMainPoint(passage.text, value) || startingPoint === 'C2' && preferredOperation === rhetoricalFunctionOperation && rhetoricalFunctionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRhetoricalFunction(passage.text, value) || startingPoint === 'C2' && preferredOperation === disagreementSynthesisOperation && disagreementSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDisagreementSynthesis(passage.text, value) || startingPoint === 'C2' && preferredOperation === faithfulParaphraseOperation && faithfulParaphraseScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusFaithfulParaphrase(passage.text, value) || startingPoint === 'C2' && preferredOperation === complexPragmaticsOperation && complexPragmaticsScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComplexPragmatics(passage.text, value) || startingPoint === 'C2' && preferredOperation === layeredPositionOperation && layeredPositionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusLayeredPosition(passage.text, value) || startingPoint === 'C2' && preferredOperation === nuancedMeaningOperation && nuancedMeaningScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusNuancedMeaning(passage.text, value) || startingPoint === 'C1' && preferredOperation === informationDensityOperation && informationDensityScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationDensity(passage.text, value) || startingPoint === 'C1' && preferredOperation === implicitIntentionOperation && implicitIntentionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusImplicitIntention(passage.text, value) || startingPoint === 'B2' && preferredOperation === viewAttributionOperation && b2ViewAttributionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusViewAttribution(passage.text, value) || startingPoint === 'B2' && preferredOperation === informationSynthesisOperation && b2InformationSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationSynthesis(passage.text, value) || startingPoint === 'B2' && preferredOperation === speakerAttitudeOperation && b2SpeakerAttitudeScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusSpeakerAttitude(passage.text, value) || startingPoint === 'B2' && preferredOperation === qualifiedConcessionOperation && b2QualifiedConcessionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusQualifiedConcession(passage.text, value) || startingPoint === 'B2' && preferredOperation === comparisonOperation && b2ComparisonScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComparison(passage.text, value) || preferredOperation === 'choice:reference' && (!!corpusReference(passage.text, value) || startingPoint === 'B1' && b1ReferenceScopes.records.some(scope => scope.passageId === passage.id) && !!corpusB1Reference(passage.text, value)) || startingPoint === 'B2' && (!preferredOperation || preferredOperation === 'choice:explicit-contrast') && !!corpusExplicitContrast(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:conditional-action') && !!corpusActionSelection(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:qualified-cause') && !!corpusQualifiedCause(passage.text, value) || isAdvanced(startingPoint) && ((!preferredOperation || preferredOperation === 'choice:negated-necessity') && !!corpusNegatedNecessity(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:concessive-relation') && !!corpusConcessiveRelation(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:qualified-timing') && !!corpusQualifiedTiming(passage.text, value) || (!preferredOperation || preferredOperation === 'choice:polite-request') && !!corpusPoliteRequest(passage.text, value)))
-    : preferred === 'table' ? beginner ? !!corpusApartments(passage.text, value) : !!corpusDates(passage.text, value) : false);
+    : preferred === 'table' && supportsTask(passage, value, beginner ? 'apartments' : 'dates'));
 }
 
 /** Generate one source-bound material before adding its separate application. */
@@ -1813,9 +1834,63 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
   ] };
 }
 
-export function corpusPassageEligible(passage: Corpus['records'][number]['passages'][number], seed: number, startingPoint: Preferences['reading']) {
-  const beginner = startingPoint === 'A1' || startingPoint === 'A2';
-  if (!passage.task) return startingPoint === 'C2' && disagreementSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDisagreementSynthesis(passage.text, seed) || startingPoint === 'C2' && faithfulParaphraseScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusFaithfulParaphrase(passage.text, seed) || startingPoint === 'C2' && complexPragmaticsScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComplexPragmatics(passage.text, seed) || startingPoint === 'C2' && layeredPositionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusLayeredPosition(passage.text, seed) || startingPoint === 'C2' && rhetoricalFunctionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRhetoricalFunction(passage.text, seed) || startingPoint === 'C2' && nuancedMeaningScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusNuancedMeaning(passage.text, seed) || startingPoint === 'C1' && informationDensityScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationDensity(passage.text, seed) || startingPoint === 'C1' && indirectStanceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusIndirectStance(passage.text, seed) || startingPoint === 'C1' && argumentBoundariesScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusArgumentBoundaries(passage.text, seed) || startingPoint === 'C1' && registerAudienceScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusRegisterAudience(passage.text, seed) || startingPoint === 'C1' && discourseOrganizationScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusDiscourseOrganization(passage.text, seed) || startingPoint === 'C1' && implicitIntentionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusImplicitIntention(passage.text, seed) || startingPoint === 'B2' && b2ViewAttributionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusViewAttribution(passage.text, seed) || startingPoint === 'B2' && b2InformationSynthesisScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusInformationSynthesis(passage.text, seed) || startingPoint === 'B2' && b2SpeakerAttitudeScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusSpeakerAttitude(passage.text, seed) || startingPoint === 'B2' && b2QualifiedConcessionScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusQualifiedConcession(passage.text, seed) || startingPoint === 'B2' && b2ComparisonScopes.reading.some(scope => scope.passageId === passage.id) && !!corpusComparison(passage.text, seed) || startingPoint === 'B2' && b2ClaimExampleScopes.records.some(scope => scope.passageId === passage.id) && !!corpusClaimExamples(passage.text, seed) || startingPoint === 'B1' && b1ProcedureScopes.records.some(scope => scope.passageId === passage.id) && !!corpusProceduralPlan(passage.text, seed) || startingPoint === 'B1' && b1IntentionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusSpecificIntention(passage.text, seed) || startingPoint === 'B1' && b1MotiveScopes.records.some(scope => scope.passageId === passage.id) && !!corpusNarrativeMotive(passage.text, seed) || startingPoint === 'B1' && b1ReferenceScopes.records.some(scope => scope.passageId === passage.id) && !!corpusB1Reference(passage.text, seed) || startingPoint === 'B1' && b1ConditionScopes.records.some(scope => scope.passageId === passage.id) && !!corpusConditionalMeaning(passage.text, seed) || startingPoint === 'B1' && b1MainPointScopes.records.some(scope => scope.passageId === passage.id) && !!corpusMainPoint(passage.text, seed) || hasRestoration(passage.text, passage.language, beginner) || !!corpusSequence(passage.text, seed) || !!corpusQualification(passage.text, seed) || (!beginner && !!corpusAttribution(passage.text, seed)) || (!beginner && (!!corpusDates(passage.text, seed) || !!corpusRequests(passage.text, seed) || !!corpusRoleActions(passage.text, seed) || !!corpusAttributionPairs(passage.text, seed) || !!corpusEvaluation(passage.text, seed) || !!corpusCondition(passage.text, seed) || !!corpusAssignment(passage.text, seed) || !!corpusConcession(passage.text, seed) || !!corpusActionSelection(passage.text, seed) || !!corpusQualifiedCause(passage.text, seed) || isAdvanced(startingPoint) && (!!corpusNegatedNecessity(passage.text, seed) || !!corpusConcessiveRelation(passage.text, seed) || !!corpusQualifiedTiming(passage.text, seed) || !!corpusPoliteRequest(passage.text, seed)) || startingPoint === 'B2' && !!corpusExplicitContrast(passage.text, seed))) || (beginner && (!!corpusSpeakers(passage.text, seed) || !!corpusRooms(passage.text, seed) || !!corpusAddress(passage.text, seed) || !!corpusPhone(passage.text, seed) || !!corpusStatedIntention(passage.text, seed) || startingPoint === 'A2' && !!corpusStatedOrigin(passage.text, seed) || !!corpusApartments(passage.text, seed)));
+type ReviewedTask = [readonly { passageId: string }[], (text: string, seed: number) => unknown];
+const reviewedTasks: Partial<Record<NonNullable<Preferences['reading']>, ReviewedTask[]>> = {
+  B1: [
+    [b1ProcedureScopes.records, corpusProceduralPlan],
+    [b1IntentionScopes.records, corpusSpecificIntention],
+    [b1MotiveScopes.records, corpusNarrativeMotive],
+    [b1ReferenceScopes.records, corpusB1Reference],
+    [b1ConditionScopes.records, corpusConditionalMeaning],
+    [b1MainPointScopes.records, corpusMainPoint],
+  ],
+  B2: [
+    [b2ViewAttributionScopes.reading, corpusViewAttribution],
+    [b2InformationSynthesisScopes.reading, corpusInformationSynthesis],
+    [b2SpeakerAttitudeScopes.reading, corpusSpeakerAttitude],
+    [b2QualifiedConcessionScopes.reading, corpusQualifiedConcession],
+    [b2ComparisonScopes.reading, corpusComparison],
+    [b2ClaimExampleScopes.records, corpusClaimExamples],
+  ],
+  C1: [
+    [informationDensityScopes.reading, corpusInformationDensity],
+    [indirectStanceScopes.reading, corpusIndirectStance],
+    [argumentBoundariesScopes.reading, corpusArgumentBoundaries],
+    [registerAudienceScopes.reading, corpusRegisterAudience],
+    [discourseOrganizationScopes.reading, corpusDiscourseOrganization],
+    [implicitIntentionScopes.reading, corpusImplicitIntention],
+  ],
+  C2: [
+    [disagreementSynthesisScopes.reading, corpusDisagreementSynthesis],
+    [faithfulParaphraseScopes.reading, corpusFaithfulParaphrase],
+    [complexPragmaticsScopes.reading, corpusComplexPragmatics],
+    [layeredPositionScopes.reading, corpusLayeredPosition],
+    [rhetoricalFunctionScopes.reading, corpusRhetoricalFunction],
+    [nuancedMeaningScopes.reading, corpusNuancedMeaning],
+  ],
+};
+
+export function corpusPassageEligible(passage: ReadingPassage, seed: number, startingPoint: Preferences['reading']) {
+  if (!passage.task) {
+    const { id, text } = passage;
+    const beginner = startingPoint === 'A1' || startingPoint === 'A2';
+    const reviewed = startingPoint && reviewedTasks[startingPoint];
+    if (reviewed?.some(([scopes, generate]) => scopes.some(scope => scope.passageId === id) && generate(text, seed))) return true;
+    if (supportsRestoration(passage, seed, beginner) || supportsTask(passage, seed, 'sequence') || supportsTask(passage, seed, 'qualification')) return true;
+    if (beginner) {
+      return !!corpusSpeakers(text, seed) || !!corpusRooms(text, seed) || !!corpusAddress(text, seed)
+        || !!corpusPhone(text, seed) || !!corpusStatedIntention(text, seed)
+        || startingPoint === 'A2' && !!corpusStatedOrigin(text, seed) || supportsTask(passage, seed, 'apartments');
+    }
+    return supportsTask(passage, seed, 'attribution') || supportsTask(passage, seed, 'dates')
+      || !!corpusRequests(text, seed) || !!corpusRoleActions(text, seed) || !!corpusAttributionPairs(text, seed)
+      || supportsTask(passage, seed, 'evaluation') || supportsTask(passage, seed, 'condition')
+      || supportsTask(passage, seed, 'assignment') || supportsTask(passage, seed, 'concession')
+      || !!corpusActionSelection(text, seed) || !!corpusQualifiedCause(text, seed)
+      || isAdvanced(startingPoint) && (!!corpusNegatedNecessity(text, seed) || !!corpusConcessiveRelation(text, seed)
+        || !!corpusQualifiedTiming(text, seed) || !!corpusPoliteRequest(text, seed))
+      || startingPoint === 'B2' && !!corpusExplicitContrast(text, seed);
+  }
   try { corpusEvidence(passage.text, passage.task, seed); return true; }
   catch (error) {
     if (error instanceof Error && error.message === 'INSUFFICIENT_SOURCE_SPANS') return false;
@@ -1919,7 +1994,9 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
       if (passage) return { source, passage };
     }
   };
-  let first = plan ? nominated(plan.first) : selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
+  const pick = (records: ReadingSource[], value: number, topic?: ReadingDraw) =>
+    drawPassage(records, value, maxWords, interests, startingPoint, topic);
+  let first = plan ? nominated(plan.first) : pick(focused.records, seed, draw) ?? pick(eligible.records, seed, draw);
   if (!first) return;
   const materialFor = (item: NonNullable<ReturnType<typeof selectCorpusPassage>>, index: number, preferred = focus, preferredOperation = focusOperation) =>
     corpusMaterial(item, index && plan?.applicationGapSeed !== undefined ? plan.applicationGapSeed : (seed + index) >>> 0,
@@ -1945,8 +2022,8 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
     passage.id !== firstId && corpusMaterialRoot(source, passage) !== firstRoot
       && (!(first!.passage.quoteProvenance || passage.quoteProvenance) || textKey(passage.text) !== firstText),
   ) })).filter(source => source.passages.length);
-  let second = plan ? nominated(plan.second) : selectCorpusPassage({ ...focused, records: applicationSources(focused) }, seen, nextSeed, maxWords, interests, startingPoint)
-    ?? selectCorpusPassage({ ...applicationEligible, records: applicationSources(applicationEligible) }, seen, nextSeed, maxWords, interests, startingPoint);
+  let second = plan ? nominated(plan.second) : pick(applicationSources(focused), nextSeed)
+    ?? pick(applicationSources(applicationEligible), nextSeed);
   if (!second || plan && corpusMaterialRoot(second.source, second.passage) === firstRoot) return;
   // A saved pair can use a different question type for the second excerpt.
   const saved = plan?.application;
@@ -1959,7 +2036,7 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
     const application = { ...applicationEligible, records: applicationSources(applicationEligible).map(source => ({ ...source,
       passages: source.passages.filter(passage => canFocus(passage, nextSeed, target, taughtOperation)
         && (target !== 'matching' && target !== 'evidence' && target !== 'choice' || corpusOperation(materialFor({ source, passage }, 1, target, taughtOperation)?.questions[0]) === taughtOperation)) })) };
-    const replacement = selectCorpusPassage(application, seen, nextSeed, maxWords, interests, startingPoint);
+    const replacement = pick(application.records, nextSeed);
     if (replacement) { second = replacement; applied = materialFor(second, 1, target, taughtOperation); }
   }
   if (!applied) return;
@@ -2120,6 +2197,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     const sentences = sequenceSegments(sentenceSegments(text)), scored = new Set(question.steps.map(questionLabel));
     const candidates = sentences.flatMap((_, index) => {
       const parts = sentences.slice(index, index + 3);
+      if (parts.some(part => part.uncertain)) return [];
       const ordered = parts.map(part => part.segment.trim());
       return parts.length === 3 && !overlaps(parts[0].index, parts[2].index + parts[2].segment.length)
         && new Set(ordered.map(questionLabel)).size === 3 && ordered.every((sentence, i) => sentence.length >= 20 && sentence.length <= 100 && hasSentenceBoundaries(text, parts[i].index, sentence) && !malformedSourceMarker.test(sentence) && !scored.has(questionLabel(sentence))) ? [ordered] : [];

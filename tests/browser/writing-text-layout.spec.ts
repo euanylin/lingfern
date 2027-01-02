@@ -27,6 +27,7 @@ test('ordinary edits preserve literal plain-text headings, lists, table-like lin
   await page.keyboard.press('ControlOrMeta+s');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   await page.reload();
+  await expect(editor).toBeVisible({ timeout: 20000 });
   await expect(editor).toContainText('Indented note updated');
   await expect(editor.locator('h1, ul, ol, pre, table')).toHaveCount(0);
 

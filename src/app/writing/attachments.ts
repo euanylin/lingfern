@@ -1,29 +1,32 @@
-import { wordMime, writingBackup } from '../../shared/writing';
+import { wordMime, writingBackup, writingBranchLabel, writingDocxLimit } from '../../shared/writing';
 import { graphemePrefix } from '../../shared/graphemes';
 import { assistantSource, attachmentBudgetCost, pdfMime, writingAttachmentBudget, writingAttachmentLimit,
   writingAttachmentTextLimit as MAX_TEXT, type WritingAttachment } from '../../shared/writingAi';
 import { readWritingText } from './files';
-import { loadWordReader } from './wordReader';
+import { loadWritingFormats } from './wordReader';
+import { imageExtensions } from './attachmentFormats';
 
-const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'ico', 'tif', 'tiff', 'heic', 'heif']);
 const documentExtensions = new Set(['pdf', 'doc', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
 const documentTypes = new Map([
   ['application/msword','doc'],
   [pdfMime,'pdf'], ['application/rtf','rtf'], ['text/rtf','rtf'],
   ['application/vnd.oasis.opendocument.text','odt'],
   ['application/vnd.ms-word.document.macroenabled.12','docm'],
+  ['application/vnd.ms-powerpoint.presentation.macroenabled.12','pptm'],
+  ['application/vnd.ms-excel.sheet.macroenabled.12','xlsm'],
   [wordMime,'docx'],
   ['application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx'],
   ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'],
 ]);
-const MAX_FILE = 24_000_000;
 const MAX_EDGE = 1568;
 
 export type AttachmentFailure = 'ATTACHMENT_COUNT' | 'ATTACHMENT_SIZE' | 'ATTACHMENT_TYPE' | 'ATTACHMENT_LOAD';
-export type LocalAttachment = WritingAttachment & { layout?:string };
+export type LocalAttachment = WritingAttachment & { layout?: string; sourceFormat: string };
 
-export function providerAttachments(items:LocalAttachment[],formatting:boolean):WritingAttachment[] {
-  return items.map(({layout,...item})=>item.kind==='text' && formatting && layout ? {...item,text:item.text+layout} : item);
+export function providerAttachments(items: LocalAttachment[], formatting: boolean): WritingAttachment[] {
+  return items.map(item => item.kind === 'image'
+    ? { kind: item.kind, name: item.name, mime: item.mime, data: item.data }
+    : { kind: item.kind, name: item.name, mime: item.mime, text: item.text + (formatting ? item.layout ?? '' : '') });
 }
 
 const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
@@ -50,8 +53,8 @@ async function readImage(file: File): Promise<{ mime: 'image/png' | 'image/jpeg'
 
 async function referenceMarkdown(markdown: string, docx: unknown) {
   if (typeof docx !== 'string' || !docx.startsWith('UEs')) return assistantSource(markdown).markdown;
-  const [{currentWord},{wordForEditing},{wordAssistantSource}] = await Promise.all([
-    import('./formats'), import('./wordRoundTrip'), import('./wordPrivacy'),
+  const [{ currentWord }, { wordForEditing }, { wordAssistantSource }] = await Promise.all([
+    loadWritingFormats(), import('./wordRoundTrip'), import('./wordPrivacy'),
   ]);
   // A portable revision may carry an older package with Markdown-only edits.
   const { files } = await wordForEditing(await currentWord(docx, markdown));
@@ -80,8 +83,15 @@ async function writingExportText(text: string) {
   if (product && writing || (product || writing) && 'documents' in value && 'versions' in value) {
     const { documents } = writingBackup.parse(value);
     const rows: string[] = [];
-    for (const doc of documents) if (!doc.deleted) {
-      rows.push(JSON.stringify({ title: doc.title, markdown: await referenceMarkdown(doc.markdown, doc.docx) }));
+    let length = 0;
+    for (const doc of documents) {
+      // Backups keep deleted conflicts as recoverable copies until edited.
+      const label = writingBranchLabel(doc.revision, true);
+      if (doc.deleted || doc.title === label || doc.title.endsWith(' ' + label)) continue;
+      const row = JSON.stringify({ title: doc.title, markdown: await referenceMarkdown(doc.markdown, doc.docx) });
+      length += row.length + (rows.length ? 1 : 0);
+      if (length > MAX_TEXT) throw new Error('ATTACHMENT_SIZE');
+      rows.push(row);
     }
     return rows.join('\n');
   }
@@ -104,6 +114,17 @@ async function readText(file: File, ext: string, mime: string) {
   return await writingExportText(text) ?? (markdown ? assistantSource(text).markdown : text);
 }
 
+async function readReference(file: File, ext: string, mime: string): Promise<{ text: string; layout?: string }> {
+  if (ext === 'doc' || ext === 'docx' || ext === 'docm') {
+    const { wordReference } = await loadWritingFormats();
+    return wordReference(file);
+  }
+  if (!documentExtensions.has(ext)) return { text: await readText(file, ext, mime) };
+  const { attachmentDocumentText } = await import('./attachmentDocument');
+  const source = ext === extension(file.name) ? file : new File([file], 'attachment.' + ext);
+  return { text: await attachmentDocumentText(source, ext) };
+}
+
 async function readAttachment(file: File): Promise<LocalAttachment> {
   const suffix = extension(file.name);
   const mime = file.type.split(';', 1)[0].trim();
@@ -111,26 +132,25 @@ async function readAttachment(file: File): Promise<LocalAttachment> {
   const name = graphemePrefix(file.name, 200) || 'file';
   if (ext === 'pdf') {
     const { pdfText } = await import('./pdfImport');
-    return { kind: 'text', name, mime: pdfMime, text: await pdfText(file) };
+    return { kind: 'text', name, sourceFormat: ext, mime: pdfMime, text: await pdfText(file) };
   }
-  if (file.size > MAX_FILE) throw new Error('ATTACHMENT_SIZE');
+  if (file.size > writingDocxLimit) throw new Error('ATTACHMENT_SIZE');
   // Treat SVG as source text.
   if ((mime.startsWith('image/') && mime !== 'image/svg+xml' && ext !== 'svg') || imageExtensions.has(ext)) {
-    return { kind: 'image', name, ...await readImage(file) };
+    return { kind: 'image', name, sourceFormat: imageExtensions.has(ext) ? ext : mime.slice(6), ...await readImage(file) };
   }
-  const {text,layout} = ext==='doc' || ext==='docx' || ext==='docm' ? await (await loadWordReader(() => import('./formats'), 'formats')).wordReference(file)
-    : {text:documentExtensions.has(ext)
-      ? await (await import('./attachmentDocument')).attachmentDocumentText(ext === suffix ? file : new File([file], 'attachment.' + ext), ext)
-      : await readText(file, ext, mime),layout:undefined};
+  const { text, layout } = await readReference(file, ext, mime);
   if (text.length > MAX_TEXT) throw new Error('ATTACHMENT_SIZE');
   if (!text.trim()) throw new Error('ATTACHMENT_TYPE');
-  return { kind: 'text', name, mime: file.type.slice(0, 120) || 'text/plain', text, ...(layout && {layout}) };
+  const sourceFormat = documentExtensions.has(ext) ? ext : mime === 'text/markdown' ? 'md'
+    : mime === 'application/json' ? 'json' : mime === 'text/csv' ? 'csv' : !file.name.includes('.') && mime === 'text/plain' ? 'txt' : ext;
+  return { kind: 'text', name, sourceFormat, mime: file.type.slice(0, 120) || 'text/plain', text, ...(layout && { layout }) };
 }
 
 export async function addAttachments(current: LocalAttachment[], files: File[]) {
   const accepted: LocalAttachment[] = [];
   let failure: AttachmentFailure | undefined;
-  const sizeOf=(item:LocalAttachment)=>attachmentBudgetCost(item)+(item.layout?.length ?? 0);
+  const sizeOf = (item: LocalAttachment) => attachmentBudgetCost(item) + (item.layout?.length ?? 0);
   let total = current.reduce((size, item) => size + sizeOf(item), 0);
   for (const file of files) {
     if (current.length + accepted.length >= writingAttachmentLimit) { failure = 'ATTACHMENT_COUNT'; break; }

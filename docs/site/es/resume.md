@@ -9,7 +9,9 @@ description: "Recupera una actividad sin terminar, inicia otro intento o revisa 
 4. En el historial, pulsa la flecha junto al título para ver las respuestas guardadas. El título de un registro completo abre las preguntas originales, los comentarios y la puntuación. El título de un resumen sincronizado puede iniciar otro intento de inmediato.
 5. Para volver a intentarlo, despliega el registro y elige **Práctica** si aparece. Se retoma el borrador disponible para las mismas preguntas fuera de la práctica combinada o se inicia otro intento. El resultado original se conserva. Si repites una prueba entregada con todas sus preguntas, se mantienen las reglas de la prueba.
 
-Para corregir la hora de finalización, indica la hora local del dispositivo. Si la hora guardada cambia mientras editas, puedes elegir **Usar la hora guardada**. Para enviar la que has escrito, elige **Conservar lo que escribí** y después **Usar esta hora**.
+Si solo quedan los resúmenes sincronizados, al repetir el ejercicio pueden cambiar las opciones de respuesta o los pasos que debes ordenar. Sin el enunciado original, también puede cambiar la palabra que falta.
+
+Para corregir la hora de finalización, indica la hora local del dispositivo. Si cambia la hora guardada o la zona horaria del dispositivo mientras editas, puedes elegir **Usar la hora guardada**. Para enviar la que has escrito, elige **Conservar lo que escribí** y después **Usar esta hora**.
 
 ## Recuperación del borrador si falla el guardado {#check}
 

@@ -1,5 +1,9 @@
 """Screen modern candidates from the full dated Wikiquote snapshot without admitting rights."""
 import collections, datetime, gzip, hashlib, importlib.util, json, os, pathlib, re, subprocess, sys, time, urllib.parse, urllib.request, zipfile
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 BASE = pathlib.Path('/content/lingfern-modern-quotes')
 DUMP_URL = 'https://dumps.wikimedia.org/enwikiquote/20261001/enwikiquote-20261001-pages-articles.xml.bz2'
 DUMP_SHA = 'aa9a98e1a6e4a7e65fe478ec174acaac7d41e3fef8a3220e1f6ac07fa6c10627'
@@ -22,8 +26,8 @@ def load_module(name, path):
 
 
 def quoted_year(citation, section):
-    # Use citation dates, not revision timestamps or author birth dates.
-    citation = re.split(r'\b(?:Compare|Cf\.?|See also|Retrieved|Accessed)\b', citation, 1, flags=re.I)[0]
+    # Ignore access dates and references to other works.
+    citation = re.split(r'\b(?:Compare|Cf\.?|See also|Retrieved|Accessed)\b', citation, maxsplit=1, flags=re.I)[0]
     years = [int(m[0]) for m in YEAR.finditer(citation)]
     if years: return min(years), 'primary-citation'
     headings = [heading for heading in section if re.fullmatch(r'(?:19\d{2}|20[0-2]\d)(?:s)?', heading.strip())]

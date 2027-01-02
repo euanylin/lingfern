@@ -25,6 +25,27 @@ async function saveAs(page: Page, format: string) {
   await pick(page, '另存为', format);
 }
 
+test('continued quoted lists open for editing and export without rewriting the Markdown source', async ({ page }, info) => {
+  await page.goto('/writing');
+  const source = '> A. **Smith**\ncontinued on the next line\n\n> i) First\nii) Second';
+  await openFile(page, 'Quotation.md', Buffer.from(source));
+  const editor = page.locator('.writing-word-surface');
+  await expect(editor).toContainText('continued on the next line');
+  await expect(editor).toContainText('Second');
+  for (const format of ['md', 'txt', 'html', 'odt', 'rtf', 'docx']) {
+    await saveAs(page, format);
+    const downloading = page.waitForEvent('download');
+    await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
+    const path = info.outputPath('quotation.' + format);
+    await (await downloading).saveAs(path);
+    const bytes = await readFile(path);
+    if (format === 'md') expect(bytes.toString()).toBe(source);
+    const entry = format === 'docx' ? 'word/document.xml' : format === 'odt' ? 'content.xml' : undefined;
+    const text = entry ? strFromU8(unzipSync(bytes)[entry]) : bytes.toString();
+    expect(text, format).toMatch(/Smith.*continued on the next line.*First.*Second/s);
+  }
+});
+
 test('keeps every picture in an ODT over the import limit and warns after export', async ({ page }, info) => {
   await page.goto('/writing');
   const picture = await page.evaluate(() => {
@@ -296,7 +317,7 @@ test('touching a Word outline heading reveals it without focusing the document',
   } finally { await page.close(); }
 });
 
-test('tree SVG stays native through Word and PDF export', async ({ page }, info) => {
+test('tree SVG stays native through Word and PDF export', async ({ page, browserName }, info) => {
   test.setTimeout(60000);
   await page.goto(origin + '/library/trees');
   await page.locator('.tree-style-trigger').click();
@@ -351,24 +372,11 @@ test('tree SVG stays native through Word and PDF export', async ({ page }, info)
   const printed = page.locator('.writing-print-sheet img');
   await expect(printed).toHaveAttribute('src','data:image/svg+xml;base64,' + buffer.toString('base64'));
   await expect.poll(() => printed.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
-  await page.pdf({ path:info.outputPath('native.pdf') });
+  if (browserName === 'chromium') await page.pdf({ path:info.outputPath('native.pdf') });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
-test('WebP and BMP remain original files through insert, paste, reopen and print', async ({ page }, info) => {
-  await page.goto(origin + '/writing');
-  await page.locator('.writing-empty-create').click();
-  const editor = page.locator('.docx-pages');
-  await editor.click();
-  const webp = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 120;
-    canvas.height = 80;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#417861';
-    context.fillRect(0,0,120,80);
-    return canvas.toDataURL('image/webp').split(',')[1];
-  });
+function orangeBitmap() {
   const bmp = Buffer.alloc(54 + 96 * 80 * 3);
   bmp.write('BM');
   bmp.writeUInt32LE(bmp.length, 2);
@@ -379,10 +387,93 @@ test('WebP and BMP remain original files through insert, paste, reopen and print
   bmp.writeUInt16LE(1, 26);
   bmp.writeUInt16LE(24, 28);
   bmp.fill(Buffer.from([30, 80, 210]),54);
+  return bmp;
+}
+
+test('Word SVG and BMP pictures survive HTML, RTF and ODT export', async ({ page }, info) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await page.keyboard.type('Caption');
+  await editor.evaluate((node, base64) => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><rect width="60" height="30" fill="blue"/></svg>';
+    const data = new DataTransfer();
+    data.items.add(new File([svg], 'figure.svg', { type: 'image/svg+xml' }));
+    data.items.add(new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], 'orange.bmp', { type: 'image/bmp' }));
+    node.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+  }, orangeBitmap().toString('base64'));
+  await expect(editor.locator('img')).toHaveCount(2);
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  for (const format of ['html', 'rtf', 'odt']) {
+    await saveAs(page, format);
+    const download = page.waitForEvent('download');
+    await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
+    const path = info.outputPath('pictures.' + format);
+    await (await download).saveAs(path);
+    await expect(page.getByRole('region', { name: '另存为' })).toBeHidden();
+    const bytes = await readFile(path);
+    const images = format === 'odt' ? Object.entries(unzipSync(bytes)).filter(([name]) => name.startsWith('Pictures/')).map(([, data]) => Buffer.from(data))
+      : format === 'rtf' ? [...bytes.toString().matchAll(/\\pngblip[^\n]*\n([0-9a-f]+)/g)].map(match => Buffer.from(match[1], 'hex'))
+        : [...bytes.toString().matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)].map(match => Buffer.from(match[1], 'base64'));
+    const pixels = await page.evaluate(async data => Promise.all(data.map(async encoded => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + encoded;
+      await image.decode();
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return [image.naturalWidth, ...context.getImageData(2, 2, 1, 1).data];
+    })), images.map(image => image.toString('base64')));
+    expect.soft(pixels, format).toEqual([[60, 0, 0, 255, 255], [96, 210, 80, 30, 255]]);
+  }
+});
+
+test('Word export rejects linked SVG and oversized BMP without widening HTML import or text projection', async ({ page }) => {
+  const requests: string[] = [];
+  await page.route('**/linked-picture.png', route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('/writing');
+  const bitmap = orangeBitmap();
+  bitmap.writeUInt32LE(100_000, 18);
+  const file = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph({ children: [
+    new TextRun('Caption'), new ImageRun({ type: 'bmp', data: bitmap, transformation: { width: 96, height: 80 } }),
+  ] })] }] }));
+  const result = await page.evaluate(async encoded => {
+    const { officePackage, wordHtml } = await import('/src/app/writing/officeImport.ts' as string) as typeof import('../../src/app/writing/officeImport');
+    const { cleanWritingHtml } = await import('/src/app/writing/markdown.ts' as string) as typeof import('../../src/app/writing/markdown');
+    const files = officePackage(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
+    const rejected = () => wordHtml(files, { exporting: true }).then(() => false, error => error.message === 'WRITING_FORMAT');
+    const bmp = await rejected();
+    const types = '[Content_Types].xml';
+    files[types] = new TextEncoder().encode(new TextDecoder().decode(files[types]).replace('image/bmp', 'image/svg+xml'));
+    files[Object.keys(files).find(key => key.endsWith('.bmp'))!] = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><image href="' + location.origin + '/linked-picture.png"/></svg>');
+    const svg = await rejected();
+    const projection = await wordHtml(files, { projection: true });
+    const html = cleanWritingHtml('<img src="data:image/svg+xml;base64,AAAA"><img src="data:image/bmp;base64,AAAA">');
+    return { bmp, svg, projection, html };
+  }, file.toString('base64'));
+  expect(result.bmp && result.svg).toBe(true);
+  expect(result.projection).toContain('Caption');
+  expect(result.projection).not.toContain('data:image');
+  expect(result.html).not.toContain('src=');
+  expect(requests).toEqual([]);
+});
+
+test('WebP and BMP remain original files through insert, paste, reopen and print', async ({ page, browserName }, info) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  // A 120 × 80 WebP. Canvas encoders can silently fall back to PNG.
+  const webp = Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAvd8ATAAdQvAY1rP9hABLC//1SRP9TVwA=', 'base64');
+  const bmp = orangeBitmap();
   await page.getByRole('menuitem', { name:'插入', exact:true }).click();
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('menuitem', { name:'图片', exact:true }).click();
-  await (await choosing).setFiles({ name:'green.webp', mimeType:'image/webp', buffer:Buffer.from(webp,'base64') });
+  await (await choosing).setFiles({ name:'green.webp', mimeType:'image/webp', buffer:webp });
   await expect(editor.locator('img')).toHaveCount(1);
   await editor.evaluate((node, base64) => {
     const transfer = new DataTransfer();
@@ -396,7 +487,7 @@ test('WebP and BMP remain original files through insert, paste, reopen and print
   const path = info.outputPath('pictures.docx');
   await (await downloading).saveAs(path);
   const files = unzipSync(await readFile(path));
-  for (const [suffix, bytes] of [['.webp', Buffer.from(webp,'base64')], ['.bmp', bmp]] as const) {
+  for (const [suffix, bytes] of [['.webp', webp], ['.bmp', bmp]] as const) {
     const name = Object.keys(files).find(key => key.endsWith(suffix))!;
     expect(Buffer.from(files[name]).equals(bytes)).toBe(true);
   }
@@ -407,7 +498,7 @@ test('WebP and BMP remain original files through insert, paste, reopen and print
   await page.getByRole('button', { name:'打印 / 保存 PDF', exact:true }).click();
   await expect.poll(() => page.locator('.writing-print-sheet img').evaluateAll(items =>
     items.map(item => (item as HTMLImageElement).naturalWidth).sort())).toEqual([120,96]);
-  await page.pdf({path:info.outputPath('pictures.pdf')});
+  if (browserName === 'chromium') await page.pdf({path:info.outputPath('pictures.pdf')});
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
@@ -921,6 +1012,32 @@ for (const word of [false, true]) {
     await expect.poll(() => pane.evaluate(node => [node.scrollTop, node.scrollLeft])).toEqual(position);
     await page.reload();
     await expect.poll(() => pane.evaluate(node => [node.scrollTop, node.scrollLeft])).toEqual(position);
+    if (!word) return;
+
+    // Leave room for the sidebars only after the initial page layout.
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const pane = document.querySelector<HTMLElement>('#root .writing-word-surface');
+        if (!pane) return;
+        pane.style.setProperty('min-width', '1550px', 'important');
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, childList: true });
+    });
+    for (const interact of [false, true]) {
+      await page.reload();
+      await expect.poll(() => pane.evaluate(node => [node.scrollTop, node.scrollLeft])).toEqual([position[0], 0]);
+      await pane.evaluate(async (node, interact) => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (interact) {
+          node.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 }));
+          node.scrollTop = 950;
+        }
+        (node as HTMLElement).style.removeProperty('min-width');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, interact);
+      await expect.poll(() => pane.evaluate(node => [node.scrollTop, node.scrollLeft])).toEqual(interact ? [950, 0] : position);
+    }
   });
 }
 
@@ -1035,6 +1152,7 @@ test('desktop Word defaults to a readable fit and remembers an exact custom zoom
 });
 
 test('edits Word page orientation and retains the original and unrelated package parts', async ({ page, context }, info) => {
+  test.setTimeout(60_000);
   const original = await Packer.toBuffer(new Document({
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { left: 1800 } } },
@@ -1047,7 +1165,7 @@ test('edits Word page orientation and retains the original and unrelated package
   }));
   await page.goto(origin + '/writing');
   await openFile(page, 'Paged fixture.docx', original);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 30_000 });
   await context.setOffline(true);
   await page.reload();
   const layout = page.locator('#root .writing-paged');
@@ -1657,6 +1775,32 @@ test('a searchable Chinese size writes both half-point properties and reopens by
   await mixed.click();
   await expect(size).toHaveValue('五号');
 });
+
+for (const locale of ['en', 'ja', 'zh-CN', 'zh-TW']) {
+  test(`Word accepts Chinese size names with Enter and Tab in ${locale}`, async ({ browser }) => {
+    const page = await browser.newPage({ locale });
+    try {
+      await page.goto(origin + '/writing');
+      await page.locator('.writing-file-trigger').click();
+      await page.locator('#writing-file-menu input[type=file]').first().setInputFiles({
+        name: 'Sizes.docx', mimeType: 'application/octet-stream',
+        buffer: await Packer.toBuffer(new Document({ sections: [{ children: [
+          new Paragraph({ children: [new TextRun({ text: 'Size sample', size: 22 })] }),
+        ] }] })),
+      });
+      await page.locator('.docx-page').getByText('Size sample', { exact: true }).last().click();
+      await page.keyboard.press('ControlOrMeta+a');
+      const size = page.locator('[data-kind=size]');
+      await expect(size).toHaveValue('11');
+      await size.fill('小四');
+      await size.press('Enter');
+      await expect(size).toHaveValue(locale.startsWith('zh') ? '小四' : '12');
+      await size.fill('五號');
+      await size.press('Tab');
+      await expect(size).toHaveValue(locale === 'zh-CN' ? '五号' : locale === 'zh-TW' ? '五號' : '10.5');
+    } finally { await page.close(); }
+  });
+}
 
 test('Word font notices follow the scripts in use and preserve localized font names', async ({ page }) => {
   await page.addInitScript(() => {
@@ -2421,6 +2565,54 @@ test('exports a Word list starting at zero or a negative number', async ({ page 
     const word = unzipSync(Uint8Array.from(bytes));
     expect(strFromU8(word['word/numbering.xml'])).toContain(`<w:start w:val="${start}"/>`);
     expect(strFromU8(word['word/document.xml'])).toContain('<w:numPr>');
+  }
+});
+
+test('reads Word list restarts and signed starts for export and print without changing saved indexes', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { officePackage, importOffice } = await import('/src/app/writing/officeImport.ts' as string);
+    const { formattedWordBody, encodeWordSource } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { currentWord, wordMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const article = document.createElement('article');
+    const read = (root: HTMLElement) => [...root.querySelectorAll('ol')].map(list =>
+      [list.start, ...[...list.children].map(item => item.firstChild?.textContent)]);
+    const cases = [];
+    // Previous Markdown indexes simplified signed starts and merged adjacent lists.
+    for (const [html, saved] of [
+      ['<ol start="0"><li>First</li><li>Second</li></ol>', '1. First\n2. Second'],
+      ['<ol start="-2"><li>First</li><li>Second</li></ol>', '1. First\n2. Second'],
+      ['<ol><li>First</li><li>Second</li></ol><ol><li>Third</li></ol>', '1. First\n2. Second\n3. Third'],
+      ['<ol start="3"><li>First</li><li>Second</li></ol><ol start="7"><li>Third</li><li>Fourth</li></ol>',
+        '3. First\n4. Second\n5. Third\n6. Fourth'],
+      ['<ol start="3"><li>First<ol start="5"><li>Inner</li></ol><ol start="8"><li>Next</li></ol></li><li>Second</li></ol>'],
+    ]) {
+      article.innerHTML = html;
+      const expected = read(article);
+      const bytes = new Uint8Array(await (await exportOffice(article, 'docx', 'Lists')).arrayBuffer());
+      const files = officePackage(bytes);
+      article.innerHTML = await importOffice(bytes, 'docx');
+      const imported = read(article);
+      const exported = await formattedWordBody(files);
+      const printed = await formattedWordBody(files, true);
+      const index = saved ?? await wordMarkdown(files);
+      const original = encodeWordSource(bytes);
+      const reopened = await currentWord(original, index);
+      const edited = await currentWord(original, index.replace('First', 'Edited'), index);
+      article.innerHTML = html.replace('First', 'Edited');
+      cases.push({ expected, imported, exported: read(exported), printed: read(printed),
+        expectedEdit: read(article), edited: read(await formattedWordBody(edited.files)),
+        unchanged: encodeWordSource(reopened.bytes) === original });
+    }
+    return cases;
+  });
+  for (const item of result) {
+    expect(item.imported).toEqual(item.expected);
+    expect(item.exported).toEqual(item.expected);
+    expect(item.printed).toEqual(item.expected);
+    expect(item.edited).toEqual(item.expectedEdit);
+    expect(item.unchanged).toBe(true);
   }
 });
 

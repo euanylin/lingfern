@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useMessageKey } from '../useMessageKey';
 import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
 import { chatHistory, removeChat, sameConversation, type ChatScope, type Conversation } from '../../data/assistantChats';
@@ -22,7 +23,9 @@ function ChatDeleteDialog({ locale, chat, disabled, remove, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [deleting, setDeleting] = useState(false);
-  const [deleteFailed, setDeleteFailed] = useState('');
+  const [deleteFailed, setDeleteFailed] = useMessageKey({
+    conflict: messages('growth')[locale].errors.conflict, chatChanged: t.chatChanged, failed: common.failed,
+  });
   useLayoutEffect(() => { showModal(dialog.current); }, []);
   function dismiss(deleted = false) {
     closeModal(dialog.current, () => onClose(deleted));
@@ -37,7 +40,7 @@ function ChatDeleteDialog({ locale, chat, disabled, remove, onClose }: {
     } catch (error) {
       setDeleting(false);
       const code = error instanceof Error ? error.message : '';
-      setDeleteFailed(code === 'TREE_DRAFT_CHANGED' ? messages('growth')[locale].errors.conflict : code === 'CHAT_CHANGED' ? t.chatChanged : common.failed);
+      setDeleteFailed(code === 'TREE_DRAFT_CHANGED' ? 'conflict' : code === 'CHAT_CHANGED' ? 'chatChanged' : 'failed');
     }
   }
   return createPortal(<dialog ref={dialog} role="alertdialog" className="practice-restart-dialog" aria-labelledby={heading}

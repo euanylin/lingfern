@@ -119,6 +119,39 @@ it('re-establishes an expired catalogue exactly once without replaying a side-ef
   await vi.waitFor(()=>expect(seen.filter(req=>req.method==='DELETE')).toHaveLength(2));
 });
 
+it.each([false,true])('checks changes to an already loaded list before returning discovery (repeated: %s)',async repeated=>{
+  let starts=0;
+  const seen=gateway(async request=>{
+    const {id,method}=JSON.parse(await request.text());
+    if (method==='server/discover') {
+      starts++;
+      return Response.json({jsonrpc:'2.0',id,result:{supportedVersions:['2026-07-28'],
+        capabilities:{tools:{listChanged:true},resources:{},prompts:{}}}});
+    }
+    if (method==='tools/list') return Response.json({jsonrpc:'2.0',id,result:{tools:[{name:starts===1?'old':'current'}]}});
+    if (method==='prompts/list') return new Response(null,{status:500});
+    if (method!=='resources/list') throw Error('Unexpected operation');
+    // Let tools/list settle before the resource stream reports the change.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const frames=[
+      ...(repeated || starts===1?[{method:'notifications/tools/list_changed'}]:[]),
+      {id,result:{resources:[{name:'Note',uri:'test:note'}]}},
+    ];
+    return new Response(frames.map(row=>'data: '+JSON.stringify({jsonrpc:'2.0',...row})+'\n\n').join(''),
+      {headers:{'Content-Type':'text/event-stream'}});
+  });
+  const loading=discoverServer(endpoint,token,signal,[]);
+  if (repeated) await expect(loading).rejects.toThrow('MCP_CHANGED');
+  else {
+    const {connection,rows,partial}=await loading;
+    expect(rows.map(row=>row.name)).toEqual(['current','Note']);
+    expect(partial).toBe(true);
+    connection.close();
+  }
+  expect(starts).toBe(2);
+  expect(seen.every(request=>request.headers.get('mcp-method')!=='tools/call')).toBe(true);
+});
+
 it('validates nested defaults as annotations and supports array-valued modern results',async()=>{
   const schema={type:'object',required:['default'],properties:{default:{type:'array',items:{
     type:'object',required:['n'],properties:{n:{type:'integer',default:1},optional:{type:'string',default:'ok'}},
@@ -150,10 +183,59 @@ it('separates business failures, untrusted metadata and unsupported output',asyn
   expect(JSON.parse(await mcpResult(entry,{content:[{type:'text',text:'x'.repeat(40_000)}]},[],signal)).truncated).toBe(true);
 });
 
+it('allows a slow validator download without extending schema execution', async () => {
+  vi.useFakeTimers();
+  try {
+    const postMessage = vi.fn(), terminate = vi.fn();
+    let reply: (data: string) => void;
+    vi.stubGlobal('Worker', class extends EventTarget {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { super(); reply = data => this.onmessage?.({ data }); }
+      postMessage = postMessage;
+      terminate = terminate;
+    });
+    const validate = (code?: string) => validateMcp({ type: 'object' }, {}, signal, code)!.then(() => 'ok', error => error.message);
+    const premature = validate();
+    reply!('ok');
+    expect(await premature).toBe('MCP_UNSUPPORTED');
+    expect(postMessage).not.toHaveBeenCalled();
+    terminate.mockClear();
+    const valid = validate();
+    vi.advanceTimersByTime(6000);
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(terminate).not.toHaveBeenCalled();
+    reply!('ready');
+    expect(postMessage).toHaveBeenCalledWith({ schema: { type: 'object' }, value: {} });
+    vi.advanceTimersByTime(4999);
+    reply!('ok');
+    expect(await valid).toBe('ok');
+    const slow = validate();
+    reply!('ready');
+    vi.advanceTimersByTime(5000);
+    expect(await slow).toBe('MCP_UNSUPPORTED');
+    const stalled = validate();
+    vi.runOnlyPendingTimers();
+    expect(await stalled).toBe('MCP_TIMEOUT');
+    const output = validate('MCP_OUTPUT');
+    vi.runOnlyPendingTimers();
+    expect(await output).toBe('MCP_OUTPUT');
+    expect(terminate).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
+it('marks an unavailable validator as a failed check without hiding a completed call', async () => {
+  vi.stubGlobal('Worker', class { constructor() { throw new DOMException('Blocked', 'SecurityError'); } });
+  await expect(validateMcp({ type: 'object' }, {}, signal)).rejects.toThrow('MCP_UNSUPPORTED');
+  await expect(validateMcp({ type: 'object' }, {}, signal, 'MCP_OUTPUT')).rejects.toThrow('MCP_OUTPUT');
+});
+
 it('releases validation workers after unreadable messages and cancellation',async()=>{
   const terminate=vi.fn(), request=new AbortController();
   let action='decode';
   vi.stubGlobal('Worker',class extends EventTarget {
+    onmessage?: (event: { data: string }) => void;
+    constructor() { super(); queueMicrotask(() => this.onmessage?.({ data: 'ready' })); }
     postMessage(){
       if(action==='send') throw new DOMException('Cannot copy','DataCloneError');
       if(action==='decode') queueMicrotask(()=>this.dispatchEvent(new Event('messageerror')));
@@ -171,6 +253,12 @@ it('releases validation workers after unreadable messages and cancellation',asyn
   request.abort(null);
   await expect(pending).rejects.toBeNull();
   expect(terminate).toHaveBeenCalledTimes(3);
+  const active = new AbortController();
+  const started = validateMcp({ type: 'object' }, {}, active.signal);
+  await Promise.resolve();
+  active.abort(new Error('Cancelled'));
+  await expect(started).rejects.toThrow('Cancelled');
+  expect(terminate).toHaveBeenCalledTimes(4);
 });
 
 it('checks joint schema constraints, references and conditional requirements without injecting defaults',()=>{

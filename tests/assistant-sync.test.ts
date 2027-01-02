@@ -6,10 +6,11 @@ import { allowSyncUpload, readSyncConsent, uploadSyncBatch, stopSyncUpload } fro
 import { syncConflictReport, confirmSyncBatch, nextSyncUpload, pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
 import { validateSyncBatch } from '../src/shared/sync';
 import { exportBackup, inspectBackup } from '../src/data/backup';
-import { applyWritingSync, queueWriting } from '../src/data/writingSync';
+import { applyWritingSync, prepareWritingUploads, queueWriting } from '../src/data/writingSync';
+import { writingSyncFits, writingSyncLimit } from '../src/shared/writing';
 import { copyProfileForAccount } from '../src/data/syncAccount';
 import { purgeWriting, readWritingDocument, saveWriting, saveWritingEdits, writingHistory } from '../src/data/writing';
-import { recordTree } from '../src/data/lookupHistory';
+import { findSavedTree, readLookupHistory, recordLookup, recordTree, removeLookup } from '../src/data/lookupHistory';
 import { finishTreeChat, readTreeDraft, readTreeWorks, restoreTreeChats, saveTreeDraft } from '../src/data/treeDraft';
 import { drawTree } from '../src/shared/tree';
 import { commitGarden, readGarden } from '../src/data/garden';
@@ -73,6 +74,8 @@ it.each([1, 0])('rejects stale resets despite peer clock skew (updated %s)', asy
   const next = { ...chat, updated, messages: [chat.messages[0], { ...chat.messages[1], content: 'Regenerated' }] };
   await saveChat(peer, next, chat);
   await receive(await seal('b'), 'a');
+  await expect(removeChat(writing, next.id, next)).rejects.toThrow('SYNC_SCOPE_CHANGED');
+  await select('a');
   await expect(removeChat(writing, chat.id, chat)).rejects.toThrow('CHAT_CHANGED');
   await expect(assertCurrentChat(writing, chat)).rejects.toThrow('CHAT_CHANGED');
   await assertCurrentChat(writing, next);
@@ -567,6 +570,84 @@ it('leaves an oversized unlinked document and its chat local without blocking an
   expect(await readChats({ ...writing, profileId: 'b' })).toEqual([other]);
 });
 
+it.each(['body', 'parents'])('keeps an unlinked chat local after restoring a deletion marker over the limit (%s)', async reason => {
+  const content = { title: 'Large', folder: '', markdown: '学'.repeat(80000), deleted: false };
+  const doc = await saveWriting('a', crypto.randomUUID(), undefined, content);
+  const local = { ...writing, target: doc.id }, peer = { ...local, profileId: 'b' }, chat = sample();
+  const consent = (await readSyncConsent('a'))!.id;
+  async function transfer() {
+    await prepareChatUploads('a', consent);
+    await prepareWritingUploads('a', consent);
+    const rows = await drainUploads();
+    await receive(rows);
+    await applyWritingSync('b');
+    return rows.flatMap(row => row.batch.events);
+  }
+  await saveChat(local, chat);
+  expect(await transfer()).toEqual([]);
+  const trash = await saveWriting('a', doc.id, doc.revision, { ...content, deleted: true });
+  expect(await transfer()).toMatchObject([{ type: 'writing_version', payload: { deleted: true, markdown: '', parents: [] } }]);
+  const bytes = JSON.stringify({ ...doc, markdown: '', parents: [] }).length;
+  const markdown = reason === 'body' ? content.markdown : 'x'.repeat(writingSyncLimit - bytes);
+  const restored = await saveWriting('a', doc.id, trash.revision, { ...content, markdown });
+  expect(writingSyncFits(restored)).toBe(reason === 'parents');
+  expect(writingSyncFits(restored, [trash.revision])).toBe(false);
+  expect(await transfer()).toEqual([]);
+  expect((await settings.get(chatQueueKey('a')))?.value).toMatch(/^partial:/);
+  expect(await readChats(local)).toEqual([chat]);
+  expect(await readWritingDocument('b', doc.id)).toBeUndefined();
+  expect(await readChats(peer)).toEqual([]);
+  await saveWriting('a', doc.id, restored.revision, { ...content, markdown: 'Now fits' });
+  await transfer();
+  expect((await readWritingDocument('b', doc.id))?.markdown).toBe('Now fits');
+  expect(await readChats(peer)).toEqual([chat]);
+  expect(await transfer()).toEqual([]);
+});
+
+it('does not restore trash through a chat after the local restore lost its upload grant', async () => {
+  const content = { title: 'Return', folder: '', markdown: 'Local restore', deleted: false };
+  const trash = await saveWriting('a', crypto.randomUUID(), undefined, { ...content, deleted: true, markdown: '学'.repeat(80000) });
+  await queueWriting('a', trash);
+  await receive(await seal());
+  await stopSyncUpload('a', scope);
+  const local = await saveWriting('a', trash.id, trash.revision, content);
+  const chat = sample(), target = { ...writing, target: local.id };
+  await saveChat(target, chat);
+  await allowSyncUpload('a', scope, summary);
+  expect(await seal()).toEqual([]);
+  expect(await readChats(target)).toEqual([chat]);
+  await saveWriting('a', local.id, local.revision, { ...content, markdown: 'Authorized save' });
+  await receive(await seal());
+  await applyWritingSync('b');
+  expect((await readWritingDocument('b', local.id))?.markdown).toBe('Authorized save');
+  expect(await readChats({ ...target, profileId: 'b' })).toEqual([chat]);
+});
+
+it.each(['local', 'peer', 'late peer'])('keeps chats linked to a %s revision despite an oversized local edit', async source => {
+  const id = crypto.randomUUID(), content = { title: 'Linked', folder: '', markdown: 'Peer copy', deleted: false };
+  const device = source === 'local' ? 'a' : 'b';
+  await select(device);
+  const linked = await saveWriting(device, id, undefined, content);
+  await queueWriting(device, linked);
+  const initial = await seal(device);
+  if (source === 'local') { await receive(initial); await applyWritingSync('b'); }
+  if (source === 'peer') await receive(initial, 'a');
+  await select('a');
+  await saveWriting('a', id, device === 'a' ? linked.revision : undefined, { ...content, markdown: '学'.repeat(80000) });
+  const chat = sample();
+  await saveChat({ ...writing, target: id }, chat);
+  if (source === 'late peer') {
+    expect(await seal()).toEqual([]);
+    await receive(initial, 'a');
+    expect((await applyWritingSync('a')).conflicts).toBe(1);
+  }
+  const rows = await seal();
+  expect(rows.flatMap(row => row.batch.events).some(event => event.type === 'writing_version')).toBe(false);
+  await receive(rows);
+  expect((await readWritingDocument('b', id))?.markdown).toBe(content.markdown);
+  expect(await readChats({ ...writing, profileId: 'b', target: id })).toEqual([chat]);
+});
+
 it('keeps long tree replies, change logs and whole threads through local saves and automatic sync',async()=>{
   const diagram = drawTree('[S [NP Birds] [VP sing]]');
   const snapshotId = await recordTree('a','Birds',diagram);
@@ -604,6 +685,50 @@ it('links active and archived tree chats to the named snapshot only, without shi
   await restoreTreeChats('a', [draft]);
   expect(draft.chat).toBeUndefined();
   expect(draft.chatId).not.toBe(chat.id);
+});
+
+it.each(['fresh', 'complete', 'partial'])('syncs named tree chats outside recent history with a %s queue', async checkpoint => {
+  const diagram = drawTree('[S [NP Birds] [VP sing]]');
+  const snapshotId = await recordTree('a', 'Birds', diagram);
+  const active = sample(), archived = sample(), workId = crypto.randomUUID();
+  const draft = { workId, title: 'Birds', snapshotId, source: 'Birds sing', diagram, form: 'constituency' as const,
+    generated: false, chatId: active.id, chat: active.messages, chatUpdated: active.updated };
+  await saveTreeDraft('a', draft);
+  await saveChat({ profileId: 'a', area: 'tree', target: workId, snapshotId }, archived);
+  for (const title of ['Deleted', 'Replaced']) {
+    const target = await recordTree('a', title, diagram);
+    await saveChat({ profileId: 'a', area: 'tree', target, snapshotId: target },
+      { ...sample(), messages: [{ role: 'user', content: 'Keep private' }] });
+    if (title === 'Deleted') await removeLookup('a', target);
+    else await recordTree('a', title, drawTree('[S [NP Cats] [VP sleep]]'));
+  }
+  for (let i = 0; i < 100; i++) await recordLookup('a', 'dictionary', 'word ' + i);
+  await receive(await drainUploads());
+  const recent = await readLookupHistory('a');
+  expect(recent).toHaveLength(100);
+  expect(recent.every(row => row.kind === 'dictionary')).toBe(true);
+  const consent = (await readSyncConsent('a'))!.id;
+  if (checkpoint !== 'fresh') await settings.put({ key: chatQueueKey('a'), value: checkpoint === 'complete'
+    ? `complete:${consent}` : `partial:${consent}:${(await syncClocks.get('a'))!.localRevision}:0` });
+  const rows = await seal();
+  expect(JSON.stringify(rows)).not.toContain('Keep private');
+  expect(rows.flatMap(row => row.batch.events).filter(event => event.type === 'assistant_chat')).toHaveLength(2);
+  await receive(rows);
+  const peer = { profileId: 'b', area: 'tree' as const, target: snapshotId, snapshotId };
+  await select('b');
+  const next = { ...active, updated: 2, messages: [...active.messages, { role: 'user' as const, content: 'Follow up' }] };
+  await saveChat(peer, next, active);
+  await receive(await seal('b'), 'a');
+  await select('a');
+  const reopened = { ...draft };
+  await restoreTreeChats('a', [reopened]);
+  expect(reopened.chat).toEqual(next.messages);
+  await removeLookup('a', recent[0]);
+  await removeLookup('a', recent[1]);
+  await receive(await seal());
+  expect((await findSavedTree('b', 'Birds'))?.id).toBe(snapshotId);
+  expect(await readChats(peer)).toEqual(expect.arrayContaining([next, archived]));
+  expect(await seal()).toEqual([]);
 });
 
 it('syncs saved companion conversations after resuming and propagates deletions', async () => {

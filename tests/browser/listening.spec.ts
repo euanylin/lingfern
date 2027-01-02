@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { blockExternalRequests, openSnapshot, focusQuestion, fillQuestion, playMaterial, submitWorkspace, verifyWorkspace } from './workspace';
 import { confirmTask } from './task-start';
 import { selectPicker } from './picker';
@@ -277,7 +278,7 @@ test('listening seek controls stay visible and keyboard-operable with system col
   await expect(slider).toBeEnabled();
   await slider.screenshot({ path: info.outputPath('system-color-timeline.png') });
   await expect(slider).toHaveCSS('appearance', 'auto');
-  await page.locator('.audio-play').press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+  await page.locator('.audio-play').press(tabKey(browserName));
   await expect(slider).toBeFocused();
   await expect(slider).toHaveCSS('outline-style', 'solid');
   const before = Number(await slider.inputValue());

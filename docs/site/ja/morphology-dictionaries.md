@@ -31,7 +31,7 @@ Lingfern はこの 13 言語のコンパイル済みデータを [CC BY-SA 4.0](
 
 このアプリは、James William Breen および Electronic Dictionary Research and Development Group が著作権を持つ [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) を [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) の下で利用します。[EDRDG のライセンス声明](https://www.edrdg.org/edrdg/licence.html)、[HTML ソース形式のローカルコピー](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt)、[Wiki 形式のプロジェクト資料](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)をご覧ください。
 
-Lingfern は[英語版 JMdict の JSON データ](https://github.com/scriptin/jmdict-simplified)を [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip) から取得し、表記、読み、品詞、よく使われる形、動詞と形容詞の分類をウィクショナリーの日本語データと統合します。JMdict の語釈は除きます。
+Lingfern は[英語版 JMdict の JSON データ](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)を [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) から取得し、表記、読み、品詞、よく使われる形、動詞と形容詞の分類をウィクショナリーの日本語データと統合します。JMdict の語釈は除きます。
 
 ## 現代標準アラビア語 {#modern-standard-arabic}
 

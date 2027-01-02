@@ -3,7 +3,9 @@ title: "Crecimiento del compañero y diseños personalizados"
 description: "Consulta cómo influye la actividad guardada en el crecimiento y cómo crear, importar, gestionar y respaldar diseños del compañero del día."
 ---
 
-Elige un compañero en **Ajustes → Preferencias → [Compañero del día](https://lingfern.com/settings/growth)**. Al principio verás un helecho de Boston. Pulsa **Guardar y aplicar** para actualizar [Hoy](https://lingfern.com/today). Si vuelves atrás o cancelas, perderás los cambios sin guardar.
+Elige un compañero en **Ajustes → Preferencias → [Compañero del día](https://lingfern.com/settings/growth)**. Al principio verás un helecho de Boston. Pulsa **Guardar y aplicar** para actualizar [Hoy](https://lingfern.com/today). Si vuelves atrás o cancelas, perderás los cambios sin guardar. Guarda o descarta los cambios de tu obra antes de actualizar el sitio. Si la actualización se bloquea, termina de editar o revisa los borradores pendientes y vuelve a intentarlo.
+
+Si cambias de perfil en otra pestaña y hay cambios sin guardar, el editor conserva el perfil original. Guarda o copia tu diseño antes de salir.
 
 Toca al compañero o al brote de helecho de la introducción para ver su reacción. Tocar, reproducir la vista previa o cambiar de compañero no suma puntos de crecimiento. Consulta tus registros en [Historial y progreso](../../../docs/README.zh-CN.md#readme-history).
 

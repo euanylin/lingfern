@@ -151,8 +151,18 @@ test('automatic controls use one retry and an enduring opt-out in three language
 
 test('availability withdrawal preserves pending data and consent while offering connection refresh', async ({ page, context }) => {
   const server = autoSyncFixture(); await server.attach(context); await connectSync(page); await synced(page);
-  await page.goto('/settings'); server.fail(1, 'SYNC_UNAVAILABLE'); await lookup(page, 'still-local'); await syncNow(page);
-  const controls = page.locator('.sync-controls'); await expect(controls.getByRole('button', { name: '重新检查连接' })).toBeVisible();
+  await page.goto('/settings');
+  const controls = page.locator('.sync-controls');
+  await expect(controls.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'synced');
+  // Both the automatic upload and a manual retry see the same withdrawal.
+  server.fail(Infinity, 'SYNC_UNAVAILABLE');
+  await lookup(page, 'still-local');
+  await syncNow(page);
+  await expect.poll(async () => {
+    const state = await syncState(page);
+    return { error: state?.error, handled: !!state?.requested && state.requested === state.requestId };
+  }).toEqual({ error: 'SYNC_UNAVAILABLE', handled: true });
+  await expect(controls.getByRole('button', { name: '重新检查连接' })).toBeVisible();
   server.summary.syncAvailable = false; await controls.getByRole('button', { name: '重新检查连接' }).click();
   await expect(controls).toHaveCount(0); await expect(page.locator('.repository-binding')).toContainText('同步暂时不可用');
   const retained = await page.evaluate(async () => { const { db, settings } = await import('/src/data/db.ts' as string); return { events: await db.table('syncEvents').count(), uploads: await db.table('syncUploads').count(), consent: Boolean(await settings.get('profile:local-guest:syncConsent')) }; });

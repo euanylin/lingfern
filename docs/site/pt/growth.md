@@ -3,7 +3,9 @@ title: "Crescimento do companheiro e criações personalizadas"
 description: "Veja como as atividades salvas influenciam o crescimento e como criar, importar, gerenciar e fazer backup de ilustrações do companheiro do dia."
 ---
 
-Escolha um companheiro em **Configurações → Preferências → [Companheiro do dia](https://lingfern.com/settings/growth)**. Você começa com uma samambaia-de-boston. Selecione **Salvar e aplicar** para atualizar [Hoje](https://lingfern.com/today). Voltar ou cancelar descarta as alterações não salvas.
+Escolha um companheiro em **Configurações → Preferências → [Companheiro do dia](https://lingfern.com/settings/growth)**. Você começa com uma samambaia-de-boston. Selecione **Salvar e aplicar** para atualizar [Hoje](https://lingfern.com/today). Voltar ou cancelar descarta as alterações não salvas. Salve ou descarte as alterações na sua obra antes de atualizar o site. Se a atualização estiver bloqueada, termine de editar ou confira os rascunhos pendentes e tente novamente.
+
+Se você trocar de perfil em outra aba e houver alterações pendentes, o editor continuará usando o perfil original. Salve ou copie a ilustração antes de sair.
 
 Toque no companheiro ou no broto da samambaia na introdução para ver a reação. Toques, prévias e trocas de companheiro não rendem pontos de crescimento. Confira seus registros em [Histórico e progresso](../../../docs/README.zh-CN.md#readme-history).
 

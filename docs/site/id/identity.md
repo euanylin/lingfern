@@ -40,7 +40,9 @@ Pertahankan dua kunci yang berbeda dan tetap. Hilangnya kunci token membuat toke
 | Endpoint | Tujuan |
 |---|---|
 | `/api/auth/callback` | Pengalihan callback otorisasi GitHub |
-| `/api/auth/setup` | Verifikasi akun, instalasi aplikasi, dan konfigurasi repositori |
+| `GET /api/auth/setup` | Periksa akun dan izin GitHub App yang terpasang, lalu kembali ke pengaturan |
+| `POST /api/sync/inspect` | Pastikan repositori yang dipilih bersifat pribadi dan periksa izin akses, isi repositori, serta penanda profil jika ada |
+| `POST /api/sync/bind` | Setelah dikonfirmasi, periksa kembali repositori, buat `profile.json` jika belum ada, lalu simpan tautan |
 | `/api/auth/webhook` | Webhook bertanda tangan dari GitHub |
 | `/mcp` | MCP melalui Streamable HTTP untuk cuplikan bersama, alat katalog, dan tugas agen |
 | `GET /api/ai/agents?discover=1` | Periksa ketersediaan pemasangan dan klien aktif untuk peramban serta grup tab ini. Pengguna yang masuk juga dapat melihat klien OAuth yang diotorisasi |

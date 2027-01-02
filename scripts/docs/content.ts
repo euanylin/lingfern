@@ -153,6 +153,9 @@ export function links(articles: Article[], locale: Language) {
     if (/^mailto:/i.test(href)) return { url: href };
     const [path, fragment] = href.split('#');
     const file = posix.join(posix.dirname(from.path), decodeURIComponent(path));
+    // Raw Markdown has no heading anchors in the browser.
+    if (file === 'public/THIRD_PARTY_NOTICES.md' && fragment === 'vendored-and-adapted-components')
+      return { url: docsPath(locale, 'credits') + '#syntax' };
     const target = path.startsWith('doc:') ? bySlug.get(path.slice(4)) : files.get(file);
     if (target) return {
       url: docsPath(locale, target.slug) + (fragment ? '#' + fragment : ''),

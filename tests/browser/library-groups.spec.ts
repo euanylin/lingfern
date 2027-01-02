@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { holdEnter } from './keyboard';
+import { readFileSync } from 'node:fs';
+import { communityZip } from '../fixtures/community-zip';
 import { createHash } from 'node:crypto';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
@@ -24,6 +27,102 @@ test('a source download updates the Library in another tab', async ({ page, cont
   await expect(peer.locator('.package-status')).toHaveText(t.ready);
   await expect(peer.locator('input')).toHaveAccessibleDescription(new RegExp(t.ready));
   await expect(other.locator('.installed-resource-title')).toHaveCount(0);
+});
+
+test('an open Today shows a ready community lesson imported in another tab', async ({ page, context }) => {
+  await context.route('**/api/session', route => route.fulfill({ json: { account: null, syncAvailable: false } }));
+  await page.goto('/today');
+  await expect(page.locator('.today-home')).toBeVisible();
+  await expect(page.locator('.practice-card[data-skill=reading] .practice-card-action').first()).toBeEnabled();
+  const peer = await context.newPage();
+  await peer.goto('/library');
+  const input = peer.locator('.community-import input[type=file]');
+  await expect(input).toBeEnabled();
+  await readyWorker(peer);
+  const lesson = JSON.parse(readFileSync(new URL('../fixtures/content/a1-reading.json', import.meta.url), 'utf8'));
+  const pack = communityZip({
+    'lessons.json': Buffer.from(JSON.stringify([lesson])),
+    'sources.json': Buffer.from(JSON.stringify([{ id: lesson.sourceId, title: 'Original draft', author: 'Example', license: 'Private use', attribution: 'Example' }])),
+  }, 'peer-lessons', lesson.targetLevel, lesson.materials.length);
+  await input.setInputFiles({ name: 'peer.zip', mimeType: 'application/zip', buffer: Buffer.from(pack) });
+  await expect(peer.locator('.installed-resource-title')).toHaveText('peer-lessons');
+  await page.bringToFront();
+  const heading = page.locator('.community-task h2');
+  await expect(heading).toHaveText(lesson.title['zh-Hans']);
+  await peer.evaluate(async () => {
+    const { communityPacks } = await import('/src/data/db.ts' as string);
+    const pack = await communityPacks.where('id').equals('peer-lessons').first();
+    await communityPacks.delete([pack.profileId, pack.hash]);
+  });
+  await expect(heading).toHaveCount(0);
+});
+
+test('a full custom reading collection can make room for a ZIP without affecting other packs', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/library');
+  const file = page.locator('.community-import input');
+  await expect(file).toBeEnabled();
+  await readyWorker(page);
+  const text = 'This is a fictional sample of English text for the local test. '.repeat(10).trim();
+  const digest = createHash('sha256').update(text).digest('hex');
+  const book = {
+    id: 'gutenberg-9000001', rootId: 'gutenberg-book-9000001', title: 'Sample', authors: ['Tester'], language: 'en',
+    originalUrl: 'https://www.gutenberg.org/ebooks/9000001', downloadUrl: 'https://www.gutenberg.org/cache/epub/9000001/pg9000001.txt',
+    acquiredAt: '2026-12-30T07:42:00.000Z', licence: 'Synthetic', licenceUrl: 'https://www.gutenberg.org/policy/license.html',
+    attribution: 'Sample', sourceHash: digest, reviewStatus: 'draft', permissionReview: 'pending', editorialReview: 'pending',
+    processing: 'test', passages: [{ text, id: digest, wordCount: text.split(' ').length }],
+  };
+  const json = (value: unknown) => Buffer.from(JSON.stringify(value));
+  const archive = communityZip({
+    'lessons.json': json([]),
+    'sources.json': json([{ id: book.id, title: book.title, author: 'Tester', license: book.licence, attribution: book.attribution, sourceUrl: book.originalUrl }]),
+    'corpus.json': json({ version: 1, records: [book], failures: [] }),
+  }, 'custom-replacement', 'B2', 0);
+  const zip = { name: 'replacement.zip', mimeType: 'application/zip', buffer: Buffer.from(archive) };
+  await page.evaluate(async () => {
+    const { communityPacks } = await import('/src/data/db.ts' as string);
+    const stored = { profileId: 'local-guest', lessons: [], sources: [], state: 'ready', installedAt: new Date().toISOString() };
+    await communityPacks.bulkAdd([
+      ...Array.from({ length: 101 }, (_, i) => ({
+        ...stored, hash: i.toString(16).padStart(4, '0').padEnd(64, 'a'), id: 'imported-' + i,
+        corpus: { version: 1, records: [], failures: [] },
+      })),
+      { ...stored, hash: 'b'.repeat(64), id: 'other-listening', spoken: { version: 1, records: [] } },
+    ]);
+  });
+  const section = page.locator('.installed-resources');
+  const summary = section.locator(':scope > summary');
+  const removal = section.locator('button.offline-remove');
+  await summary.click();
+  await expect(removal).toHaveCount(101);
+  await expect(section.locator('li').filter({ hasText: 'other-listening' }).locator('button')).toHaveCount(0);
+  await file.setInputFiles(zip);
+  const status = page.locator('.community-import [role=status]');
+  await expect(status).toContainText('replacement.zip');
+  await expect(status).toContainText('100');
+  const dialog = page.getByRole('alertdialog');
+  await removal.first().click();
+  await expect(dialog).toHaveAccessibleName(languagePacks['zh-Hans'].communityImport.removeTitle);
+  await expect(dialog).toContainText('imported-0 · 0000aaaa');
+  await expect(dialog.getByRole('button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(removal.first()).toBeFocused();
+  await expect(removal).toHaveCount(101);
+  for (const left of [100, 99]) {
+    await removal.first().click();
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.locator('.offline-remove-confirm').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(summary).toBeFocused();
+    await expect(summary.locator('.muted')).toHaveText(String(left + 1));
+  }
+  await expect(removal).toHaveCount(0);
+  await file.setInputFiles(zip);
+  await expect(status).toHaveText(languagePacks['zh-Hans'].communityImport.done);
+  await expect(removal).toHaveCount(100);
+  await expect(section.locator('.installed-resource-title').filter({ hasText: 'custom-replacement' })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('a late catalogue keeps official source packs out of the imported list', async ({ page }) => {
@@ -68,15 +167,15 @@ test('a profile switch hides the previous package names while the new inventory 
   await expect(names).toHaveText('fixture-local-guest');
   await page.evaluate(async () => {
     const { settings } = await import('/src/data/db.ts' as string);
-    const has = caches.has.bind(caches);
+    const has = CacheStorage.prototype.has;
     let release!: () => void;
     const inventory = new Promise<void>(resolve => { release = resolve; });
-    caches.has = async name => {
+    CacheStorage.prototype.has = async function(name) {
       if (name === 'lingfern-community-' + 'b'.repeat(64) && document.documentElement.lang === 'en') {
         (window as unknown as { releaseInventory: () => void }).releaseInventory = release;
         await inventory;
       }
-      return has(name);
+      return has.call(this, name);
     };
     await settings.put({ key: 'activeProfile', value: 'second' });
   });
@@ -137,8 +236,13 @@ for (const kind of ['reference', 'reading', 'listening'] as const) test(`first i
   });
   const progress = page.getByRole('progressbar', { name: t.preparing });
   const start = page.getByRole('button', { name: t.start, exact: true });
+  const cancel = page.locator('.offline-download-progress button');
   for (const done of [6, 2]) {
-    await start.click();
+    if (done === 6) {
+      await start.focus();
+      await holdEnter(page, () => expect(cancel).toBeFocused());
+    } else await start.click();
+    await expect(cancel).toBeEnabled();
     if (kind === 'reference') await expect(page.getByRole('progressbar', { name: t.installing })).toHaveJSProperty('value', 0);
     await expect(progress).toHaveCount(0);
     await expect.poll(() => page.evaluate(async done => {
@@ -149,7 +253,10 @@ for (const kind of ['reference', 'reading', 'listening'] as const) test(`first i
       return document.querySelector('.offline-download-progress [role="status"]')?.textContent;
     }, done)).toContain(`${done * 10}%`);
     await expect(progress).toHaveJSProperty('value', done / 10);
-    await page.locator('.offline-download-progress button').click();
+    if (done === 6) {
+      await expect(cancel).toBeFocused();
+      await page.keyboard.press('Enter');
+    } else await cancel.click();
     await expect(progress).toHaveCount(0);
     await expect(start).toBeEnabled();
     await expect(selected).toBeChecked();

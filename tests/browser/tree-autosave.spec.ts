@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('recovers a legacy manual move without replacing unsubmitted input', async ({ page }) => {
   await page.goto('/library/trees');
@@ -167,18 +167,7 @@ for (const action of ['select', 'edit']) test(`a stale tree tab cannot overwrite
   }
 });
 
-test('an unsaved tree blocks update activation and retains its editable source', async ({ page }) => {
-  await page.goto('/settings');
-  await page.evaluate(() => {
-    const waiting = Object.assign(new EventTarget(), {
-      state: 'installed',
-      postMessage() { sessionStorage.setItem('test:tree-activated', 'true'); },
-    });
-    navigator.serviceWorker.getRegistration = async () => ({ active: {}, waiting }) as unknown as ServiceWorkerRegistration;
-  });
-  await page.locator('.settings-update-row').click();
-  await expect(page.locator('.settings-update-row')).toHaveAttribute('data-update-ready', 'true');
-  await page.locator('nav:visible a[href="/library"]').first().click();
+async function enterUnsavedTree(page: Page) {
   await page.locator('a[href="/library/trees"]').click();
   const source = page.locator('#tree-source');
   await expect(source).toBeEnabled();
@@ -192,6 +181,48 @@ test('an unsaved tree blocks update activation and retains its editable source',
   const draft = 'This draft must stay here.';
   await source.fill(draft);
   await expect(page.locator('.tree-page [role=alert]')).toContainText('自动保存失败');
+  return { source, draft };
+}
+
+test('a fragment in browser history cannot bypass the unsaved tree warning', async ({ page }) => {
+  await page.goto('/library');
+  await expect(page.locator('a[href="/library/trees"]')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'main'; });
+  const { source, draft } = await enterUnsavedTree(page);
+  const warnings: string[] = [];
+  page.on('dialog', async dialog => {
+    warnings.push(dialog.type());
+    if (warnings.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library\/trees$/);
+  await expect(source).toHaveValue(draft);
+  expect(warnings).toEqual(['confirm']);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library#main$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/library#main$/);
+  await page.goForward();
+  await expect(source).toBeEnabled();
+  expect(warnings).toEqual(['confirm', 'confirm']);
+});
+
+test('an unsaved tree blocks update activation and retains its editable source', async ({ page }) => {
+  await page.goto('/settings');
+  await page.evaluate(() => {
+    const waiting = Object.assign(new EventTarget(), {
+      state: 'installed',
+      postMessage() { sessionStorage.setItem('test:tree-activated', 'true'); },
+    });
+    navigator.serviceWorker.getRegistration = async () => ({ active: {}, waiting }) as unknown as ServiceWorkerRegistration;
+  });
+  await page.locator('.settings-update-row').click();
+  await expect(page.locator('.settings-update-row')).toHaveAttribute('data-update-ready', 'true');
+  await page.locator('nav:visible a[href="/library"]').first().click();
+  const { source, draft } = await enterUnsavedTree(page);
   await page.locator('.update-notice .update-action').click();
   await page.locator('.update-confirm-dialog .primary').click();
   await expect(page.locator('.update-confirm-dialog [role=alert]')).toContainText('自动保存失败');
@@ -310,6 +341,32 @@ test('opens an oversized named snapshot and keeps edits recoverable in the draft
   })).toBe('EditedWide');
   await page.goto('/library/trees');
   await expect(page.locator('#tree-label')).toHaveValue('EditedWide');
+});
+
+test('a normalized history title reopens the same saved draft with pending input', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await source.fill('(Root (A) (B))');
+  await source.press('Enter');
+  await expect(page.getByRole('treeitem', { name: 'Root', exact: true })).toBeVisible();
+  await page.locator('.tree-save-actions').getByRole('button', { name: '保存', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('Ｃafe\u0301  pʰ');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const pending = 'Unsubmitted sentence';
+  await source.fill(pending);
+  const read = () => page.evaluate(async () => {
+    const { profiles } = await import('/src/data/db.ts' as string);
+    const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    return readTreeDraft((await profiles.toCollection().first()).id);
+  });
+  await expect.poll(read).toMatchObject({ title: 'Café pʰ', source: pending });
+  const { workId, snapshotId } = await read();
+  await page.goto('/library/history');
+  await page.getByRole('link', { name: /Café pʰ/ }).click();
+  await expect(source).toHaveValue(pending);
+  await expect.poll(read).toMatchObject({ workId, snapshotId, source: pending });
 });
 
 test('saved tree names preserve extensions without overwriting the stem', async ({ page }) => {

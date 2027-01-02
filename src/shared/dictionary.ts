@@ -1,4 +1,4 @@
-import { acceptsEnglishSForm, englishSForm, internalPlurals, needsK, requiresDoubling } from './english-spelling';
+import { acceptsEnglishSForm, doublingRule, englishSForm, internalPlurals, needsK } from './english-spelling';
 import { referenceJson } from './referenceJson';
 import { z } from 'zod';
 import course from '../../content/dictionary-course.json';
@@ -17,6 +17,7 @@ export type DictionaryResult = {
   senses: DictionarySense[];
   course: typeof courseEntries;
   suggestion?: string;
+  alternatives?: string[];
 };
 const base = '/dictionary/oewn-2025/';
 const cache = new Map<string, Promise<unknown>>();
@@ -99,8 +100,9 @@ export async function suggestDictionary(raw: string, isCurrent?: () => boolean) 
 const compoundBases = new Map([...internalPlurals].map(([base,word]) => [word,base]));
 
 async function candidateTerms(term: string, forms: Record<string, string[]>) {
-  const compound = compoundBases.get(term);
-  const listed = Object.hasOwn(forms, term) ? forms[term] : compound ? [compound] : [];
+  const start = term.lastIndexOf(' ') + 1;
+  const word = term.slice(start), compound = compoundBases.get(word);
+  const listed = Object.hasOwn(forms, term) ? forms[term] : compound ? [term.slice(0, start) + compound] : [];
   // A missing supplemental chunk must not block the installed dictionary.
   const extra = listed.length ? undefined : await import('./dictionary-inflections.json')
     .then(module => module.default).catch(() => undefined);
@@ -128,17 +130,21 @@ async function candidateTerms(term: string, forms: Record<string, string[]>) {
   }
   if (/(?:[^aeiou]|qu)ies$/.test(term)) candidates.add(term.slice(0, -3) + 'y');
   if (term.length > 3 && /(?:[sxzo]|[cs]h|^aphid|^caryatid|^chili)es$/.test(term)) candidates.add(term.slice(0, -2));
+  if (word.endsWith('zzes') && englishSForm(word.slice(0, -3)) === word) candidates.add(term.slice(0, -3));
   if (/(?:li|wi|kni|wol|thie|sel|lea|loa|shel|cal|hal|scar|hoo|dwar)ves$/.test(term)) {
     candidates.add(term.slice(0, -3) + 'f');
     candidates.add(term.slice(0, -3) + 'fe');
   }
   const stem = /^(.{2,})(?:ing|ed)$/.exec(term)?.[1];
+  let missingDouble: string | undefined;
   if (stem) {
     const past = term.endsWith('ed');
     const last = stem[stem.length - 1];
     const double = stem !== 'bus' && /^(?:[^aeiouy]*|qu)[aeiou][bdfgklmnprstz]$/.test(stem);
     const silentE = past || !/[eoy]$/.test(stem) || /(?:ey|queu)$/.test(stem);
-    if (silentE && (double || forms[stem + last + 'ing']?.includes(stem) || /(?:e|[^aeiou]y)ed$/.test(term))) candidates.add(stem + 'e');
+    const attested = forms[stem + last + 'ing']?.includes(stem);
+    if (doublingRule(stem, attested) === 'required') missingDouble = stem;
+    if (silentE && (double || attested || /(?:e|[^aeiou]y)ed$/.test(term))) candidates.add(stem + 'e');
     const keepE = !past && /(?:[eioy]e|inge|queue|^cue|^age|^be)$/.test(stem);
     if (!double && (!stem.endsWith('e') || keepE) && !(past && /[^aeiou]y$/.test(stem))) candidates.add(stem);
     if (silentE) candidates.add(stem + 'e');
@@ -148,22 +154,23 @@ async function candidateTerms(term: string, forms: Record<string, string[]>) {
     if (term.length > 4 && term.endsWith('ied')) candidates.add(term.slice(0, -3) + 'y');
   }
   candidates.delete(term);
-  return { declared, irregularMan, candidates: [...candidates].slice(0, 12), irregularPast: term.endsWith('ed') ? extra?.irregularPast : undefined };
+  return { declared, irregularMan, missingDouble, candidates: [...candidates].slice(0, 12), irregularPast: term.endsWith('ed') ? extra?.irregularPast : undefined };
 }
 
-const keepFinal = new Set([
-  'abandon', 'answer', 'develop', 'enter', 'happen', 'limit', 'listen', 'offer', 'open', 'order', 'visit',
-]);
+// The installed forms list records stressed exceptions such as referred and deterred.
+// Do not infer doubling from an unstressed ending or a long vowel alone.
+const keepFinal = /(?:[aeiou][a-z]*(?:en|er|on|or)|develop|edit|limit|visit|(?:ai|ea|ee|oa|oo).)$/;
 
 // Explicit entries, including regional spellings, bypass this check.
 function inferredVerb(term: string, base: string) {
+  if (base.includes(' ')) return false;
   const suffix = term.endsWith('ing') ? 'ing' : term.endsWith('ed') ? 'ed' : '';
   if (!suffix) return true;
   if (term.endsWith('ied') && /[aeiou]y$/.test(base)) return false;
-  if (term === base + suffix) return !needsK(base) && !requiresDoubling(base)
+  if (term === base + suffix) return !needsK(base)
     && !(suffix === 'ing' && /(?:lie|^vie)$/.test(base));
   if (term !== base + base.at(-1) + suffix) return true;
-  return !keepFinal.has(base) && !/(?:ai|ea|ee|oa|oo).$/.test(base);
+  return !keepFinal.test(base);
 }
 
 function supportsInflection(term: string, base: string, entries: DictionarySense[], irregularMan: boolean, irregularPast?: string[]) {
@@ -172,13 +179,23 @@ function supportsInflection(term: string, base: string, entries: DictionarySense
   const verb = !term.endsWith('men') && !irregularPast?.includes(base) && inferredVerb(term, base);
   const irregularPhrase = / (?:oxes|foots|mouses|gooses)$/.test(term) && term !== 'computer mouses';
   const noun = !irregularPhrase && !irregularMan && /(?:s|men)$/.test(term)
-    && (term === 'lowlifes' || !/(?:^oxes|(?:child|tooth|sheep|wife|life|shelf|knife|thief|wolf|dormouse|fieldmouse|titmouse|shrewmouse|forefoot|hindfoot)s)$/.test(term));
+    && !/(?:^oxes|(?:child|tooth|sheep|dormouse|fieldmouse|titmouse|shrewmouse|forefoot|hindfoot)s)$/.test(term);
+  // Apply the same spelling rules to a compound's final word as to a single word.
+  const start = base.lastIndexOf(' ') + 1;
+  const head = base.slice(start), word = term.slice(start);
   // Preserve optional -oes spellings outside the regular -os families.
-  const optionalOes = base.endsWith('o') && term === base + 'es'
-    && !/(?:[aeiou]o|logo|condo|hairdo|weirdo|piano|photo|^tango|^bingo|^ego|^amigo|^to-do)$/.test(base);
-  const spelling = (pos: 'N' | 'V') => !term.endsWith('s') || base.includes(' ') || optionalOes ||
-    acceptsEnglishSForm(base,term,pos) ||
-    pos === 'N' && /^(?:aphid|caryatid|chili)$/.test(base) && term === base + 'es';
+  const optionalOes = head.endsWith('o') && word === head + 'es'
+    && !/(?:[aeiou]o|logo|condo|hairdo|weirdo|piano|photo|^tango|^bingo|^ego|^amigo|^to-do)$/.test(head);
+  const spelling = (pos: 'N' | 'V') => {
+    if (!word.endsWith('s')) return true;
+    if (pos === 'N') {
+      if (base === 'still life') return word === 'lifes';
+      if (start && head === 'do') return word === 'dos';
+      if (head === 'dwarf' && word === 'dwarves') return true;
+      if (/^(?:aphid|caryatid|chili)$/.test(head) && word === head + 'es') return true;
+    }
+    return optionalOes || acceptsEnglishSForm(head, word, pos);
+  };
   return entries.some(({ pos }) => pos === 'verb' && verb && spelling('V') || pos === 'noun' && noun && spelling('N'));
 }
 
@@ -189,11 +206,54 @@ async function senses(term: string) {
   return Object.hasOwn(words, term) ? words[term] : [];
 }
 
+// Most dictionary phrases inflect the first word. These compounds inflect the last.
+const verbFinal = new Set([
+  'bar hop', 'bar mitzvah', 'barrage jam', 'bat mitzvah', 'belly dance', 'black market',
+  'black marketeer', 'blanket jam', 'body guard', 'break dance', 'bullet vote', 'carpet bomb',
+  'cell phone', 'center punch', 'cold work', 'contra danse', 'crash land', 'cross examine',
+  'cross question', 'date stamp', 'deep freeze', 'dip solder', 'double birdie', 'double bogey',
+  'double crochet', 'double cross', 'double dye', 'double stitch', 'double tongue', 'dry clean',
+  'factor analyse', 'factor analyze', 'fast dye', 'figure skate', 'folk dance', 'fund raise',
+  'gold plate', 'goose step', 'hang glide', 'hard surface', 'ice skate', 'island hop', 'letter bomb',
+  'lock pick', 'machine gun', 'machine wash', 'mercy kill', 'net fish', 'nolle pros', 'nolle prosequi',
+  'oven broil', 'pan roast', 'peer review', 'point jam', 'purl stitch', 'roller skate', 'sand cast',
+  'scotch tape', 'shell stitch', 'single crochet', 'single stitch', 'ski jump', 'skin pop', 'sky dive',
+  'slam dance', 'speed skate', 'spot jam', 'spot promote', 'square dance', 'stage direct',
+  'steam clean', 'stir fry', 'strip mine', 'surface mine', 'tap dance', 'tape record', 'test drive',
+  'test fly', 'tumble dry', 'water ski',
+]);
+const verbModifiers = new Set([...verbFinal].map(phrase => phrase.split(' ')[0]));
+
+async function inflectedVerbPhrase(term: string, forms: Record<string, string[]>) {
+  const split = term.indexOf(' ');
+  const first = term.slice(0, split), rest = term.slice(split + 1);
+  for (const final of [false, true]) {
+    if (final && (!verbModifiers.has(first) || rest.includes(' '))) break;
+    const word = final ? rest : first;
+    const { candidates, declared, irregularPast, missingDouble } = await candidateTerms(word, forms);
+    for (const base of candidates) {
+      const phrase = final ? first + ' ' + base : base + ' ' + rest;
+      if (verbFinal.has(phrase) !== final || base === missingDouble) continue;
+      const entries = await senses(phrase);
+      const readings = entries.filter(entry => entry.pos === 'verb');
+      if (!readings.length) continue;
+      if (declared.includes(base)) {
+        // The forms index also contains noun plurals and comparative adjectives.
+        const allowed = await import('./wordnet-pos')
+          .then(({ lemmaCandidates }) => lemmaCandidates(word, { [word]: declared }, 'verb').includes(base)).catch(() => false);
+        if (!allowed || !(await senses(base)).some(entry => entry.pos === 'verb')) continue;
+      } else if (!supportsInflection(word, base, readings, false, irregularPast)) continue;
+      return { matched: phrase, senses: entries };
+    }
+  }
+}
+
 export async function lookupDictionary(raw: string): Promise<DictionaryResult> {
   const term = normaliseTerm(raw);
   if (!term) return { term: '', matched: '', senses: [], course: [] };
   const course = courseEntries.filter((_, index) => courseTerms[index] === term);
   let matched = term, suggestion: string | undefined;
+  const alternatives: string[] = [];
   let found = await senses(term).catch(error => { if (course.length) return [] as DictionarySense[]; throw error; });
   if (!found.length && course[0]?.senseId) {
     const mapped = await resolveSense(course[0].senseId).catch(() => undefined);
@@ -201,24 +261,36 @@ export async function lookupDictionary(raw: string): Promise<DictionaryResult> {
   }
   if (!found.length && !course.length) {
     const forms = await asset('forms.json', formsSchema);
-    const { declared, candidates, irregularMan, irregularPast } = await candidateTerms(term, forms);
+    const { declared, candidates, irregularMan, irregularPast, missingDouble } = await candidateTerms(term, forms);
     for (const candidate of candidates) {
+      // An optional reading must not require another dictionary download.
+      if (found.length && candidate[0] !== term[0] && candidate[0] !== matched[0]) continue;
       const entries = await senses(candidate);
       if (!entries.length) continue;
-      if (!declared.includes(candidate) && !supportsInflection(term, candidate, entries, irregularMan, irregularPast)) {
-        // Prefer an irregular verb over an unrelated noun (set over sett).
-        if (irregularPast?.includes(candidate)) suggestion = candidate;
+      // Suggest attested forms and other verb readings, not speculative plurals such as has → ha.
+      const readings = found.length ? entries.filter(sense => sense.pos === 'verb') : entries;
+      if (!declared.includes(candidate) && (candidate === missingDouble || !supportsInflection(term, candidate, readings, irregularMan, irregularPast))) {
+        if (found.length) continue;
+        // Prefer the attested verb over unrelated entries (set over sett, demur over demure).
+        if (candidate === missingDouble || irregularPast?.includes(candidate)) suggestion = candidate;
         else if (candidate.length >= 3) suggestion ??= candidate;
         continue;
       }
-      matched = candidate;
-      found = entries;
-      break;
+      if (found.length) alternatives.push(candidate);
+      else {
+        matched = candidate;
+        found = entries;
+      }
+    }
+    if (!found.length && term.includes(' ')) {
+      const phrase = await inflectedVerbPhrase(term, forms);
+      if (phrase) return { term, ...phrase, course };
     }
   }
   const senseId = course[0]?.senseId;
   if (senseId) found = [...found].sort((a, b) => Number(b.id === senseId) - Number(a.id === senseId));
-  return { term, matched, senses: found, course, ...(!found.length && suggestion ? { suggestion } : {}) };
+  return { term, matched, senses: found, course,
+    ...(alternatives.length ? { alternatives } : {}), ...(!found.length && suggestion ? { suggestion } : {}) };
 }
 
 

@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { paletteIds } from '../../src/shared/palettes';
 
@@ -17,7 +18,7 @@ async function feedback(row: Locator) {
   });
 }
 
-test('growth, start and API links share one pointer and keyboard treatment', async ({ page }) => {
+test('growth, start and API links share one pointer and keyboard treatment', async ({ page, browserName }) => {
   await page.setViewportSize({width: 1440, height: 1024});
   await page.goto('/settings');
   await expect(page.locator('.settings-entry-link')).toHaveCount(3);
@@ -39,7 +40,7 @@ test('growth, start and API links share one pointer and keyboard treatment', asy
     await page.mouse.up();
     expect(await feedback(row)).toEqual(rest);
     await row.focus();
-    await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+'+tabKey(browserName)); await page.keyboard.press(tabKey(browserName));
     await expect(row).toBeFocused();
     const focused = await feedback(row);
     expect(hover.background).not.toBe(rest.background);
@@ -62,7 +63,7 @@ test('growth, start and API links share one pointer and keyboard treatment', asy
   }
 });
 
-test('the two settings pages share route history, top position, heading and keyboard focus', async ({page})=>{
+test('the two settings pages share route history, top position, heading and keyboard focus', async ({page,browserName})=>{
   await page.goto('/settings');
   const headings = [];
   for(const destination of [growthPath, '/settings/assistant', growthPath]){
@@ -83,7 +84,7 @@ test('the two settings pages share route history, top position, heading and keyb
       const main=node.closest('main')!.getBoundingClientRect();
       return [Math.round(b.x+b.width/2-main.x-main.width/2),b.y,b.height,h.fontSize,h.fontFamily,h.fontWeight,scrollY,getComputedStyle(document.documentElement).overflowY];
     }));
-    await page.keyboard.press('Tab');await expect(heading.locator('.back-button')).toBeFocused();
+    await page.keyboard.press(tabKey(browserName));await expect(heading.locator('.back-button')).toBeFocused();
     await page.keyboard.press('Enter');await expect(page).toHaveURL(/\/settings$/);
     await expect(entry).toBeVisible();
   }

@@ -8,11 +8,12 @@ function mutationDatabase() {
   return mutex;
 }
 
-export async function reserveCatalogueStart(name: string, now: number, signal: AbortSignal) {
+export async function catalogueCounter(name: string, now: number, signal: AbortSignal, mode: 'reserve' | 'read') {
   signal.throwIfAborted();
   const mutex = mutationDatabase();
   try {
     const locks = mutex.table<{ name: string; started: number }>('locks');
+    if (mode === 'read') return (await locks.get(name))?.started ?? 0;
     return await mutex.transaction('rw', locks, async () => {
       const next = ((await locks.get(name))?.started ?? 0) + 1;
       const started = Number.isSafeInteger(next) ? Math.max(now, next) : now;

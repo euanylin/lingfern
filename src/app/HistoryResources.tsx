@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readWithReconnect } from './useReferenceData';
+import { useMessageKey } from './useMessageKey';
 import { messages } from '../locales';
 import { copy } from './i18n';
+import { preventRepeatedEnter } from './ime';
 import { materialPackageId, type Lesson, type Locale } from '../shared/content';
 import { offlineGroups } from '../data/offline';
 import { sourcePacks } from '../data/sourcePacks';
@@ -80,7 +82,11 @@ export function HistoryResources({ locale, profileId, online, installed, onInsta
 
 export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, pack?: string) {
   const context = useContext(Practice);
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useMessageKey({
+    unavailable: context ? messages('practiceOptions')[context.locale].unavailable : '',
+    saveError: context ? copy[context.locale].saveError : '',
+  });
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -98,7 +104,7 @@ export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, p
       });
     } catch (cause) {
       const unavailable = !lesson || cause instanceof Error && (cause.message === 'MISSING_LESSON' || cause.message === 'MISSING_MEDIA');
-      setError(unavailable ? messages('practiceOptions')[context.locale].unavailable : copy[context.locale].saveError);
+      setError(unavailable ? 'unavailable' : 'saveError');
     } finally { setBusy(false); }
   }
   const resource = pack && context?.resources.get(pack);
@@ -124,6 +130,7 @@ export function HistoryDownload({ pack, title, showTitle = false }: { pack: stri
   if (installed?.has(resource.id)) return <p className="muted history-installed" role="status">{t.ready}{showTitle && <> · <bdi>{title}</bdi></>}</p>;
   return <div className="history-download">
     <button className="button" type="button" disabled={!active && (!online || !!transfer && !transfer.error)}
+      onKeyDown={preventRepeatedEnter}
       aria-label={`${active ? t.cancel : download}: ${title}`} onClick={() => active ? cancel() : void start(resource)}>
       {active ? t.cancel : <><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>{download} <bdi dir="ltr">{resourceSize(resource.bytes)}</bdi></>}
     </button>

@@ -81,6 +81,66 @@ it('requests headers only for application, documentation and missing pages', asy
   expect(fetch.mock.calls.map(([request]) => request.method)).toEqual(Array(5).fill('HEAD'));
 });
 
+it.each([204, 206, 302, 403, 503])('distinguishes an upstream %i from an absent article', async status => {
+  for (const method of ['GET', 'HEAD']) {
+    const cancel = vi.fn();
+    const fetch = vi.fn(async () => new Response(status === 204 ? null : new ReadableStream({ cancel }), {
+      status, headers: { Location: '/prerender/internal' },
+    }));
+    const env = { ASSETS: { fetch } } as unknown as Parameters<typeof worker.fetch>[1];
+    const request = new Request('https://lingfern.test/docs/en/guide', { method });
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(response.status).toBe(status >= 400 ? status : 502);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(response.headers.has('Location')).toBe(false);
+    if (status !== 204) expect(cancel).toHaveBeenCalledOnce();
+  }
+});
+
+it('does not publish unreadable or blank article text when adapting a neutral link', async () => {
+  for (const body of [null, '  ', new Uint8Array([0x61, 0xff]), new ReadableStream({ start(c) { c.error(Error('offline')); } })]) {
+    const env = { ASSETS: { fetch: async () => new Response(body) } } as unknown as Parameters<typeof worker.fetch>[1];
+    const request = new Request('https://lingfern.test/docs/guide');
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+    expect(response.status).toBe(502);
+    expect(response.body).toBeNull();
+  }
+});
+
+it('rejects a broken application shell before rendering route metadata', async () => {
+  const env = { LOCAL_AUTH: 'true', CF_VERSION_METADATA: { id: 'local' } };
+  for (const candidate of [new Response(null, { status: 204 }), new Response('part', { status: 206 }),
+    new Response('   '), new Response(Uint8Array.of(97, 255)), new Response('x'.repeat(65537))]) {
+    const request = new Request('https://lingfern.test/today');
+    const assets = { ASSETS: { fetch: async () => candidate } };
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0],
+      { ...env, ...assets } as unknown as Parameters<typeof worker.fetch>[1], {} as ExecutionContext);
+    expect(response.status).toBe(502);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(response.headers.has('X-Lingfern-Version')).toBe(false);
+    expect(response.body).toBeNull();
+  }
+});
+
+it('serves HEAD and missing pages without waiting for a discarded body to settle', async () => {
+  const cancel = vi.fn(() => new Promise<void>(() => {}));
+  const fetch = async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/404' && request.method === 'GET') return new Response('Back to Today');
+    return new Response(new ReadableStream({ cancel }), { status: path === '/missing' ? 404 : 200 });
+  };
+  const env = { LOCAL_AUTH: 'true', CF_VERSION_METADATA: { id: 'local' }, ASSETS: { fetch } } as unknown as Parameters<typeof worker.fetch>[1];
+  for (const [path, method] of [['/today', 'HEAD'], ['/docs/guide', 'HEAD'], ['/missing', 'HEAD'], ['/missing', 'GET']]) {
+    const request = new Request('https://lingfern.test' + path, { method, headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+    expect(response.status).toBe(path === '/missing' ? 404 : 200);
+    expect(await response.text()).toBe(method === 'GET' ? 'Back to Today' : '');
+  }
+  expect(cancel).toHaveBeenCalledTimes(5);
+});
+
 it('releases discarded document responses and keeps the chosen 404 readable', async () => {
   for (const fallback of ['custom', 'missing', 'offline']) {
     const cancelled: string[] = [];

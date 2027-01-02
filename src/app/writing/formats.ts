@@ -2,12 +2,13 @@ import { renderToString } from 'katex';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 import { encodeBase64 } from '../../shared/base64';
 import { fileNamePrefix, portableFileName } from '../../shared/exportName';
-import { officeImageLimit, officePackageLimits, wordMime, writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLimit, writingLimit, writingTitleLimit, type WritingRevision } from '../../shared/writing';
+import { officeImageLimit, officePackageLimits, wordMime, writingAttachmentTextLimit, writingContent, writingDocxLimit,
+  writingDocumentLimit, writingFolderLimit, writingLimit, writingTitleLimit, type WritingRevision } from '../../shared/writing';
 import { graphemePrefix } from '../../shared/graphemes';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem, safeStem, type ChooseZipFolder } from './files';
-import { loadWordReader } from './wordReader';
+import { loadOfficeImport, loadWordReader } from './wordReader';
 import { cleanWritingHtml, escapeLineEnds, htmlToMarkdown, markdownToHtml, plainText, protectParagraphMarkdown } from './markdown';
 
 export { wordSelectionRange } from './offsets';
@@ -48,6 +49,7 @@ const rtfDestinations = new Set([
   'fonttbl', 'colortbl', 'stylesheet', 'info', 'listtable', 'listoverridetable', 'object', 'objdata',
   'revtbl', 'author', 'annotation', 'atnauthor', 'atnid', 'atndate', 'atnref', 'atntime', 'fldinst',
   'xe', 'tc', 'tcn', 'bkmkstart', 'bkmkend',
+  'ftnsep', 'ftnsepc', 'ftncn', 'aftnsep', 'aftnsepc', 'aftncn',
   'header', 'headerf', 'headerl', 'headerr', 'footer', 'footerf', 'footerl', 'footerr',
 ]);
 
@@ -323,26 +325,29 @@ export async function importZip(file: File, folder: string, choose?: ChooseZipFo
 
 // References keep their body text even if the native layout reader cannot
 // open the package. No editable targets or auxiliary stories leave this path.
-export async function wordReference(file:File) {
-  const bytes=await wordBytes(file);
-  const { officePackage, wordHtml } = await loadWordReader(() => import('./officeImport'), 'officeImport');
+export async function wordReference(file: File) {
+  const bytes = await wordBytes(file);
+  const { officePackage, wordHtml } = await loadOfficeImport();
   const { wordForEditing } = await loadWordReader(() => import('./wordRoundTrip'), 'wordRoundTrip');
   const { assistantWordCopy } = await loadWordReader(() => import('./wordPrivacy'), 'wordPrivacy');
-  const source=await wordForEditing({bytes,files:officePackage(bytes)});
-  const copy=assistantWordCopy(source.files);
-  const text=markdownFromText(await wordHtml(copy.files,{textOnly:true,styleMap:['u => u'],bodyOnly:true}),'html');
-  if (!text.trim() || text.length>=200_000) return {text};
+  const source = await wordForEditing({ bytes, files: officePackage(bytes) });
+  const copy = assistantWordCopy(source.files);
+  const text = markdownFromText(await wordHtml(copy.files, { textOnly: true, styleMap: ['u => u'], bodyOnly: true }), 'html');
+  const budget = Math.min(24_000, writingAttachmentTextLimit - text.length - 32);
+  if (!text.trim() || budget <= 0) return { text };
   try {
-    const {inspectWordSource,fittedLayout}=await import('./wordFormatActions');
-    const {wordLayout}=await inspectWordSource(source);
+    const { inspectWordSource, fittedLayout } = await import('./wordFormatActions');
+    const { wordLayout } = await inspectWordSource(source);
     if (wordLayout) {
-      const reference={...wordLayout,styles:[],paragraphs:wordLayout.paragraphs.map(({n,style,format,runs,cell,list,level})=>
-        ({n,style,format,runs,cell,list,level}))};
-      const layout=fittedLayout(reference,Math.min(24000,200_000-text.length-32));
-      if (layout) return {text,layout:'\n\n'+JSON.stringify({referenceLayout:layout})};
+      // Forward body formatting without text, editing targets or auxiliary stories.
+      const { count, formats, page, sections, incomplete } = wordLayout;
+      const paragraphs = wordLayout.paragraphs.map(({ n, style, format, runs, cell, list, level }) =>
+        ({ n, style, format, runs, cell, list, level }));
+      const layout = fittedLayout({ count, formats, page, sections, incomplete, paragraphs, styles: [] }, budget);
+      if (layout) return { text, layout: '\n\n' + JSON.stringify({ referenceLayout: layout }) };
     }
-  } catch { /* The validated text is still useful independently. */ }
-  return {text};
+  } catch { /* Formatting is optional. */ }
+  return { text };
 }
 
 export async function importDocument(file: File, textOnly = false) {
@@ -351,7 +356,7 @@ export async function importDocument(file: File, textOnly = false) {
   if (ext === 'json') return normalizeEndings(parsePortableDocument(await readWritingText(file)).markdown);
   if (ext === 'rtf') return rtfToMarkdown(new Uint8Array(await file.arrayBuffer()), textOnly);
   if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
-    const { importOffice } = await import('./officeImport');
+    const { importOffice } = await loadOfficeImport();
     const bytes = ext === 'odt' ? await bytesFrom(file, zipImportLimit.maxCompressed) : await wordBytes(file);
     const html = await importOffice(bytes, ext === 'odt' ? ext : 'docx', textOnly);
     const markdown = htmlToMarkdown(html, true);
@@ -408,7 +413,7 @@ function defaultListStarts(html: string) {
 
 export async function wordMarkdown(files: Record<string, Uint8Array>, keepEmpty = false, bodyOnly = false,
   stored?: string | ((index: string) => boolean)) {
-  const { wordHtml } = await import('./officeImport');
+  const { wordHtml } = await loadOfficeImport();
   const html = await wordHtml(files, { styleMap: ['u => u'], keepEmpty, projection: true, bodyOnly });
   function project(version: 'current' | 'beforeLists' | 'previous' | 'wordCode', source = html) {
     const markdown = htmlToMarkdown(source, true, version);
@@ -448,7 +453,7 @@ export function hasEmptyParagraphs(markdown: string) {
 async function matchingWordMarkdown(files: Record<string, Uint8Array>, keepEmpty: boolean, stored?: string) {
   const markdown = await wordMarkdown(files, keepEmpty, false, stored);
   if (stored === undefined || markdown === stored) return markdown;
-  const { wordHtml } = await import('./officeImport');
+  const { wordHtml } = await loadOfficeImport();
   // Recognize stored indexes with collapsed breaks or missing underlines.
   if (stored === htmlToMarkdown(defaultListStarts(await wordHtml(files, { projection: true })), false, 'legacy')) return stored;
   if ((markdown.includes('&#') || /\\[$.)]|[\u0085\u2028]|^\x60{4}|\]\(</mu.test(markdown)) &&
@@ -563,7 +568,7 @@ async function exportWord(row: WritingRevision) {
 }
 
 export async function projectWord(bytes: Uint8Array<ArrayBuffer>) {
-  const { assertWordPackage, officePackage } = await import('./officeImport');
+  const { assertWordPackage, officePackage } = await loadOfficeImport();
   const files = officePackage(bytes);
   assertWordPackage(files);
   return (await indexWord(bytes, files)).markdown;

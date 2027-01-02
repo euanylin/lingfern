@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { Document, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
+import { Document, ExternalHyperlink, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
 import { legacyWord } from '../../src/app/writing/legacyWord';
 
 const packageNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -61,6 +61,40 @@ test('Word references can describe body formatting without including target IDs,
   expect(result.styled[0].text).toContain('"size":13');
   expect(result.styled[0].text).toContain('"italic":true');
   expect(JSON.stringify(result)).not.toMatch(/Private running head|target|originalDocx|base64/);
+});
+
+test('Office attachments keep link labels and leave their targets in the local document', async ({ page }) => {
+  const url = 'https://example.org/reference?invite=private-id';
+  const address = 'mailto:private@example.org';
+  const visible = 'https://example.org/visible';
+  const docx = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph({ children: [
+    new TextRun('See '), new ExternalHyperlink({ link: url, children: [new TextRun({ text: 'source', bold: true })] }),
+    new TextRun(' or '), new ExternalHyperlink({ link: address, children: [new TextRun('contact')] }),
+    new TextRun(' ' + visible),
+  ] })] }] }));
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const content = `<office:document-content xmlns:office="${ns}office:1.0" xmlns:text="${ns}text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <office:body><office:text><text:p>See <text:a xlink:href="${url}">source</text:a> or <text:a xlink:href="${address}">contact</text:a> ${visible}</text:p></office:text></office:body>
+  </office:document-content>`;
+  const odt = zipSync({ 'content.xml': strToU8(content) });
+  for (const [name, bytes] of [['notes.docx', docx], ['notes.odt', odt]] as const) {
+    const result = await page.evaluate(async ({ name, data }) => {
+      const { addAttachments, providerAttachments } = await import('/src/app/writing/attachments.ts' as string);
+      const { importDocument } = await import('/src/app/writing/formats.ts' as string);
+      const file = new File([new Uint8Array(data)], name);
+      const { items, failure } = await addAttachments([], [file]);
+      return { failure, local: await importDocument(file), plain: providerAttachments(items, false), styled: providerAttachments(items, true) };
+    }, { name, data: Array.from(bytes) });
+    expect(result.failure).toBeUndefined();
+    expect(result.local).toContain(url);
+    expect(result.local).toContain(address);
+    for (const sent of [result.plain, result.styled]) {
+      expect(sent[0].text).toContain('source');
+      expect(sent[0].text).toContain('contact');
+      expect(sent[0].text.replaceAll('&#58;', ':')).toContain(visible);
+      expect.soft(JSON.stringify(sent), name).not.toMatch(/private-id|private@example\.org|mailto:/);
+    }
+  }
 });
 
 test('a binary Word attachment supplies only its body text', async ({ page }) => {
@@ -147,13 +181,37 @@ test('a Writing backup exposes only live draft titles and text, never revisions,
     const { addAttachments } = await import('/src/app/writing/attachments.ts' as string);
     const doc={title:'Draft',markdown:'Visible text',docx:'QUJD',originalDocx:'REVG',folder:'Personal',deleted:false,
       id:crypto.randomUUID(),revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
-    const backup={product:'Lingfern',kind:'writing',version:1,documents:[doc,{...doc,deleted:true,markdown:'Hidden'}],
+    const deletedCopy = { ...doc, id: crypto.randomUUID(), title: 'Notes [deleted sync version ' + doc.revision.slice(0, 8) + ']', markdown: 'Deleted on another device' };
+    const backup={product:'Lingfern',kind:'writing',version:1,documents:[doc,{...doc,deleted:true,markdown:'Hidden'},deletedCopy],
       versions:[{...doc,markdown:'Prior version'}],extensions:[{id:crypto.randomUUID(),name:'Example',kind:'rule',
         description:'test',content:'Private instructions',enabled:false,files:[]}]};
     const {items,failure}=await addAttachments([],[new File([JSON.stringify(backup)],'backup.json')]);
     return {text:items[0]?.text,failure};
   });
   expect(result).toEqual({text:JSON.stringify({title:'Draft',markdown:'Visible text'}),failure:undefined});
+});
+
+test('the attachment limit counts the separator between exported drafts', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { addAttachments } = await import('/src/app/writing/attachments.ts' as string);
+    const { writingAttachmentTextLimit: limit } = await import('/src/shared/writing.ts' as string);
+    const draft = (markdown: string) => ({
+      title: 'Draft', markdown, folder: '', deleted: false,
+      id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    });
+    const overhead = 2 * JSON.stringify({ title: 'Draft', markdown: '' }).length + 1;
+    const first = draft('x'.repeat(limit - overhead - 1));
+    const read = async (last: string) => {
+      const backup = { product: 'Lingfern', kind: 'writing', version: 1, documents: [first, draft(last)], versions: [] };
+      const { items, failure } = await addAttachments([], [new File([JSON.stringify(backup)], 'backup.json')]);
+      return { count: items.length, failure, fits: items[0]?.text.length === limit };
+    };
+    return [await read('y'), await read('yz')];
+  });
+  expect(result).toEqual([
+    { count: 1, failure: undefined, fits: true },
+    { count: 0, failure: 'ATTACHMENT_SIZE', fits: false },
+  ]);
 });
 
 test('renamed and truncated Writing exports cannot send private fields as plain text', async ({ page }) => {
@@ -235,6 +293,28 @@ test('ODT attachments omit changes, annotations, hidden text, note bodies and im
   expect(result.local).not.toMatch(/Former author|Deleted|Secret|Conditional|Variable|Reviewer|Comment|Title/);
 });
 
+test('ODT attachments honor hidden defaults and explicit paragraph and run overrides', async ({ page }) => {
+  const base = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const ns = `xmlns:office="${base}office:1.0" xmlns:style="${base}style:1.0" xmlns:text="${base}text:1.0" xmlns:fo="${base}xsl-fo-compatible:1.0"`;
+  const styles = `<office:document-styles ${ns}><office:styles>
+    <style:default-style style:family="paragraph"><style:text-properties text:display="none" fo:font-weight="bold"/></style:default-style>
+    <style:style style:name="Public" style:family="paragraph"><style:text-properties text:display="true"/></style:style>
+    <style:style style:name="Show" style:family="text"><style:text-properties text:display="true" fo:font-weight="normal"/></style:style>
+  </office:styles></office:document-styles>`;
+  const content = `<office:document-content ${ns}><office:automatic-styles>
+    <style:style style:name="Inherited" style:family="paragraph"/>
+    <style:style style:name="Visible" style:family="paragraph" style:parent-style-name="Public"/>
+  </office:automatic-styles><office:body><office:text>
+    <text:p>Secret by default</text:p>
+    <text:p text:style-name="Inherited">Secret by inheritance</text:p>
+    <text:p text:style-name="Visible"><text:span>Public paragraph</text:span></text:p>
+    <text:p>Private<text:span text:style-name="Show">Public run</text:span>Private</text:p>
+    <text:section text:display="none"><text:p text:style-name="Public">Secret section</text:p></text:section>
+  </office:text></office:body></office:document-content>`;
+  expect(await extract(page, { 'content.xml': content, 'styles.xml': styles }, 'odt'))
+    .toEqual({ text: '**Public paragraph**\n\nPublic run', failure: undefined });
+});
+
 for (const [name, ns] of Object.entries({ transitional, strict })) {
   test(`uses ${name} presentation order and position, skipping blank and unreferenced slides`, async ({ page }) => {
     expect(await extract(page, deck(ns))).toEqual({ text: '[Slide 1]\nIntroduction\n\n[Slide 3]\nConclusion', failure: undefined });
@@ -300,6 +380,17 @@ for (const [name,ns] of Object.entries({transitional,strict})) {
     expect(result.text).toBe('[Sheet 1 · 成绩]\nA1: Student\tB1: FALSE\tC1: =SUM(C2:C6)\n\n[Sheet 3 · Notes]\nB1: Visible');
   });
 
+  test(`keeps zero-size and default-hidden ${name} cells out of chat attachments`, async ({ page }) => {
+    const entries = workbook(ns), sheet = 'xl/worksheets/sheet8.xml';
+    entries[sheet] = entries[sheet]
+      .replace('<sheetData>', '<sheetFormatPr defaultRowHeight="15" zeroHeight="1"/><cols><col min="2" max="2" width="0.00"/></cols><sheetData>')
+      .replace('</sheetData>', `<row hidden="0" r="2"><c r="A2"><v>Visible</v></c><c r="B2"><v>Private</v></c></row>
+        <row ht="0" hidden="0"><c r="A3"><v>Private</v></c></row>
+        <row hidden=" true "><c r="A4"><v>Private</v></c></row></sheetData>`);
+    expect(await extract(page, entries, ns === strict ? 'xlsm' : 'xlsx'))
+      .toEqual({ text: '[Sheet 1 · 成绩]\nA2: Visible\n\n[Sheet 3 · Notes]\nB1: Visible', failure: undefined });
+  });
+
   test(`skips ${name} hidden rows and column ranges before resolving shared strings`, async ({ page }) => {
     const entries = workbook(ns), sheet = 'xl/worksheets/sheet8.xml';
     entries[sheet] = entries[sheet]
@@ -312,6 +403,21 @@ for (const [name,ns] of Object.entries({transitional,strict})) {
       .toEqual({ text: '[Sheet 1 · 成绩]\nA1: Student\tC1: =SUM(C2:C6)\n42\tAC3: 7\n\n[Sheet 3 · Notes]\nB1: Visible', failure: undefined });
   });
 }
+
+test('uses Office media types for extensionless slide and sheet attachments', async ({ page }) => {
+  const pack = (entries: Record<string, string>) => Array.from(zipSync(
+    Object.fromEntries(Object.entries(entries).map(([name, text]) => [name, strToU8(text)]))));
+  const text = await page.evaluate(async ([slides, sheet]) => {
+    const { addAttachments } = await import('/src/app/writing/attachments.ts' as string);
+    const { items } = await addAttachments([], [
+      new File([new Uint8Array(slides)], 'Slides', { type: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12' }),
+      new File([new Uint8Array(sheet)], 'Sheet', { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' }),
+    ]);
+    return items.map((item: { text: string }) => item.text);
+  }, [pack(deck()), pack(workbook())]);
+  expect(text).toEqual(['[Slide 1]\nIntroduction\n\n[Slide 3]\nConclusion',
+    '[Sheet 1 · 成绩]\nA1: Student\tB1: FALSE\tC1: =SUM(C2:C6)\n\n[Sheet 3 · Notes]\nB1: Visible']);
+});
 
 test('reads UTF-16 Office attachment parts while excluding hidden rows and slides', async ({ page }) => {
   const utf16 = (xml: string, bigEndian: boolean) => {

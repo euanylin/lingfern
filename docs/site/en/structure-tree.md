@@ -140,7 +140,7 @@ A perception verb can also allow two readings. With the local rules, parse `I sa
 
 ## Analyse a word {#分析单词}
 
-The first time you open **Morphology tree**, the input and the tree show `ungrammatically`. Follow the steps from the root to the whole word, `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. As in a syntax tree, you can undo a clear operation. If you leave the canvas empty and reopen the page, the example returns.
+The first time you open **Morphology tree**, the input and the tree show `ungrammatically`. Follow the steps from the root to the whole word, `grammar` → `grammatical` → `ungrammatical` → `ungrammatically`. In either mode, if you leave the tree blank after clearing it, the example returns when you reopen the editor. If you start a chat on the blank tree, the editor keeps that tree and its chat instead.
 
 Set the language in **Theory → Analysis language** and enter a word. The sections below give examples to try and describe the scope of analysis for each language.
 
@@ -156,7 +156,7 @@ Enter another word and press Enter to change the example. For `unlockable`, the 
 | Morpheme boundaries | `govern + ment + al`, `happy + -ness` | Looks for a supported derivation. With evidence for boundaries alone, it keeps the parts side by side for you to check the hierarchy. |
 | Order of formation | `govern → government → governmental` | Builds intermediate levels in the given order. You can also use `->`. Check the steps yourself. |
 | Known hierarchy or custom template | `[blackboards [blackboard black board] -s]` | Keeps the branch order you supplied. |
-| Build by hand | Edit `X` in a blank tree | Add children one level at a time from the node menu. Save an existing draft first if needed. You can undo clearing. |
+| Build by hand | Edit `X` in a blank tree | Add children one level at a time from the node menu. Save an existing draft first if needed. **Clear** opens a separate blank tree. Before leaving the editor, use **Undo** to restore the previous tree and its chat. |
 
 Drag a node to change its parent. Move it left or right to reorder siblings. Double-click a node to edit its label. The editor restores your current draft automatically. Before moving to another word, choose **Save** and give the tree a name so you can reopen it from history. To change word classes, features or special relations, ask the assistant or edit the exported JSON and import it again.
 
@@ -362,7 +362,7 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 
 ## Save, transfer and export {#保存迁移和导出}
 
-- Each local profile keeps separate drafts, node selections, chats and undo history for each tree. Depending on available space, reloading restores up to 10 undo and 10 redo steps. Unnamed drafts and their chats stay on this device. Profile backups exclude chats.
+- Each local profile keeps separate drafts, node selections, chats and undo history for each tree. Depending on available space, reloading restores up to 10 undo and 10 redo steps. After you reload or reopen the editor, you can no longer undo **Clear**. Unnamed drafts and their chats stay on this device. Profile backups exclude chats.
 - If another window changes the draft, autosave stops. Before reloading, export the current tree as JSON and copy any input you haven’t turned into a tree. Confirming the reload opens the latest draft saved on this device.
 - Choose **Save** and give each analysis a distinct name so you can reopen it from Library history. The list shows the 100 most recent distinct entries across the dictionary, usage, IPA and trees combined. The names `Lesson` and `Lesson.pdf` identify separate snapshots.
 - In the Library’s **Lookup history**, select the name to open the default tree. If the saved trees differ, expand **Trees saved under this name on other devices** and use the dates and times to choose a JSON copy to download. Each device contributes at most its last verifiable, undeleted tree, which may be an older draft. Deleting the entry also removes the copies already synced under that name. Download any you want to keep first.

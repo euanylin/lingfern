@@ -11,6 +11,8 @@ Usa **Inserisci → Immagine**, trascina un’immagine su una pagina o incollala
 
 Scegli **DOCX** per conservare i contenuti multimediali originali. Usa un lettore che supporti direttamente il formato incorporato. I lettori meno recenti potrebbero non visualizzare le immagini SVG o WebP. **Stampa o salva come PDF** usa il motore di stampa del browser.
 
+Nell’esportazione in HTML, RTF o ODT, le immagini BMP e SVG statiche vengono convertite in PNG. Le immagini grandi possono essere ridimensionate.
+
 | Contenuto | Comportamento |
 | --- | --- |
 | DOCX invariato | Salva come Word scarica i byte originali. |

@@ -2,7 +2,7 @@ import { withStoredCatalogue } from './fixtures/installedPack';
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../src/data/db';
-import { installOfflineResources, offlineCacheName, offlineGroupReady, offlineGroups, offlineMarker } from '../src/data/offline';
+import { installOfflineResources, offlineCacheName, offlineGroupReady, offlineGroups, offlineInventory, offlineMarker } from '../src/data/offline';
 import { installImportedPack, installResourcePack } from '../src/data/installImportedPack';
 import { readResourceBytes, resourceDigest } from '../src/data/resourceBytes';
 
@@ -146,7 +146,7 @@ it.each(installers.flatMap(installer => ['cached', 'marker', 'final readiness'].
   } finally { vi.unstubAllGlobals(); }
 });
 
-it.each(['before commit', 'after commit', 'repair', 'before installation'])('counts a public ZIP in an interrupted batch only when usable: %s', async phase => {
+it.each(['before commit', 'after commit', 'repair', 'before installation', 'partial cancel', 'partial quota'])('counts a public ZIP in an interrupted batch only when usable: %s', async phase => {
   const controller = new AbortController(), name = offlineCacheName(group), marker = offlineMarker(group);
   const entries = new Map<string, Response>();
   if (phase === 'repair' || phase === 'before installation') entries.set(marker, new Response(group.version));
@@ -157,23 +157,31 @@ it.each(['before commit', 'after commit', 'repair', 'before installation'])('cou
   const last = group.files[group.files.length - 1].path;
   const cache = {
     put: async (path: string, response: Response) => {
+      if (phase === 'partial quota' && entries.size === 1) throw new DOMException('Full', 'QuotaExceededError');
       entries.set(path, response.clone());
+      if (phase === 'partial cancel') controller.abort();
       if (path === (phase === 'after commit' ? marker : last)) controller.abort();
     },
     match: async (path: string) => entries.get(path)?.clone(),
     keys: async () => [...entries.keys()].map(path => new Request(new URL(path, 'https://lingfern.test'))),
   };
-  const storage = { has: vi.fn(async (key: string) => key === name), open: async () => cache, match: cache.match };
+  const dispatchEvent = vi.fn();
+  const storage = { has: vi.fn(async (key: string) => key === name), keys: async () => [name], open: async () => cache, match: cache.match };
   vi.stubGlobal('location', { origin: 'https://lingfern.test' });
-  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', withStoredCatalogue(storage));
+  vi.stubGlobal('window', { caches: storage, dispatchEvent }); vi.stubGlobal('caches', withStoredCatalogue(storage));
   vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });
   try {
     const task = installImportedPack({ kind: 'resource', pack: { id: group.id, version: group.version, files } }, 'batch-import', controller.signal);
     if (phase === 'after commit' || phase === 'repair') await expect(task).resolves.toBeUndefined();
+    else if (phase === 'partial quota') await expect(task).rejects.toMatchObject({ name: 'QuotaExceededError' });
     else await expect(task).rejects.toMatchObject({ name: 'AbortError' });
-    expect(controller.signal.aborted).toBe(true);
+    expect(controller.signal.aborted).toBe(phase !== 'partial quota');
     if (phase === 'before installation') expect(storage.has).not.toHaveBeenCalled();
-    expect(await offlineGroupReady(group)).toBe(phase !== 'before commit');
+    expect(dispatchEvent).toHaveBeenCalledTimes(phase === 'before installation' ? 0 : 1);
+    if (phase.startsWith('partial')) expect(entries.size).toBe(1);
+    const inventory = await offlineInventory();
+    expect(inventory.stored.has(group.id)).toBe(true);
+    expect(inventory.installed.has(group.id)).toBe(phase !== 'before commit' && !phase.startsWith('partial'));
   } finally { vi.unstubAllGlobals(); }
 });
 
@@ -253,7 +261,8 @@ it.each(['bytes', 'type', 'read', 'write', 'cancel'])('checks installed non-medi
   const storage = withStoredCatalogue({ has: async (key: string) => key === name, open: async () => cache, match });
   const registration = { active: { state: 'activated' } };
   vi.stubGlobal('location', { origin });
-  vi.stubGlobal('window', { caches: storage });
+  const dispatchEvent = vi.fn();
+  vi.stubGlobal('window', { caches: storage, dispatchEvent });
   vi.stubGlobal('caches', storage);
   vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => registration, ready: Promise.resolve(registration) } });
   const pack = { id: group.id, version: group.version, files: { ...files, 'manifest.json': new Uint8Array([1]) } };
@@ -268,6 +277,7 @@ it.each(['bytes', 'type', 'read', 'write', 'cancel'])('checks installed non-medi
         expect(match.mock.calls.filter(([key]) => key === path)).toHaveLength(1);
       }
       expect(cache.put).toHaveBeenCalledTimes(fault === 'write' ? 1 : 0);
+      expect(dispatchEvent).not.toHaveBeenCalled();
       expect(new Uint8Array(await entries.get(path)!.clone().arrayBuffer())).toEqual(damaged);
       first = false;
       cache.put.mockClear();
@@ -276,6 +286,7 @@ it.each(['bytes', 'type', 'read', 'write', 'cancel'])('checks installed non-medi
     first = false;
     await install();
     expect(cache.put.mock.calls.map(([key]) => key)).toEqual(fault === 'cancel' ? [] : [path]);
+    expect(dispatchEvent).toHaveBeenCalledTimes(2);
     expect(match.mock.calls.every(([key]) => key !== '/manifest.json')).toBe(true);
     expect(new Uint8Array(await entries.get(path)!.clone().arrayBuffer())).toEqual(bytes);
     expect(await entries.get(marker)!.clone().text()).toBe(group.version);

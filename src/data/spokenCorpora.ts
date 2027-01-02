@@ -1,5 +1,5 @@
-import retainedListeningPacks from '../../content/corpus/retained-listening-packs.json';
-import { maxInstalledSpokenBanks, spokenCorpusSchema } from '../core/spokenSchema';
+import { corpusBankKind, customCorpusLimit } from '../core/corpusLimits';
+import { maxInstalledSpokenBanks, storedSpokenCorpusSchema } from '../core/spokenSchema';
 import { communityPackageReady } from './communityInstall';
 import { loadReviews, reviewedExcerpts } from './corpusReview';
 import { communityPacks, type CommunityPackageRecord } from './db';
@@ -34,7 +34,7 @@ export async function loadSpokenCorpora(profileId: string, selection?: { materia
 }
 
 export async function reviewedSpokenBank(value: unknown, hash: string) {
-  const spoken = spokenCorpusSchema.parse(value);
+  const spoken = storedSpokenCorpusSchema.parse(value);
   if (spoken.communityPackageId !== hash) throw new Error('CORPUS_INTEGRITY');
   const records = (await Promise.all(spoken.records.map(async record => ({ ...record,
     clips: await reviewedExcerpts(record, record.clips) })))).filter(record => record.clips.length);
@@ -45,9 +45,14 @@ export async function verifiedSpokenCorpora(packs: CommunityPackageRecord[]) {
   // A new offline profile can have neither a catalogue nor a recording bank.
   if (!packs.length) return [];
   await loadRuntimeResources();
-  const site = new Map(runtimeResources.sources.packs.filter(pack => pack.skill === 'listening').map(pack => [pack.id, pack.sha256]));
-  const banks = packs.filter(pack => pack.state === 'ready' && pack.spoken && (!site.has(pack.id) || site.get(pack.id) === pack.hash));
-  if (banks.length > maxInstalledSpokenBanks || banks.filter(pack => !site.has(pack.id) && !retainedListeningPacks.records.some(entry => entry.id === pack.id && entry.sha256 === pack.hash)).length > 100) throw new Error('CORPUS_LIMIT');
+  let custom = 0;
+  const banks = packs.filter(pack => {
+    if (pack.state !== 'ready') return false;
+    const kind = corpusBankKind(pack, 'listening', runtimeResources.sources.packs);
+    if (kind === 'custom') custom++;
+    return !!kind;
+  });
+  if (banks.length > maxInstalledSpokenBanks || custom > customCorpusLimit) throw new Error('CORPUS_LIMIT');
   // Let the lazy review table load while Cache Storage checks the recordings.
   const reviews = Promise.resolve(loadReviews(banks.flatMap(pack => pack.spoken!.records))).catch(() => undefined);
   const ready = await Promise.all(banks.map(async pack => {

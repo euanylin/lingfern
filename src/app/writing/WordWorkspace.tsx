@@ -16,6 +16,7 @@ const TextPreview = lazyPreview<{ text: string }>(() => import('./WritingDiff'),
 
 export type PageHandle = {
   selectAll(): void; clearSelection(): void; flush: () => Promise<boolean>; report: () => void;
+  dropImages(files: File[], x: number, y: number): Promise<boolean>;
 };
 
 function sameBody(a: WritingRevision, b: WritingRevision) {

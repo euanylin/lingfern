@@ -2,6 +2,7 @@ import { isImeKey } from '../ime';
 import { followMotionPreference } from '../motion';
 import { frameworkLabels, presetLabel } from './preferences';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMessageKey } from '../useMessageKey';
 import { createPortal } from 'react-dom';
 import { matchingPreset, presetConfigKey, writePreferences, type TreePreferences } from '../../data/treePreferences';
 import { messages } from '../../locales';
@@ -157,7 +158,7 @@ export function TheoryPanel({tree,generated,pending,canReparse,profileId,locale,
   const [changed,setChanged] = useState(false);
   const reproject = changed || (resolved.language !== info.language && !!tree.basis && info.theory?.mode === 'syntax');
   const [saving,setSaving] = useState(false);
-  const [error,setError] = useState('');
+  const [error,setError] = useMessageKey({ stale: t.stale, invalid: t.invalid, saveError: w.saveError });
   useEffect(()=>{
     if (preferences === base && !saving) { update(prefs);setBase(prefs); }
   },[prefs]);
@@ -267,13 +268,13 @@ export function TheoryPanel({tree,generated,pending,canReparse,profileId,locale,
       ...(patch.clause === 'S' && {vpSubject:false}),...(patch.vpSubject && theory.clause === 'S' && {clause:'TP'})});
   }
   async function save(next: TreePreferences) {
-    if (!current()) { setError(t.stale); return false; }
-    if (next.custom && containsCredential(next.custom)) { setError(t.invalid); return false; }
+    if (!current()) { setError('stale'); return false; }
+    if (next.custom && containsCredential(next.custom)) { setError('invalid'); return false; }
     setSaving(true); setError('');
     try {
       const stored=await writePreferences(profileId,mode,base,next);
       setBase(stored); update(stored); return stored;
-    } catch { setError(w.saveError); return false; }
+    } catch { setError('saveError'); return false; }
     finally { setSaving(false); }
   }
   async function savePreset(action:'update'|'create') {
@@ -292,7 +293,7 @@ export function TheoryPanel({tree,generated,pending,canReparse,profileId,locale,
   async function commit() {
     if (saving || !after) return;
     if (preferences !== base && !await save(preferences)) return;
-    if (!current()) { setError(t.stale); return; }
+    if (!current()) { setError('stale'); return; }
     if (changed || language !== selectedLanguage(info)) apply(after,preview.deferred);
     else if (JSON.stringify(display) !== JSON.stringify(info.display ?? initialDisplay)) applyDisplay(display);
     closeModal(dialog.current,close);

@@ -36,23 +36,54 @@ export function sentenceSegments(text: string, unwrap = false) {
   return merged;
 }
 
-// A quoted question or parenthetical exclamation can continue in the same sentence.
-export function sequenceSegments(parts: ReturnType<typeof sentenceSegments>) {
-  let merged: typeof parts | undefined;
+// A title or aside can end in punctuation before the sentence's main verb.
+function questionBoundary(before: string, after: string) {
+  if (!/[!?]\s*$/.test(before) || !/^\s*[a-z]/.test(after) || /\n\s*\n/.test(before)) return 'break';
+  const text = after.trimStart();
+  // Dialogue can have several questions or exclamations in lower case.
+  if (/^(?:what|why|who|where|how|when|whose)\b/.test(text)
+    || text.includes('?') && /^(?:[a-z]+ ){1,2}(?:I|he|she|we|you|it|they|my|your|thou|ye|his|her|there|our|the|this|that|a|an)\b/.test(text)) return 'break';
+  const title = /(?:\S\s+["“]?[A-Z][A-Za-z'’-]*|\d|[\s—]an? \w+|\s)[!?]+\s*$/.test(before);
+  const aside = /(?:,\s*(?:\w+ )?\w+|(?:—|--)[^!?]{1,48})!\s*$/.test(before);
+  const question = /\?\s*$/.test(before);
+  const auxiliary = /^(?:is|are|was|were|has|had|could|would|should|did|does)\s+(?!(?:I|he|she|we|you|it|they|thou|ye|there)\b)/.test(text);
+  if (auxiliary && (title || aside || question) || title && /^[a-z]{2,}(?:es|ed)\b/.test(text)) return 'join';
+  if (title || aside && !/^(?:you|he|she|we|it|my|your|they|the)\b/.test(text)
+    || question && /^(?:and|or|they|he|she|we|it)\b/.test(text)) return 'uncertain';
+  return 'break';
+}
+
+type Segments = ReturnType<typeof sentenceSegments>;
+type SequencePart = Segments[number] & { uncertain?: boolean };
+
+// A gap may include both sides of an uncertain break for context. A sorting
+// question requires three independently usable sentences.
+function questionSegments(parts: Segments, gaps: boolean): SequencePart[] {
+  let merged: SequencePart[] | undefined;
   for (let i = 1; i < parts.length; i++) {
     const before = parts[i - 1].segment, next = parts[i];
-    const joins = /\b(?:e\.g|i\.e)\.\s*$/i.test(before)
-      || /[!?]["”’')]+\s*$/.test(before) && /^\s*[a-z]/.test(next.segment);
-    if (!joins || /\n\s*\n/.test(before) || !next.segment.trim()) {
+    const continuation = !gaps && (/\b(?:e\.g|i\.e)\.\s*$/i.test(before)
+      || /[!?]["”’')]+\s*$/.test(before) && /^\s*[a-z]/.test(next.segment))
+      && !/\n\s*\n/.test(before) && !!next.segment.trim();
+    const boundary = continuation ? 'join' : questionBoundary(before, next.segment);
+    if (boundary === 'break') {
       merged?.push(next);
       continue;
     }
     merged ??= parts.slice(0, i);
     const previous = merged[merged.length - 1];
-    merged[merged.length - 1] = { index: previous.index, segment: previous.segment + next.segment };
+    if (gaps && previous.segment.length + next.segment.length > 600) merged.push(next);
+    else if (!gaps && boundary === 'uncertain') {
+      // Keep both positions for ordering but never score either fragment.
+      merged[merged.length - 1] = { ...previous, uncertain: true };
+      merged.push({ ...next, uncertain: true });
+    } else merged[merged.length - 1] = { ...previous, segment: previous.segment + next.segment };
   }
   return merged ?? parts;
 }
+
+export const sequenceSegments = (parts: Segments) => questionSegments(parts, false);
+export const gapSegments = (parts: Segments): Segments => questionSegments(parts, true);
 
 export function uniqueQuoteSpan(text: string, quote: string) {
   const start = text.indexOf(quote);
@@ -98,9 +129,10 @@ export function matchesSavedPrompt(current: string, saved: string) {
 
 type Span = { start: number; end: number };
 
-export function restorationSentence(text: string, { start, end }: Span, spoken = false) {
+export function restorationSentence(text: string, { start, end }: Span, spoken = false, legacy = false) {
   // Preserve transcript offsets and paragraphs while ignoring printed line wraps.
-  const parts = spoken ? splitSentences(unwrapLines(text)) : sentenceSegments(text);
+  const raw = spoken ? splitSentences(unwrapLines(text)) : sentenceSegments(text);
+  const parts = legacy ? raw : gapSegments(raw);
   const target = parts.findIndex(item => item.index <= start && item.index + item.segment.length >= end);
   const part = parts[target];
   if (!part) return;
@@ -108,6 +140,22 @@ export function restorationSentence(text: string, { start, end }: Span, spoken =
   const cue = gapCue(parts.map(item => questionLabel(item.segment)), target, gap);
   return { index: part.index, segment: part.segment, gap: gap.trim(), cue };
 }
+
+// Reconstruct the previous prompt only from a reviewed answer at the same source position.
+export function matchesShortGap(text: string, current: string, saved: string, answer: string, evidence: Span & { audioStart?: number }) {
+  const split = current.indexOf('\n'), gap = current.slice(split + 1);
+  const offset = gap.indexOf('________');
+  if (split < 0 || offset < 0 || !/[!?]\s/.test(gap)) return false;
+  const exact = gap.slice(0, offset) + answer + gap.slice(offset + 8);
+  const from = text.indexOf(exact, Math.max(0, evidence.start - offset));
+  const start = from + offset, end = start + answer.length;
+  if (from < 0 || start < evidence.start || end > evidence.end) return false;
+  const part = restorationSentence(text, { start, end }, evidence.audioStart !== undefined, true);
+  if (!part || part.gap === gap) return false;
+  const header = current.slice(0, split + 1).replace(numberedMatch, '');
+  return matchesSavedPrompt(timedGap(part.cue, evidence.audioStart) + header + part.gap, saved);
+}
+
 export type ContextPart = Span & { contextEvidence: Span[] };
 
 export function contextFocus(text: string, part: ContextPart) {

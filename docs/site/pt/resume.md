@@ -9,7 +9,9 @@ description: "Volte à atividade em andamento, inicie outra tentativa ou consult
 4. No histórico, use a seta ao lado do título para ver as respostas salvas. O título de um registro completo abre as perguntas originais, os comentários e a pontuação. Tocar no título de um resumo sincronizado pode levar você direto a outra tentativa.
 5. Para repetir, expanda o registro e escolha **Prática** se a opção estiver disponível. Se houver um rascunho das mesmas questões fora do treino combinado, você retoma de onde parou. Caso contrário, começa uma nova tentativa. O resultado original fica salvo. As regras do teste continuam valendo se você repetir um teste enviado com todas as questões originais.
 
-Para corrigir o horário de conclusão, digite a hora local do dispositivo. Se o horário salvo mudar durante a edição, você pode selecionar **Usar o horário salvo**. Para enviar o que digitou, selecione **Manter o que digitei** e depois **Usar este horário**.
+Se restarem apenas os resumos sincronizados, as opções de resposta ou as etapas a ordenar podem mudar ao refazer o exercício. Sem o enunciado original, a palavra a preencher também pode mudar.
+
+Para corrigir o horário de conclusão, digite a hora local do dispositivo. Se o horário salvo ou o fuso horário do dispositivo mudar durante a edição, você pode selecionar **Usar o horário salvo**. Para enviar o que digitou, selecione **Manter o que digitei** e depois **Usar este horário**.
 
 ## Recuperação do rascunho em caso de falha {#check}
 

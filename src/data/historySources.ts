@@ -32,14 +32,14 @@ export function historySource(skill: string, rootId: string, itemId: string, pac
   }
   if (matches.length === 1) return matches[0];
   const id = /^corpus-([a-f0-9]{16,64})/.exec(itemId)?.[1];
-  if (skill === 'reading' && id) {
+  const exact = id ? matches.filter(source => source.excerpts.includes(id.slice(0, 16))) : [];
+  if (id && (skill === 'reading' || !exact.length)) {
     // Shared prefixes are indexed with full IDs, even for a shortened question ID.
     const full = new Set(matches.flatMap(source => source.excerpts.filter(key => key.length === 64 && key.startsWith(id))));
     if (full.size > 1) return;
     const copies = matches.filter(source => source.excerpts.some(key => full.has(key)));
     if (copies.length) return copies.find(source => installed?.(source.pack)) ?? copies[0];
   }
-  const exact = id ? matches.filter(source => source.excerpts.includes(id.slice(0, 16))) : [];
   if (exact.length === 1) return exact[0];
   if (matches.every(source => source.title === matches[0].title)) return { title: matches[0].title };
 }

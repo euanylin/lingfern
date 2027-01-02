@@ -1,5 +1,6 @@
+import { tabKey } from './keyboard';
 import { expectImeKey } from './ime';
-import { failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
+import { failNextDocumentWrite, openWritingPanels, pickCatalogModel, replaceWritingText } from './writing-workspace';
 import { checkAssistantMenus, expandChanges } from './assistant-controls';
 import { expectPickerAlignment, selectPicker } from './picker';
 import { autoSyncFixture, synced } from './autoSyncFixture';
@@ -35,12 +36,6 @@ async function stubModels(page: Page, ids = ['synthetic-model', 'second-model'])
   }));
 }
 
-async function pickCatalogModels(assistant: Locator, ...names: string[]) {
-  for (const name of names) await assistant.getByRole('checkbox', { name: new RegExp(`^${name}(?:$|\\s)`) }).check();
-  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
-  await assistant.locator('.writing-saved-model').filter({ hasText: names[names.length - 1] }).click();
-}
-
 async function openModelSettings(assistant: Locator) {
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '模型设置' }).click();
@@ -63,8 +58,7 @@ async function addModel(assistant: Locator, name = 'synthetic-model', provider?:
   }
   await assistant.locator('.writing-model-form').getByLabel('API 密钥').fill('synthetic-' + name);
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
-  await pickCatalogModels(assistant, name);
-  await expect(assistant.getByRole('button', { name: '选择模型: ' + name })).toBeVisible();
+  await pickCatalogModel(assistant, name);
 }
 
 
@@ -312,6 +306,39 @@ test('mobile keyboard keeps the assistant composer and short landscape editor us
   } finally { await page.close(); }
 });
 
+test('the initial caret in an empty draft keeps retry available after a failed request', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  const editor = Promise.withResolvers<void>();
+  await page.route('**/assets/NativeWord-*.js', async route => {
+    await editor.promise;
+    await route.continue();
+  });
+  await page.locator('.writing-empty-create').click();
+  await expect(page.locator('.writing-filename')).toHaveValue('未命名');
+  await page.route('**/api/writing/generate', route => route.fulfill({ status: 429, json: { reason: 'rate' } }));
+  const prompt = assistant.getByRole('textbox', { name: '你想如何处理？' });
+  await prompt.fill('Next question');
+  const retry = assistant.getByRole('button', { name: '重试', exact: true });
+  try {
+    await prompt.press('Enter');
+    await expect(retry).toBeEnabled();
+    await expect(page.locator('.docx-page')).toHaveCount(0);
+  } finally { editor.resolve(); }
+  await expect(page.locator('.docx-page').first()).toBeVisible();
+  await prompt.click();
+  await expect(retry).toBeEnabled();
+  const sent = page.waitForRequest('**/api/writing/generate');
+  await retry.click();
+  expect(JSON.parse((await sent).postDataJSON().messages.at(-1).content)).toMatchObject({
+    instruction: 'Next question', documentScope: 'current', cursor: { paragraph: 1, offset: 0 },
+  });
+});
+
 test('assistant only sends the current document and keeps the next draft while waiting', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 });
   await page.goto(origin + '/writing');
@@ -359,9 +386,9 @@ test('assistant only sends the current document and keeps the next draft while w
   await expect(assistant.getByRole('alert')).toHaveText(languagePacks['zh-Hans'].structure.incompleteReply);
   await expect(assistant.getByRole('log')).not.toContainText('Incomplete response');
   await expect(prompt).toHaveValue('Next question');
-  const previous = page.waitForRequest('**/api/writing/generate');
   await expect(assistant.getByRole('button', { name: '重试', exact: true })).toBeEnabled();
   await expect(assistant.locator('[data-role=assistant]').getByRole('button',{name:'重新生成'})).toBeVisible();
+  const previous = page.waitForRequest('**/api/writing/generate');
   await assistant.getByRole('button', { name: '重新生成' }).click();
   expect(JSON.parse((await previous).postDataJSON().messages.at(-1).content).instruction).toBe('Summarise');
   await expect(prompt).toHaveValue('Next question');
@@ -1277,6 +1304,12 @@ for (const sample of [
     after: ['Read!more today.'], saved: 'Read&#33;[**more**](https://example.org) today.',
   },
   {
+    name: 'a literal multiplication sign before a bold unit',
+    source: '尺寸为旧值**像素**。',
+    before: ['尺寸为旧值像素。'], word: '旧值', tail: '像素。', replacement: '5*10',
+    after: ['尺寸为5*10像素。'], saved: '尺寸为5&#42;10**像素**。',
+  },
+  {
     name: 'adjacent inline code after nested emphasis',
     source: 'Use *~~old~~*`Code` now.',
     before: ['Use oldCode now.'], word: 'old', tail: 'Code now.', replacement: '`new`',
@@ -1474,7 +1507,7 @@ test('assistant presents a conversation above its composer and keeps provider co
   await expect(assistant.locator('.writing-chat-empty')).toHaveCount(1);
   await assistant.getByLabel('API 密钥').fill('synthetic-key');
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
-  await pickCatalogModels(assistant, 'synthetic-model');
+  await pickCatalogModel(assistant, 'synthetic-model');
   await expect(composer).toHaveValue('What is a concise opening?');
   await addModel(assistant, 'second-model', 'Anthropic');
   await assistant.getByRole('button', { name: /^选择模型:/ }).click();
@@ -1726,7 +1759,7 @@ test('a model switch in another tab stops the old turn without closing or editin
   const panel=page.locator('#writing-assistant');
   await addModel(panel);
   await openModelSettings(panel);
-  await pickCatalogModels(panel,'second-model');
+  await pickCatalogModel(panel,'second-model');
   const compose=panel.locator('.writing-chat-compose textarea');
   const picker=panel.getByRole('button',{name:/^选择模型:/});
   await expect(picker).toContainText('second-model');
@@ -1796,7 +1829,7 @@ test('model settings offer only OpenAI, Anthropic, Google and a custom compatibl
   await expect(assistant.locator('.writing-credential')).toHaveCount(1);
   await expect(assistant.locator('.writing-credential')).toContainText('https://api.deepseek.com');
   await expect(assistant.locator('.writing-model-endpoint')).toHaveText('https://api.deepseek.com');
-  await pickCatalogModels(assistant, 'second-model');
+  await pickCatalogModel(assistant, 'second-model');
   await expect(assistant.getByRole('button', { name: '选择模型: second-model' })).toBeVisible();
 
   // Bound models follow the new host when a credential URL changes.
@@ -2093,7 +2126,7 @@ test('long version history scrolls independently and closes on an outside click'
   const deletes = history.locator('.writing-history-delete');
   await expect(deletes).toHaveCount(11);
   await expect(deletes.first()).toHaveCSS('width', '44px');
-  await versions.first().press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await versions.first().press(tabKey(browserName));
   await expect(deletes.first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(deletes.nth(1)).toBeFocused();
@@ -2682,6 +2715,45 @@ test('the narrow assistant keeps model settings and backup controls within its p
   await expect(options).toBeHidden();
 });
 
+test('retry follows the selected guidance across unrelated extension updates', async ({ page }) => {
+  await stubModels(page);
+  await page.route('**/api/writing/generate', route => route.fulfill({ status: 429, json: { reason: 'rate' } }));
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await addModel(assistant);
+  const composer = assistant.getByRole('textbox', { name: '你想如何处理？' });
+  await composer.fill('Describe the main idea with clarity');
+  await composer.press('Enter');
+  const retry = assistant.getByRole('button', { name: '重试', exact: true });
+  await expect(retry).toBeEnabled();
+  async function extensions() {
+    await assistant.getByRole('button', { name: '助手设置' }).click();
+    await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
+  }
+  const back = assistant.getByRole('button', { name: '返回', exact: true });
+  await extensions();
+  await assistant.locator('.writing-extensions .writing-file input').setInputFiles({
+    name: 'SKILL.md', mimeType: 'text/plain',
+    buffer: Buffer.from('---\nname: proofread\ndescription: Check clarity\n---\nCheck punctuation.'),
+  });
+  const skill = assistant.locator('.writing-extensions li').filter({ hasText: 'proofread' });
+  await skill.getByRole('button', { name: '启用' }).click();
+  await expect(skill.getByRole('button', { name: '禁用' })).toBeVisible();
+  await back.click();
+  await expect(retry).toBeEnabled();
+  for (const enabled of [true, false]) {
+    await extensions();
+    await assistant.getByRole('button', { name: '按指令匹配技能' }).click();
+    await back.click();
+    await expect(retry).toHaveCount(enabled ? 0 : 1);
+  }
+  await composer.fill('Describe the main idea with clarity /proofread');
+  await assistant.getByRole('option', { name: /proofread$/ }).last().click();
+  await expect(composer).toHaveValue('Describe the main idea with clarity');
+  await expect(retry).toHaveCount(0);
+});
+
 test('assistant previews selected extensions, sends only the intended content and preserves drafts', async ({ page }) => {
   await stubModels(page);
   const requests: unknown[] = [];
@@ -2853,7 +2925,7 @@ test('long assistant model names stay readable in the composer and model list', 
   await picker.click();
   await assistant.locator('.writing-effort-heading').click();
   await assistant.getByRole('option', { name: '添加模型', exact: true }).click();
-  await pickCatalogModels(assistant, second);
+  await pickCatalogModel(assistant, second);
   await expect(picker).toHaveAccessibleName(`选择模型: ${second}`);
 
   const textFits = (label: Locator) => label.evaluate(node => {
@@ -2923,7 +2995,7 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
         await slider.tap({ position: { x: track.width - 5, y: track.height / 2 } });
         await expect(compose).not.toBeFocused();
       } else {
-        await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+        await page.keyboard.press(tabKey(browserName));
         await expect(slider).toBeFocused();
         await slider.press('End');
         await expect(slider).toBeFocused();
@@ -2960,7 +3032,7 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     await picker.click();
     await choices.click();
     await panel.getByRole('option', { name: '添加模型', exact: true }).click();
-    await pickCatalogModels(assistant, 'standard-model');
+    await pickCatalogModel(assistant, 'standard-model');
     await expect(picker).toContainText('standard-model');
     await picker.click();
     await expect(slider).toHaveCount(0);
@@ -4092,7 +4164,7 @@ test('questions and requests for suggestions cannot silently change a document',
   }
   for (const text of [
     '请只做评审，重点检查逻辑。', 'Only review the argument.', 'Do not edit the draft in place.',
-    '先别动正文。', 'Do not edit the draft yet.',
+    '先别动正文。', 'Do not edit the draft yet.', '请不要对当前文档进行任何修改。', 'Do not edit the open document.',
     '请别动原文，给我修改建议。', 'Explain this sentence: “Read the draft and fix the grammar.”',
   ]) {
     await send(text);

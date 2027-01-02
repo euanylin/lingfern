@@ -23,6 +23,10 @@ Lingfern은 철자를 NFC로 정규화하고 단일 단어, 유형이 표시된 
 - 헝가리어는 소유 표지 뒤에 격 표지가 붙은 실제 용례를 사용하며 동화된 접미사도 포함합니다. 핀란드어는 격 표지가 소유 표지보다 앞설 수 있고 접어의 연속에는 제한이 있습니다. 소유 표지가 붙거나 격변화한 형태가 새 표제어로 잘못 등재된 예는 제외합니다. käsi, vuosi, kieli, päivä, sade에도 해당 굴절 유형을 적용합니다. 핀란드어 행위자 명사의 -aja/-äjä와 -ija/-ijä는 서로 다른 유형입니다.
 - `scripts/morphology-supplements.mjs`에는 추가 굴절표, 유형별 교정 사항과 우선순위가 낮은 관계가 나옵니다. 분석은 문맥이 없는 단어의 일부 해석만 다룹니다. 어휘화된 의미, 방언, 고유명사, 드문 합성어와 생산성이 높은 형태는 직접 분석해야 할 수 있습니다.
 
+독일어에서는 두 명사와 그 파생 관계가 사전에 있으면 -en을 파생 접미사로 분석할 수 있습니다. 비분리 접두사 뒤에는 분사 표지 ge-를 덧붙이지 않습니다. -er 또는 -em으로 끝나는 형용사 바로 뒤에 대문자로 시작하는 명사가 오면 해당 명사와의 일치를 고려해 후보 순서를 정합니다. 편집기에는 우선순위에 따라 최대 6개의 해석이 표시됩니다. 같은 해석에 여러 단어 구조가 가능하면 목록 끝에 트리가 최대 2개 더 표시됩니다.
+
+헝가리어에서는 +로 경계를 표시하면 기록된 어간 교체와 -ik 파생을 인식할 수 있습니다. 독립적인 굴절 체계를 갖춘 명사에서 짧은 구성 요소의 어간이 복수형에서 바뀌면 낱말 전체의 분석이 먼저 나올 수 있습니다. 합성어 분석도 선택할 수 있습니다. 동사 핵에서 파생된 관계도 확인되면 합성어 전체의 구조가 MorphyNet으로 표시된 분석보다 먼저 나옵니다. 두 분석 모두 수식 성분을 유지합니다.
+
 ## 빌드 재현 {#reproduction}
 
 프로젝트의 Node.js 환경과 의존 패키지, `xz` 명령을 사용하세요. `scripts/morphology-paradigms-sources.json` 에서 파일 이름, 원본 URL, SHA-256 값을 확인하세요. 컴파일러는 파일 16개를 읽습니다. MorphyNet 파생표 5개와 러시아어·헝가리어·핀란드어 굴절표 3개, SIGMORPHON 훈련 파일 2개, UniMorph 파일 6개(`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`)가 필요합니다. 러시아어 ZIP과 폴란드어 XZ는 압축을 풀거나 이름을 바꾸지 마세요.
@@ -31,7 +35,7 @@ Lingfern은 철자를 NFC로 정규화하고 단일 단어, 유형이 표시된 
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 `--check` 옵션을 빼면 사전과 검색 프로필을 다시 생성합니다. 일반 빌드와 로컬 분석에는 원본 저장소에 연결할 필요가 없습니다.
+
+`--check`를 사용하면 언어별로 각 평가 세트에 같은 기준이 적용됩니다. 200건 중 170건 이상에서 첫 번째 분석이 정답과 일치해야 하며, 대조 단어 100개 중 잘못 분할된 단어는 3개 이하여야 합니다.
 
 언어별로 회귀 검사, 검토, 진단에 쓰는 주석 어휘는 서로 겹치지 않습니다. 검토 표본에서는 격을 여러 가지로 해석할 수 있는 어형과 구성 요소의 경계 표시가 없는 복합어를 제외합니다. 진단용 원자료에는 그대로 둡니다. SIGMORPHON과 비교할 때는 잎 노드의 순서만 확인하므로 내부 결합 관계, 품사, 굴절의 정확도는 판단할 수 없습니다. 별도의 독일어 MorphyNet 파일과 폴란드어 UniMorph 파일로 표제어, 철자, 격, 수에 따라 명사 항목의 일치도를 측정합니다. 원자료에는 중복이 있습니다.

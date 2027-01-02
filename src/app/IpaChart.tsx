@@ -294,7 +294,7 @@ export function IpaChart({ locale, profileId, initialQuery: query = '', initialE
     if (!detailed) setDetail(undefined);
     stop();
     setWarning(false);
-    save(next);
+    save({ selected, detailed });
   }
   function demonstration(symbol: string, selectedProfiles = profiles) {
     // Resolve the first matching inventory before choosing between its own clip and a general demo.
@@ -495,7 +495,7 @@ export function IpaChart({ locale, profileId, initialQuery: query = '', initialE
       {detailed && !reference && <div className="ipa-mark-controls">
         <SettingsPicker floating label={t.marking.label} disabled={!canSave} pending={pending} value={!marks ? 'none' : phonemesOnly ? 'phonemes' : 'all'}
           options={(['all', 'phonemes', 'none'] as const).map(value => ({ value, label: t.marking[value] }))}
-          onChange={value => save({ ...preferences, marks: value !== 'none', phonemesOnly: value === 'phonemes' })}/>
+          onChange={value => save({ marks: value !== 'none', phonemesOnly: value === 'phonemes' })}/>
       </div>}
     </div>
     {marked && languages.length === 2 && <div className="ipa-legend" aria-live="polite">{languages.map((lang, index) => <span key={lang} data-language={lang}>

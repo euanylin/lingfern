@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
-import { removeChat } from '../src/data/assistantChats';
+import { removeChat, saveChat } from '../src/data/assistantChats';
 import { readTreeArrows, readTreeStyle, readTreeDraft, readTreeWorks, saveTreeDraft, saveTreeSelection, type DraftRecovery, type TreeDraftCursor } from '../src/data/treeDraft';
 import { defaultTreeStyle } from '../src/shared/tree-theory';
 import { blankTree, drawTree, treeForms } from '../src/shared/tree';
@@ -34,6 +34,15 @@ it('reuses an exact local snapshot with an intact phonetic title and pending inp
   expect(same?.workId).not.toBe((await readTreeWorks('other'))[0].workId);
   expect(works).toEqual(before);
   expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('recovers one linked work when its title differs only in spacing or composition', () => {
+  const work = { ...draft, workId: crypto.randomUUID(), snapshotId: 'saved', title: 'Cafe\u0301  pʰ' };
+  expect(savedTreeWork([work], 'saved', 'Café pʰ', work.diagram)).toBe(work);
+  expect(savedTreeWork([work], 'saved', 'Café ph', work.diagram)).toBe(work);
+  const other = { ...work, workId: crypto.randomUUID(), title: 'Café　pʰ' };
+  expect(savedTreeWork([work, other], 'saved', 'Café pʰ', work.diagram)).toBeUndefined();
+  expect(savedTreeWork([work], 'saved', 'Cafépʰ', work.diagram)).toBeUndefined();
 });
 
 it('rejects ambiguous titles, different snapshots and non-phonetic compatibility folds', () => {
@@ -234,4 +243,23 @@ it('ignores cleared drafts in every form but retains unfinished text and a manua
   edited.nodes[0].label = 'CustomRoot';
   await saveTreeDraft('p', { ...draft, diagram: edited, source: '' });
   expect((await readTreeDraft('p'))?.diagram.nodes[0].label).toBe('CustomRoot');
+});
+
+it('keeps work started on a blank canvas, including archived chats but not unused thread IDs', async () => {
+  const workId = crypto.randomUUID();
+  const blank = { ...draft, workId, diagram: blankTree('constituency'), source: '' };
+  const fresh = { ...blank, chatId: crypto.randomUUID(), chat: [] };
+  const chat = [{ role: 'user' as const, content: 'Explain the subject' }];
+  for (const work of [{ ...blank, title: 'Named', snapshotId: 'saved' }, { ...blank, group: crypto.randomUUID() }, { ...blank, chat }]) {
+    await saveTreeDraft('p', work);
+    expect(await readTreeDraft('p')).toEqual(work);
+  }
+  await saveTreeDraft('p', fresh);
+  expect(await readTreeDraft('p')).toBeUndefined();
+  const scope = { profileId: 'p', area: 'tree' as const, target: workId };
+  const archived = { id: crypto.randomUUID(), updated: Date.now(), messages: chat };
+  await saveChat(scope, archived);
+  expect(await readTreeDraft('p')).toEqual(fresh);
+  await removeChat(scope, archived.id);
+  expect(await readTreeDraft('p')).toBeUndefined();
 });

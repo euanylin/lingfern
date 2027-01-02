@@ -36,6 +36,19 @@ it.each(consumers)('cancels rejected $name bodies while retaining the original e
   }
 });
 
+it('releases a sync response that arrives after the request was cancelled', async () => {
+  const controller = new AbortController(), pending = Promise.withResolvers<Response>();
+  vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+  const request = jsonRequest('/api/sync/changes', controller.signal);
+  controller.abort();
+  await expect(request).rejects.toBe(controller.signal.reason);
+  const cancel = vi.fn(), body = new ReadableStream({ cancel });
+  pending.resolve(new Response(body));
+  await pending.promise;
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(body.locked).toBe(false);
+});
+
 it('releases the offline download reader when its progress consumer throws', async () => {
   const cancel = vi.fn();
   const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new Uint8Array([1])); }, cancel });

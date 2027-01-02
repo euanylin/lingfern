@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ciDeploymentConfig } from './release-config.mjs';
-import { allowed } from './release-paths.ts';
+import { allowed, publicAssetMaxBytes } from './release-paths.ts';
 import { prerenderPath, publicPages, renderPageHtml } from '../src/shared/seo.ts';
 
 const origin = 'https://lingfern.com';
@@ -29,7 +29,7 @@ function checkAssetPath(name) {
 
 function validFile(file) {
   checkAssetPath(file?.path);
-  assert(Number.isSafeInteger(file.bytes) && file.bytes >= 0 && file.bytes <= 20 * 1024 * 1024);
+  assert(Number.isSafeInteger(file.bytes) && file.bytes >= 0 && file.bytes <= publicAssetMaxBytes);
   assert(/^[a-f0-9]{64}$/.test(file.sha256));
 }
 
@@ -67,25 +67,27 @@ async function publicGet(pathname, { version, pin, fetcher, expected, status = 2
     if (response.status !== status) {
       throw Object.assign(Error(`PUBLIC_STATUS ${pathname}: ${response.status}`), { code: 'PUBLIC_STATUS', status: response.status });
     }
-    if (html && version && response.headers.get('x-lingfern-version') !== version) {
+    if (html && response.headers.get('x-lingfern-version') !== version) {
       throw Object.assign(Error('WRONG_WORKER_VERSION'), { code: 'WRONG_WORKER_VERSION' });
     }
     if (html) assert(response.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));
     if (pathname === '/sw.js') assert(response.headers.get('cache-control')?.includes('no-store'));
     const hash = createHash('sha256'); let length = 0;
-    for await (const chunk of response.body ?? []) {
+    // On failure, release the reader here and cancel in the error handler without blocking it.
+    for await (const chunk of response.body?.values({ preventCancel: true }) ?? []) {
       length += chunk.length;
       row.receivedBytes = length;
-      assert(length <= (expected?.bytes ?? (status === 200 ? 20 * 1024 * 1024 : 65536)), 'PUBLIC_RESPONSE_TOO_LARGE');
+      assert(length <= (expected?.bytes ?? (status === 200 ? publicAssetMaxBytes : 65536)), 'PUBLIC_RESPONSE_TOO_LARGE');
       hash.update(chunk);
     }
+    if (pathname === '/today' || pathname === '/sw.js') assert(length > 0, `EMPTY_PUBLIC_ENTRY ${pathname}`);
     Object.assign(row, { bytes: length, sha256: hash.digest('hex') });
     if (expected) { assert.equal(length, expected.bytes, pathname); assert.equal(row.sha256, expected.sha256, pathname); }
     row.elapsedMs = performance.now() - started;
     report(row); return row;
   } catch (reason) {
     const error = reason instanceof Error ? reason : new Error(`PUBLIC_REQUEST_FAILED ${pathname}`, { cause: reason });
-    if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
+    if (response?.body && !response.body.locked) void response.body.cancel().catch(() => {});
     report({ ...row, elapsedMs: performance.now() - started, expected, failed: true, error: error.message });
     throw error;
   }
@@ -150,9 +152,10 @@ export async function verifyPublicBuild(files, { version, htmlTemplate, pageTemp
   return { version, pin, files: files.length, pages: pages.length, missingPaths: 5, propagationRetries };
 }
 
-export async function capturePublicEntry(fetcher = fetch) {
+export async function capturePublicEntry(version, fetcher = fetch) {
+  assert(uuid.test(version));
   const result = [];
-  for (const pathname of ['/today', '/sw.js']) result.push(await publicGet(pathname, { fetcher, pin: false, html: pathname === '/today', signal: AbortSignal.timeout(60000), report: () => {} }));
+  for (const pathname of ['/today', '/sw.js']) result.push(await publicGet(pathname, { version, fetcher, pin: false, html: pathname === '/today', signal: AbortSignal.timeout(60000), report: () => {} }));
   return result;
 }
 
@@ -166,7 +169,7 @@ export async function publishVerified({ readDeployment, upload, deploy, verify, 
   assert(uuid.test(before.id) && before.versions.length === 1 && before.versions[0].percentage === 100, 'REQUIRE_SINGLE_ACTIVE_VERSION');
   const old = before.versions[0].version_id; assert(uuid.test(old));
   const marker = `Lingfern verified deployment ${randomUUID()}`;
-  const recovery = await captureCurrent();
+  const recovery = await captureCurrent(old);
   await record({ phase: 'before-upload', before: { id: before.id, versions: before.versions }, recovery, marker });
   const next = await upload(); assert(uuid.test(next) && next !== old, 'INVALID_UPLOADED_VERSION');
   const staged = [{ version_id: old, percentage: 100 }, { version_id: next, percentage: 0 }];
@@ -202,7 +205,7 @@ export async function publishVerified({ readDeployment, upload, deploy, verify, 
       await deploy(before.versions, marker + ':recover');
       const restored = await readDeployment();
       assert(sameVersions(restored.versions, before.versions) && restored.annotations?.['workers/message'] === marker + ':recover', 'RECOVERY_NOT_OBSERVED');
-      await verifyRecovery(recovery);
+      await verifyRecovery(recovery, old);
       await requireCurrent(restored.id, 'CONCURRENT_DEPLOYMENT_MANUAL_RECOVERY_REQUIRED');
       await record({ phase: 'recovered', old, next });
     } else assert(actual.id === before.id, 'CONCURRENT_DEPLOYMENT_MANUAL_RECOVERY_REQUIRED');
@@ -246,8 +249,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     const value = await response.json(); assert(value.success && value.result?.deployments?.length, 'DEPLOYMENT_METADATA_INVALID');
     return value.result.deployments[0];
   };
-  const captureCurrent = () => capturePublicEntry();
-  await publishVerified({ readDeployment, record, captureCurrent,
+  await publishVerified({ readDeployment, record, captureCurrent: capturePublicEntry,
     upload: async () => {
       await run(['versions', 'upload', '--env=', '--config', configPath, '--name', 'lingfern', '--strict', '--tag', process.env.GITHUB_SHA]);
       const outputs = (await readFile('/tmp/lingfern-version-output.ndjson', 'utf8')).trim().split('\n').map(line => JSON.parse(line)).filter(row => row.type === 'version-upload');
@@ -256,8 +258,8 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     },
     deploy: (versions, message) => run(['versions', 'deploy', ...versions.map(value => `${value.version_id}@${value.percentage}`), '--env=', '--config', configPath, '--name', 'lingfern', '--message', message, '--yes']),
     verify: (version, pin) => verifyPublicBuild(files, { version, htmlTemplate, pageTemplates, pin, report: row => { if (row.failed) console.error(JSON.stringify(row)); } }),
-    verifyRecovery: async expected => {
-      const actual = await captureCurrent();
+    verifyRecovery: async (expected, version) => {
+      const actual = await capturePublicEntry(version);
       assert.deepEqual(actual.map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 })), expected.map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 })), 'RECOVERY_ENTRY_OR_SW_CHANGED');
     },
   });

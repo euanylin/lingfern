@@ -11,7 +11,14 @@ async function isolatedWorker() {
   if (process.argv.length === 2) return null;
   assert(process.argv.length === 3 && process.argv[2] === '--isolated', 'Usage: check-worker.mjs [--isolated]');
   const { createTestHarness } = await import('wrangler');
-  const server = createTestHarness({ workers: [{ configPath: 'wrangler.jsonc', env: 'local' }] });
+  // Wrangler also loads .dev.vars.local and .env files for tests. Keep the
+  // unconfigured route checks independent of a developer's preview credentials.
+  const server = createTestHarness({ workers: [{
+    configPath: 'wrangler.jsonc',
+    env: 'local',
+    vars: { LOCAL_AUTH: 'true', GITHUB_CLIENT_ID: '', GITHUB_APP_SLUG: '', SYNC_ENABLED: 'false', WRITING_MCP_ENDPOINTS: '' },
+    secrets: { GITHUB_CLIENT_SECRET: '', GITHUB_WEBHOOK_SECRET: '', TOKEN_ENCRYPTION_KEY: '', SHARE_ENCRYPTION_KEY: '' },
+  }] });
   return {
     listen: () => server.listen(),
     fetch: (url, init) => server.fetch(url, init),

@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const excluded = new Set(['backup', '__pycache__', 'output', '.playwright-cli', '.git', 'node_modules', 'dist', '.wrangler', 'private', 'coverage', 'test-results', 'playwright-report', '.DS_Store', '.npmrc', '.netrc', '.ssh', '.aws']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const omit = name => excluded.has(name) || /^(\.env|\.dev\.vars)(\.|$)/.test(name) || /\.(pem|key|p12|pfx|log|tmp|tsbuildinfo)$/i.test(name);
+const omitPart = name => excluded.has(name) || /^(\.env|\.dev\.vars)(\.|$)/.test(name) || /\.(pem|key|p12|pfx|log|tmp|tsbuildinfo)$/i.test(name);
+// A package switch needs this receipt to finish retiring the old downloads after restore.
+const retirementReceipt = path.join('content', 'resource-packs.json.retiring.tmp');
+const omit = relative => relative !== retirementReceipt && relative.split(path.sep).some(omitPart);
 const safePath = name => typeof name === 'string' && name.length > 0 && !path.isAbsolute(name) && name.split(/[\\/]/).every(part => part && part !== '.' && part !== '..');
 const limit = 30;
 const snapshotName = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/;
@@ -46,7 +49,7 @@ async function chain(backupRoot, name) {
       if (!safePath(file?.path) || changed.has(file.path) || !/^[a-f0-9]{64}$/.test(file.sha256))
         throw new Error(`Unsafe backup file: ${file?.path}`);
       changed.add(file.path);
-      if (!file.path.split(path.sep).some(omit)) state.set(file.path, { ...file, snapshot });
+      if (!omit(file.path)) state.set(file.path, { ...file, snapshot });
     }
   }
   return { snapshots, state };
@@ -160,8 +163,8 @@ async function backupUnlocked(root) {
   const current = new Map();
   async function scan(relative = '') {
     for (const entry of (await readdir(path.join(root, relative))).sort()) {
-      if (omit(entry) || entry === 'backups' || /\.(bak|old|orig|swp|swo)$/i.test(entry) || entry.endsWith('~')) continue;
       const name = path.join(relative, entry);
+      if (omit(name) || entry === 'backups' || /\.(bak|old|orig|swp|swo)$/i.test(entry) || entry.endsWith('~')) continue;
       if (!safePath(name)) throw new Error(`Unsafe backup path: ${name}`);
       const stat = await lstat(path.join(root, name));
       if (stat.isSymbolicLink()) throw new Error(`Refusing symlink: ${name}`);

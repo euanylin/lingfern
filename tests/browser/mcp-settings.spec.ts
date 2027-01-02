@@ -1,6 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { tabKey } from './keyboard';
+import { expect, test, type Locator } from '@playwright/test';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
+
+// Keep account and sharing requests on the page's mocked routes.
+test.use({ serviceWorkers: 'block' });
 
 test('one AI assistant card sits below GitHub and renders all languages at narrow widths', async ({ page }) => {
   let sharingRequests = 0;
@@ -105,10 +109,29 @@ test('MCP copy feedback expires and a blocked clipboard selects the address', as
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('http://127.0.0.1:8787/mcp');
 });
 
+// Keep synthetic touch distinct from WebKit's mouse pointer during scroll.
+const touchPoint = { isPrimary: true, pointerType: 'touch', pointerId: 7, clientX: 10, clientY: 10 };
+
+async function touchAfterFocus(control: Locator) {
+  // Finish focus scrolling before starting the next touch.
+  await control.scrollIntoViewIfNeeded();
+  await control.evaluate(el => new Promise<void>(resolve => {
+    let lastTop = el.getBoundingClientRect().top, stable = 0;
+    const frame = () => {
+      const top = el.getBoundingClientRect().top;
+      stable = top === lastTop ? stable + 1 : 0;
+      lastTop = top;
+      if (stable >= 3) resolve();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
+  await control.dispatchEvent('pointerdown', touchPoint);
+}
 
 test('settings controls share pointer, keyboard and touch feedback without highlighting disabled actions', async ({ page, browserName }) => {
   test.setTimeout(60000);
-  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const tab = tabKey(browserName);
   await page.route('**/api/ai/**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('connections') ? { connections: [] } : { shares: [] } }));
   await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1234, login: 'synthetic' }, csrfToken: 'c'.repeat(43), syncAvailable: false } }));
   await page.goto('/settings');
@@ -121,48 +144,38 @@ test('settings controls share pointer, keyboard and touch feedback without highl
     await page.mouse.move(0, 0); await page.keyboard.press('Tab'); await entry.focus();
     const entryKeyboard = await entry.evaluate(el => { const s = getComputedStyle(el); return { background: s.backgroundColor, underline: s.textDecorationLine }; });
     await entry.evaluate(el => (el as HTMLElement).blur());
-    await entry.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    await touchAfterFocus(entry);
     await expect(entry).toHaveAttribute('data-touch-active', '');
     const entryTouch = await entry.evaluate(el => getComputedStyle(el).backgroundColor);
-    await entry.dispatchEvent('pointercancel', { pointerId: 1 });
+    await entry.dispatchEvent('pointercancel', touchPoint);
     await page.goto('/settings');
+    // Account controls change the row order when the session resolves.
+    await expect(page.locator('.github-session-actions>button')).toBeVisible();
+    await expect(page.locator('.sharing-management>summary')).toBeVisible();
     for (const row of await page.locator('.settings-start-link,.settings-about-row,.sharing-management>summary,.github-session-actions>button').all()) {
       await row.hover(); await expect(row).toHaveCSS('background-color', entryHover.background); await expect(row).toHaveCSS('border-radius', entryHover.radius); await expect(row).toHaveCSS('transform', entryHover.transform);
       await page.mouse.move(0, 0); await page.keyboard.press('Tab'); await row.focus();
       await expect(row).toHaveCSS('background-color', entryKeyboard.background); await expect(row).toHaveCSS('text-decoration-line', entryKeyboard.underline);
       await row.evaluate(el => (el as HTMLElement).blur());
-      await row.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+      await touchAfterFocus(row);
       await expect(row).toHaveAttribute('data-touch-active', ''); await expect(row).toHaveCSS('background-color', entryTouch);
       expect(await row.evaluate(el => { const r = el.getBoundingClientRect(), card = el.closest('.settings-preferences,.settings-about-update,.github-identity,.mcp-settings')!.getBoundingClientRect(); return r.height >= 44 && r.left >= card.left + 7.5 && r.right <= card.right - 7.5; })).toBe(true);
-      await row.dispatchEvent('pointercancel', { pointerId: 1 });
+      await row.dispatchEvent('pointercancel', touchPoint);
     }
     const reference = page.locator('.settings-language .setting-trigger'), profile = page.locator('.backup-profile-row .setting-trigger');
     await reference.hover(); const feedback = await reference.evaluate(el => getComputedStyle(el).backgroundColor);
-    await reference.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    await reference.dispatchEvent('pointerdown', touchPoint);
     const rowFeedback = await reference.evaluate(el => getComputedStyle(el.parentElement!).backgroundColor);
-    await reference.dispatchEvent('pointercancel', { pointerId: 1 });
+    await reference.dispatchEvent('pointercancel', touchPoint);
     for (const control of await page.locator('.settings-preferences .setting-trigger,.backup-profile-row .setting-trigger,.mcp-copy-button').all()) {
       await control.hover(); await expect(control).toHaveCSS('background-color', feedback);
       await page.mouse.move(0, 0); await page.keyboard.press('Tab'); await control.focus();
       await expect(control).toHaveCSS('background-color', entryKeyboard.background);
       await control.evaluate(el => (el as HTMLElement).blur());
-      // Finish focus scrolling before starting the next touch.
-      await control.scrollIntoViewIfNeeded();
-      await control.evaluate(el => new Promise<void>(resolve => {
-        let lastTop = el.getBoundingClientRect().top, stable = 0;
-        const frame = () => {
-          const top = el.getBoundingClientRect().top;
-          stable = top === lastTop ? stable + 1 : 0;
-          lastTop = top;
-          if (stable >= 3) resolve();
-          else requestAnimationFrame(frame);
-        };
-        requestAnimationFrame(frame);
-      }));
-      await control.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+      await touchAfterFocus(control);
       await expect(control).toHaveAttribute('data-touch-active', ''); await expect(control).toHaveCSS('background-color', feedback);
       if (await control.evaluate(el => el.classList.contains('setting-trigger'))) expect(await control.evaluate(el => getComputedStyle(el.parentElement!).backgroundColor)).toBe(rowFeedback);
-      await control.dispatchEvent('pointercancel', { pointerId: 1 }); await expect(control).not.toHaveAttribute('data-touch-active');
+      await control.dispatchEvent('pointercancel', touchPoint); await expect(control).not.toHaveAttribute('data-touch-active');
     }
     expect(await profile.evaluate(el => el.getBoundingClientRect().width < el.parentElement!.getBoundingClientRect().width * .7)).toBe(true);
     await profile.press(tab); await page.keyboard.press('Shift+' + tab);
@@ -171,8 +184,8 @@ test('settings controls share pointer, keyboard and touch feedback without highl
     await reference.press('Enter');
     const option = page.locator('[role=option][aria-selected=false]').first();
     await option.hover(); await expect(option).toHaveCSS('background-color', entryHover.background);
-    await option.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
-    await expect(option).toHaveAttribute('data-touch-active', ''); await expect(option).toHaveCSS('background-color', entryTouch); await option.dispatchEvent('pointercancel', { pointerId: 1 });
+    await option.dispatchEvent('pointerdown', touchPoint);
+    await expect(option).toHaveAttribute('data-touch-active', ''); await expect(option).toHaveCSS('background-color', entryTouch); await option.dispatchEvent('pointercancel', touchPoint);
     await page.keyboard.press('Escape');
     await page.locator('.sharing-management>summary').press('Enter');
     const refresh = page.locator('.sharing-refresh'); await expect(refresh).toBeEnabled();
@@ -182,8 +195,8 @@ test('settings controls share pointer, keyboard and touch feedback without highl
     const download = page.locator('.backup-download'); await download.hover(); const primary = await download.evaluate(el => getComputedStyle(el).backgroundColor);
     await page.mouse.move(0, 0); await page.keyboard.press('Tab'); await download.focus(); await expect(download).toHaveCSS('background-color', primary);
     await download.evaluate(el => (el as HTMLElement).blur());
-    await download.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
-    await expect(download).toHaveCSS('background-color', primary); await download.dispatchEvent('pointercancel', { pointerId: 1 });
+    await touchAfterFocus(download);
+    await expect(download).toHaveCSS('background-color', primary); await download.dispatchEvent('pointercancel', touchPoint);
     for (const button of [download, page.locator('.settings-update-row')]) {
       await page.mouse.move(0, 0); await button.evaluate(el => { (el as HTMLButtonElement).disabled = true; });
       const idle = await button.evaluate(el => getComputedStyle(el).backgroundColor);

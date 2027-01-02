@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expectImeKey } from './ime';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { localeSchema } from '../../src/shared/locale';
@@ -20,8 +21,7 @@ async function assertLayout(page:Page) {
 for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
   test.use({locale,hasTouch:true,colorScheme:locale==='zh-Hans'?'light':'dark',reducedMotion:'reduce',viewport:{width:320,height:640}});
   test('shared controls fit and respond to keyboard and touch',async({page,browserName})=>{
-    // macOS WebKit uses Option+Tab to include links and buttons.
-    const tabKey=browserName==='webkit' && process.platform==='darwin'?'Alt+Tab':'Tab';
+    const tab=tabKey(browserName);
     const t=languagePacks[locale].growth;
     await page.goto('/today');
     await expect(page.locator('.today-growth [data-art=boston-fern]')).toBeVisible();
@@ -43,8 +43,8 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
     await expect(page.locator('html')).toHaveAttribute('lang',locale);
     await assertLayout(page);
     await entry.focus();
-    await page.keyboard.press(tabKey);await expect(page.locator('.settings-start-link')).toBeFocused();
-    await page.keyboard.press('Shift+'+tabKey);await expect(entry).toBeFocused();
+    await page.keyboard.press(tab);await expect(page.locator('.settings-start-link')).toBeFocused();
+    await page.keyboard.press('Shift+'+tab);await expect(entry).toBeFocused();
     await page.keyboard.press('Enter');await expect(page).toHaveURL(/\/settings\/growth$/);
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     const dialog=page.locator('.growth-studio');
@@ -73,7 +73,7 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
         })).toBeGreaterThanOrEqual(0);
         await page.setViewportSize({width:320,height:640});
         // Focus through the controls as a keyboard user, avoiding the sticky action bar.
-        await dialog.locator('.growth-file .setting-trigger').press(tabKey);
+        await dialog.locator('.growth-file .setting-trigger').press(tab);
         const field=dialog.locator('.growth-paste textarea');
         await expect(field).toBeFocused();
         await expect.poll(()=>field.evaluate(e=>{
@@ -117,8 +117,8 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
     const rest=await surface();
     await composer.locator('textarea').tap();
     await expect.poll(surface).toEqual(rest);
-    await page.keyboard.press('Shift+'+tabKey);
-    await page.keyboard.press(tabKey);
+    await page.keyboard.press('Shift+'+tab);
+    await page.keyboard.press(tab);
     await expect.poll(surface).toEqual(rest);
     await assertLayout(page);
     await dialog.locator('.writing-add-model').tap();
@@ -222,7 +222,7 @@ test.describe('long growth labels',()=>{
   });
 });
 
-test('themed picker supports keyboard, live drag, exact RGB and one undo per open',async({page})=>{
+test('themed picker supports keyboard, live drag, exact RGB and one undo per open',async({page,browserName})=>{
   await page.goto('/settings/growth');
   await page.locator('[data-tab=appearance]').click();
   const row=page.locator('.growth-color').first(),trigger=row.locator('button.growth-swatch');
@@ -234,10 +234,10 @@ test('themed picker supports keyboard, live drag, exact RGB and one undo per ope
   await expect(popup).toBeVisible();
   await expect(popup.getByLabel('饱和度')).toBeFocused();
   await page.keyboard.press('End');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(browserName));
   await expect(popup.getByLabel('明度')).toBeFocused();
   await page.keyboard.press('End');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(browserName));
   await expect(popup.getByLabel('色相')).toBeFocused();
   await page.keyboard.press('Home');
   await expect(field).toHaveValue('#ff0000');
@@ -296,6 +296,7 @@ test.describe('touch colour selection',()=>{
     const row=page.locator('.growth-color').first();
     for(const [width,height] of [[390,844],[320,640],[768,900],[1024,768]]) {
       await page.setViewportSize({width,height});
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
       const trigger=row.locator('.growth-swatch');
       await trigger.tap();
       const popup=row.getByRole('dialog');
@@ -322,7 +323,7 @@ test.describe('touch colour selection',()=>{
 });
 
 
-test('colour labels, swatches and HEX share a single rounded focus surface',async({page})=>{
+test('colour labels, swatches and HEX share a single rounded focus surface',async({page,browserName})=>{
   await page.goto('/settings/growth');
   await page.locator('[data-tab=appearance]').click();
   await expect(page.locator('.growth-bottom')).toHaveCSS('border-top-width','0px');
@@ -349,15 +350,15 @@ test('colour labels, swatches and HEX share a single rounded focus surface',asyn
     return el.clientWidth>el.clientHeight && parseFloat(style.borderRadius)<el.clientHeight/2;
   }))).toEqual([true,true]);
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(browserName));
   await expect(hex).toBeFocused();
   await surface();
   await expect(row).not.toHaveCSS('box-shadow','none');
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+'+tabKey(browserName));
   await expect(button).toBeFocused();
   await surface();
   await expect(row).not.toHaveCSS('box-shadow','none');
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+'+tabKey(browserName));
   await expect(row).toHaveCSS('background-color',rest);
   await expect(row).toHaveCSS('box-shadow','none');
 });
@@ -488,7 +489,7 @@ test('a slider drag and a colour visit each take one undo step, including landsc
   await page.goto('/settings/growth');
   await page.locator('[data-tab=appearance]').click();
   const intensity=page.getByRole('slider',{name:'动画强度'});
-  await intensity.scrollIntoViewIfNeeded();
+  await intensity.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   const box=(await intensity.boundingBox())!;
   await page.mouse.move(box.x+20,box.y+box.height/2);
   await page.mouse.down();

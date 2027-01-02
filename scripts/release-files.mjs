@@ -40,7 +40,13 @@ if (import.meta.main) {
   assert(target && path.isAbsolute(target), 'Provide a new absolute local export directory');
   const entries = await inventory(process.cwd());
   await mkdir(target); // Never overwrite an export or source directory.
-  for (const entry of entries) { const to=path.join(target,entry.path); await mkdir(path.dirname(to),{recursive:true}); await copyFile(entry.path,to); assert.equal(createHash('sha256').update(await readFile(to)).digest('hex'),entry.sha256); }
+  for (const entry of entries) {
+    const to = path.join(target, entry.path);
+    await mkdir(path.dirname(to), { recursive: true });
+    await copyFile(entry.path, to);
+    const digest = createHash('sha256').update(await readFile(to)).digest('hex');
+    assert.equal(digest, entry.sha256, `Export differs from inventory: ${entry.path}`);
+  }
   await writeFile(path.join(target,'release-files.json'),JSON.stringify({version:1,scope:'Source/build/portable tests only. Raw sources/private evidence excluded; run the separate source-evidence suite in its retained local environment. No upload or deployment.',files:entries},null,2)+'\n');
   console.log(`Verified ${entries.length} source files in ${target}`);
 }

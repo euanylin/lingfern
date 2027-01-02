@@ -45,8 +45,7 @@ function insert(parent: Node, id: string, index = parent.children.length) {
   parent.children.splice(index, 0, id);
 }
 
-// Reject cycles before traversal. Commit the private snapshot only after batch and scope checks
-// pass.
+// Validate the whole batch on a private copy.
 export function editStructure(original: TreeDiagram, commands: StructureEdit[], scope?: string) {
   const edits = z.array(editSchema).min(1).max(80).parse(commands);
   let tree = structuredClone(original);
@@ -189,7 +188,9 @@ export function treeChanges(before: TreeDiagram, after: TreeDiagram) {
   const next = new Map(after.nodes.map(n => [n.id,n]));
   const changes: NodeChange[] = [];
   const show = (value: unknown) => value == null || value === '' ? '∅' : String(value);
-  const links = (n: Node) => n.morph?.links?.map(link => [link.relation,link.target,link.range].filter(Boolean).join(' ')).join(', ');
+  const term = (value: string) => /[\s,"]/u.test(value) ? JSON.stringify(value) : value;
+  const links = (node: Node) => node.morph?.links?.map(({ relation, target, range }) =>
+    [term(relation), target, range && term(range)].filter(Boolean).join(' ')).join(', ') || undefined;
   for (const id of new Set([...previous.keys(),...next.keys()])) {
     const from = previous.get(id), to = next.get(id);
     const add = (field: string, a: unknown, b: unknown) => {

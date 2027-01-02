@@ -4,6 +4,7 @@ import type { skillPacks } from './skillPacks';
 import { SettingsPicker } from '../SettingsPicker';
 import { McpControls, type McpCallbacks } from './McpControls';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useMessageKey } from '../useMessageKey';
 import { DisclosurePanel } from '../DisclosurePanel';
 import { AnimatedDetails } from '../AnimatedDetails';
 import { FieldGroup } from '../api/FieldGroup';
@@ -30,7 +31,7 @@ export function Extensions({ visible, profileId, packs, items, t, offered, onDis
   const [path, setPath] = useState('');
   const [editing, setEditing] = useState<WritingExtension>();
   const [importing, setImporting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useMessageKey(t);
   const [reveal, setReveal] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -51,7 +52,7 @@ export function Extensions({ visible, profileId, packs, items, t, offered, onDis
 
   async function handle(action: () => Promise<unknown>) {
     setError('');
-    try { await action(); } catch (error) { setError(error instanceof Error && error.message==='SECRET'?t.mcpSecret:t.error); }
+    try { await action(); } catch (error) { setError(error instanceof Error && error.message==='SECRET'?'mcpSecret':'error'); }
   }
 
   async function runImport(read: () => Promise<WritingExtension[]>) {
@@ -62,7 +63,7 @@ export function Extensions({ visible, profileId, packs, items, t, offered, onDis
       await save(...imported);
       setGithub(false);
       setReveal(imported[0].id);
-    } catch { setError(t.extensionImportError); }
+    } catch { setError('extensionImportError'); }
     finally { setImporting(false); }
   }
 
@@ -124,7 +125,7 @@ export function Extensions({ visible, profileId, packs, items, t, offered, onDis
               <button className="button" onClick={() => setDeleting(undefined)}>{t.cancel}</button>
             </> : <button className="button" onClick={() => setDeleting(item.id)}>{t.remove}</button>}
           </div>
-          {commands(item).map((command, index) => <button key={index} className="button" onClick={() => setError(onPrompt(command.prompt) ? '' : t.error)}>{command.name}</button>)}
+          {commands(item).map((command, index) => <button key={index} className="button" onClick={() => setError(onPrompt(command.prompt) ? '' : 'error')}>{command.name}</button>)}
           {visible && item.enabled && item.kind === 'mcp' && <FieldGroup><McpControls key={item.content} profileId={profileId} serverId={item.id} content={item.content} keys={keys} t={t} offered={offered} onContext={onContext} onTool={onTool}/></FieldGroup>}
         </li>)}</ul></>}
       <h3>{t.builtInPacks}</h3>

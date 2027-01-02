@@ -130,6 +130,10 @@ for (const first of ['a', 'b']) for (const all of [false, true]) {
     const legacy = await importBackup(await inspectBackup(zipSync(unzipSync(zip))), undefined, 'a');
     expect((await results(legacy)).merged.conflicting.size).toBe(all ? 0 : 1);
     await select('a');
+    const recovery = await exportBackup('a', undefined, { recovery: true });
+    const offline = await importBackup(await inspectBackup(zipSync(unzipSync(recovery))), undefined, 'a');
+    expect((await results(offline)).merged.conflicting.size).toBe(2);
+    await select('a');
     const copy = await importBackup(await inspectBackup(zip), 1, 'a');
     const restored = await results(copy);
     expect(restored.merged.historyRecords).toHaveLength(all ? 2 : 1);

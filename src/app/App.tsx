@@ -1,9 +1,11 @@
+import { catalogue } from 'virtual:fixture-catalogue';
 import { compareTimestamps } from '../shared/timestamps';
 import { readWithReconnect } from './useReferenceData';
+import { useMessageKey } from './useMessageKey';
 import { keyboardClick } from './cardInteraction';
 import { appearanceMode, applyAppearance, paletteId, paletteIds, paletteOrder } from '../shared/palettes';
 import { untilAborted } from '../shared/deadline';
-import { pageRoute } from '../shared/pageRoutes';
+import { learningRoute, pageRoute } from '../shared/pageRoutes';
 import { publicPages } from '../shared/seo';
 import { acceptPageHistory, initializePageHistory, pushPageHistory, replacePageHistory, restoreReloadScroll, searchForProfile } from './pageHistory';
 import { closeModal, isBackdropClick, showModal } from './modal';
@@ -14,7 +16,7 @@ import type { LearningHandle } from './Learning';
 import { RecipientHistories, type HistoryBoundaries } from './api/request';
 import { version as appVersion } from '../../package.json';
 import { formatCalendarDay, localDay } from '../core/dailyQuoteFormat';
-import { cataloguePacks } from '../data/practicePacks';
+import { cataloguePacks, practiceInventory } from '../data/practicePacks';
 import type { CompletionTime } from '../data/completionTiming';
 import { attempts, bootstrapSyncEvents, createCombinedPractice, createSession, practiceFromHistory, db, profiles, projectPreferences, saveLanguage, saveSetting, sessions, settings, syncClocks, syncEvents, whenLearningIdle, withSubmissionState, type Attempt, type Profile, type Session } from '../data/db';
 import { purgeDeletedRecords, restartPractice } from '../data/deletion';
@@ -47,7 +49,7 @@ import { applyInterfaceDisplay, navDisplay, readInitialInterface, type InitialIn
 import { updatePageMetadata } from './pageMetadata';
 import type { PublicPageState } from '../shared/prerender';
 import { defaultOnlineDictionary, onlineDictionaries, type OnlineDictionaryId } from './onlineDictionaries';
-import { createPracticePreviews, PracticeCard, practiceCardProgress, PracticePreviews } from './PracticeCard';
+import { createPracticePreviews, PracticeCard, practiceCardProgress, PracticePreviews, usePracticePreviewKey } from './PracticeCard';
 import { scrollbarVisibility } from './scrollbarVisibility';
 import { activateUpdateWithSaveBarrier } from './activateUpdateWithSaveBarrier';
 import { prepareUpdateReload, reloadForUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
@@ -135,7 +137,7 @@ const entryPreloads: Record<string, () => Promise<unknown>> = {
   '/library/history': loadLookupHistory,
 };
 export function prepareEntrySections(path: string) {
-  const preload = path.startsWith('/learn/') && pageRoute(path) ? loadLearning : entryPreloads[path];
+  const preload = learningRoute(path) ? loadLearning : entryPreloads[path];
   const pending = Object.hasOwn(publicPages, path) ? preloadPublicPage(path) : preload?.();
   // Rendering reports each failed import through its existing boundary and retry.
   void pending?.catch(() => {});
@@ -167,14 +169,11 @@ export async function preloadPublicPage(path: string) {
 const lookupHistoryCopy = messages('lookupHistory_lookupHistoryCopy');
 const unsavedCopy = messages('unsavedDemo_unsavedCopy');
 
-const { catalogue } = import.meta.env.MODE === 'test-fixtures'
-  ? await import('../../tests/fixtures/catalogue')
-  : { catalogue: [] as Lesson[] };
 const lesson = catalogue.find(item => item.targetLevel === 'A1' && item.skill === 'reading');
 const owner = crypto.randomUUID();
 let firstEntry = typeof location !== 'undefined' && location.pathname === '/';
 const route = () => location.pathname === '/' ? '/today' : location.pathname;
-const usesLearningRecords = (path: string) => path === '/today' || path === '/progress' || path === '/settings/growth' || path.startsWith('/learn/');
+const usesLearningRecords = (path: string) => path === '/today' || path === '/progress' || path === '/settings/growth' || learningRoute(path);
 const emptyLearning = {
   profileId: '', logicalId: '', revision: -1, history: [] as Session[], records: [] as Attempt[], historyRecords: [] as Attempt[],
   summaries: [] as ResolvedSummary[], unavailableSummaries: [] as CompletionSummary[], summaryConflicts: 0,
@@ -202,6 +201,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   const [path, setPath] = useState(() => initialPage?.path ?? route());
   const [libraryCheck, setLibraryCheck] = useState(initialLibraryCheck);
   const writingPage = path === '/writing';
+  const growthPage = path === '/settings/growth';
   const entryPath = useRef<string | undefined>(path);
   const directEntry = path === entryPath.current;
   const [navigating, startNavigation] = useTransition();
@@ -224,7 +224,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   const followBrowser = preview?.followBrowser ?? savedFollowBrowser;
   // The build and the browser can use different locale data for the same date.
   const prerenderedDayLabel = initialPage?.day === todayDate && (initialPage.locale ?? 'en') === locale ? initialPage.dayLabel : undefined;
-  const localeRequest = useRef(0);
+  const localeRequest = useRef(0), savedLocaleRequest = useRef(0);
   const [theme, setTheme] = useState(initialPage ? undefined : initialInterface?.theme ?? 'system');
   const [palette, setPalette] = useState(initialPage ? undefined : paletteId(initialInterface?.palette));
   const [desktopNavDisplay, setDesktopNavDisplay] = useState<NavDisplay | undefined>(initialPage ? undefined : initialInterface?.desktopNavDisplay ?? 'text');
@@ -283,11 +283,16 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   const [combinedDetail, setCombinedDetail] = useState<{ View: typeof import('./TaskDetail').TaskDetail; reading: Lesson; listening: Lesson }>();
   const combinedInvoker = useRef<HTMLElement | null>(null);
   const [combinedPreparing, setCombinedPreparing] = useState(false);
-  const [combinedError, setCombinedError] = useState('');
+  const t = copy[locale];
+  const training = messages('app_training')[locale];
+  const [combinedError, setCombinedError] = useMessageKey({
+    checkInsufficient: t.checkInsufficient, unsuitable: messages('practiceOptions')[locale].unsuitable,
+    readingEmpty: training.readingEmpty, listeningEmpty: training.listeningEmpty,
+  });
   const practiceRequest = useRef(0);
   const [practicePreviews] = useState(createPracticePreviews);
   const [practiceSelections, setPracticeSelections] = useState<Record<'reading' | 'listening', PracticeSelection>>({ reading: automaticPractice, listening: automaticPractice });
-  const practiceKey = JSON.stringify(practiceSelections);
+  const practiceKey = usePracticePreviewKey(practiceSelections, preferences, 'combined');
   useLayoutEffect(() => {
     practicePreviews.cancel();
     practiceRequest.current++;
@@ -306,6 +311,8 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
     document.body.classList.toggle('not-found', missing);
   }, [metadataPath, pageSearch, locale, missing]);
   const [growthSaved,setGrowthSaved] = useState(false);
+  const [growthProfileChanged, setGrowthProfileChanged] = useState(false);
+  const canReplaceGrowth = useRef<() => boolean>(null);
   useEffect(() => {
     if (!growthSaved) return;
     if (path !== '/settings') { setGrowthSaved(false); return; }
@@ -368,13 +375,12 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   const prepareEditorUpdate = useRef<(signal: AbortSignal) => Promise<boolean>>(null);
   const updateDialog = useRef<HTMLDialogElement>(null), updateCancel = useRef<HTMLButtonElement>(null), updateTrigger = useRef<HTMLButtonElement | null>(null);
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
-  const t = copy[locale];
-  const sessionId = path.startsWith('/learn/') ? path.slice(7) : undefined;
+  const sessionId = learningRoute(path) ? path.slice(7) : undefined;
   const [archivedLearning, setArchivedLearning] = useState<string>();
   const learningKey = sessionId ? `${activeProfile}:${sessionId}` : undefined;
   const blocksUpdateHere = !!learningKey && archivedLearning !== learningKey;
   const loadRevision = useRef(0), localPreferenceRevision = useRef(0);
-  const observedPracticeRevision = useRef(0), observedAppearanceRevision = useRef(0);
+  const observedPracticeRevision = useRef(0), observedSettingsRevision = useRef(0);
   const todayPreview = useRef<AbortController | null>(null);
   function prepareToday(profileId: string) {
     todayPreview.current?.abort();
@@ -383,9 +389,9 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   }
   const canLeave = () => (learning.current?.confirmLeave() ?? true)
     && (confirmWritingLeave.current?.() ?? true) && (confirmTreeLeave.current?.() ?? true);
-  async function load(rejectFailure = false): Promise<void> {
+  async function load(rejectFailure = false, retryRecords = true): Promise<void> {
     const current = ++loadRevision.current, preferencesAtStart = localPreferenceRevision.current;
-    const practiceAtStart = observedPracticeRevision.current, appearanceAtStart = observedAppearanceRevision.current;
+    const practiceAtStart = observedPracticeRevision.current, settingsAtStart = observedSettingsRevision.current;
     const projectionFailed = (cause: unknown): undefined => {
       if (current === loadRevision.current) setError('merge');
       if (rejectFailure) throw new Error('SYNC_APPLY_FAILED', { cause });
@@ -416,7 +422,6 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       // Retry a handoff deferred while this browser was still editing the session.
       const skippedConflicts = await countSyncEvents(profileId, 'practice_part')
         ? await (await import('../data/practiceSync')).applyPracticeUpdates(profileId).catch(projectionFailed) : undefined;
-      // Read exercise history only for views that use it.
       const readLearning = usesLearningRecords(currentPath.current);
       const revision = learningRevision.current;
       const todayLookups = currentPath.current === '/today' && !firstEntry
@@ -459,7 +464,16 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       }
       // Prefer local saves over older snapshots.
       if (preferencesAtStart !== localPreferenceRevision.current) return load(rejectFailure);
+      // A write can finish before the live queries start. Retry once, even if a lease keeps changing.
+      if (readLearning && retryRecords && revision !== learningRevision.current && usesLearningRecords(currentPath.current)) {
+        return load(rejectFailure, false);
+      }
       // Other tabs can change profiles without going through the navigation handler.
+      if (currentProfile.current !== profileId && canReplaceGrowth.current?.() === false) {
+        setGrowthProfileChanged(true);
+        return;
+      }
+      setGrowthProfileChanged(false);
       if (currentProfile.current !== profileId && !canLeave()) return;
       if (readLearning) setLearningData({
         profileId, logicalId: logicalProfileId, revision,
@@ -477,28 +491,28 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       setPageSearch(searchForProfile(profileId));
       currentProfile.current = profileId; setSelectedProfile(profile);
       setLogicalProfile(logicalProfileId);
-      setPreferences(storedPreferences ? preferencesSchema.parse(storedPreferences) : undefined);
       firstEntry = false;
       if (firstPath) { if (location.pathname !== firstPath) replacePageHistory(null, firstPath); setPath(firstPath); }
       else if (location.pathname === '/') { replacePageHistory(null, '/today'); setPath('/today'); }
       setSavedLocale(nextLocale);
       setSavedFollowBrowser(context.followBrowser);
-      if (activeProfile !== profileId || appearanceAtStart === observedAppearanceRevision.current) {
+      if (activeProfile !== profileId || settingsAtStart === observedSettingsRevision.current) {
+        setPreferences(storedPreferences ? preferencesSchema.parse(storedPreferences) : undefined);
         setPalette(paletteId(savedValues.get('palette')));
         setTheme(appearanceMode(savedValues.get('theme')));
+        setOnlineDictionary(defaultOnlineDictionary(savedValues.get('onlineDictionary')));
       }
       const desktopDisplay = savedValues.get('desktopNavDisplay');
       const mobileDisplay = savedValues.get('mobileNavDisplay');
       setDesktopNavDisplay(navDisplay(desktopDisplay) ? desktopDisplay : 'text');
       setMobileNavDisplay(navDisplay(mobileDisplay) ? mobileDisplay : 'both');
-      setOnlineDictionary(defaultOnlineDictionary(savedValues.get('onlineDictionary')));
       setReady(true);
     } catch (cause) {
       if (rejectFailure && cause instanceof Error && cause.message === 'SYNC_APPLY_FAILED') throw cause;
       if (current === loadRevision.current) {
         setError('read');
         // Do not unmount an editor while it may still hold the only copy of a draft.
-        if (!confirmTreeLeave.current && !confirmWritingLeave.current && !learning.current) setReady(false);
+        if (!confirmTreeLeave.current && !confirmWritingLeave.current && !learning.current && !canReplaceGrowth.current) setReady(false);
       }
       if (rejectFailure) throw cause;
     }
@@ -539,9 +553,11 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       writingEntry = undefined;
       writingReady.current?.();
       if (event) linkNavigation.current = undefined;
-      if (next !== currentPath.current && currentPath.current.startsWith('/learn/')) setReady(false);
+      if (next !== currentPath.current && learningRoute(currentPath.current)) setReady(false);
       const commit = () => startNavigation(() => {
         if (changed) setLibraryCheck(check);
+        // A quick return can keep Today mounted while another page is loading.
+        if (next === '/today') setTodayDate(localDay(new Date()));
         setPath(next); setPageSearch(navigationSearch());
       });
       if (next !== '/writing' || next === currentPath.current || !document.startViewTransition ||
@@ -647,34 +663,44 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
     if (!ready || !['/today','/progress','/settings/growth'].includes(path)) return;
     let last: string | undefined;
     const observer = liveQuery(async () => {
+      const packs = path === '/today' ? (await practiceInventory(activeProfile)).hashes : [];
       const ids = await db.transaction('r', [sessions, attempts, db.table('syncEvents')], () => Promise.all([
         path !== '/settings/growth' && sessions.where('profileId').equals(activeProfile).primaryKeys(),
         attempts.where('profileId').equals(activeProfile).primaryKeys(),
         ...learningEventTypes.concat('practice_part').map(type =>
           db.table('syncEvents').where('[profileId+type]').equals([activeProfile, type]).primaryKeys()),
       ]));
-      return JSON.stringify(ids);
+      return JSON.stringify([packs, ids]);
     }).subscribe({ next(value) {
-      if (last !== undefined && value !== last) void syncLoad.current();
+      const changed = last === undefined ? recordsReady && learningData.revision !== learningRevision.current : value !== last;
+      if (changed) void syncLoad.current();
       last = value;
     }, error() { setError('read'); } });
     return () => observer.unsubscribe();
   }, [activeProfile, path, ready]);
   useEffect(() => {
     if (!ready) return;
+    const prefix = `profile:${activeProfile}:`;
     const observer = liveQuery(async () => {
-      const [selected, theme, palette] = await settings.bulkGet(['activeProfile', `profile:${activeProfile}:theme`, `profile:${activeProfile}:palette`]);
+      const [selected, theme, palette, dictionary] = await settings.bulkGet([
+        'activeProfile', prefix + 'theme', prefix + 'palette', prefix + 'onlineDictionary',
+      ]);
       return {
         profile: await profiles.get(activeProfile), selected: selected?.value,
         theme: appearanceMode(theme?.value), palette: paletteId(palette?.value),
+        dictionary: defaultOnlineDictionary(dictionary?.value),
         linked: localWriting && !!await readSyncAccount(activeProfile),
       };
-    }).subscribe({ next({ profile, selected, theme, palette, linked }) {
+    }).subscribe({ next({ profile, selected, theme, palette, dictionary, linked }) {
+      if (currentProfile.current !== activeProfile) return;
       if (!profile || selected !== activeProfile) void syncLoad.current();
       else {
-        // Keep both first-paint settings current when another tab edits either one.
-        observedAppearanceRevision.current++;
-        setTheme(theme); setPalette(palette);
+        setGrowthProfileChanged(false);
+        observedSettingsRevision.current++;
+        const next = preferencesSchema.optional().safeParse(profile.preferences);
+        if (next.success) setPreferences(previous => JSON.stringify(previous) === JSON.stringify(next.data) ? previous : next.data);
+        else setError('read');
+        setTheme(theme); setPalette(palette); setOnlineDictionary(dictionary);
         if (linked) setWritingLinked(true);
       }
     }, error() { setError('read'); } });
@@ -779,7 +805,9 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
     }
     await saveLanguage(activeProfile, value);
     localPreferenceRevision.current++;
-    if (request !== localeRequest.current || activeProfile !== currentProfile.current) return;
+    // A newer choice can still fail to load or save.
+    if (request < savedLocaleRequest.current || activeProfile !== currentProfile.current) return;
+    savedLocaleRequest.current = request;
     setSavedLocale(next);
     setSavedFollowBrowser(value === 'browser');
   }
@@ -793,17 +821,17 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
     setPreviewLanguage(undefined);
   }
   async function setting(key: string, value: string) {
-    const appearanceAtStart = observedAppearanceRevision.current;
+    const settingsAtStart = observedSettingsRevision.current;
     await saveSetting(activeProfile, key, value);
     localPreferenceRevision.current++;
     if (activeProfile !== currentProfile.current) return;
-    if (key === 'theme' || key === 'palette') {
-      if (appearanceAtStart !== observedAppearanceRevision.current) return;
+    if (key === 'theme' || key === 'palette' || key === 'onlineDictionary') {
+      if (settingsAtStart !== observedSettingsRevision.current) return;
       if (key === 'theme') setTheme(value);
-      else setPalette(paletteId(value));
+      else if (key === 'palette') setPalette(paletteId(value));
+      else setOnlineDictionary(defaultOnlineDictionary(value));
     } else if (key === 'desktopNavDisplay' && navDisplay(value)) setDesktopNavDisplay(value);
     else if (key === 'mobileNavDisplay' && navDisplay(value)) setMobileNavDisplay(value);
-    else if (key === 'onlineDictionary') setOnlineDictionary(defaultOnlineDictionary(value));
   }
   async function enterPractice(prepare: () => Promise<Session | undefined>, fromHistory = false) {
     practicePreviews.cancel();
@@ -824,16 +852,15 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save');
     } finally { setStarting(false); }
   }
-  function start(selected: Lesson, fromHistory = false) {
+  function start(selected: Lesson, source?: 'history' | 'preview') {
+    const fromHistory = source === 'history';
     return enterPractice(async () => {
       if (selected.mode === 'check') throw new Error('CHECK_UNAVAILABLE');
       if (fromHistory) return practiceFromHistory(selected, activeProfile);
       const prior = individualHistory.find(s => canResume(s) && s.lesson.id === selected.id && s.lesson.mode === selected.mode && JSON.stringify(s.lesson) === JSON.stringify(selected));
       if (prior) return prior;
-      // A generated preview already has its budget and alignment. Validate again on persistence.
-      const prepared = selected.organization === 'material-v1' && selected.generation?.generator === 'corpus-v1'
-        && (await import('./prepareCorpusPractice')).practiceReady(selected)
-        ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
+      // Keep the preview's exact questions, including authored fallbacks without a quantity report.
+      const prepared = source === 'preview' ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
       return createSession(prepared, activeProfile);
     }, fromHistory);
   }
@@ -841,7 +868,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
     // Establish click order before a summary loads or regenerates its lesson.
     const request = ++practiceRequest.current;
     const lesson = await resolve();
-    if (lesson && request === practiceRequest.current && activeProfile === currentProfile.current) await start(lesson, true);
+    if (lesson && request === practiceRequest.current && activeProfile === currentProfile.current) await start(lesson, 'history');
   }
   function startTest(test: PracticeTestPreview) {
     return enterPractice(() => openPracticeTest(test));
@@ -877,13 +904,13 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
           import('./TaskDetail'),
         ]);
         if (request !== practiceRequest.current) return;
-        if (!reading.lesson) { setCombinedError(practiceSelections.reading.kinds.length || practiceSelections.reading.materials.length ? messages('practiceOptions')[locale].unsuitable : practiceSelections.reading.topics.length ? training.readingEmpty : t.checkInsufficient); return; }
+        if (!reading.lesson) { setCombinedError(practiceSelections.reading.kinds.length || practiceSelections.reading.materials.length ? 'unsuitable' : practiceSelections.reading.topics.length ? 'readingEmpty' : 'checkInsufficient'); return; }
         const listening = await prepareCorpusPractice({ locale, profileId: activeProfile, preferences, history, records, online, isCurrent, skill: 'listening', selection: practiceSelections.listening, previewRoots: new Set(reading.lesson.materials.map(material => material.rootId)) });
         if (request !== practiceRequest.current) return;
-        if (!listening.lesson) { setCombinedError(practiceSelections.listening.kinds.length || practiceSelections.listening.materials.length ? messages('practiceOptions')[locale].unsuitable : practiceSelections.listening.topics.length ? training.listeningEmpty : t.checkInsufficient); return; }
+        if (!listening.lesson) { setCombinedError(practiceSelections.listening.kinds.length || practiceSelections.listening.materials.length ? 'unsuitable' : practiceSelections.listening.topics.length ? 'listeningEmpty' : 'checkInsufficient'); return; }
         setCombinedDetail({ View, reading: reading.lesson, listening: listening.lesson });
       }
-    } catch { if (request === practiceRequest.current) setCombinedError(t.checkInsufficient); }
+    } catch { if (request === practiceRequest.current) setCombinedError('checkInsufficient'); }
     finally { finish(); if (request === practiceRequest.current) setCombinedPreparing(false); }
   }
   async function startCombinedPractice() {
@@ -921,7 +948,8 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       && window.location.href === address && currentPath.current === path && currentProfile.current === activeProfile;
     try {
       const prepare = writingPage || path === '/library/trees'
-        ? async (signal: AbortSignal) => await prepareEditorUpdate.current?.(signal) ?? false : undefined;
+        ? async (signal: AbortSignal) => await prepareEditorUpdate.current?.(signal) ?? false
+        : growthPage && canReplaceGrowth.current ? async () => canReplaceGrowth.current?.() ?? false : undefined;
       const { worker, registration } = confirmUpdate;
       const result = await activateUpdateWithSaveBarrier(navigator.serviceWorker, confirmUpdate, operation.signal,
         { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => isCurrent() && !blocksUpdateHere && activate()) });
@@ -952,7 +980,6 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   }
   const catalogueLessons = useMemo(() => [...catalogue, ...communityLessons], [communityLessons]);
   const individualHistory = useMemo(() => history.filter(item => !item.practiceGroupId || item.status !== 'active'), [history]);
-  const training = messages('app_training')[locale];
   const { todayReading, todayListening, combinedPractice, recommendation } = useMemo(() => {
     if (path !== '/today') return {};
     const community = new Set(communityLessons.map(lesson => lesson.communityPackageId));
@@ -991,7 +1018,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
   const navLabels = { ...t, writing: messages('writing')[locale].title };
   const growthEntries = useCallback(() => [...progressRecords([], history, records, summaries).valid, ...remoteActivity], [history, records, summaries, remoteActivity]);
   const todayEntries = useMemo(() => path === '/today' ? growthEntries() : [], [path, growthEntries]);
-  const activeNav = path === '/progress' ? 'today' : path.startsWith('/library/') ? 'library' : path.startsWith('/settings/') ? 'settings' : path.slice(1);
+  const activeNav = missing ? '' : path === '/progress' ? 'today' : path.split('/')[1];
   const introducing = path === '/introduction';
   const [entryDataReady, setEntryDataReady] = useState(false);
   const markEntryRead = useCallback(() => setEntryDataReady(true), []);
@@ -1101,7 +1128,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
       {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.id === sessionId || item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} followBrowser={followBrowser} onLocale={value => changeLanguage(value, true)} onSaved={saveSetupStep}/> : path === '/today' ? <PracticePreviews value={practicePreviews}>
         <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><PageBoundary locale={locale}><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/></PageBoundary><h1 className="sr-only">{t.today}</h1>
-          <DailyQuote locale={locale} onDayChange={setTodayDate} initialSelection={todayQuote.current} onSelection={selection => { todayQuote.current = selection; }} onEntryRead={onEntryRead}/>
+          <DailyQuote locale={locale} date={todayDate} onDayChange={setTodayDate} initialSelection={todayQuote.current} onSelection={selection => { todayQuote.current = selection; }} onEntryRead={onEntryRead}/>
         </section>
         <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{t.progress}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
@@ -1155,7 +1182,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
         profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareEditorUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
-      : path === '/settings/growth' ? <GrowthSettings key={activeProfile} profileId={activeProfile} locale={locale} entries={growthEntries} onApply={keyboard => { goToPage('/settings', keyboard); setGrowthSaved(true); }}/>
+      : growthPage ? <GrowthSettings key={activeProfile} profileId={activeProfile} locale={locale} entries={growthEntries} canReplace={canReplaceGrowth} profileChanged={growthProfileChanged} onApply={keyboard => { goToPage('/settings', keyboard); setGrowthSaved(true); }}/>
       : path === '/settings/assistant' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
       </PageBoundary></Suspense>
@@ -1165,7 +1192,7 @@ export function App({ initialPage, initialInterface, initialLibraryCheck }: { in
       <h2 id="update-confirm-title" aria-live="polite">{applyingUpdate ? t.updateApplying : t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
       {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
       {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
-      {applyError === 'unsaved' && <p className="error" role="alert">{writingPage ? messages('writing')[locale].saveError : messages('treeDiagram')[locale].autoSaveFailed}</p>}
+      {applyError === 'unsaved' && <p className="error" role="alert">{growthPage ? t.updateAfterGrowth : writingPage ? messages('writing')[locale].saveError : messages('treeDiagram')[locale].autoSaveFailed}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
     {showMobileNav && <AppNav mobile active={activeNav} labels={navLabels} display={mobileNavDisplay} pending={!mobileNavDisplay && error !== 'read'}/>}

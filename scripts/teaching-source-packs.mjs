@@ -1,7 +1,7 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-import { createTopicPacks, replaceTeachingPacks, sha } from './topic-packs.mjs';
+import { createTopicPacks, publishTopicPacks, sha } from './topic-packs.mjs';
 import { canonicalBook } from './corpus.mjs';
 import { graphemePrefix } from '../src/shared/graphemes.ts';
 
@@ -65,18 +65,6 @@ try {
     const summary = graphemePrefix([...new Set(pack.inputs.map(e => e.record.title))].slice(0, 2).join(' / '), 120);
     catalogue.push({ ...pack.entry, title: Object.fromEntries(Object.entries(pack.entry.title).map(([locale, title]) => [locale, title + ' · ' + summary])), minWords: skill === 'reading' ? minimum : null, minSeconds: skill === 'listening' ? minimum : null });
   }
-  // Validate sources/notices first; preserve older package bytes.
-  const manifestPath = 'content/corpus/teaching-source-packs.json', prior = JSON.parse(await readFile(manifestPath, 'utf8').catch(e => { if (e.code === 'ENOENT') return '{"version":1,"packs":[]}'; throw e; }));
-  const expansion = JSON.parse(await readFile('content/corpus/topic-expansion-source-packs.json', 'utf8'));
-  assert(expansion.version === 1 && Array.isArray(expansion.packs));
-  const merged = replaceTeachingPacks(originalCatalogue.packs, prior.packs, catalogue, expansion.packs);
-  for (const pack of packed) {
-    const target = 'public' + pack.entry.path, existing = await readFile(target).catch(e => { if (e.code === 'ENOENT') return undefined; throw e; });
-    if (check) assert(existing?.equals(pack.bytes), 'TEACHING_SOURCE_ASSET: ' + target);
-    else { await mkdir('public/source-packs', { recursive: true }); if (existing) assert(existing.equals(pack.bytes), 'TEACHING_SOURCE_CHANGED: ' + target); else await writeFile(target, pack.bytes, { flag: 'wx' }); }
-  }
-  const manifest = JSON.stringify({ version: 1, packs: catalogue }, null, 2) + '\n', full = JSON.stringify({ version: 1, packs: merged }, null, 2) + '\n';
-  if (check) { assert.equal(await readFile(manifestPath, 'utf8'), manifest); assert.equal(await readFile('content/source-packs.json', 'utf8'), full); }
-  else { await writeFile(manifestPath, manifest); await writeFile('content/source-packs.json', full); }
+  const merged = await publishTopicPacks('.', catalogue, packed, check, 'teaching');
   console.log(JSON.stringify({ sourceOnly: true, sourceRecords: entries.length, readingRoots: entries.filter(e => e.skill === 'reading').length, listeningRoots: entries.filter(e => e.skill === 'listening').length, packages: catalogue.length, bytes: catalogue.reduce((n, p) => n + p.bytes, 0), olderPackagesRetained: merged.length - catalogue.length, check }));
 } finally { await server.close(); }

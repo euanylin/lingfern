@@ -1,10 +1,9 @@
 import type { Language } from '../shared/languages';
-import { installHeader, installedDocs, manifestPath, packName, savedEdition, validateManifest } from '../shared/docCache';
-import type { DocFile, DocsManifest } from '../shared/docs';
+import { docFileMaxBytes, installHeader, installedDocs, manifestPath, packName, savedEdition, validateManifest, verifiedDocFile } from '../shared/docCache';
+import type { DocsManifest } from '../shared/docs';
 import { untilAborted } from '../shared/deadline';
 import { readJsonStream } from '../shared/referenceJson';
 import { abandonedStages, forPackageFiles } from '../data/packageFiles';
-import { readResourceBytes, verifyBytes } from '../data/resourceBytes';
 
 // Only time out transfers that have stopped making progress.
 async function fetchFile<T>(path: string, read: (response: Response, signal: AbortSignal, received: () => void) => Promise<T>) {
@@ -32,29 +31,15 @@ async function fetchFile<T>(path: string, read: (response: Response, signal: Abo
   } finally { clearTimeout(timer); }
 }
 
-async function verified(response: Response, file: DocFile, signal?: AbortSignal, onProgress?: () => void) {
-  if (response.status !== 200 || !response.body) {
-    void response.body?.cancel().catch(() => {});
-    throw Error('DOCS_DOWNLOAD');
-  }
-  const data = await readResourceBytes(response.body, file.bytes, 'DOCS_LENGTH', { signal, onProgress });
-  await verifyBytes(data, file.sha256, 'DOCS_DIGEST');
-  const headers = new Headers(response.headers);
-  headers.delete('Content-Encoding');
-  headers.delete('Vary');
-  headers.set('Content-Length', String(data.byteLength));
-  return new Response(data, { headers });
-}
-
 async function save(locale: Language, progress: (value: number) => void, locked: boolean) {
   const previous = await savedEdition(locale);
   const key = manifestPath(locale);
   const files = await fetchFile(key, async (manifest, signal, received) => {
-    if (manifest.status !== 200 || !manifest.body) {
+    if (manifest.status !== 200 || manifest.redirected || !manifest.body) {
       void manifest.body?.cancel().catch(() => {});
       throw Error('DOCS_CATALOGUE');
     }
-    return validateManifest(await readJsonStream<DocsManifest>(manifest.body, signal, received), locale);
+    return validateManifest(await readJsonStream<DocsManifest>(manifest.body, signal, received, docFileMaxBytes), locale);
   });
   const prefix = packName(locale) + (locked ? 'locked-' : '');
   if (locked) {
@@ -78,10 +63,10 @@ async function save(locale: Language, progress: (value: number) => void, locked:
       if (previous && hashes.get(file.url) === file.sha256) {
         try {
           const prior = await caches.match(file.url, { cacheName: previous.name });
-          if (prior) response = await verified(prior, file);
+          if (prior) response = await verifiedDocFile(prior, file, locale);
         } catch { /* Fetch a fresh copy if the old entry cannot be read or verified. */ }
       }
-      response ??= await fetchFile(file.url, (response, signal, received) => verified(response, file, signal, received));
+      response ??= await fetchFile(file.url, (response, signal, received) => verifiedDocFile(response, file, locale, signal, received));
       await store.put(file.url, response);
       progress(++done / files.length);
     });

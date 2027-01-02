@@ -55,7 +55,10 @@ for (const [count, total] of [[2, 2], [100, 100], [13, 10_001]]) test(`starts an
   await expect(page.locator('.community-import [role=status]')).toContainText('资源已安装');
   await context.setOffline(true);
   await page.goto('/today');
-  await page.locator('.task-catalogue-list .community-task button.primary').click();
+  const openCourse = page.locator('.task-catalogue-list .community-task button.primary');
+  const types = page.locator('.task-detail-body > dl:not(.task-detail-credits) dd').first();
+  await openCourse.click();
+  await expect(types).toHaveText(count === 2 ? '选择 / 填空' : '选择');
   await confirmTask(page);
   await expect(page).toHaveURL(/\/learn\//);
   await expect(page.getByRole('heading', { name: materials[0].title, level: 1, exact: true })).toBeVisible();
@@ -74,6 +77,18 @@ for (const [count, total] of [[2, 2], [100, 100], [13, 10_001]]) test(`starts an
   }
   await questions.last().click();
   await expect(page.getByRole('heading', { name: materials.at(-1)!.title, level: 1, exact: true })).toBeVisible();
+  if (count === 2) {
+    const session = page.url();
+    const gap = page.locator('.workspace-question[data-selected=true] .completion-answer').getByRole('textbox');
+    await gap.fill('visitors');
+    await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+    await page.goto('/today');
+    await openCourse.click();
+    await expect(types).toHaveText('选择 / 填空');
+    await confirmTask(page);
+    await expect(page).toHaveURL(session);
+    await expect(gap).toHaveValue('visitors');
+  }
   if (extra) {
     await expect(page.locator('.workspace-question h2')).toHaveText(/^10000\./);
     expect(await questions.last().evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true);

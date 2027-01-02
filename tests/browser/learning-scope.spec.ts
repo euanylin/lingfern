@@ -1,15 +1,24 @@
 import { expect, test } from '@playwright/test';
+import { holdEnter } from './keyboard';
 import { readFileSync } from 'node:fs';
 import { languagePacks } from '../../src/locales';
-import { openSnapshot, focusQuestion } from './workspace';
+import { failNextSessionWrite, openSnapshot, focusQuestion } from './workspace';
+import { showLearningPane } from './learning-pane';
 
 test('returning to a passage restores only the hints opened on each question', async ({ page }) => {
-  const { lesson } = await openSnapshot(page, 'a1-reading');
+  const { id, lesson } = await openSnapshot(page, 'a1-reading');
   const first = await focusQuestion(page, lesson, 2);
   const second = await focusQuestion(page, lesson, 3);
   const hint = second.locator('.hint');
-  await hint.click();
-  await expect(second.locator('.hint-text')).toHaveCount(1);
+  await hint.focus();
+  await holdEnter(page, () => expect(second.locator('.hint-text')).toHaveCount(1));
+  const { id: material, question } = lesson.materials.flatMap(({ id, questions }) =>
+    questions.map(question => ({ id, question })))[3];
+  const level = await page.evaluate(async ([id, material, question]) => {
+    const { sessions, shownHintLevel } = await import('/src/data/db.ts' as string);
+    return shownHintLevel(await sessions.get(id), material, question);
+  }, [id, material, question.id]);
+  expect(level).toBe(1);
   await page.reload();
   await expect(second.locator('.hint-text')).toHaveCount(1);
   await expect(first.locator('.hint-text')).toHaveCount(0);
@@ -121,17 +130,7 @@ test('a failed initial answer read releases the claimed session and retries befo
 test('a failed answer stays recoverable when a profile switch is declined', async ({ page }) => {
   const { id, lesson } = await openSnapshot(page, 'a1-reading', true);
   await focusQuestion(page, lesson, 0);
-  await page.evaluate(async () => {
-    const { sessions } = await import('/src/data/db.ts' as string);
-    const update = sessions.update.bind(sessions);
-    sessions.update = (id: string, changes: { workspace?: unknown }) => {
-      if (changes.workspace) {
-        sessions.update = update;
-        throw new Error('Synthetic draft failure');
-      }
-      return update(id, changes);
-    };
-  });
+  await failNextSessionWrite(page);
   const answer = page.getByRole('radio', { name: 'At the library.' });
   await answer.check();
   const retry = page.locator('.material-workspace [role=alert]').getByRole('button', { name: '重试', exact: true });
@@ -489,6 +488,95 @@ test('the open workspace follows answers committed in another tab', async ({ pag
   await expect(page.locator('#workspace-result')).toBeVisible();
   await expect(first.getByRole('radio', { name: 'At the café.' })).toBeChecked();
   await expect(first.getByRole('radio', { name: 'At the library.' })).not.toBeChecked();
+});
+
+for (const unsaved of [false, true]) test(`a peer submission refreshes skips and preserves local draft export (unsaved=${unsaved})`, async ({ page }) => {
+  if (!unsaved) await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+  await page.clock.install();
+  const { id, lesson } = await openSnapshot(page, 'b1-summary-reading');
+  const [first, second] = lesson.materials.map(material => material.questions[0].id);
+  const w = languagePacks['zh-Hans'].workspace, t = languagePacks['zh-Hans'].app;
+  const section = await focusQuestion(page, lesson, 0), field = section.getByRole('textbox');
+  const local = 'Original response in this tab.';
+  if (unsaved) await failNextSessionWrite(page);
+  await field.fill(local);
+  if (unsaved) await expect(page.getByRole('alert')).toContainText(t.saveError);
+  else {
+    await section.getByRole('button', { name: w.skip, exact: true }).click();
+    await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.skipped, id)).toEqual([first]);
+    await showLearningPane(page, 'material');
+  }
+  await page.evaluate(async ({ id, first, second }) => {
+    const { sessions, claimSession, selectWorkspaceQuestion, skipWorkspaceQuestion, saveWorkspaceDraft, submitWorkspace, releaseSession } = await import('/src/data/db.ts' as string);
+    const peer = 'synthetic-other-tab';
+    await sessions.update(id, { leaseUntil: 0 });
+    await claimSession(id, peer);
+    await skipWorkspaceQuestion(id, peer, first, false);
+    await saveWorkspaceDraft(id, peer, first, 'Submitted in the other tab.');
+    await selectWorkspaceQuestion(id, peer, second, true);
+    await saveWorkspaceDraft(id, peer, second, 'Partial response in the other tab.');
+    await skipWorkspaceQuestion(id, peer, second, true);
+    await submitWorkspace(id, peer);
+    await releaseSession(id, peer);
+  }, { id, first, second });
+  await page.clock.fastForward(5000);
+  await expect(page.locator('#workspace-result')).toHaveCount(1);
+  if (!unsaved) await expect(page.locator('.question-panel')).toHaveAttribute('data-open', 'false');
+  await expect(page.locator('.workspace-material')).toContainText(lesson.materials[0].title);
+  await showLearningPane(page, 'question');
+  await expect(page.locator('#workspace-result')).toBeVisible();
+  await expect(field).toHaveValue('Submitted in the other tab.');
+  const card = page.locator('.workspace-card button');
+  await expect(card.nth(0)).toHaveAttribute('data-skipped', 'false');
+  await expect(card.nth(1)).toHaveAttribute('data-skipped', 'true');
+  await expect(page.locator('.workspace-review').getByText(w.skipped, { exact: true })).toHaveCount(1);
+  await expect((await focusQuestion(page, lesson, 1)).getByRole('textbox')).toHaveValue('Partial response in the other tab.');
+  await expect((await focusQuestion(page, lesson, 0)).getByRole('textbox')).toHaveValue('Submitted in the other tab.');
+  if (unsaved) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: t.export, exact: true }).click();
+    const draft = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+    expect(draft).toMatchObject({ sessionId: id, answers: { [first]: local }, skipped: [] });
+    expect(draft.answers).not.toHaveProperty(second);
+    await expect(page.getByRole('alert').getByRole('button', { name: t.retry, exact: true })).toHaveCount(0);
+  }
+  const backup = await page.evaluate(async id => {
+    const { inspectBackup, exportBackup } = await import('/src/data/backup.ts' as string);
+    const { records } = await inspectBackup(await exportBackup('local-guest'));
+    return records.sessions.find((row: { id: string }) => row.id === id)?.workspace;
+  }, id);
+  expect(backup).toMatchObject({ skipped: [second], drafts: { [first]: 'Submitted in the other tab.', [second]: 'Partial response in the other tab.' } });
+});
+
+test('a peer submission keeps the listening card and current recording together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+  await page.clock.install();
+  const { id, lesson } = await openSnapshot(page, 'a1-listening');
+  const ids = lesson.materials.map(material => material.questions[0].id);
+  await page.evaluate(async ({ id, ids }) => {
+    const { sessions, claimSession, selectWorkspaceQuestion, recordPlayback, saveWorkspaceDraft, submitWorkspace, releaseSession } = await import('/src/data/db.ts' as string);
+    const peer = 'synthetic-other-tab';
+    await sessions.update(id, { leaseUntil: 0 });
+    await claimSession(id, peer);
+    for (const question of ids) {
+      await selectWorkspaceQuestion(id, peer, question);
+      await recordPlayback(id, peer, question, false);
+      await recordPlayback(id, peer, question, true);
+      await saveWorkspaceDraft(id, peer, question, 0);
+    }
+    await submitWorkspace(id, peer);
+    await releaseSession(id, peer);
+  }, { id, ids });
+  await page.clock.fastForward(5000);
+  await expect(page.locator('#workspace-result')).toBeVisible();
+  for (const index of [ids.length - 1, 0]) {
+    if (index === 0) await focusQuestion(page, lesson, index);
+    await expect(page.locator('audio')).toHaveAttribute('src', lesson.materials[index].audio!.src);
+    await expect(page.locator('.workspace-card button').nth(index)).toHaveAttribute('aria-current', 'step');
+    await expect(page.locator('.workspace-question[data-selected=true] h2')).toHaveAttribute('id', 'prompt-' + ids[index]);
+  }
 });
 
 test('a failed strict-check start shows its retry action without revealing the material', async ({ page }) => {

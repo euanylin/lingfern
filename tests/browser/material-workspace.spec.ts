@@ -9,6 +9,7 @@ listening.organization = 'material-v1';
 const questions = (lesson: Lesson) => lesson.materials.flatMap(material => material.questions.map(question => ({ material, question })));
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
+import { failNextSessionWrite } from './workspace';
 
 async function start(page: Page, raw: unknown, testMode = false) {
   await page.goto('/today');
@@ -20,7 +21,8 @@ async function start(page: Page, raw: unknown, testMode = false) {
     const session = await (await import('/src/data/db.ts' as string)).createSession(testMode ? asTestLesson(lesson) : lesson);
     return { id: session.id, lesson: session.lesson };
   }, { raw, testMode });
-  await page.goto(`/learn/${result.id}`); await expect(page.locator('.material-workspace')).toBeVisible();
+  await page.goto(`/learn/${result.id}`);
+  await page.locator('.material-workspace').waitFor({ state: 'visible' });
   await expect(page.locator('.workspace-questions progress')).toHaveCount(0);
   return result as { id: string; lesson: Lesson };
 }
@@ -84,15 +86,7 @@ test('language changes keep a failed answer editable and the validation dialog o
   const zh = languagePacks['zh-Hans'], { en, ar } = languagePacks;
   const field = page.locator('.workspace-question textarea[data-single-line]').first();
   const alert = page.locator('.workspace-questions .error[role=alert]');
-  await page.evaluate(async () => {
-    const { sessions } = await import('/src/data/db.ts' as string);
-    const update = sessions.update.bind(sessions);
-    sessions.update = async (id: string, changes: { draftSavedAt?: string }) => {
-      if (!changes.draftSavedAt) return update(id, changes);
-      sessions.update = update;
-      throw new Error('DISK_FULL');
-    };
-  });
+  await failNextSessionWrite(page);
   await field.fill('retained');
   await expect(alert).toContainText(zh.app.saveError);
   const settings = await context.newPage();
@@ -224,11 +218,13 @@ for (const width of [375, 1440]) for (const kind of ['reading', 'listening', 'ga
   const field = page.locator(kind === 'response' ? '.response-answer textarea' : kind === 'gaps' ? '.inline-gap textarea' : '.workspace-question .completion-answer textarea').first();
   await field.click();
   await page.evaluate(async () => {
-    const { db, sessions } = await import('/src/data/db.ts' as string), update = sessions.update.bind(sessions);
-    sessions.update = async (id: string, changes: { workspace?: unknown }) => {
-      if (changes.workspace) await db.constructor.waitFor(new Promise(resolve => setTimeout(resolve, 80)));
-      return update(id, changes);
-    };
+    const { db, sessions } = await import('/src/data/db.ts' as string);
+    sessions.hook('updating', (changes: Record<string, unknown>) => {
+      if (!('draftSavedAt' in changes)) return;
+      void db.constructor.waitFor(new Promise(resolve => setTimeout(resolve, 80))).then(() => {
+        document.documentElement.dataset.delayedDraft = 'true';
+      });
+    });
   });
   await field.evaluate(element => {
     const samples: { y: number; contentY: number; focused: boolean }[] = [];
@@ -244,6 +240,7 @@ for (const width of [375, 1440]) for (const kind of ['reading', 'listening', 'ga
   await page.keyboard.type('steady draft', { delay: 25 });
   for (let index = 0; index < 6; index++) await page.keyboard.press('Backspace');
   await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+  expect(await page.locator('html').getAttribute('data-delayed-draft')).toBe('true');
   const trace = await page.evaluate(() => {
     const state = window as unknown as { inputTrace: { samples: { y: number; contentY: number; focused: boolean }[]; running: boolean } };
     state.inputTrace.running = false; return state.inputTrace.samples;
@@ -463,6 +460,17 @@ test.describe('saved listening audio', () => {
       return { hash: lesson.communityPackageId, digest: lesson.materials[0].audio.sha256 };
     }, session.id);
     expect(saved).toEqual({ hash: copy.sha256, digest: session.digest });
+
+    const field = page.locator('.workspace-question textarea[data-single-line]').first();
+    await field.fill('old recording draft');
+    await page.locator('.session-header a[href="/today"]').first().click();
+    await page.locator('.today-grid .practice-card[data-skill=listening][data-state=active] .practice-card-action').click();
+    const practice = page.locator('dialog.task-detail[open] [data-mode=practice]');
+    await expect(practice).toBeEnabled();
+    await practice.click();
+    await expect(page).toHaveURL('/learn/' + session.id);
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect(field).toHaveValue('old recording draft');
   });
 
   test('repairs an uncontrolled page with playable offline blobs and releases them on navigation', async ({ page, context }) => {
@@ -584,12 +592,45 @@ test('keeps words separate when a single-line answer spans pasted lines', async 
   await page.setViewportSize({ width: 1440, height: 900 });
   const { id } = await start(page, lesson);
   const fields = page.locator('.workspace-question textarea[data-single-line]');
+  await fields.nth(3).fill('New\nYork State');
+  await expect(fields.nth(3)).toHaveAccessibleDescription('第 4 空最多填 2 个词。');
+  await expect(fields.nth(3)).toHaveAttribute('aria-invalid', 'true');
+  await expect(fields.nth(4)).toHaveAccessibleDescription('');
+  await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.drafts.gaps, id))
+    .toEqual(['New York State', '']);
   for (const [index, name] of [names[0], ...names, ...names].entries()) {
     await fields.nth(index).fill(name.replace(' ', '\n'));
     await expect(fields.nth(index)).toHaveValue(name);
   }
+  await expect(page.locator('.gap-passage [aria-invalid], .gap-passage [role=status]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace?.drafts, id))
     .toEqual({ place: names[0], places: names, gaps: names });
+});
+
+test('gap word limits follow each blank across a language change', async ({ page, context }) => {
+  const { multiGapListening } = await import('../fixtures/workspace-lessons');
+  await page.setViewportSize({ width: 375, height: 760 });
+  await start(page, multiGapListening(), true);
+  const inputs = page.locator('.inline-gap textarea');
+  await inputs.nth(0).fill('minus five');
+  await inputs.nth(1).fill('plus six');
+  await expect(inputs.nth(0)).toHaveAccessibleDescription('第 1 空最多填 1 个词。');
+  await expect(inputs.nth(1)).toHaveAccessibleDescription('第 2 空最多填 1 个词。');
+  const settings = await context.newPage();
+  try {
+    await settings.goto('/settings');
+    await selectPicker(settings, languagePacks['zh-Hans'].app.language, 'ar');
+    await page.bringToFront();
+    await expect(page.locator('.gap-passage [role=status][lang=ar][dir=rtl]')).toHaveCount(2);
+    await expect(inputs.nth(1)).toHaveValue('plus six');
+    await inputs.nth(0).fill('minus-five');
+    await expect(inputs.nth(0)).toHaveAccessibleDescription('');
+    await expect(inputs.nth(1)).toHaveAccessibleDescription(/2.*1/);
+    await inputs.nth(1).fill('+6');
+    await expect(page.locator('.gap-passage [role=status]')).toHaveCount(0);
+  } finally {
+    await settings.close();
+  }
 });
 
 for (const currency of [false, true]) test(currency
@@ -692,10 +733,7 @@ test('a deleted synced answer blocks resubmission and keeps the local draft avai
 
 test('failed draft write retains the input across navigation and retries before refreshing', async ({ page }) => {
   const { id } = await start(page, worksheet);
-  await page.evaluate(async () => {
-    const { sessions } = await import('/src/data/db.ts' as string); const update = sessions.update.bind(sessions); let fail = true;
-    sessions.update = async (id: string, changes: {workspace?: unknown}) => { if (changes.workspace && fail) { fail = false; throw new Error('DISK_FULL'); } return update(id, changes); };
-  });
+  await failNextSessionWrite(page);
   const field = page.locator('.workspace-question textarea[data-single-line]').first(); await field.fill('failure-retained');
   await expect(page.locator('.material-workspace [role=alert]')).toBeVisible(); await expect(field).toHaveValue('failure-retained');
   await page.locator('.workspace-card button').first().click();
@@ -1020,13 +1058,13 @@ test('mobile answer sheet resizes continuously with pointer and keyboard without
   await panel.locator('.question-sheet-toggle').click();
   const grip = panel.getByRole('separator', { name: '调整答题卡大小' });
   await expect(grip).toBeVisible();
-  expect((await grip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(grip).toHaveCSS('touch-action', 'none');
   await expect.poll(() => panel.evaluate(element => {
     const target = parseFloat(getComputedStyle(element).getPropertyValue('--question-sheet-height'));
     const box = element.getBoundingClientRect();
     return Math.max(Math.abs(box.height - target), Math.abs(box.bottom - innerHeight));
   })).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await grip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   const initial = (await panel.boundingBox())!.height;
   const initialValue = Number(await grip.getAttribute('aria-valuenow'));
   const handle = (await grip.boundingBox())!;
@@ -1194,24 +1232,33 @@ for (const mobile of [false, true]) test(`reading card fits available height and
   for (const height of [900, 600, 410]) {
     await page.setViewportSize({ width: 375, height }); await page.evaluate(() => scrollTo(0, 0));
     const measure = async (opening: boolean) => panel.evaluate(async (el, opening) => {
-      const samples: number[] = [], start = performance.now();
-      (el.querySelector(opening ? '.question-sheet-toggle' : '.question-close') as HTMLElement).click();
-      // The scrollport stays full-sized while its visible portion slides in and out.
-      while (performance.now() - start < 340) {
+      const visibleHeight = () => {
         const box = el.getBoundingClientRect();
-        samples.push(Math.min(innerHeight, box.bottom) - box.top);
-        await new Promise(requestAnimationFrame);
-      }
-      return samples;
+        return Math.min(innerHeight, box.bottom) - box.top;
+      };
+      (el.querySelector(opening ? '.question-sheet-toggle' : '.question-close') as HTMLElement).click();
+      await Promise.resolve();
+      // Sample the native slide even when the browser skips frames under load.
+      const transitions = el.getAnimations().filter(animation => animation instanceof CSSTransition);
+      const slide = transitions.find(animation => animation.transitionProperty === 'transform');
+      if (!slide) throw new Error('Missing sheet transition');
+      const time = slide.currentTime;
+      slide.currentTime = Number(slide.effect!.getTiming().duration) / 2;
+      const middle = visibleHeight();
+      slide.currentTime = time;
+      await Promise.all(transitions.map(transition => transition.finished));
+      return middle;
     }, opening);
     const closed = (await panel.boundingBox())!.height, opening = await measure(true), open = (await panel.boundingBox())!;
     expect(open.height).toBeGreaterThan(closed + 100);
-    expect(opening.some(value => value > closed + 3 && value < open.height - 3)).toBe(true);
+    expect(opening).toBeGreaterThan(closed + 3);
+    expect(opening).toBeLessThan(open.height - 3);
     const header = (await page.locator('.session-header').boundingBox())!;
     expect(open.y).toBeGreaterThanOrEqual(Math.max(0, header.y + header.height) + 23);
     expect(open.height).toBeLessThanOrEqual(height * .7 + 1);
     const closing = await measure(false);
-    expect(closing.some(value => value > closed + 3 && value < open.height - 3)).toBe(true);
+    expect(closing).toBeGreaterThan(closed + 3);
+    expect(closing).toBeLessThan(open.height - 3);
     expect(Math.abs((await panel.boundingBox())!.height - closed)).toBeLessThanOrEqual(1);
     await expect(panel.locator('.question-sheet-content')).toHaveAttribute('inert', '');
   }

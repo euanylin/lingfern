@@ -11,7 +11,7 @@ import { historySource } from '../src/data/historySources';
 import { selectedBooks } from '../src/data/readingDraw';
 import { sha256Hex } from '../src/shared/digest';
 import type { CompletionSummary, SubmittedAnswer } from '../src/data/progress';
-import { lessonSchema, type Lesson } from '../src/shared/content';
+import { lessonSchema, replayLessonSchema, type Lesson } from '../src/shared/content';
 
 vi.mock('../src/data/corpus', async importOriginal => ({
   ...await importOriginal<typeof import('../src/data/corpus')>(),
@@ -20,9 +20,9 @@ vi.mock('../src/data/corpus', async importOriginal => ({
 vi.mock('virtual:reading-draw', () => ({ default: {} }));
 vi.mock('../src/data/readingDraw', () => ({ selectedBooks: vi.fn() }));
 
-async function readingBank() {
+async function readingBank(maxWords = 160) {
   const source = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
-  const bank = { ...source, records: await reviewedReading(source.records, 160) };
+  const bank = { ...source, records: await reviewedReading(source.records, maxWords) };
   vi.mocked(loadReadingCorpus).mockClear().mockResolvedValue(bank);
   return bank;
 }
@@ -375,6 +375,37 @@ it('keeps both surviving gaps when revised word lists no longer accept consecuti
   expect(rows).toEqual(before);
 });
 
+it('replays surviving listening gaps from either side after excluding a source-specific target', async () => {
+  const { readSourcePackFixture } = await import('./fixtures/source-pack-regression');
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const { loadSpokenCorpora, reviewedExcerpts } = await import('../src/data/corpus');
+  const { spokenCorpusLesson, spokenCorpusSchema } = await import('../src/core/spokenCorpus');
+  const bank = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-018'))).spoken!;
+  const source = bank.records.find(row => row.rootId === 'wikipedia-article-712580')!;
+  const other = bank.records.find(row => row.rootId === 'wikipedia-article-19555086')!;
+  // Simulate a community transcript without optional language tokens. Do not change the reviewed source.
+  const text = source.originalText!.split('\n\n').find(part => part.includes('bronze stature'))!;
+  const clip = source.clips[0];
+  source.clips = await reviewedExcerpts(source, [{ ...clip, text, id: await sha256Hex(text), language: undefined,
+    wordCount: text.split(/\s+/).length, segments: [{ text, start: 0, end: text.length, audioStart: 0, audioEnd: clip.audio.duration }] }]);
+  other.clips = await reviewedExcerpts(other, [{ ...other.clips[0], language: undefined }]);
+  const primary = spokenCorpusSchema.parse({ ...bank, records: [source] });
+  const partner = spokenCorpusSchema.parse({ ...bank, records: [other] });
+  const draw = (seed: number) => spokenCorpusLesson(primary, new Set(), seed, 60, 'B2', [], 'completion', undefined, [partner], false)!;
+  expect(draw(6).materials[0].questions[0]).toMatchObject({ answer: 'seagulls' });
+  // Before the hold these were seed 8 and 9. Now both lists have 19 words and the gaps are two slots apart.
+  const rows = summaries(draw(8)), before = structuredClone(rows);
+  const gaps = ['seagulls cast by ________ Mahonri', 'It is able to tune ________ VHF'];
+  const saved = new Map(rows.map(({ payload }, i) => [payload.recordId, { prompt: 'Listen:\n' + gaps[i] }]));
+  for (const { payload } of rows) {
+    vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([primary, partner]);
+    const next = await historyLesson('test', payload, saved.get(payload.recordId)!.prompt, rows, saved);
+    for (const [i, row] of rows.entries()) expect(next?.materials.find(m => m.rootId === row.payload.rootId)?.questions[0])
+      .toMatchObject({ id: row.payload.questionId, answer: ['sculptor', 'analog'][i] });
+  }
+  expect(rows).toEqual(before);
+});
+
 it('keeps the reviewed quotation pair playable after a printed table retires the original sequence', async () => {
   const lesson = await savedBookPair(true);
   expect(lesson.sourceId).toBe('wikiquote-corpus');
@@ -432,11 +463,10 @@ it('requires matching A1 reading polarity sources and saved prompts, and leaves 
     expect(await historyLesson('test', { ...value, ...changes }, prompt, rows)).toBeUndefined();
 });
 
-async function checkSupplementReplay(original: Lesson) {
-  const { replayLessonSchema } = await import('../src/shared/content');
+async function checkGroupedReplay(original: Lesson, supplements = true) {
   const entries = original.materials.flatMap(m => m.questions.map(q => ({ ...m, questions: [q] })));
   const { rows, copies, answers } = await repeatedPractice(original, entries);
-  expect(rows.some(({ payload }) => payload.questionId.includes('-extra-'))).toBe(true);
+  expect(rows.some(({ payload }) => payload.questionId.includes('-extra-'))).toBe(supplements);
   const prompts = new Map(rows.map(({ payload }, i) => [payload.recordId, {
     prompt: entries[i].questions[0].prompt, get answer(): never { throw new Error('Unexpected answer read'); },
   }]));
@@ -446,6 +476,17 @@ async function checkSupplementReplay(original: Lesson) {
     const next = await historyLesson('test', payload, prompts.get(payload.recordId)!.prompt, reversed, prompts);
     expect(replayLessonSchema.safeParse(next).success).toBe(true);
     expect(next?.organization).toBe('material-v1');
+    expect(next?.materials.flatMap(m => m.questions)).toHaveLength(entries.length);
+    if (payload.questionId.endsWith('-response')) {
+      const duplicate = { ...payload, recordId: 'duplicate' };
+      const repeated = [...reversed, { ...rows[0], payload: duplicate }];
+      const duplicatePrompts = new Map(prompts).set(duplicate.recordId, prompts.get(payload.recordId)!);
+      expect(await historyLesson('test', payload, undefined, repeated, duplicatePrompts)).toEqual(next);
+      const missing = await historyLesson('test', payload, undefined, reversed, prompts);
+      expect(missing?.materials.flatMap(m => m.questions.map(q => q.id)).sort()).toEqual(entries.map(m => m.questions[0].id).sort());
+      const single = await historyLesson('test', payload, prompts.get(payload.recordId)!.prompt, []);
+      expect(single?.materials.find(m => m.rootId === payload.rootId)?.questions.map(q => q.id)).toEqual([payload.questionId]);
+    }
     expect(await historyLesson('test', payload, undefined, [...copies, ...reversed], answers)).toEqual(next);
     for (const { rootId, questions: [q] } of entries) {
       expect(next?.materials.find(m => m.rootId === rootId)?.questions.find(item => item.id === q.id)?.prompt).toBe(q.prompt);
@@ -455,21 +496,76 @@ async function checkSupplementReplay(original: Lesson) {
   expect(rows).toEqual(before);
 }
 
+it('replays reading responses with or without extra gaps from either material', async () => {
+  const { organizePractice } = await import('../src/core/practiceOrganization');
+  const bank = await readingBank(300);
+  for (const seed of [7, 9]) {
+    const lesson = organizePractice(corpusLesson(bank, new Set(), seed, 300, 'B1', [], 'completion')!);
+    expect(lesson.materials.every(m => m.questions.some(q => 'criteria' in q))).toBe(true);
+    await checkGroupedReplay(lesson, seed === 9);
+  }
+  const sequence = organizePractice(corpusLesson(bank, new Set(), 13, 300, 'B1', [], 'sequence')!);
+  expect(sequence.materials[1].questions.some(q => 'criteria' in q && q.prompt.includes('Phil and Anna'))).toBe(true);
+  await checkGroupedReplay(sequence);
+});
+
+it('retains an older short lesson when all saved questions still match the reviewed draw', async () => {
+  const lesson = corpusLesson(await readingBank(), new Set(), 1, 120, 'A1', [], 'completion')!;
+  const entries = lesson.materials.flatMap(m => m.questions.map(q => ({ ...m, questions: [q] })));
+  const rows = summaries({ ...lesson, materials: entries });
+  const prompts = new Map(rows.map(({ payload }, i) => [payload.recordId, { prompt: entries[i].questions[0].prompt }]));
+  expect(rows.filter(row => row.payload.questionId.endsWith('-response'))).toHaveLength(2);
+  for (const { payload } of rows) {
+    const next = await historyLesson('test', payload, prompts.get(payload.recordId)!.prompt, rows, prompts);
+    expect(replayLessonSchema.safeParse(next).success).toBe(true);
+    for (const { rootId, questions } of lesson.materials) {
+      expect(next?.materials.find(m => m.rootId === rootId)?.questions).toMatchObject(questions.map(({ id, prompt }) => ({ id, prompt })));
+    }
+  }
+});
+
+it('recovers a clipped title from a saved gap without changing its answer or dropping the other questions', async () => {
+  const { organizePractice } = await import('../src/core/practiceOrganization');
+  const bank = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/topic-expansion-bulk-16.json', 'utf8')));
+  const pair = ['wikipedia-27965440', 'wikipedia-27403833'].map(id => {
+    const record = bank.records.find(row => row.id === id)!;
+    return { ...record, passages: record.passages.slice(0, 1) };
+  });
+  bank.records = await reviewedReading(pair, 300);
+  vi.mocked(loadReadingCorpus).mockResolvedValue(bank);
+  const lesson = organizePractice(corpusLesson(bank, new Set(), 0, 300, 'B2', [], 'completion', undefined, undefined, false)!, [], ['completion']);
+  const entries = lesson.materials.flatMap(m => m.questions.map(q => ({ ...m, questions: [q] })));
+  const rows = summaries({ ...lesson, materials: entries });
+  const prompts = new Map(rows.map(({ payload }, i) => [payload.recordId, {
+    prompt: entries[i].questions[0].prompt.replace('Kinect Adventures! uses', 'uses'),
+  }]));
+  const target = entries.find(m => m.questions[0].prompt.includes('Kinect Adventures! uses full body ________'))!;
+  expect(target.questions[0]).toMatchObject({ answer: 'motion' });
+  expect(rows.some(row => row.payload.questionId.includes('-extra-'))).toBe(true);
+  for (const { payload } of rows) {
+    const next = await historyLesson('test', payload, prompts.get(payload.recordId)!.prompt, rows, prompts);
+    expect(next?.materials.flatMap(m => m.questions)).toHaveLength(entries.length);
+    expect(next?.materials.find(m => m.rootId === target.rootId)?.questions).toContainEqual(expect.objectContaining({
+      id: target.questions[0].id, prompt: target.questions[0].prompt, answer: 'motion',
+    }));
+  }
+});
+
 it('opens either reading gap or the extra question using saved prompts from their reviewed source pair', async () => {
   const { organizePractice } = await import('../src/core/practiceOrganization');
   const source = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
   const bank = { ...source, records: await reviewedReading(source.records.slice(0, 50), 120) };
   vi.mocked(loadReadingCorpus).mockResolvedValue(bank);
-  await checkSupplementReplay(organizePractice(corpusLesson(bank, new Set(), 1, 120, 'A2', [], 'completion')!));
+  await checkGroupedReplay(organizePractice(corpusLesson(bank, new Set(), 1, 120, 'A2', [], 'completion')!));
 });
 
 it('replays supplements with reading choices and with built-in listening questions', async () => {
   const { organizePractice } = await import('../src/core/practiceOrganization');
   const bank = await readingBank();
   const choice = corpusLesson(bank, new Set(), 1, 160, 'A2', [], 'choice', 'choice:personal-update', undefined, false)!;
-  await checkSupplementReplay(organizePractice(choice));
+  await checkGroupedReplay(organizePractice(choice));
   const group = (await shortSources('B1')).find(item => item.operation === 'choice:main-point')!;
-  for (const seed of [6, 1]) await checkSupplementReplay(organizePractice(group.generate(group.sources, new Set(), seed)!));
+  for (const seed of [6, 1]) await checkGroupedReplay(organizePractice(group.generate(group.sources, new Set(), seed)!));
 });
 
 it('reopens C1 listening comparisons with their supplements from either recorded source', async () => {
@@ -486,22 +582,92 @@ it('reopens C1 listening comparisons with their supplements from either recorded
   const original = organizePractice(listeningComparisons(raw, 0), banks);
   expect(original.materials.every(m => m.questions.some(q => 'pairs' in q && q.pairs.length === 2))).toBe(true);
   vi.mocked(loadSpokenCorpora).mockResolvedValue(banks);
-  try { await checkSupplementReplay(original); }
+  try { await checkGroupedReplay(original); }
   finally { vi.mocked(loadSpokenCorpora).mockResolvedValue([]); }
 });
 
-it('reopens a single listening summary when both reviewed editions are installed', async () => {
-  const { loadSpokenCorpora } = await import('../src/data/corpus');
-  const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
+async function recordedEditions() {
   const { inspectCommunityPack } = await import('../src/data/communityPack');
   const { default: catalogue } = await import('../content/source-packs.json');
   const { default: retained } = await import('../content/corpus/retained-listening-packs.json');
-  const { default: admissions } = await import('../content/corpus/topic-expansion-short-listening.json');
   const pairs = retained.records.filter(row => row.replacementSha256);
   const [current, partner] = await Promise.all(pairs.map(async row => {
     const entry = catalogue.packs.find(item => item.sha256 === row.replacementSha256)!;
     return (await inspectCommunityPack(readFileSync('public' + entry.path))).spoken!;
   }));
+  return { pairs, current, partner };
+}
+
+it('replays listening responses only for the recording where they were asked', async () => {
+  const { loadSpokenCorpora, reviewedExcerpts } = await import('../src/data/corpus');
+  const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
+  const { organizePractice } = await import('../src/core/practiceOrganization');
+  const { current, partner } = await recordedEditions();
+  const banks = await Promise.all([current, partner].map(async bank => ({ ...bank,
+    records: await Promise.all(bank.records.map(async source => ({ ...source, clips: await reviewedExcerpts(source, source.clips) }))),
+  })));
+  const lesson = organizePractice(spokenCorpusLesson(banks[0], new Set(), 6, 91, 'B2', [], 'completion', undefined, [banks[1]])!, banks);
+  expect(lesson.materials.map(m => m.questions.some(q => 'criteria' in q))).toEqual([false, true]);
+  vi.mocked(loadSpokenCorpora).mockResolvedValue(banks);
+  try { await checkGroupedReplay(lesson, false); }
+  finally { vi.mocked(loadSpokenCorpora).mockResolvedValue([]); }
+});
+
+it('replays identical listening clips across packs without merging different recordings or credits', async () => {
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const { loadSpokenCorpora, reviewedExcerpts } = await import('../src/data/corpus');
+  const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
+  const { default: catalogue } = await import('../content/source-packs.json');
+  const banks = await Promise.all(['c4ff73c251bc', 'eb30de4090db', 'ac84435e06cc'].map(async id => {
+    const pack = catalogue.packs.find(row => row.id === 'listening-language-' + id)!;
+    const bank = (await inspectCommunityPack(readFileSync('public' + pack.path))).spoken!;
+    for (const source of bank.records) source.clips = await reviewedExcerpts(source, source.clips);
+    return bank;
+  }));
+  const lesson = spokenCorpusLesson(banks[0], new Set(), 0, 90, 'A2', [], 'completion', undefined, [], false)!;
+  const index = lesson.materials.findIndex(row => row.id.startsWith('corpus-477162a2d06df8d3'));
+  const { payload } = summaries(lesson)[index], original = lesson.materials[index].questions[0];
+  const find = (installed?: string) => historySource('listening', payload.rootId, payload.questionId, undefined, hash => hash === installed);
+  expect.soft(find()?.pack).toBe(banks[0].communityPackageId);
+  for (const bank of banks) expect.soft(find(bank.communityPackageId)?.pack).toBe(bank.communityPackageId);
+  const other = 'corpus-477162a2d06df8d3' + '0'.repeat(48) + '-restore';
+  expect(historySource('listening', payload.rootId, other)?.pack).toBeUndefined();
+  expect(historySource('listening', payload.rootId, payload.questionId, '0'.repeat(64))).toBeUndefined();
+  const reopen = (installed: typeof banks) => {
+    vi.mocked(loadSpokenCorpora).mockResolvedValueOnce(installed);
+    return historyLesson('test', payload, original.prompt, []);
+  };
+  for (const installed of [[banks[0]], banks.slice(0, 2), banks.slice().reverse()]) {
+    const next = await reopen(installed);
+    expect.soft(next?.materials[0].questions[0]).toMatchObject({ id: original.id, prompt: original.prompt });
+  }
+  const unknown = structuredClone(banks[1]);
+  unknown.communityPackageId = '0'.repeat(64);
+  for (const source of unknown.records) for (const clip of source.clips)
+    clip.audio.src = clip.audio.src.replace(banks[1].communityPackageId!, unknown.communityPackageId);
+  expect(await reopen([banks[0], unknown])).toBeUndefined();
+  type Source = typeof banks[number]['records'][number];
+  const changes: ((source: Source, clip: Source['clips'][number]) => void)[] = [
+    source => { source.sourceHash = '0'.repeat(64); },
+    source => { source.licence = 'Different licence'; },
+    (_, clip) => { clip.text += ' Another sentence.'; },
+    (_, clip) => { clip.audio.sha256 = '0'.repeat(64); },
+    (_, clip) => { clip.credit.attribution += ' (other recording)'; },
+    (_, clip) => { clip.segments[0].audioEnd += 0.1; },
+  ];
+  for (const change of changes) {
+    const copy = structuredClone(banks[1]);
+    const source = copy.records.find(row => row.rootId === payload.rootId)!;
+    change(source, source.clips.find(clip => 'corpus-' + clip.id === lesson.materials[index].id)!);
+    expect(await reopen([banks[0], copy])).toBeUndefined();
+  }
+});
+
+it('reopens a single listening summary when both reviewed editions are installed', async () => {
+  const { loadSpokenCorpora } = await import('../src/data/corpus');
+  const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
+  const { default: admissions } = await import('../content/corpus/topic-expansion-short-listening.json');
+  const { pairs, current, partner } = await recordedEditions();
   const material = current.records.find(source => partner.records.some(other => other.rootId === source.rootId))!;
   const clip = material.clips[0].id;
   const find = (owner: string, id = clip) => historySource('listening', material.rootId, 'corpus-' + id, owner);

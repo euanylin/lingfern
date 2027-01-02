@@ -12,6 +12,12 @@ const table = db.table('writingExtensions');
 export async function readExtensions(profileId: string): Promise<WritingExtension[]> {
   return extensionsSchema.parse((await table.where('profileId').equals(profileId).toArray()).map(({ profileId, ...row }: Row) => { void profileId; return row; }));
 }
+// Restoring a backup can leave disabled copies of a saved address.
+export function savedMcpServer(items: readonly WritingExtension[], endpoint: string) {
+  const matches = items.filter(item => item.kind === 'mcp' && readMcpEndpoint(item.content) === endpoint);
+  return matches.find(item => item.enabled) ?? matches[0];
+}
+
 export async function checkMcpServer(profileId: string, id: string, endpoint: string) {
   const item: Row | undefined = await table.get([profileId,id]);
   if (!item?.enabled || item.kind !== 'mcp' || readMcpEndpoint(item.content) !== endpoint) throw Error('MCP_ENDPOINT_DISABLED');

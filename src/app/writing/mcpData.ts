@@ -55,6 +55,8 @@ export async function discoverServer(endpoint:string,token:string,signal:AbortSi
       const invalid=failed.find(({reason})=>reason instanceof Error && ['MCP_SESSION','MCP_CHANGED'].includes(reason.message));
       if (invalid) throw invalid.reason;
       if (failed.length===pages.length) throw failed[0].reason;
+      // Another stream can invalidate a list after its own request has settled.
+      if (pages.some((page,i)=>page.status==='fulfilled' && client.changed.has(client.kinds[i]))) throw Error('MCP_CHANGED');
       const rows=pages.flatMap(item=>item.status==='fulfilled'?item.value:[]);
       return {connection:{...client,checkServer},rows,partial:failed.length>0};
     } catch (error) {
@@ -69,23 +71,38 @@ export function validateMcp(schema:McpTool['inputSchema'], value:unknown, signal
   signal.throwIfAborted();
   if (!schema) return;
   return new Promise<void>((resolve,reject)=>{
-    const worker=new Worker(new URL('./mcpSchema.worker.ts',import.meta.url),{type:'module'});
-    const unsupported=()=>finish(Error('MCP_UNSUPPORTED'));
-    const timer=setTimeout(unsupported,5000);
+    // Output checks happen after the tool has already run.
+    const failure=(reason:string)=>Error(code==='MCP_OUTPUT'?code:reason);
+    let worker:Worker;
+    try { worker=new Worker(new URL('./mcpSchema.worker.ts',import.meta.url),{type:'module'}); }
+    catch { reject(failure('MCP_UNSUPPORTED')); return; }
+    const unsupported=()=>finish(failure('MCP_UNSUPPORTED'));
+    let timer=setTimeout(()=>finish(failure('MCP_TIMEOUT')),15_000);
     const abort=()=>finish(signal.reason);
     function finish(error?:unknown) {
       clearTimeout(timer);
       signal.removeEventListener('abort',abort);
+      worker.onmessage=null;
+      worker.removeEventListener('error',unsupported);
+      worker.removeEventListener('messageerror',unsupported);
       worker.terminate();
       if (error === undefined) resolve();
       else reject(error);
     }
     signal.addEventListener('abort',abort,{once:true});
-    worker.onmessage=({data})=>finish(data==='ok'?undefined:Error(data==='invalid'?code:'MCP_UNSUPPORTED'));
+    worker.onmessage=({data})=>{
+      if (data!=='ready') return unsupported();
+      // Give validation its own deadline after the module has loaded.
+      clearTimeout(timer);
+      timer=setTimeout(unsupported,5000);
+      worker.onmessage=({data})=>{
+        finish(data==='ok'?undefined:failure(data==='invalid'?code:'MCP_UNSUPPORTED'));
+      };
+      try { worker.postMessage({schema,value}); }
+      catch { unsupported(); }
+    };
     worker.addEventListener('error',unsupported);
     worker.addEventListener('messageerror',unsupported);
-    try { worker.postMessage({schema,value}); }
-    catch { unsupported(); }
   });
 }
 

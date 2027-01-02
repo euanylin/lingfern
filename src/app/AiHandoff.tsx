@@ -1,21 +1,20 @@
 import { AnimatedDetails } from './AnimatedDetails';
 import { contentText, messages } from '../locales';
-import { answerExplanation, audioAttribution } from './teachingCopy';
+import { handoffSections, type HandoffProps as Props } from './practiceHandoff';
 import { GutenbergLicence } from './GutenbergLicence';
-import { gutenbergTerms, isGutenbergSource } from '../shared/sourceLicence';
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { feedbackNotes, saveFeedbackNote, type Attempt, type FeedbackNote } from '../data/db';
+import { isGutenbergSource } from '../shared/sourceLicence';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { feedbackNotes, saveFeedbackNote, type FeedbackNote } from '../data/db';
 import { prepareFeedback } from '../shared/ai-feedback';
-import { practiceLocale, answerText, correctAnswerText, type Lesson, type Locale, type Question } from '../shared/content';
 import { copy } from './i18n';
 import { PracticeFeedback } from './api/PracticeFeedback';
 import { SharingUpload } from './SharingUpload';
+import { useCopyFeedback } from './useCopyFeedback';
+import { useMessageKey } from './useMessageKey';
 import { downloadTextFile } from './downloadTextFile';
 
 const requests = messages('aiHandoff_requests');
 const labels = messages('aiHandoff');
-
-type Props = { locale: Locale; lesson: Lesson; material: Lesson['materials'][number]; question: Question; attempt: Attempt };
 
 export const AiHandoff = memo(function AiHandoff(props: Props) {
   // Mount once on first expansion so collapsing a preview preserves edits and pending saves.
@@ -32,7 +31,11 @@ export function AiHandoffContent({ locale, lesson, material, question, attempt, 
   const [included, setIncluded] = useState({ goal: true, material: true, task: true, response: true, feedback: true });
   const materialInput = useRef<HTMLTextAreaElement>(null);
   const [materialExcerpt, setMaterialExcerpt] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  const feedbackLabels = {
+    invalid: t.invalid, saved: t.saved, failed: t.failed,
+    error: messages('readingMaterial_readingAnnotationCopy')[locale].error,
+  };
+  const [message, showMessage] = useMessageKey(feedbackLabels);
   const [pasted, setPasted] = useState('');
   const feedbackInput = useRef<HTMLTextAreaElement>(null);
   const review = useRef<HTMLDivElement>(null);
@@ -69,7 +72,7 @@ export function AiHandoffContent({ locale, lesson, material, question, attempt, 
   function previewPlainText() {
     if (processing.current) return;
     const content = pasted.trim();
-    if (!content || new TextEncoder().encode(content).length > 64 * 1024) { setPending(undefined); setMessage(t.invalid); return; }
+    if (!content || new TextEncoder().encode(content).length > 64 * 1024) { setPending(undefined); setMessage('invalid'); return; }
     setPending({ kind: 'text', content, unknownReferences: false }); setMessage('');
   }
   async function previewJson(file?: File) {
@@ -78,7 +81,7 @@ export function AiHandoffContent({ locale, lesson, material, question, attempt, 
     try {
       if (file.size > 64 * 1024) throw new Error('FEEDBACK_SIZE');
       setPending({ kind: 'structured', ...prepareFeedback(await file.text(), lesson, material) }); setMessage('');
-    } catch { setMessage(t.invalid); }
+    } catch { setMessage('invalid'); }
     finally { processing.current = false; setBusy(false); }
   }
   async function saveNote(button: HTMLButtonElement) {
@@ -88,57 +91,52 @@ export function AiHandoffContent({ locale, lesson, material, question, attempt, 
     const note: FeedbackNote = { id: crypto.randomUUID(), profileId: attempt.profileId, attemptId: attempt.id, ...pending, createdAt: new Date().toISOString() };
     try {
       await saveFeedbackNote(note);
-      setNotes(previous => previous.some(item => item.id === note.id) ? previous : [...previous, note]); setPending(undefined); setMessage(t.saved);
+      setNotes(previous => previous.some(item => item.id === note.id) ? previous : [...previous, note]); setPending(undefined); setMessage('saved');
       if (note.kind === 'text') setPasted('');
       if (restoreFocus) focusAfterSave.current = 'input';
     } catch {
-      setMessage(messages('readingMaterial_readingAnnotationCopy')[locale].error);
+      setMessage('error');
       if (restoreFocus) focusAfterSave.current = button;
     }
     finally { processing.current = false; setBusy(false); }
   }
-  const answer = answerText(question, attempt.answer);
-  const correct = correctAnswerText(question);
-  const evidence = [{ blockId: question.blockId, ...question.evidence }, ...(question.additionalEvidence ?? [])].map(span => {
-    const block = material.blocks.find(item => item.id === span.blockId);
-    return block ? block.text.slice(span.start, span.end) : '';
-  }).filter(Boolean);
-  const materialText = material.blocks.map(block => [block.title, block.text].filter(Boolean).join('\n')).join('\n\n');
+  const { materialText, sourceCredit, sections } = useMemo(() =>
+    handoffSections({ locale, lesson, material, question, attempt }, included, materialExcerpt),
+  [locale, lesson, material, question, attempt, included, materialExcerpt]);
+  const lessonTitle = contentText(lesson.title, locale);
   function applyExcerpt() {
     const input = materialInput.current;
     if (!input) return;
     const selected = input.value.slice(input.selectionStart, input.selectionEnd).trim();
     if (selected) setMaterialExcerpt(selected);
   }
-  const contentLocale = practiceLocale(lesson, locale);
-  const lessonTitle = contentText(lesson.title, locale);
-  const fields = {
-    goal: `${lesson.skill} — ${contentText(lesson.goal, contentLocale)}`,
-    material: `${materialExcerpt === null ? materialText : `${t.excerptOnly}\n${materialExcerpt}`}${!material.credit ? `\n\n${t.source}: ${material.audio ? `${material.audio.author}; ${material.audio.license}` : lesson.sourceId}` : ''}`,
-    task: question.prompt,
-    response: answer,
-    feedback: `${attempt.correct === null ? copy[locale].unscored : attempt.correct ? copy[locale].correct : copy[locale].incorrect}. ${'criteria' in question ? `${copy[locale].possibleResponse}: ` : ''}${correct}. ${evidence.join(' / ')}. ${answerExplanation(question, attempt.answer, contentLocale).text}${'criteria' in question ? `\n${question.criteria.map((criterion, index) => `${contentText(criterion, contentLocale)}: ${attempt.selfAssessment?.[index] ?? 'not self-assessed'}`).join('\n')}` : ''}`,
-  };
-  const sections = (Object.keys(included) as (keyof typeof included)[]).filter(key => included[key]).map(key => ({ label: t[key], text: fields[key] }));
-  const sourceCredit = material.credit ? [audioAttribution(material.credit.attribution), material.credit.license, material.credit.sourceUrl, material.audio?.author, material.audio?.license, material.audio?.sourceUrl].filter(Boolean).join('\n') : '';
-  if (material.credit && (included.material || included.task || included.feedback)) sections.push({ label: t.source, text: sourceCredit + (isGutenbergSource(material.credit.sourceUrl) ? '\n\n' + gutenbergTerms : '') });
-  const markdown = [`# Lingfern`, ...sections.map(({ label, text }) => `## ${label}\n${text}`), `## ${t.request}\n${requests[locale][request]}`].join('\n\n');
-  const json = JSON.stringify({ product: 'Lingfern', sections, request: requests[locale][request] }, null, 2);
-  const tooLarge = Math.max(new TextEncoder().encode(markdown).length, new TextEncoder().encode(json).length) > 64 * 1024;
+  const instruction = requests[locale][request];
+  const { markdown, json, tooLarge } = useMemo(() => {
+    const markdown = ['# Lingfern', ...sections.map(({ label, text }) => `## ${label}\n${text}`), `## ${t.request}\n${instruction}`].join('\n\n');
+    const json = JSON.stringify({ product: 'Lingfern', sections, request: instruction }, null, 2);
+    const encoder = new TextEncoder();
+    const tooLarge = [markdown, json].some(value => encoder.encode(value).length > 64 * 1024);
+    return { markdown, json, tooLarge };
+  }, [sections, t.request, instruction]);
+  const clipboard = useCopyFeedback(markdown);
+  function setMessage(value: keyof typeof feedbackLabels | '') {
+    clipboard.clear();
+    showMessage(value);
+  }
   return <><p className="muted">{t.intro}</p>
     <fieldset><legend>{t.request}</legend>{requests[locale].map((label, index) => <label className="ai-request" key={label}><input type="radio" name={`ai-request-${attempt.id}`} checked={request === index} onChange={() => setRequest(index)}/>{label}</label>)}</fieldset>
     <fieldset><legend>{t.preview}</legend><div className="ai-select">{(Object.keys(included) as (keyof typeof included)[]).map(key => <label key={key}><input type="checkbox" checked={included[key]} onChange={event => setIncluded(previous => ({ ...previous, [key]: event.target.checked }))}/>{t[key]}</label>)}</div>
       {included.material && <AnimatedDetails className="ai-excerpt"><summary>{t.excerpt}</summary><label htmlFor={`ai-material-${attempt.id}`}>{t.material}</label><textarea autoComplete="off" ref={materialInput} id={`ai-material-${attempt.id}`} readOnly value={materialText} rows={5}/><div className="ai-actions"><button className="button" type="button" onClick={applyExcerpt}>{t.applyExcerpt}</button>{materialExcerpt !== null && <button className="button" type="button" onClick={() => setMaterialExcerpt(null)}>{t.fullMaterial}</button>}</div></AnimatedDetails>}
     </fieldset>
-    <article className="ai-preview"><h3>{t.preview}</h3><p><strong>Lingfern</strong></p>{sections.map(({ label, text }) => <section key={label}><h4>{label}</h4>{label === t.source && isGutenbergSource(material.credit?.sourceUrl) ? <><p>{sourceCredit}</p><GutenbergLicence sourceUrl={material.credit?.sourceUrl} locale={locale}/></> : <p>{text}</p>}</section>)}<section><h4>{t.request}</h4><p>{requests[locale][request]}</p></section></article>
+    <article className="ai-preview"><h3>{t.preview}</h3><p><strong>Lingfern</strong></p>{sections.map(({ label, text }) => <section key={label}><h4>{label}</h4>{label === t.source && isGutenbergSource(material.credit?.sourceUrl) ? <><p>{sourceCredit}</p><GutenbergLicence sourceUrl={material.credit?.sourceUrl} locale={locale}/></> : <p>{text}</p>}</section>)}<section><h4>{t.request}</h4><p>{instruction}</p></section></article>
     {tooLarge && <p role="alert" className="error">{t.tooLarge}</p>}
     {open && !tooLarge && !busy && !pending && !pasted && <PracticeFeedback key={attempt.id+json} locale={locale} skill={lesson.skill}
-      attempt={attempt} instruction={requests[locale][request]} sections={sections} onReply={content=>{
+      attempt={attempt} instruction={instruction} sections={sections} onReply={content=>{
         setPending({kind:'text',content,unknownReferences:false});
         setMessage('');
         focusReply.current=true;
       }}/>}
-    <div className="ai-actions"><button className="button" type="button" disabled={tooLarge} onClick={() => void (navigator.clipboard?.writeText(markdown) ?? Promise.reject()).then(() => setMessage(t.copied)).catch(() => setMessage(t.failed))}>{t.copy}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.md', markdown, 'text/markdown;charset=utf-8')}>{t.markdown}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.json', json, 'application/json')}>{t.json}</button>{typeof navigator.share === 'function' && <button className="button" type="button" disabled={tooLarge} onClick={() => void navigator.share({ text: markdown }).catch(() => setMessage(t.failed))}>{t.share}</button>}</div>
+    <div className="ai-actions"><button className="button" type="button" disabled={tooLarge} onClick={() => { showMessage(''); void clipboard.copy(); }}>{t.copy}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.md', markdown, 'text/markdown;charset=utf-8')}>{t.markdown}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.json', json, 'application/json')}>{t.json}</button>{typeof navigator.share === 'function' && <button className="button" type="button" disabled={tooLarge} onClick={() => void navigator.share({ text: markdown }).catch(() => setMessage('failed'))}>{t.share}</button>}</div>
     <SharingUpload key={`${attempt.profileId}:${attempt.id}:${lessonTitle}:${markdown}`} locale={locale} profileId={attempt.profileId} attemptId={attempt.id} title={lessonTitle} text={markdown}/>
     <section className="ai-import"><h3>{t.importTitle}</h3><label htmlFor={`ai-paste-${attempt.id}`}>{t.paste}</label><textarea autoComplete="off" ref={feedbackInput} id={`ai-paste-${attempt.id}`} disabled={busy} value={pasted} onChange={event => { setPasted(event.target.value); setPending(undefined); setMessage(''); }} rows={5}/><div className="ai-actions"><button className="button" type="button" disabled={busy} onClick={previewPlainText}>{t.review}</button><label className="backup-file-label"><input className="sr-only" type="file" accept=".json,application/json" disabled={busy} aria-label={t.structured} onChange={event => { void previewJson(event.target.files?.[0]); event.target.value = ''; }}/><span className="button backup-file-button">{t.structured}</span></label></div>
       {pending && <div ref={review} tabIndex={-1} className="ai-preview">
@@ -154,6 +152,6 @@ export function AiHandoffContent({ locale, lesson, material, question, attempt, 
       </div>}
       {readFailed && <div role="alert" className="error">{copy[locale].readError} <button className="button" type="button" onClick={() => { setReadFailed(false); setRetry(value => value + 1); }}>{copy[locale].retry}</button></div>}
       {notes.length > 0 && <div><h4>{t.notes}</h4>{notes.map(note => <div className="ai-preview" key={note.id}><p>{note.content}</p>{note.unknownReferences && <p className="muted">{t.unknown}</p>}</div>)}</div>}
-    </section><p role="status" aria-live="polite">{message}</p>
+    </section><p role="status" aria-live="polite">{clipboard.feedback ? t[clipboard.feedback] : message}</p>
   </>;
 }

@@ -79,7 +79,7 @@ description: "ブラウザーから送るタスクと個別に共有する練習
 
 エージェントは `POST /api/ai/agents/pair` で招待を一度だけ引き換え、取得した Bearer トークンを非公開のメモリに保持します。どちらの接続方式も `/mcp` を使います。ペアリング用トークンはサーバー側のクライアントでのみ使え、許可されるのは `agent_next` と `agent_reply` だけです。このトークンでは、共有された練習や記録の閲覧、文書の独自編集はできません。ブラウザが内容を選び、応答を検証して、許可された編集を適用します。ローカルプレビューでは、クライアントから同じループバックアドレスに接続できる必要があります。外部で実行するエージェントには、公開サイトからコピーした招待を使ってください。
 
-Codex または Claude Code の環境に認証済みの CLI があれば、[オプションの実行スクリプト](../../../scripts/lingfern-agent.py)でモデルの一覧を取得し、タスクを処理できます。エージェントは招待に記載されたスクリプトの URL と SHA-256 ダイジェストを両方とも確認してから使います。スクリプトは Python 3 の標準ライブラリと一時作業ディレクトリを使い、ツールを無効にしてタスクごとに独立した環境で回答を生成します。常駐サービスはインストールしません。モデル一覧はクライアントのメタデータに基づき、Codex の [app-server](https://developers.openai.com/codex/app-server/) のモデル情報か Claude Code の初期化時の応答を読み取ります。指定があれば思考の強度と、選択した [Codex の高速モード](https://developers.openai.com/codex/config-reference) または [Claude Code の高速モード](https://code.claude.com/docs/en/fast-mode) の設定をクライアントに渡します。権限、画像対応、利用枠によっては依頼を処理できない場合があります。利用者に知らせずに別のモデルに切り替えないでください。
+Codex または Claude Code の環境に認証済みの CLI があれば、[オプションの実行スクリプト](../../../scripts/lingfern-agent.py)でモデルの一覧を取得し、タスクを処理できます。エージェントは招待に記載されたスクリプトの URL と SHA-256 ダイジェストを両方とも確認してから使います。スクリプトは Python の標準ライブラリと一時作業ディレクトリを使い、ツールを無効にしてタスクごとに独立した環境で回答を生成します。常駐サービスはインストールしません。モデル一覧はクライアントのメタデータに基づき、Codex の [app-server](https://developers.openai.com/codex/app-server/) のモデル情報か Claude Code の初期化時の応答を読み取ります。指定があれば思考の強度と、選択した [Codex の高速モード](https://developers.openai.com/codex/config-reference) または [Claude Code の高速モード](https://code.claude.com/docs/en/fast-mode) の設定をクライアントに渡します。権限、画像対応、利用枠によっては依頼を処理できない場合があります。利用者に知らせずに別のモデルに切り替えないでください。
 
 ### 標準の MCP コネクターを使う {#use-a-native-mcp-connector}
 

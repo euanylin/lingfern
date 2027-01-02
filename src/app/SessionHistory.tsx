@@ -1,6 +1,6 @@
 import { compareTimestamps } from '../shared/timestamps';
 import type { CompletionSummary, ResolvedSummary, SubmittedAnswer } from '../data/progress';
-import { HistoryHeading, useHistoryDisclosure } from './HistoryHeading';
+import { HistoryCalendar, HistoryHeading, HistoryTime, useHistoryDisclosure } from './HistoryHeading';
 import { SummaryEntry } from './ProgressRecords';
 import { SessionDownloads, useHistoryPractice } from './HistoryResources';
 import { GradeDetails } from './api/GradeDetails';
@@ -8,8 +8,8 @@ import { memo, useMemo, useState } from 'react';
 import { MeasuredList } from './MeasuredList';
 import { contentText, messages } from '../locales';
 import { answerExplanation } from './teachingCopy';
-import { answerText, practiceLocale, teachingSupport, type Answer, type Locale } from '../shared/content';
-import { indexedQuestions } from '../shared/practiceWorkspace';
+import { answerText, practiceLocale, teachingSupport, type Locale } from '../shared/content';
+import { hasDraftContent, indexedQuestions } from '../shared/practiceWorkspace';
 import type { Attempt, Session } from '../data/db';
 import { isGutenbergSource } from '../shared/sourceLicence';
 import { questionSlots } from '../shared/practiceQuantity';
@@ -21,10 +21,6 @@ import { canResume } from '../data/practice';
 import { prepareSessionDeletion } from '../data/deletion';
 
 const noAnswers: Attempt[] = [];
-
-function hasDraftContent(answer: Answer | undefined) {
-  return typeof answer === 'number' || (Array.isArray(answer) ? answer.some(part => part.trim()) : !!answer?.trim());
-}
 
 type EntryProps = { locale: Locale; profileId: string; onChange: () => Promise<void> };
 type Props = EntryProps & {
@@ -47,13 +43,13 @@ export const SessionHistory = memo(function SessionHistory({ history, records, s
     ...summaries.map(({ event, lesson }) => ({ timestamp: event.occurredAt, id: event.payload.recordId, event, lesson })),
     ...unavailable.map(event => ({ timestamp: event.occurredAt, id: event.payload.recordId, event, lesson: undefined })),
   ].sort((a, b) => compareTimestamps(b.timestamp, a.timestamp) || a.id.localeCompare(b.id)), [history, summaries, unavailable]);
-  return <>
+  return <HistoryCalendar locale={props.locale}>
     {conflicts > 0 && <p role="status">{messages('progressRecords_summaryCopy')[props.locale].conflict} ({conflicts})</p>}
     {rows.length > 0 && <MeasuredList className="history-sections" groupClassName="history-grid" flatWhenShort>{rows.map(row => 'session' in row
       ? <HistoryEntry key={`session:${row.id}`} session={row.session} history={history} records={bySession.get(row.id) ?? noAnswers} expanded={expanded} {...props}/>
       : <SummaryEntry key={`summary:${row.id}`} event={row.event} lesson={row.lesson} related={unavailable} answers={answers} expanded={expanded} {...props}/>
     )}</MeasuredList>}
-  </>;
+  </HistoryCalendar>;
 });
 
 function PracticeAgain({ lesson }: Pick<Session, 'lesson'>) {
@@ -86,7 +82,7 @@ const HistoryEntry = memo(function HistoryEntry({ session: s, history, records, 
         const item = items.get(r.questionId);
         if (!item) return null;
         const explanation = answerExplanation(item.question, r.answer, instructionLocale);
-        return <section key={r.id}><h3 lang="en">{item.question.prompt}</h3><p>{t.yourAnswer}: <span className="history-answer" lang="en">{answerText(item.question, r.answer)}</span> · <span className="result-status" data-result={r.correct === null ? undefined : r.correct ? 'correct' : 'incorrect'}>{r.correct === null ? t.unscored : r.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span></p><p lang={explanation.lang}>{explanation.text}</p>{r.aiGrade && <GradeDetails grade={r.aiGrade} locale={locale}/>}<p>{t.conditions}: {r.assistance.hintLevel}/3{teachingSupport(s.lesson, r.rootId, r.assistance.teachingProvided) ? ` · ${t.teachingProvided}` : ''}{r.assistance.dictionaryUsed ? ` · ${t.dictionaryUsed}` : ''}</p>{s.lesson.skill === 'listening' && <p>{t.playbackRequests}: {r.assistance.playbackRequests ?? 0}</p>}<time>{new Date(r.submittedAt).toLocaleString(locale)}</time></section>;
+        return <section key={r.id}><h3 lang="en">{item.question.prompt}</h3><p>{t.yourAnswer}: <span className="history-answer" lang="en">{answerText(item.question, r.answer)}</span> · <span className="result-status" data-result={r.correct === null ? undefined : r.correct ? 'correct' : 'incorrect'}>{r.correct === null ? t.unscored : r.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span></p><p lang={explanation.lang}>{explanation.text}</p>{r.aiGrade && <GradeDetails grade={r.aiGrade} locale={locale}/>}<p>{t.conditions}: {r.assistance.hintLevel}/3{teachingSupport(s.lesson, r.rootId, r.assistance.teachingProvided) ? ` · ${t.teachingProvided}` : ''}{r.assistance.dictionaryUsed ? ` · ${t.dictionaryUsed}` : ''}</p>{s.lesson.skill === 'listening' && <p>{t.playbackRequests}: {r.assistance.playbackRequests ?? 0}</p>}<HistoryTime timestamp={r.submittedAt} locale={locale} full/></section>;
       })}
       {skipped.map(item => <section key={item.question.id}><h3 lang="en">{item.question.prompt}</h3><p>{messages('workspace')[locale].skipped}</p></section>)}
       </>}

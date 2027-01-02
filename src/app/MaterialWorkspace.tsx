@@ -13,7 +13,7 @@ import { liveQuery } from 'dexie';
 import { contentText, instructionCopy, messages } from '../locales';
 import { answerText, correctAnswerText, gapAnswerText, practiceLocale, questions, scoreParts, materialPackageId, type Answer, type Lesson, type Locale } from '../shared/content';
 import { afterListeningQuestion, quantityBudget } from '../shared/practiceQuantity';
-import { questionSlots, replaceDraftSlots, sameAudio, slotAnswered, workspaceMaterialOrder, workspacePageSlots } from '../shared/practiceWorkspace';
+import { draftsOf, questionSlots, replaceDraftSlots, sameAudio, slotAnswered, workspaceMaterialOrder, workspacePageSlots } from '../shared/practiceWorkspace';
 import { attempts, draftChoiceKey, endCheck, markExposure, recordDictionaryUse, recordPlayback, revealHint, shownHintLevel, saveWorkspaceDraft, skipWorkspaceQuestion, selectWorkspaceQuestion, sessions, settings, submitWorkspace, type Attempt, type Session } from '../data/db';
 import type { DraftAlternative } from '../data/practiceSync';
 import { ReadingMaterial, readingAnnotationCopy } from './ReadingMaterial';
@@ -67,6 +67,14 @@ export type WorkspaceEdit = { questionId: string; answer?: Answer; skipped?: boo
 
 export function downloadWorkspaceDraft(sessionId: string, answers: Record<string, Answer>, skipped: Set<string>) {
   downloadTextFile('lingfern-answer-drafts.json', JSON.stringify({ sessionId, answers, skipped: [...skipped], status: 'draft' }), 'application/json');
+}
+
+function workspaceAnswers(session: Session, records: Attempt[] = []): Record<string, Answer> {
+  return { ...draftsOf(session.lesson, session), ...Object.fromEntries(records.map(record => [record.questionId, record.answer])) };
+}
+
+function visibleAnswers(answers: Record<string, Answer>, erased?: ReadonlySet<string>) {
+  return erased?.size ? Object.fromEntries(Object.entries(answers).filter(([id]) => !erased.has(id))) : answers;
 }
 
 type NumberedQuestion = ReturnType<typeof questions>[number] & { start: number; slots: number; page: number };
@@ -123,7 +131,7 @@ function useDraftAlternatives(profileId: string, session: Session, enabled: bool
     const observer = liveQuery(() => settings.bulkGet(['activeProfile', key])).subscribe({
       async next([active, marker]) {
         const request = ++generation;
-        if (active?.value !== profileId || !marker?.value || marker.value === '[]') return setLoaded(undefined);
+        if (active?.value !== profileId || !marker?.archived && (!marker?.value || marker.value === '[]')) return setLoaded(undefined);
         try {
           const { draftAlternatives } = await import('../data/practiceSync');
           const values = await draftAlternatives(profileId, session.id);
@@ -147,15 +155,20 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
 }) {
   const t = copy[locale], w = messages('workspace')[locale], lesson = session.lesson, instructionLocale = practiceLocale(lesson, locale);
   const { all, byId, pages, ranges, total, blanks } = useMemo(() => questionIndex(lesson), [lesson]);
-  const material = all[session.position].material, listening = lesson.skill === 'listening', finished = session.status !== 'active';
+  const listening = lesson.skill === 'listening', finished = session.status !== 'active';
+  // A peer may have submitted from a different passage. Keep this reader's
+  // last successful navigation without changing the shared resume position.
+  const [readingPosition, setReadingPosition] = useState(session.position);
+  const reviewingReading = finished && !listening;
+  const current = all[reviewingReading ? readingPosition : session.position], material = current.material;
   const canPlay = listening && session.status !== 'ended';
   const restoredResult = useRef(finished && !!initialAttempts).current;
   const canExportDraft = lesson.mode !== 'check' || finished;
   const recordingUrl = material.credit?.sourceUrl ?? material.audio?.sourceUrl;
   const hideWord = !finished && lesson.goalId === 'heard-word-recognition';
   const saveErrorMessage = canExportDraft ? t.saveError : readingAnnotationCopy[locale].error;
-  const [draftAnswers, setAnswers] = useState<Record<string, Answer>>(() => ({ ...(session.draft !== undefined ? { [all[session.position].question.id]: session.draft } : {}), ...session.workspace?.drafts, ...Object.fromEntries((initialAttempts ?? []).map(record => [record.questionId, record.answer])) }));
-  const [skipped, setSkipped] = useState(() => new Set(session.workspace?.skipped));
+  const [draftAnswers, setAnswers] = useState(() => workspaceAnswers(session, initialAttempts));
+  const [draftSkipped, setSkipped] = useState(() => new Set(session.workspace?.skipped));
   const [selected, setSelected] = useState(session.workspace?.selected ?? all[session.position].question.id);
   const [pane, setPane] = useState<'material' | 'question'>(finished ? 'question' : 'material');
   const [selectedSlot, setSelectedSlot] = useState(0);
@@ -170,11 +183,11 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   const [rejected, setRecordDeleted] = useState(false);
   const recordDeleted = !finished && (rejected || submissionBlocked);
   const alternatives = useDraftAlternatives(profileId, session, !recordDeleted && !finished && lesson.mode !== 'check' && !erasedAnswers?.size && !submitted.length);
-  // Hide only the exact submitted answers deleted during this visit. Keep unsent drafts.
-  const answers = useMemo(() => {
-    if (!erasedAnswers?.size) return draftAnswers;
-    return Object.fromEntries(Object.entries(draftAnswers).filter(([id]) => !erasedAnswers.has(id)));
-  }, [draftAnswers, erasedAnswers]);
+  // Another tab can submit while this one is suspended. Skipped questions have
+  // no attempt. Read the finished workspace and keep this tab's edits for export.
+  const skipped = useMemo(() => finished ? new Set(session.workspace?.skipped) : draftSkipped, [finished, session.workspace?.skipped, draftSkipped]);
+  const answers = useMemo(() => visibleAnswers(finished ? workspaceAnswers(session, submitted) : draftAnswers, erasedAnswers),
+    [finished, session, submitted, draftAnswers, erasedAnswers]);
   const saved = useMemo(() => erasedAnswers?.size ? submitted.filter(row => !erasedAnswers.has(row.questionId)) : submitted, [submitted, erasedAnswers]);
   const deletionNotice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -229,8 +242,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   const selection = useRef({ version: 0, questionId: selected }), refreshRevision = useRef(0);
   useEffect(() => () => { selection.current.version++; refreshRevision.current++; }, []);
   const focusRequest = useRef<{ questionId: string; slot: number; focused?: HTMLElement } | undefined>(undefined);
-  const current = all[session.position], active = byId.get(selected) ?? current;
-  const persisted = session.workspace?.selected ? byId.get(session.workspace.selected) ?? current : current;
+  const active = byId.get(selected) ?? current;
+  const persisted = reviewingReading ? active : session.workspace?.selected ? byId.get(session.workspace.selected) ?? current : current;
   const { page, visible, continuation } = useMemo(() => {
     const inMaterial = (item: NumberedQuestion) => listening ? sameAudio(item.material, material) : item.material.id === material.id;
     const page = inMaterial(active) ? active.page : inMaterial(persisted) ? persisted.page : current.page;
@@ -289,6 +302,13 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   }
   useLayoutEffect(() => {
     if (!finished) return;
+    // Playback follows the submitted session's recording. Align the card once
+    // on entering review, then leave navigation to the listener.
+    if (listening && selected !== persisted.question.id) {
+      selection.current.questionId = persisted.question.id;
+      setSelected(persisted.question.id);
+      setSelectedSlot(0);
+    }
     document.getElementById('workspace-result')?.focus();
     const panel = questionContent.current, nav = questionCard.current?.querySelector('nav');
     if (listening || !panel || !nav) return;
@@ -302,7 +322,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     let current = true;
     void attempts.where('sessionId').equals(session.id).toArray().then(records => {
       if (!current) return;
-      setSaved(records); setAnswers(previous => ({ ...previous, ...Object.fromEntries(records.map(record => [record.questionId, record.answer])) }));
+      setSaved(records);
+      if (!finished) setAnswers(previous => ({ ...previous, ...Object.fromEntries(records.map(record => [record.questionId, record.answer])) }));
     }).catch(() => { if (current) setError('readError'); });
     return () => { current = false; };
   }, [finished, initialAttempts, restoredResult, session.id]);
@@ -430,6 +451,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
       if (focus === 'player') { select(); setError({ unheardQuestion: questionId }); }
       if (changing) {
         positions.current.set(material.id, scrollY);
+        setReadingPosition(updated.position);
         if (!unsaved.current.size && !retrySubmission.current) setError(current => current === 'saveError' ? '' : current);
       }
       publishSession(updated);
@@ -577,7 +599,10 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
       }
     });
   }
-  const draftExportButton = canExportDraft && <button className="button" type="button" onClick={() => downloadWorkspaceDraft(session.id, answers, skipped)}>{t.export}</button>;
+  const draftExportButton = canExportDraft && <button className="button" type="button" onClick={() => {
+    if (unsaved.current.size) downloadWorkspaceDraft(session.id, visibleAnswers(draftAnswers, erasedAnswers), draftSkipped);
+    else downloadWorkspaceDraft(session.id, answers, skipped);
+  }}>{t.export}</button>;
   const next = (session.practiceGroupId || session.checkGroupId) && combinedSessions.find(item => (session.practiceGroupId ? item.practiceGroupId === session.practiceGroupId : item.checkGroupId === session.checkGroupId) && item.id !== session.id && item.status === 'active');
   const records = useMemo(() => new Map(saved.map(record => [record.questionId, record])), [saved]);
   const { scored, correct, unscored } = useMemo(() => {
@@ -585,7 +610,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     for (const record of saved) {
       const item = byId.get(record.questionId);
       if (!item) continue;
-      for (const point of scoreParts(item.question, record.answer, record)) {
+      for (const point of scoreParts(item.question, record.answer, record, item.material)) {
         if (point.correct === null) unscored++;
         else { scored++; if (point.correct) correct++; }
       }
@@ -633,7 +658,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           {material.audio.synthetic && <p>{t.syntheticCredit}</p>}
         </section> : <ReadingMaterial key={material.id} locked={changingReading || busy} material={material} locale={locale} label={t.material} sessionId={session.id} owner={owner} annotation={session.readingAnnotations?.find(item => item.materialId === material.id)} checking={!!lesson.mode} profileId={profileId} online={online} defaultId={onlineDictionary} onLookup={lookup} onDirty={value => { annotationDirty.current = value ? material.id : undefined; }} onSaved={readingAnnotations => publishSession({ ...live.current, readingAnnotations })}/>}
       </article>
-      <section className="question-panel workspace-questions" aria-label={t.question} aria-busy={busy} data-open={listening || pane === 'question'}>
+      <section className="question-panel workspace-questions" onKeyDownCapture={preventRepeatedEnter} aria-label={t.question} aria-busy={busy} data-open={listening || pane === 'question'}>
         {mobile && !listening && <QuestionSheetResize locale={locale} controls="workspace-sheet-content" open={pane === 'question'} resize={sheet.resize}/>}
         <button className="question-sheet-toggle" type="button" inert={pane === 'question'} aria-controls="workspace-sheet-content" aria-expanded={pane === 'question'} onClick={() => switchPane('question')}><span className="question-sheet-label"><span>{t.question} <bdi dir="ltr">{currentNumber}/{total}</bdi></span><span className="question-sheet-preview" lang="en" dir="ltr">{active.question.prompt}</span></span></button>
         <div className="question-progress" inert={mobile && !listening && pane !== 'question'}>{!listening && <div className="question-number">{jumpHidden && <button type="button" className="question-jump" aria-label={w.card} title={w.card} aria-controls="workspace-question-nav" onClick={openQuestionCard}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h4v4H3zM10 4h4v4h-4zM17 4h4v4h-4zM3 11h4v4H3zM10 11h4v4h-4zM17 11h4v4h-4zM3 18h4v3H3zM10 18h4v3h-4zM17 18h4v3h-4z"/></svg></button>}<span>{t.question} <bdi dir="ltr">{displayedNumber}/{total}</bdi></span>{mobile && !listening && <button type="button" className="question-close" onClick={() => switchPane('material')}>{t.material}</button>}</div>}
@@ -691,7 +716,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
         {(recordDeleted || error && !invalidAnswer) && <div className="error" role="alert" ref={warning}>
           {recordDeleted && <p ref={deletionNotice} tabIndex={-1}>{w.recordDeleted}</p>}
           {error && <p>{error}</p>}
-          {error && (retrySubmission.current && !recordDeleted || unsaved.current.size > 0) && <button className="button" type="button" disabled={busy || saving} onClick={event => retrySubmission.current && !recordDeleted ? submitAll(event.currentTarget) : retryDrafts()}>{t.retry}</button>}
+          {!finished && error && (retrySubmission.current && !recordDeleted || unsaved.current.size > 0) && <button className="button" type="button" disabled={busy || saving} onClick={event => retrySubmission.current && !recordDeleted ? submitAll(event.currentTarget) : retryDrafts()}>{t.retry}</button>}
           {draftExportButton}
         </div>}
         <form autoComplete="off" onSubmit={event => { event.preventDefault(); if (!nextQuestion) submitAll((event.nativeEvent as SubmitEvent).submitter ?? event.currentTarget.querySelector('button[type=submit]')); }}>
@@ -744,7 +769,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           {!finished && (nextQuestion ? <button className="button" type="button" onClick={() => void navigate(nextQuestion.id)} disabled={busy || saving}>{t.next}</button> : <button className="primary" disabled={recordDeleted || busy || changingReading || saving} type="submit">{busy ? t.saving : w.submitAll}</button>)}
         </form>
         {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || changingReading || saving} onClick={() => void finishCheck()}>{t.endCheck}</button>}
-        {finished && <section className="feedback" onKeyDownCapture={preventRepeatedEnter} data-restored={restoredResult || undefined}>
+        {finished && <section className="feedback" data-restored={restoredResult || undefined}>
           <h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2>
           <p className="muted">{w.groups}: {all.length} · {w.blank}: {blanks} · {w.slots}: {total}</p>
           {session.status === 'completed' && scored + unscored > 0 && <p>{scored > 0 && <>{w.score}: {correct}/{scored} · </>}{unscored} {t.unscored}</p>}
@@ -759,7 +784,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           if (!record && skipped.has(item.question.id)) return <article className="workspace-review" key={item.question.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{w.skipped}</p></article>;
           if (!record) return null;
           const explanation = answerExplanation(item.question, record.answer, instructionLocale);
-          return <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer, record).map((part, index) => <li key={part.id}><span className="slot-result result-status" data-result={part.correct === null ? undefined : part.correct ? 'correct' : 'incorrect'}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{gapAnswerText(item.question.gaps[index])}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={explanation.lang}>{explanation.text}</p>{!lesson.mode && <>{grading?.review(record)}{!pending && 'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? { ...record, selfAssessment: updated.selfAssessment } : record))}/>}{AiHandoff && <AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/>}</>}</article>;
+          return <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer, record, item.material).map((part, index) => <li key={part.id}><span className="slot-result result-status" data-result={part.correct === null ? undefined : part.correct ? 'correct' : 'incorrect'}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{gapAnswerText(item.question.gaps[index])}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={explanation.lang}>{explanation.text}</p>{!lesson.mode && <>{grading?.review(record)}{!pending && 'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? { ...record, selfAssessment: updated.selfAssessment } : record))}/>}{AiHandoff && <AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/>}</>}</article>;
           }}</ReviewPages></>}
         </Review>
         {nextStep && <p lang={nextStep.lang}>{nextStep.text}</p>}

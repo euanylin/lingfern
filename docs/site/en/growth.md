@@ -3,7 +3,9 @@ title: "Companion growth and custom artwork"
 description: "Review how saved activity contributes to growth and how to create, import, manage and back up custom artwork for the Today companion."
 ---
 
-Choose a companion under **Settings → Preferences → [Today’s companion](https://lingfern.com/settings/growth)**. The default is a Boston fern. Select **Save & apply** to update [Today](https://lingfern.com/today). Back and Cancel discard unsaved edits.
+Choose a companion under **Settings → Preferences → [Today’s companion](https://lingfern.com/settings/growth)**. The default is a Boston fern. Select **Save & apply** to update [Today](https://lingfern.com/today). Back and Cancel discard unsaved edits. Save or discard changes to your design before updating the site. If the update is blocked, finish editing or resolve any pending drafts and try again.
+
+If another tab switches profiles while you have unsaved edits, the editor stays on the original profile. Save or copy your work before leaving.
 
 Tap the companion or the fern sprout on the introduction page to see it react. Taps, previews and switching companions earn no growth points. Check your records in [History and progress](../../../docs/README.zh-CN.md#readme-history).
 

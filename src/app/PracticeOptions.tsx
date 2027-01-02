@@ -26,7 +26,7 @@ export function PracticeOptions(props: Props) {
   const previews = usePracticePreviews();
   const { locale, profileId, skill, preferences, history, records, value, disabled } = props, t = messages('practiceOptions')[locale];
   const [open, setOpen] = useState(false), invoker = useRef<HTMLButtonElement>(null);
-  const [materials, setMaterials] = useState<Material[]>(), [loadError, setLoadError] = useState('');
+  const [materials, setMaterials] = useState<Material[]>(), [loadError, setLoadError] = useState(false);
   const opening = open && !materials;
   const [resources, setResources] = useState(0);
   const initialSelection = useRef<readonly string[] | undefined>(undefined);
@@ -63,18 +63,18 @@ export function PracticeOptions(props: Props) {
     const failed = () => {
       if (!current) return;
       setMaterials(previous => previous ?? []);
-      setLoadError(t.failed);
+      setLoadError(true);
     };
     let subscription: { unsubscribe(): void } | undefined;
     void loadMaterials().then(({ materialChoices }) => {
       if (!current) return;
       subscription = liveQuery(() => materialChoices(profileId, skill, preferences, history, records, initialSelection.current)).subscribe({
-        next: items => { if (current) { setMaterials(items); setLoadError(''); } },
+        next: items => { if (current) { setMaterials(items); setLoadError(false); } },
         error: failed,
       });
     }).catch(failed);
     return () => { current = false; subscription?.unsubscribe(); };
-  }, [open, profileId, skill, preferences, history, records, t.failed, resources]);
+  }, [open, profileId, skill, preferences, history, records, resources]);
   return <>
     <div className="setting topic-picker" onKeyDownCapture={preventRepeatedEnter}><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
       aria-busy={opening || undefined} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled}
@@ -99,7 +99,7 @@ export function PracticeOptions(props: Props) {
   </>;
 }
 
-function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loadError: string; onRefresh: () => void }) {
+function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loadError: boolean; onRefresh: () => void }) {
   const t = messages('practiceOptions')[locale], automatic = messages('corpusPractice_automatic')[locale];
   const id = useId(), motion = useTaskDialog(id, onClose, 'practiceSettings', close);
   const [pendingEdit, setPendingEdit] = useState<PracticeSelection>(), [query, setQuery] = useState('');
@@ -107,7 +107,7 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
   const initialMaterials = useRef(value.materials);
   const automaticButton = useRef<HTMLButtonElement>(null);
   const saveQueue = useRef(Promise.resolve(true)), revision = useRef(0);
-  const [saving, setSaving] = useState(false), [error, setError] = useState('');
+  const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState(false);
   const [tooLarge, setTooLarge] = useState(false);
   const [collapsedMatches, setCollapsedMatches] = useState(new Set<string>());
   const searching = !!query.trim();
@@ -126,15 +126,14 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
     if (!fits) return;
     setPendingEdit(next);
     const request = ++revision.current;
-    setSaving(true); setError('');
-    // Save edits in order.
+    setSaving(true); setSaveError(false);
     saveQueue.current = saveQueue.current.then(async () => {
       try {
         await onChange(next);
         if (request === revision.current) setPendingEdit(undefined);
         return true;
       }
-      catch { if (request === revision.current) setError(t.failed); return false; }
+      catch { if (request === revision.current) setSaveError(true); return false; }
       finally { if (request === revision.current) setSaving(false); }
     });
   }, [onChange, t.failed]);
@@ -204,7 +203,7 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
         {!loadError && !groups.length && <p>{t.empty}</p>}
       </fieldset>
       {tooLarge && <p className="error" role="alert">{t.selectionLimit}</p>}
-      {(error || loadError) && <p className="error" role="alert">{error || loadError} <button className="button" type="button" disabled={saving} onClick={() => error ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
+      {(saveError || loadError) && <p className="error" role="alert">{t.failed} <button className="button" type="button" disabled={saving} onClick={() => saveError ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
       {saving && <span className="sr-only" role="status">{t.saving}</span>}
     </div>
   </dialog>, document.body);

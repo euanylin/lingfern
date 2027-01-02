@@ -4,6 +4,7 @@ import { containsCredential } from '../../shared/assistant';
 import type { McpTool } from '../../shared/writingMcp';
 import { readMcpEndpoint } from './mcpClient';
 import { asTool, discoverServer, mcpParameters, mcpResult, validateMcp, type Connection, type Entry } from './mcpData';
+import type { TextKey } from '../useMessageKey';
 import type { WritingCopy } from './copy';
 import { checkMcpServer } from './extensionRecords';
 import { secretFieldProps } from './secretField';
@@ -17,27 +18,29 @@ export type McpCallbacks = {
 };
 
 function useOperation(t:WritingCopy, panelSignal?:AbortSignal) {
-  const [status,setStatus]=useState('');
+  const [result,setStatus]=useState<TextKey<WritingCopy> | { protocol:string } | ''>('');
+  const status=typeof result==='string' ? result && t[result] : t.connected+' · '+result.protocol;
   const [busy,setBusy]=useState(false);
   const operation=useRef<AbortController | undefined>(undefined);
   useLayoutEffect(()=>()=>{operation.current?.abort();},[]);
-  async function run(action:(signal:AbortSignal)=>Promise<string|void>) {
+  async function run(action:(signal:AbortSignal)=>Promise<'mcpRan'|'mcpPartial'|{ protocol:string }>) {
     if (operation.current || panelSignal?.aborted) return;
     const next=new AbortController();
     operation.current=next;
-    setBusy(true); setStatus(t.running);
+    setBusy(true); setStatus('running');
     const signal=panelSignal?AbortSignal.any([next.signal,panelSignal]):next.signal;
     try {
-      const label=await action(signal);
+      const message=await action(signal);
       signal.throwIfAborted();
-      setStatus(label??t.connected);
+      setStatus(message);
     } catch (error) {
       const code=error instanceof Error && error.message;
-      setStatus(code==='MCP_ENDPOINT_DISABLED'?t.mcpDisabled:code==='SECRET'?t.mcpSecret
-        :code==='CONTEXT'?t.contextLimit:code==='MCP_AUTH'?t.mcpAuth:code==='MCP_RATE'?t.errorRate
-        :code==='MCP_ARGUMENTS'?t.mcpArguments:code==='MCP_BUSINESS'?t.mcpBusiness
-        :code==='MCP_OUTPUT' || code==='MCP_RESPONSE'?t.mcpOutput:code==='MCP_UNSUPPORTED'?t.mcpUnsupported
-        :code==='INVALID_TOOL'?t.mcpDuplicate:code==='MCP_RPC'?t.mcpProtocolError:t.mcpReconnect);
+      setStatus(code==='MCP_ENDPOINT_DISABLED'?'mcpDisabled':code==='SECRET'?'mcpSecret'
+        :code==='CONTEXT'?'contextLimit':code==='MCP_AUTH'?'mcpAuth':code==='MCP_RATE'?'errorRate'
+        :code==='MCP_ARGUMENTS'?'mcpArguments':code==='MCP_BUSINESS'?'mcpBusiness'
+        :code==='MCP_OUTPUT' || code==='MCP_RESPONSE'?'mcpOutput':code==='MCP_UNSUPPORTED'?'mcpUnsupported'
+        :code==='MCP_TIMEOUT' || error instanceof Error && error.name==='TimeoutError'?'mcpTimeout'
+        :code==='INVALID_TOOL'?'mcpDuplicate':code==='MCP_RPC'?'mcpProtocolError':'mcpReconnect');
     } finally {
       operation.current=undefined;
       if (signal.aborted) setStatus('');
@@ -87,7 +90,7 @@ export function McpAction({connection,chosen,keys,t,onContext,onTool,endpoint,re
         active.throwIfAborted();
         review?.check();
         setResult(text);
-        return t.mcpRan;
+        return 'mcpRan';
       });
     }}>
       {chosen.kind!=='resources' && <label>{t.arguments}<textarea dir="ltr" disabled={busy || !!(review && result)}
@@ -149,7 +152,7 @@ export function McpControls({content,t,keys,profileId,serverId,...callbacks}:Mcp
       setEntries(rows);
       const names=rows.filter(item=>item.kind==='tools').map(item=>item.name);
       select(names.length+other.length<=12?names:[]);
-      return partial?t.mcpPartial:t.connected+' · '+connection.protocol;
+      return partial ? 'mcpPartial' : { protocol:connection.protocol };
     })}>{t.connect}</button>
     {connection && <button type="button" className="button" disabled={busy} onClick={()=>{
       reset();clear();setToken('');

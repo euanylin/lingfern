@@ -1,3 +1,5 @@
+import { graphemePrefix } from './graphemes.ts';
+
 const encoder = new TextEncoder();
 const limit = 32;
 
@@ -8,14 +10,10 @@ export function portableFileName(name: string) {
 
 // Both byte limits and the editor's length limits must stop between graphemes.
 export function fileNamePrefix(value: string, maxBytes: number, maxUnits = Infinity) {
-  if (value.length <= maxUnits && encoder.encode(value).length <= maxBytes) return value;
-  let bytes = 0, end = 0;
-  for (const { segment } of new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(value)) {
-    bytes += encoder.encode(segment).length;
-    if (bytes > maxBytes || end + segment.length > maxUnits) break;
-    end += segment.length;
-  }
-  return value.slice(0, end);
+  if (maxBytes <= 0 || maxUnits <= 0) return '';
+  // A UTF-16 unit needs at most three UTF-8 bytes.
+  const end = value.length * 3 <= maxBytes ? value.length : encoder.encodeInto(value, new Uint8Array(maxBytes)).read;
+  return graphemePrefix(value, Math.min(end, maxUnits));
 }
 
 // Keep the same suggestion across formats and repeat downloads, even when

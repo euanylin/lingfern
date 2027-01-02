@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { recordingSchema, sourceCreditSchema } from '../shared/content';
-import { corpusLanguageSchema, corpusSchema, validCorpusLanguage, validCorpusSource } from './corpusSchema';
+import { corpusLanguageSchema, corpusSchema, matchingEdition, validCorpusLanguage, validStoredCorpusSource } from './corpusSchema';
 import { admittedLongClip, maxQualifiedSpokenWords, maxQualifiedSpokenSeconds } from './spokenLongAdmission';
 import topicExpansionShortListening from '../../content/corpus/topic-expansion-short-listening.json';
 
@@ -52,10 +52,10 @@ function admittedShortListening(source: { id: string; rootId: string; sourceHash
     });
 }
 
-export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPackageId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+export const storedSpokenCorpusSchema = z.object({ version: z.literal(1), communityPackageId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   records: z.array(corpusSchema.shape.records.element.omit({ passages: true }).extend({ clips: z.array(clipSchema).min(1).max(100) })).min(1).max(40),
 }).strict().superRefine((bank, ctx) => {
-  if (bank.records.some(source => !validCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'Mismatched official source provenance' });
+  if (bank.records.some(source => !validStoredCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'Mismatched official source provenance' });
   if (bank.records.some(source => source.clips.some(clip => {
     if (!source.id.startsWith('jfk-') && !source.id.startsWith('eisenhower-') && clip.wordCount <= 180 && clip.audio.duration <= 91) return false;
     const admitted = admittedLongClip(clip);
@@ -68,6 +68,8 @@ export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPac
   if (bank.records.some(record => record.clips.some(clip => bank.communityPackageId
     ? !clip.audio.src.startsWith(`/audio/community-${bank.communityPackageId}/`) : !clip.audio.src.startsWith('media/')))) ctx.addIssue({ code: 'custom', message: 'Audio must belong to this package' });
 });
+export const spokenCorpusSchema = storedSpokenCorpusSchema.refine(({ records }) => records.every(matchingEdition),
+  'Mismatched official source provenance');
 export type SpokenCorpus = z.infer<typeof spokenCorpusSchema>;
 
 // Only approved metadata changes may give the same recording two digests.
@@ -81,4 +83,4 @@ export function matchingRecordingEdition(source: RecordingSource, clip: Recordin
 }
 
 // Bound combined catalogue, retained and custom banks during generation.
-export const maxInstalledSpokenBanks = 512;
+export { maxInstalledCorpusBanks as maxInstalledSpokenBanks } from './corpusLimits';

@@ -193,7 +193,7 @@ it('reopens older table variants without changing their saved cells', async () =
   expect(session.lesson).toEqual(original);
   await claimSession(session.id, 'writer');
   const record = await submit(session.id, 'writer', ['2 1/2', second.answer]);
-  expect(record).toMatchObject({ correct: true, rule: 'table-authored-variants-v2' });
+  expect(record).toMatchObject({ correct: true, rule: 'table-authored-variants-v3' });
   expect((await sessions.get(session.id))?.lesson).toEqual(original);
 });
 
@@ -207,7 +207,7 @@ it('saves an A2 table draft, rejects partial submission and preserves the origin
   expect(await attempts.count()).toBe(0);
   const answer = ['eleven', 'nine'];
   const saved = await submit(s.id, 'writer', answer);
-  expect(saved).toMatchObject({ answer, correct: true, rule: 'table-authored-variants-v2' });
+  expect(saved).toMatchObject({ answer, correct: true, rule: 'table-authored-variants-v3' });
   expect(await submit(s.id, 'writer', answer)).toEqual(saved);
   await expect(submit(s.id, 'writer', ['11:00', '9:00'])).rejects.toThrow('CONFLICT');
   await advance(s.id, 'writer');

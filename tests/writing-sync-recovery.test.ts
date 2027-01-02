@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import Dexie from 'dexie';
+import { addAttachments, providerAttachments } from '../src/app/writing/attachments';
 import { db, profiles, settings, syncClocks } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { appendSyncEvent, nextSyncUpload, pendingSyncBatch, receiveSyncBatch, confirmSyncBatch } from '../src/data/sync';
@@ -207,6 +208,27 @@ it('backs up a pending live document and its next revision without creating a co
     expect(docs).toHaveLength(1);
     expect(docs[0]).toMatchObject({ deleted: true, markdown: trash.markdown });
   }
+});
+
+it('keeps a deleted conflict recoverable without sending it as a live draft in a backup attachment', async () => {
+  const local = await saveWriting(profileId, crypto.randomUUID(), undefined, { ...content, markdown: 'Local only' });
+  await queueWriting(profileId, local);
+  const remote = { ...local, revision: crypto.randomUUID(), markdown: 'Deleted elsewhere', deleted: true, parents: [] };
+  await deliver(remote);
+  await applyWritingSync(profileId);
+  const backup = await exportWriting(profileId);
+  const copy = backup.documents.find(doc => doc.revision === remote.revision)!;
+  expect(copy).toMatchObject({ deleted: false, markdown: remote.markdown });
+  const send = async () => {
+    const { items, failure } = await addAttachments([], [new File([JSON.stringify(backup)], 'drafts.json')]);
+    expect(failure).toBeUndefined();
+    return providerAttachments(items, false);
+  };
+  const visible = JSON.stringify({ title: local.title, markdown: local.markdown });
+  expect(await send()).toMatchObject([{ text: visible }]);
+  copy.revision = (copy.revision[0] === '0' ? '1' : '0') + copy.revision.slice(1);
+  copy.markdown = 'Edited copy';
+  expect(await send()).toMatchObject([{ text: visible + '\n' + JSON.stringify({ title: copy.title, markdown: copy.markdown }) }]);
 });
 
 it('preserves branch text and DOCX in both backup round trips, then merges without losing alternatives', async () => {
@@ -677,6 +699,24 @@ it.each([null, { id: 2, login: 'other' }])('does not recover a pending edit into
     expect((await pendingWriting(profileId)).get(row.id)?.revision).toBe(row.revision);
     expect(await syncedWriting(profileId)).toEqual([]);
   } finally { vi.unstubAllGlobals(); }
+});
+
+it.each(['history', 'trash'])('blocks stale %s deletion without losing pending sync or local history', async target => {
+  await settings.put({ key: 'activeProfile', value: profileId });
+  const draft = await saveWriting(profileId, crypto.randomUUID(), undefined, content);
+  await queueWriting(profileId, draft, { saved: true });
+  const sealed = (await pendingSyncBatch(profileId))!;
+  await confirmSyncBatch(profileId, sealed.deviceId, sealed.batchId, sealed.hash);
+  const trash = await saveWriting(profileId, draft.id, draft.revision, { ...content, deleted: true });
+  await settings.put({ key: 'activeProfile', value: 'other' });
+  const deletion = target === 'history' ? deleteWritingVersion(profileId, draft.id, draft.revision) : purgeWriting(profileId, [trash]);
+  await expect(deletion).rejects.toThrow('SYNC_SCOPE_CHANGED');
+  await settings.put({ key: 'activeProfile', value: profileId });
+  expect((await readWriting(profileId)).documents).toEqual([trash]);
+  expect(await writingHistory(profileId, draft.id)).toEqual([draft]);
+  expect((await pendingWriting(profileId)).get(draft.id)?.revision).toBe(trash.revision);
+  await prepare();
+  expect((await pendingSyncBatch(profileId))?.batch.events[0].payload).toMatchObject({ deleted: true, parents: [draft.revision] });
 });
 
 it('commits local saves during a configuration pause or profile change without scheduling them on resume', async () => {

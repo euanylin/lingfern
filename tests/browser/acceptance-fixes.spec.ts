@@ -6,6 +6,7 @@ for (const skill of ['reading', 'listening']) test(`${skill} settings cycle keyb
   const trigger = page.locator(`[data-practice-skill=${skill}]`).first();
   await trigger.focus(); await trigger.press('Enter');
   const dialog = page.locator('.practice-options-dialog'), close = dialog.locator('header button');
+  await expect(trigger).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
   await expect(dialog).toHaveAttribute('data-open', 'true');
   await expect(close).toBeFocused();
   await close.press('Shift+Tab');

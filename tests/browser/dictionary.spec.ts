@@ -1,4 +1,4 @@
-import { openSnapshot, completeWorkspace, focusQuestion } from './workspace';
+import { openSnapshot, completeWorkspace, failNextSessionWrite, focusQuestion } from './workspace';
 import { confirmTask } from './task-start';
 import { expect, test, type Page } from '@playwright/test';
 import { selectPicker } from './picker';
@@ -44,8 +44,15 @@ test('reading lookups ignore discretionary breaks and retain exact highlights', 
   await expect(mark).toBeVisible();
   expect(await mark.textContent()).toBe(word);
   await mark.click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addStyleTag({ content: '.selection-dictionary { animation-play-state: paused !important }' });
   await lookup.click();
   await expect(page.locator('.selection-dictionary h2')).toHaveText('student');
+  const animations = () => page.locator('.selection-dictionary').evaluate(element =>
+    element.getAnimations().filter(animation => animation instanceof CSSAnimation).map(animation => animation.animationName));
+  await expect.poll(animations).toEqual(['lookup-appear']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(animations).toEqual([]);
   expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id))
     .readingAnnotations[0].highlights, id)).toMatchObject([{ start, end: start + word.length, text: word }]);
 });
@@ -53,15 +60,7 @@ test('reading lookups ignore discretionary breaks and retain exact highlights', 
 test('a failed highlight can be retried after changing the interface language', async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { id } = await openSnapshot(page, 'a1-reading', true);
-  await page.evaluate(async () => {
-    const { sessions } = await import('/src/data/db.ts' as string);
-    const update = sessions.update.bind(sessions);
-    sessions.update = async (id: string, changes: { readingAnnotations?: unknown[] }) => {
-      if (!changes.readingAnnotations) return update(id, changes);
-      sessions.update = update;
-      throw new Error('DISK_FULL');
-    };
-  });
+  await failNextSessionWrite(page, 'readingAnnotations');
   const zh = languagePacks['zh-Hans'], en = languagePacks.en.readingMaterial_readingAnnotationCopy;
   const menu = page.locator('.selection-dictionary-menu');
   await selectPassageWord(page, 'library');
@@ -194,6 +193,7 @@ test('refining a prefix preserves the selected word and records a restorable loo
   await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
   await page.goto('/library/history');
   await page.locator('.lookup-history a[href="/library/dictionary?q=apple"]').click();
+  await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
   await page.reload();
   await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
 });
@@ -247,7 +247,7 @@ test('dictionary keyboard suggestions stay reachable between fixed navigation ba
   await expect(list).toBeHidden();
 });
 
-test('a refreshed dictionary suggestion list cannot submit a removed keyboard selection', async ({ page }) => {
+async function openCommunitySuggestions(page: Page) {
   await page.goto('/library/dictionary');
   const query = page.getByRole('textbox');
   await expect(query).toBeVisible();
@@ -256,6 +256,30 @@ test('a refreshed dictionary suggestion list cannot submit a removed keyboard se
     await communityPacks.put({ profileId: 'local-guest', hash: 'b'.repeat(64), id: 'synthetic-suggestion-scope', lessons: [], sources: [], dictionary: ['fernaudit', 'fernauditb', 'fernauditc'].map(term => ({ term, sourceId: 'synthetic', definition: 'Synthetic suggestion regression.', example: 'A synthetic entry.' })), state: 'ready', installedAt: new Date().toISOString() });
   });
   await query.fill('fernaudit');
+  return query;
+}
+
+test('community suggestions remain available while the built-in index is loading', async ({ page }) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const index = '**/dictionary/oewn-2025/headwords.json';
+  await page.route(index, async route => {
+    await promise;
+    await route.fulfill({ json: ['fernauditd'] });
+  });
+  const loading = page.waitForRequest(index);
+  const query = await openCommunitySuggestions(page);
+  await loading;
+  const options = page.getByRole('listbox').getByRole('option');
+  try {
+    await expect(options).toHaveCount(3);
+    await query.press('ArrowDown');
+  } finally { resolve(); }
+  await expect(options).toHaveCount(4);
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a refreshed dictionary suggestion list cannot submit a removed keyboard selection', async ({ page }) => {
+  const query = await openCommunitySuggestions(page);
   const options = page.getByRole('listbox').getByRole('option');
   await expect(options).toHaveCount(3);
   await query.press('ArrowDown'); await query.press('ArrowDown');
@@ -470,12 +494,43 @@ test('dictionary finds course, WordNet, inflected, multiword and missing terms',
   await expect(page.getByText(`${languagePacks['zh-Hans'].dictionary.lemma}: child`)).toBeVisible();
   await lookup('front desk');
   await expect(page.getByText('The place near an entrance where staff help visitors.')).toBeVisible();
+  await lookup('took place');
+  await expect(page.getByText(`${languagePacks['zh-Hans'].dictionary.lemma}: take place`)).toBeVisible();
+  await lookup('take places');
+  await expect(page.getByText('站内词典未收录这个词条。')).toBeVisible();
   await lookup('zzzxxyyqq');
   await expect(page.getByText('站内词典未收录这个词条。')).toBeVisible();
   await expect(page.locator('.online-lookup-links').getByRole('link', { name: '在 Cambridge Dictionary 中查询“zzzxxyyqq”（打开外部网站）' })).toHaveAttribute('href', /zzzxxyyqq/);
   await query.fill('cost $& tax');
   await expect(page.locator('.online-lookup-links').getByRole('link', { name: '在 Cambridge Dictionary 中查询“cost $& tax”（打开外部网站）' }))
     .toHaveAttribute('href', /cost%20%24%26%20tax/);
+});
+
+for (const view of ['bookmarks', 'reading'] as const) test(`open ${view} links follow the dictionary chosen in another tab`, async ({ page, context }) => {
+  if (view === 'bookmarks') {
+    await page.goto('/library/dictionary?q=apple');
+    const star = page.locator('.dictionary-results .sense-star').first();
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('link', { name: '书签' }).click();
+  } else {
+    await page.goto('/today');
+    await page.locator('.primary-task.reading-task').getByRole('button', { name: '开始', exact: true }).click();
+    await confirmTask(page);
+    await openSnapshot(page, 'a1-reading', true);
+    await selectPassageWord(page, 'library');
+    await page.getByRole('button', { name: '查词', exact: true }).click();
+  }
+  const link = page.locator(view === 'bookmarks' ? '.saved-word-lookup' : 'a.selection-dictionary-online');
+  const term = view === 'bookmarks' ? 'apple' : 'library';
+  await expect(link).toHaveAttribute('href', `https://dictionary.cambridge.org/search/english/?q=${term}`);
+  const settings = await context.newPage();
+  await settings.goto('/settings');
+  await expect(settings.getByRole('button', { name: '默认在线词典' })).toHaveAttribute('data-value', 'cambridge');
+  await selectPicker(settings, '默认在线词典', 'oxford');
+  await expect(link).toHaveAttribute('href', `https://www.oxfordlearnersdictionaries.com/search/english/?q=${term}`);
+  if (view === 'bookmarks') await expect(link).toHaveAttribute('aria-label', /Oxford/);
+  else await expect(page.locator('.question-number bdi')).toHaveText('1/2');
 });
 
 test('learning lookup retains the current task while opening one external dictionary', async ({ page, context }) => {
@@ -723,7 +778,9 @@ test('online dictionary preference persists and invalid saved values fall back',
   await page.reload();
   await expect(picker).toHaveAttribute('data-value', 'oxford');
   await page.goto('/library/dictionary');
-  await page.getByRole('textbox', { name: '查询单词或短语' }).fill('apple');
+  const query = page.getByRole('textbox', { name: '查询单词或短语' });
+  await query.fill('apple');
+  await query.press('Escape');
   await expect(page.locator('.online-lookup h3')).toHaveCount(0);
   await expect(page.locator('.online-lookup-links a').first()).toHaveAttribute('href', /dictionary\.cambridge\.org/);
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('.online-lookup-links a').first().click()]);
@@ -808,4 +865,35 @@ test('a possible related term opens on request without presenting a guess as a l
   await result.getByRole('button', { name: /scope/ }).click();
   await expect(result.locator('h3')).toHaveText('scope');
   await expect(result.locator('.sense-definition').first()).toBeVisible();
+});
+
+test('an alternative verb opens its own senses and bookmarks in the dictionary', async ({ page }) => {
+  await page.goto('/library/dictionary?q=routed');
+  const result = page.locator('.dictionary-results');
+  await expect(result.locator('h3')).toHaveText('routed');
+  await result.getByRole('button', { name: /route/ }).click();
+  await expect(result.locator('h3')).toHaveText('route');
+  const star = result.locator('.sense-star').first();
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/library/saved');
+  await expect(page.locator('.saved-word h2').first()).toHaveText('route');
+});
+
+test('selected text offers another valid base without mixing the definitions', async ({ page }) => {
+  await page.goto('/today');
+  const id = await page.evaluate(async () => {
+    const { createSession } = await import('/src/data/db.ts' as string);
+    const lesson = structuredClone((await import('/tests/fixtures/content/a1-reading.json' as string)).default);
+    lesson.materials[0].blocks[0].text += ' The clouds were tinged with red.';
+    return (await createSession(lesson)).id;
+  });
+  await page.goto('/learn/' + id);
+  await selectPassageWord(page, 'tinged');
+  await page.locator('.selection-dictionary-menu').getByRole('button', { name: '查词', exact: true }).click();
+  const popup = page.locator('.selection-dictionary');
+  await expect(popup.locator('h2')).toHaveText('tinged');
+  await popup.getByRole('button', { name: /tinge/ }).click();
+  await expect(popup.locator('h2')).toHaveText('tinge');
+  await expect(popup.locator('article').first()).toBeVisible();
 });

@@ -10,7 +10,7 @@ description: "Vergleiche Hinweise, Wiedergabeoptionen und Rückmeldungen in beid
 
 Bei einer Lücke bedeutet `Use match 2 of 3`, dass drei Sätze zum Lückentext passen. Setze das Wort aus dem zweiten Satz ein. Bei Hörübungen zeigt die Zeit in Klammern ungefähr, wo du den Satz noch einmal hören kannst.
 
-Wenn du denselben Entwurf auf demselben Gerät fortsetzt, siehst du die geöffneten Hinweise zu jeder Frage. Bei der Abgabe wird die Hinweisstufe pro Frage erfasst. Ältere Entwürfe und solche, die du vor der Abgabe per Synchronisierung oder aus einer Sicherung wiederherstellst, können für alle Fragen zu einem Text oder einer Aufnahme nur eine gemeinsame Hinweisstufe enthalten.
+Auf demselben Gerät bleiben die geöffneten Hinweise pro Frage erhalten. Vor der Abgabe wird nur die höchste Hinweisstufe je Text oder Aufnahme synchronisiert. Öffnest du auf einem anderen Gerät Hinweise derselben oder einer niedrigeren Stufe, können sie bei der Abgabe auf dem ersten Gerät im Eintrag zur jeweiligen Frage fehlen. Liegt nur die gemeinsame Stufe vor, gilt sie für alle zugehörigen Fragen.
 
 Bei mehr als 100 Antwortfeldern pro Lektion sind **Antwortübersicht** und Rückmeldung nach der Abgabe nach Aufgabennummern gegliedert. Wählst du einen anderen Bereich, bleiben deine Entwürfe erhalten. Alle Antwortfelder einer Aufgabe bleiben im selben Bereich.
 

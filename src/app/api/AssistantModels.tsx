@@ -10,7 +10,7 @@ import { AgentSettings } from './AgentSettings';
 import { FastMode } from './FastMode';
 import { apiCopy, levelName } from './copy';
 import { ModelSettings } from './ModelSettings';
-import { modelOption, useApiSettings } from './useApiSettings';
+import { useApiSettings } from './useApiSettings';
 
 const addModel = 'add-model';
 
@@ -197,7 +197,7 @@ export function AssistantModelPicker({ api, t, disabled, trigger, onOpen }: {
   }
 
   const options = useMemo(() => [...availableModels.map(choice => ({
-    ...modelOption(choice, availableModels, true),
+    value: choice.id, label: choice.compact,
     keepOpen: Boolean(choice.item.effort?.levels.length || choice.item.fast),
   })), { value: addModel, label: t.addModel }], [availableModels, t.addModel]);
   const model = options.find(option => option.value === selectedModel)?.label ?? t.chooseModel;

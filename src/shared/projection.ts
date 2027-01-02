@@ -1,9 +1,9 @@
 import { maxDepth, maxNodes, type TreeDiagram } from './tree-diagram';
-import { labelIndex, nextIndex, withIndex, withoutIndex } from './tree-movement';
+import { labelIndex, nextIndex, syntaxCategory, withIndex } from './tree-movement';
 
 type Node = TreeDiagram['nodes'][number];
 export type Branch = Omit<Node,'children'> & {children: Branch[]};
-export const category = (part?: Branch) => part ? withoutIndex(part.label).split('|')[0].replace(/⁰$/u,'') : '';
+export const category = (part?: Branch) => part ? syntaxCategory(part.label) : '';
 export function word(part?: Branch) {
   while (part?.children.length) part = part.children[0];
   return category(part).toLowerCase();
@@ -19,7 +19,7 @@ export function projectionBuilder(tree: TreeDiagram, existing?: TreeDiagram) {
   const labels = (existing ?? tree).nodes.map(n => n.label);
   function make(label: string, children: Branch[] = [], original?: Branch): Branch {
     if (original) {
-      const suffix = original.label.slice(category(original).length).replace(/^⁰/u,'');
+      const suffix = original.label.slice(category(original).length).replace(/^(?:\^0|⁰)/u,'');
       return {...original,label:label + suffix,children};
     }
     let id;

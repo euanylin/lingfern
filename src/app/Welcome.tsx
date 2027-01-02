@@ -29,7 +29,7 @@ const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateL
   const app = messages('app')[locale], first = firstRunCopy[locale], training = messages('app_training')[locale];
   return <div className="today-home">
     <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><IntroFern locale={locale} active={active}/>
-      <DailyQuote locale={locale} onDayChange={onDayChange}/>
+      <DailyQuote locale={locale} date={date} onDayChange={onDayChange}/>
     </section>
       <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{app.progress}</a></header><div className="task-grid today-grid">
         {(['reading', 'listening'] as const).map(skill => <div className={`primary-task${skill === 'reading' ? ' reading-task' : ''}`} key={skill}><PracticeCard title={first[skill]} locale={locale} records={[]} dataSkill={skill} onStart={onContinue}><PracticeOptions locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/></PracticeCard></div>)}
@@ -46,7 +46,7 @@ const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online 
     <section className="library-references"><h2>{app.references}</h2>
       {(['dictionary', 'grammar', 'ipa', 'trees'] as const).map(name => <a className="library-reference-tile" href={`/library/${name}`} key={name}>{name === 'dictionary' ? app.dictionaryEntry : app[name]}</a>)}
     </section>
-    <OfflineInstall locale={locale} profileId={profileId} online={online} onReady={() => {}} preview/><InstalledResources locale={locale} profileId={profileId}/><CommunityImport locale={locale} profileId={profileId} onInstalled={() => {}}/>
+    <OfflineInstall locale={locale} profileId={profileId} online={online} onReady={() => {}} preview/><InstalledResources key={profileId} locale={locale} profileId={profileId}/><CommunityImport locale={locale} profileId={profileId} onInstalled={() => {}}/>
   </div>;
 });
 

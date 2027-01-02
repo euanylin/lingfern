@@ -8,8 +8,8 @@ import { SettingsPicker } from '../SettingsPicker';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import { modelConnection } from './agent';
-import { modelOption, type useApiSettings } from './useApiSettings';
-import { replyFailureText, streamProvider, streamWriting } from './provider';
+import type { useApiSettings } from './useApiSettings';
+import { describeReplyFailure, formatReplyFailure, streamProvider, streamWriting, type ReplyFailure } from './provider';
 
 export function ModelProbe({available,activeModel,locale}:{
   available:ReturnType<typeof useApiSettings>['available']; activeModel?:string; locale:Locale;
@@ -17,26 +17,27 @@ export function ModelProbe({available,activeModel,locale}:{
   const t=messages('writing')[locale];
   const [mode,setMode]=useState('text');
   const [selected,setSelected]=useState<string>();
-  const [status,setStatus]=useState('');
+  const [result,setResult]=useState<''|'modelTestOk'|'modelTestMismatch'|ReplyFailure>('');
+  const status=typeof result==='string'?result&&t[result]:formatReplyFailure(result,locale,t.modelTestMismatch);
   const [busy,setBusy]=useState(false);
   const pending=useRef<AbortController|undefined>(undefined);
-  const choices=available.map(choice=>modelOption(choice,available));
+  const choices=available.map(choice=>choice.option);
   const preferred=selected??activeModel;
   const current=preferred?available.find(item=>item.id===preferred):available[0];
   const key=current?.credential;
   const group=key?.provider==='mcp'?key.group:undefined;
-  const stop=()=>{pending.current?.abort();pending.current=undefined;setBusy(false);setStatus('');};
+  const stop=()=>{pending.current?.abort();pending.current=undefined;setBusy(false);setResult('');};
   useLayoutEffect(()=>{
     stop();
     return ()=>{pending.current?.abort();pending.current=undefined;};
-  },[locale,mode,current?.id,key?.provider,key?.id,key?.key,key?.baseUrl,key?.authHeader,key?.apiMode,group]);
+  },[mode,current?.id,key?.provider,key?.id,key?.key,key?.baseUrl,key?.authHeader,key?.apiMode,group]);
   if (!choices.length) return null;
 
   async function test() {
     if (pending.current || !current) return;
     const controller=new AbortController();
     pending.current=controller;
-    setBusy(true);setStatus('');
+    setBusy(true);setResult('');
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(current.item.provider==='mcp'?305_000:60_000)]);
     try {
       const challenge='Lingfern-'+crypto.randomUUID().slice(0,8);
@@ -70,9 +71,9 @@ export function ModelProbe({available,activeModel,locale}:{
         valid=plan.kind==='answer' && plan.text.trim()===challenge;
       }
       signal.throwIfAborted();
-      setStatus(valid?t.modelTestOk:t.modelTestMismatch);
+      setResult(valid?'modelTestOk':'modelTestMismatch');
     } catch (error) {
-      if (!controller.signal.aborted) setStatus(replyFailureText(error,locale,t.modelTestMismatch));
+      if (!controller.signal.aborted) setResult(describeReplyFailure(error));
     } finally {
       if (pending.current===controller) {pending.current=undefined;setBusy(false);}
     }

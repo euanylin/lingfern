@@ -48,12 +48,9 @@ export function agentChoices(session?:AgentChannel,group?:string) {
 export function modelName(item:WritingModel|AgentModel) {
   return item.provider==='mcp' ? item.agentModel ?? agentNames[item.model] : item.model;
 }
-export function modelLabel(item:WritingModel|AgentModel,choices:readonly {item:WritingModel|AgentModel;credential?:Credential|AgentCredential}[]) {
+export function modelLabel(item:AgentModel,credential:Credential|AgentCredential,duplicate:boolean) {
   const name=modelName(item);
-  if (item.provider!=='mcp') return name;
-  const duplicate=choices.some(({item:other})=>other!==item && other.provider==='mcp' && modelName(other)===name);
-  const connection=choices.find(row=>row.item===item)?.credential;
-  const client=connection?.provider==='mcp'?connection.client:undefined;
+  const client=credential.provider==='mcp'?credential.client:undefined;
   return [...new Set([name,duplicate?agentNames[item.model]:'MCP',client].filter(Boolean))].join(' · ');
 }
 

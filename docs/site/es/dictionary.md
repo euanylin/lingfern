@@ -14,7 +14,9 @@ Si buscas `children` en el diccionario, el historial conserva la forma plural. C
 
 El diccionario da prioridad a las coincidencias exactas. Como `tallest` y `singed` no tienen entrada propia, al buscarlas verás `tall` y `singe`, respectivamente.
 
-Si la forma base no está clara, puede aparecer una sugerencia. Selecciónala para consultar esa palabra.
+En las expresiones, si buscas `took place` verás `take place` y si buscas `ice skated` verás `ice skate`.
+
+Si hay varias formas base posibles, selecciona una sugerencia para consultar sus definiciones. Por ejemplo, al buscar `routed` en el contexto de un viaje, abre `route`. El marcador guarda la acepción en la entrada elegida.
 
 Para consultar palabras sin conexión, [descarga antes el diccionario local](doc:offline-resources).
 

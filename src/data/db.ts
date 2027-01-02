@@ -8,84 +8,21 @@ import { validateReadingAnnotations, type ReadingAnnotation } from '../shared/re
 import { communityLessonReady } from './communityInstall';
 import { forPackageFiles } from './packageFiles';
 import { preferencesSchema, type Preferences } from '../shared/preferences';
-import { exposureSchema, orderedExposure, type Exposure } from '../shared/exposure';
+import { exposureSchema, orderedExposure } from '../shared/exposure';
 import { appendSyncEvent, boundedAttempts, boundedReferences, practiceRecordIds, readSyncEvents, readSyncSnapshot, syncReference, type NewEvent } from './sync';
 import { questionSlots } from '../shared/practiceQuantity';
 import { migrateLookupHistory } from './lookupHistory';
 import { migrateTreePresets } from './treePreferences';
 import { activityPageSize, canonicalJson, exposureContactKey, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
-import Dexie, { type Table } from 'dexie';
-import { teachingSupport, lessonSchema, replayLessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
-import type { SpokenCorpus } from '../core/spokenCorpus';
-import type { Corpus } from '../core/corpus';
-import type { CommunityDictionaryEntry, CommunitySource } from './communityPack';
-import { cleanApiSettings } from '../shared/apiSettings';
-import { writingModelList } from '../shared/writingAi';
+import Dexie from 'dexie';
+import { teachingSupport, lessonSchema, parsePracticeLesson, replayLessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson } from '../shared/content';
 import { savedGradeSchema, type SavedGrade } from '../shared/aiGrading';
+import {
+  attempts, db, exposures, feedbackNotes, memories, profiles, sessions, settings, syncClocks, syncEvents,
+  type Attempt, type ChoiceArchive, type FeedbackNote, type Session,
+} from './tables';
 
-type Assistance = { hintLevel: number; playbackRequests?: number; audioCompleted?: boolean; dictionaryUsed?: boolean; teachingProvided?: boolean };
-export type Session = {
-  id: string; syncSessionId?: string; profileId: string; lesson: Lesson; contentHash: string;
-  ruleHashes?: { scoring: string; generator?: string };
-  itemHashes?: Record<string, string>;
-  submissionBlocked?: true; // Derived for display only. Never stored or synchronized.
-  recordsDeleted?: true; position: number; status: 'active' | 'completed' | 'ended'; startedAt: string;
-  checkStartedAt?: string; checkEndedAt?: string; checkDeviceId?: string; checkGroupId?: string;
-  practiceGroupId?: string;
-  workspace?: Workspace;
-  localHints?: Record<string, { shared: number; levels: Record<string, number> }>;
-  readingAnnotations?: ReadingAnnotation[]; draft?: Answer; draftSavedAt?: string; assistance: Assistance; owner?: string; leaseUntil: number; lockMode?: 'web-lock';
-};
-export type Attempt = {
-  id: string; syncRecordId?: string; sessionId: string; profileId: string; questionId: string; rootId: string;
-  answer: Answer; correct: boolean | null; rule: string; scoringHash?: string; assistance: Assistance; submittedAt: string;
-  selfAssessment?: SelfAssessment;
-  aiGrade?: SavedGrade;
-};
-export type Profile = { id: string; name: string; nameIsCustom?: true; createdAt: string; preferences?: Preferences };
-export const maxBookmarkIdLength = 4096;
-export type Memory = { profileId: string; memoryId: string; term: string; definition: string; savedAt: string };
-export type FeedbackNote = { id: string; profileId: string; attemptId: string; kind: 'text' | 'structured'; content: string; unknownReferences: boolean; createdAt: string };
-export type CommunityPackageRecord = { profileId: string; hash: string; id: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary?: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; state: 'staged' | 'ready'; installedAt: string;
-  preview?: { token: string; recordings: Record<string, Blob> };
-};
-export const db = new Dexie('lingfern');
-db.version(9).stores({
-  sessions: 'id, profileId, status', attempts: 'id, sessionId, profileId', exposures: '[profileId+rootId]', settings: 'key', profiles: 'id',
-  memories: '[profileId+memoryId], profileId', feedbackNotes: 'id, profileId, attemptId',
-  communityPacks: '[profileId+hash], profileId, id, state', syncEvents: '[profileId+id], profileId',
-  syncBatches: '[profileId+deviceId+batchId], profileId, [profileId+state]', syncClocks: 'profileId', syncConflicts: '[profileId+hash], profileId',
-  syncDownloads: '[profileId+accountId+bindingVersion], profileId', syncReceipts: '[profileId+accountId+bindingVersion+deviceId+batchId], profileId',
-  syncUploads: '[profileId+accountId+bindingVersion+deviceId+batchId], profileId',
-});
-db.version(10).stores({ syncEvents: '[profileId+id], profileId, [profileId+type]' });
-db.version(11).stores({ writingDocuments: '[profileId+id], profileId', writingVersions: '[profileId+id+revision], [profileId+id], profileId', writingState: 'profileId', writingExtensions: '[profileId+id], profileId', writingSyncBase: '[profileId+id], profileId' });
-// Workspace backups exclude the encrypted key tables.
-db.version(12).stores({ aiVaultRecords: '[profileId+id], profileId', aiVaultSecrets: '[profileId+id], profileId', aiVaultDevice: 'id' });
-db.version(13).stores({ apiSettings: 'profileId' }).upgrade(async tx => {
-  const writing = tx.table('writingState'), api = tx.table('apiSettings');
-  const rows = await writing.toArray();
-  for (const { profileId, models, activeModel, ...view } of rows) {
-    const parsed = writingModelList.safeParse(models);
-    if (parsed.success) await api.put(cleanApiSettings({
-      profileId, models: parsed.data, choices: {}, defaultModel: typeof activeModel === 'string' ? activeModel : undefined,
-    }));
-    await writing.put({ profileId, ...view });
-  }
-});
-// Generated variants are unique per profile and mode. A non-unique index also
-// covers legacy and imported sessions that legitimately share a lesson ID.
-db.version(14).stores({ sessions: 'id, profileId, status, [profileId+lesson.id]' });
-export const syncEvents = db.table('syncEvents');
-export const syncClocks = db.table('syncClocks');
-export const sessions = db.table('sessions') as Table<Session, string>;
-export const attempts = db.table('attempts') as Table<Attempt, string>;
-export const exposures = db.table('exposures') as Table<Exposure, [string, string]>;
-export const settings = db.table('settings') as Table<{ key: string; value: string }, string>;
-export const profiles = db.table('profiles') as Table<Profile, string>;
-export const memories = db.table('memories') as Table<Memory, [string, string]>;
-export const feedbackNotes = db.table('feedbackNotes') as Table<FeedbackNote, string>;
-export const communityPacks = db.table('communityPacks') as Table<CommunityPackageRecord, [string, string]>;
+export * from './tables';
 
 export async function saveFeedbackNote(note: FeedbackNote) {
   await db.transaction('rw', attempts, feedbackNotes, async () => {
@@ -187,7 +124,7 @@ async function prepareSession(lesson: Lesson, profileId: string): Promise<Sessio
 export const practiceBaseKey = (profile: string, id: string) => `profile:${profile}:practiceBase:${id}`;
 export const restoredEditKey = (profile: string, id: string) => `profile:${profile}:restoredEdits:${id}`;
 export const draftChoiceKey = (profile: string, id: string) => `profile:${profile}:draftChoices:${id}`;
-const draftChoices = z.array(z.tuple([z.string().regex(/^[a-f0-9]{32}$/), z.string().min(1).max(80), z.int().min(1).max(4095)]));
+export const draftChoices = z.array(z.tuple([z.string().regex(/^[a-f0-9]{32}$/), z.string().min(1).max(80), z.int().min(1).max(4095)]));
 export type DraftChoice = z.infer<typeof draftChoices>[number];
 
 export function parseDraftChoices(value?: string): DraftChoice[] {
@@ -196,16 +133,18 @@ export function parseDraftChoices(value?: string): DraftChoice[] {
   catch { return []; }
 }
 
-async function resolveDraftChoices({ key, value }: { key: string; value: string }, question: string, fields: number) {
+async function resolveDraftChoices({ key, value, archived }: { key: string; value: string; archived?: ChoiceArchive }, question: string, fields: number) {
   const choices = parseDraftChoices(value);
-  if (!choices.some(([, id, mask]) => id === question && (mask & fields))) return;
+  const retained = archived?.choices.filter(([id, slot]) => id !== question || !(fields & (1 << slot)));
+  if (retained?.length === archived?.choices.length && !choices.some(([, id, mask]) => id === question && (mask & fields))) return;
   for (const choice of choices) if (choice[1] === question) choice[2] &= ~fields;
-  await settings.put({ key, value: JSON.stringify(choices.filter(([, , mask]) => mask)) });
+  await settings.put({ key, value: JSON.stringify(choices.filter(([, , mask]) => mask)),
+    ...(archived && retained?.length && { archived: { ...archived, choices: retained } }) });
 }
 
 export const practiceBasePattern = /^[a-f0-9]{64}(?::[1-9]\d{0,9}(?::[a-f0-9]{32})+(?:\|(?:[a-f0-9]{32}){1,2}(?:,(?:[a-f0-9]{32}){1,2})*)?)?$/;
 const editedQuestions = z.array(z.string().min(1).max(80)).max(workspaceQuestionLimit);
-const restoredEditSchema = z.object({
+export const restoredEditSchema = z.object({
   drafts: editedQuestions, skipped: editedQuestions, held: z.literal(true).optional(),
   slots: z.record(z.string().min(1).max(80), z.int().min(1).max(4095)).optional(),
   base: z.string().regex(practiceBasePattern).optional(), savedAt: z.iso.datetime().optional(),
@@ -279,7 +218,7 @@ async function addSession(session: Session) {
 }
 
 export async function createSession(raw: unknown, profileId = 'local-guest') {
-  const session = await prepareSession(lessonSchema.parse(raw), profileId);
+  const session = await prepareSession(parsePracticeLesson(raw), profileId);
   await db.transaction('rw', sessions, settings, syncClocks, () => addSession(session));
   return session;
 }
@@ -326,7 +265,7 @@ export async function createCombinedCheck(readingRaw: unknown, listeningRaw: unk
 }
 
 export async function createCombinedPractice(readingRaw: unknown, listeningRaw: unknown, profileId = 'local-guest'): Promise<[Session, Session]> {
-  const reading = lessonSchema.parse(readingRaw), listening = lessonSchema.parse(listeningRaw);
+  const reading = parsePracticeLesson(readingRaw), listening = parsePracticeLesson(listeningRaw);
   if (reading.mode === 'check' || listening.mode === 'check' || reading.mode !== listening.mode || reading.skill !== 'reading' || listening.skill !== 'listening') throw new Error('PRACTICE_RESTRICTED');
   const pair = await Promise.all([prepareSession(reading, profileId), prepareSession(listening, profileId)]);
   const practiceGroupId = crypto.randomUUID();
@@ -385,18 +324,46 @@ async function updateSessionLease(id: string, owner: string, now: number, profil
   });
 }
 
+// Keep one private schema result for a burst of edits. Drop it even if the page
+// is archived or closed without releasing the session.
+let checkedLesson: Pick<Session, 'id' | 'profileId' | 'owner' | 'lesson'> & { expiry: ReturnType<typeof setTimeout> } | undefined;
+function clearCheckedLesson() {
+  if (checkedLesson) clearTimeout(checkedLesson.expiry);
+  checkedLesson = undefined;
+}
+
+// IndexedDB returns a new object on each read. Compare against the bounded,
+// validated tree, including keys with undefined values that JSON would omit.
+function sameLessonValue(checked: unknown, stored: unknown): boolean {
+  if (Object.is(checked, stored)) return true;
+  if (!checked || !stored || typeof checked !== 'object' || typeof stored !== 'object') return false;
+  if (Object.getPrototypeOf(checked) !== Object.getPrototypeOf(stored)) return false;
+  if (Array.isArray(checked) && (!Array.isArray(stored) || checked.length !== stored.length)) return false;
+  const keys = Object.keys(checked);
+  if (keys.length !== Object.keys(stored).length) return false;
+  const left = checked as Record<string, unknown>, right = stored as Record<string, unknown>;
+  for (const key of keys) if (!Object.hasOwn(right, key) || !sameLessonValue(left[key], right[key])) return false;
+  return true;
+}
+
 export async function releaseSession(id: string, owner: string) {
   await db.transaction('rw', sessions, async () => {
+    if (checkedLesson?.id === id && checkedLesson.owner === owner) clearCheckedLesson();
     if ((await sessions.get(id))?.owner === owner) await sessions.update(id, { owner: undefined, leaseUntil: 0 });
   });
 }
 
 async function owned(id: string, owner: string) {
   const session = await sessions.get(id);
+  const previous = checkedLesson;
+  clearCheckedLesson();
   if (!session) throw new Error('NOT_FOUND');
   if (session.recordsDeleted) throw new Error('RECORD_DELETED');
   if (session.owner !== owner) throw new Error('BUSY');
-  savedLessonSchema.parse(session.lesson);
+  const current = Date.now();
+  const lesson = previous?.id === id && previous.owner === owner && previous.profileId === session.profileId
+    && session.leaseUntil > current && session.leaseUntil <= current + LEASE_MS && sameLessonValue(previous.lesson, session.lesson)
+    ? previous.lesson : savedLessonSchema.parse(session.lesson);
   await assertCheckDevice(session);
   if (session.workspace) session.workspace = validateWorkspace(session.lesson, session.workspace);
   const now = Date.now();
@@ -405,6 +372,7 @@ async function owned(id: string, owner: string) {
     session.leaseUntil = now + LEASE_MS;
     await sessions.update(id, { leaseUntil: session.leaseUntil });
   }
+  if (owner) checkedLesson = { id, owner, profileId: session.profileId, lesson, expiry: setTimeout(clearCheckedLesson, LEASE_MS) };
   return session;
 }
 
@@ -414,7 +382,7 @@ export async function saveReadingAnnotation(id: string, owner: string, annotatio
     const others = (session.readingAnnotations ?? []).filter(item => item.materialId !== annotation.materialId);
     const next = validateReadingAnnotations(session.lesson, [...others, annotation])
       .filter(item => item.note || item.highlights.length);
-    await sessions.update(id, { readingAnnotations: next });
+    await sessions.put({ ...session, readingAnnotations: next });
     return next;
   });
 }
@@ -492,8 +460,18 @@ export async function saveDraft(id: string, owner: string, answer: Answer) {
     const changes = draftChanges(slots, session.draft, answer);
     await markRestoredEdit(session, 'drafts', question.id, slots > 1 ? changes : undefined);
     await practiceChanged(session, question.id, changes);
-    await sessions.update(id, { draft: answer, draftSavedAt: new Date().toISOString() });
+    await sessions.put({ ...session, draft: answer, draftSavedAt: new Date().toISOString() });
   });
+}
+
+// A passage level above all recorded question levels applies to the whole passage.
+export function reconcileHintLevels(hints: Session['localHints'], lesson: Lesson, state: Pick<Session, 'position' | 'assistance' | 'workspace'>) {
+  if (!hints) return;
+  const current = questions(lesson)[state.position].material.id;
+  for (const [id, hint] of Object.entries(hints)) {
+    const support = id === current ? state.assistance : state.workspace?.assistance[id];
+    if (support && support.hintLevel > Math.max(hint.shared, ...Object.values(hint.levels))) hint.shared = support.hintLevel;
+  }
 }
 
 export function shownHintLevel(session: Session, materialId: string, questionId: string) {
@@ -530,10 +508,12 @@ export async function revealHint(id: string, owner: string, target?: { questionI
     const available = session.lesson.organization === 'material-v1'
       ? current.material.questions.some(question => question.hints?.length) : current.question.hints?.length;
     if (!available || session.assistance.hintLevel >= 3) return session.assistance;
-    const assistance = { ...session.assistance, hintLevel: session.assistance.hintLevel + 1 };
+    session.assistance = { ...session.assistance, hintLevel: session.assistance.hintLevel + 1 };
+    const hints = session.localHints?.[current.material.id];
+    if (hints) hints.shared = session.assistance.hintLevel;
     await practiceChanged(session);
-    await sessions.update(id, { assistance });
-    return assistance;
+    await sessions.put(session);
+    return session.assistance;
   });
 }
 
@@ -609,8 +589,8 @@ async function captureExposure(profileId: string, event: Extract<NewEvent, { typ
   keys.add(key);
 }
 
-function scoreForSession(session: Session, question: Question, answer: Answer) {
-  const result = score(question, answer);
+function scoreForSession(session: Session, { question, material }: ReturnType<typeof questions>[number], answer: Answer) {
+  const result = score(question, answer, material);
   const scoringHash = __LINGFERN_RULE_HASHES__.scoring;
   return session.ruleHashes?.scoring === scoringHash ? result : { ...result, scoringHash };
 }
@@ -726,7 +706,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
     }
     const attempt: Attempt = {
       id: attemptId, ...(session.syncSessionId ? { syncRecordId: reference(question.id) } : {}), sessionId: id, profileId: session.profileId, questionId: question.id,
-      rootId: material.rootId, answer, ...scoreForSession(session, question, answer), assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
+      rootId: material.rootId, answer, ...scoreForSession(session, all[session.position], answer), assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
     };
     await attempts.add(attempt);
     await settings.delete(draftChoiceKey(session.profileId, session.syncSessionId ?? id));
@@ -1002,7 +982,7 @@ export async function saveWorkspaceDraft(id: string, owner: string, questionId: 
     await markRestoredEdit(session, 'drafts', questionId, slots > 1 ? changes : undefined);
     workspace.drafts[questionId] = answer;
     await practiceChanged(session, questionId, changes);
-    await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
+    await sessions.put({ ...session, workspace, draftSavedAt: new Date().toISOString() });
     return workspace;
   });
   onSaved?.(saved);
@@ -1020,7 +1000,7 @@ export async function skipWorkspaceQuestion(id: string, owner: string, questionI
     if (skipped) ids.add(questionId); else ids.delete(questionId);
     if (ids.size) workspace.skipped = [...ids]; else delete workspace.skipped;
     await practiceChanged(session);
-    await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
+    await sessions.put({ ...session, workspace, draftSavedAt: new Date().toISOString() });
     return workspace;
   });
   onSaved?.(saved);
@@ -1057,6 +1037,7 @@ export async function submitWorkspace(id: string, owner: string) {
     if (session.status === 'ended' || session.lesson.mode === 'check' && !session.checkStartedAt) throw new Error('CHECK_RESTRICTED');
     const { items: all, byId } = indexedQuestions(session.lesson);
     const reference = await checkSubmission(session, all);
+    reconcileHintLevels(session.localHints, session.lesson, session);
     const workspace: Workspace = session.workspace ?? { drafts: {}, assistance: {} };
     workspace.assistance[all[session.position].material.id] = session.assistance;
     const skipped = new Set(workspace.skipped);
@@ -1080,7 +1061,7 @@ export async function submitWorkspace(id: string, owner: string) {
         hintLevel: Math.max(shared, shownHintLevel(session, item.material.id, item.question.id)) };
       if (session.lesson.skill === 'listening' && !assistance.audioCompleted) throw Object.assign(new Error('NO_AUDIO'), { questionId: item.question.id });
       const attempt: Attempt = { id: recordId, ...(session.syncSessionId ? { syncRecordId: reference(item.question.id) } : {}), sessionId: id, profileId: session.profileId,
-        questionId: item.question.id, rootId: item.material.rootId, answer, ...scoreForSession(session, item.question, answer), assistance, submittedAt };
+        questionId: item.question.id, rootId: item.material.rootId, answer, ...scoreForSession(session, item, answer), assistance, submittedAt };
       pending.push(attempt);
       saved.push(attempt);
     }

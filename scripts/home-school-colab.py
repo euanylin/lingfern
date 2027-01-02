@@ -6,6 +6,9 @@ import hashlib, json, os, pathlib, platform, re, time, zipfile
 import urllib.request
 from html.parser import HTMLParser
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 OUT = pathlib.Path('/content/lingfern-home-school-20261010')
 HOME = 'https://openoregon.pressbooks.pub/homeandschool/'
 BY = 'https://creativecommons.org/licenses/by/4.0/'

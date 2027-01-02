@@ -171,6 +171,35 @@ test('selecting the current tree presentation preserves manual edits', async ({ 
   await expect(page.getByRole('treeitem', { name: 'EditedRoot', exact: true })).toBeVisible();
 });
 
+test('a submitted bracket tree enters undo history before changing modes or forms', async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route('**/treeAnalysis.worker.ts*', async route => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const mode = page.locator('.structure-mode h1 .setting-trigger');
+  const form = page.locator('.tree-form .setting-trigger');
+  const cats = page.getByRole('treeitem', { name: 'cats', exact: true });
+  try {
+    await source.fill('(S (NP (N cats)) (VP (V play)))');
+    await source.press('Enter');
+    await expect(page.locator('.tree-toolbar')).toHaveJSProperty('inert', true);
+    await expect(mode).toBeDisabled();
+    await expect(form).toBeDisabled();
+    await expect(source).toBeEditable();
+  } finally { gate.resolve(); }
+  await expect(cats).toBeVisible();
+  await expect(mode).toBeEnabled();
+  await form.click();
+  await page.getByRole('option', { name: '依存树', exact: true }).click();
+  await expect(form).toHaveAttribute('data-value', 'dependency');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(form).toHaveAttribute('data-value', 'constituency');
+  await expect(cats).toBeVisible();
+});
+
 test('switches an edited bracket tree, respects new input and preserves the board on incompatible choices', async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');

@@ -1,5 +1,8 @@
 import exclusions from '../content/daily-quote-exclusions.json';
 import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
 import { selectCorpusPassage, corpusLesson, corpusMaterial, corpusMaterialRoot, corpusSchema, filterCorpusPassages, filterCorpusRoots, registerCorpusSeenText, unseenCorpusPassages, type Corpus } from '../src/core/corpus';
@@ -8,6 +11,8 @@ import { claimSession, createSession, db, sessions, submit } from '../src/data/d
 import { asTestLesson, questions, score } from '../src/shared/content';
 // @ts-expect-error Exercise the real ZIP output of Node-only JavaScript packaging.
 import { createTopicPacks } from '../scripts/topic-packs.mjs';
+// @ts-expect-error The Node packaging script has no type declarations.
+import { writeWikiquoteShards } from '../scripts/corpus-shards.mjs';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { unzipSync, zipSync } from 'fflate';
 
@@ -35,6 +40,37 @@ function ordinary(workId: number, text = 'The library contains interesting books
 const ordinaryBank = () => corpusSchema.parse({ version: 1, records: [ordinary(1000), ordinary(1001, 'Careful readers examine thoughtful descriptions. The writer preserves complete evidence and considers another interpretation.')], failures: [] });
 const withOrdinary = (quotes: Corpus): Corpus => ({ ...quotes, records: [...ordinaryBank().records, ...quotes.records] });
 afterEach(async () => { await db.delete(); await db.open(); });
+
+it('checks every Wikiquote shard before replacing or retiring any file', async ({ onTestFinished }) => {
+  const dir = await mkdtemp(join(tmpdir(), 'lingfern-quotation-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const snapshot = async () => Promise.all((await readdir(dir)).sort().map(async name => [name, await readFile(join(dir, name), 'utf8')]));
+  const records = Array.from({ length: 101 }, (_, i) => source(i + 1, i + 100));
+  const publish = (items: unknown[]) => writeWikiquoteShards(items, corpusSchema, dir);
+  await publish(records);
+  const before = await snapshot();
+  expect(before).toEqual([
+    ['wikiquote-2.json', JSON.stringify(bank(records[100]), null, 2) + '\n'],
+    ['wikiquote.json', JSON.stringify(bank(...records.slice(0, 100)), null, 2) + '\n'],
+  ]);
+  await expect(publish([])).rejects.toThrow('MISSING_CORPUS');
+  await expect(publish([...records.slice(1), { id: 'invalid' }])).rejects.toThrow();
+  expect(await snapshot()).toEqual(before);
+  const smaller = [source(555, 888)];
+  await publish(smaller);
+  expect(await readdir(dir)).toEqual(['wikiquote.json']);
+  for (const [name, data] of [
+    ['wikiquote-1.json', bank(records[0])], ['wikiquote-9.json', ordinaryBank()],
+    ['wikiquote-9.json', { draft: true }], ['wikiquote.json', { draft: true }],
+  ] as const) {
+    const file = join(dir, name);
+    await writeFile(file, JSON.stringify(data));
+    const original = await snapshot();
+    await expect(publish(records.slice(0, 2))).rejects.toThrow();
+    expect(await snapshot()).toEqual(original);
+    await rm(file);
+  }
+});
 
 it('requires quotation provenance tied to the Wikiquote page, revision, text identity and exact source ranges', () => {
   const record = source(1, 100, 'Meaningful quotation.');
@@ -179,7 +215,8 @@ it('retains exact quotation snapshots and source identity when Practice and Test
     if (!('kind' in question) || question.kind !== 'completion') throw Error('Expected completion');
     const attempt = await submit(session.id, 'quote-tab', question.answer);
     expect(attempt.rootId).toBe('gutenberg-book-1000');
-    await db.close(); await db.open();
+    db.close();
+    await db.open();
     const restored = await sessions.get(session.id);
     expect(restored!.lesson).toEqual(session.lesson);
     expect(restored!.lesson.materials[1].sourceId).toBe('wikiquote-1');

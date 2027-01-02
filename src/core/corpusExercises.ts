@@ -50,17 +50,21 @@ export function corpusRestoration(text: string, seed: number, language?: z.infer
 
 const lemmaIndex = new Map<string, Set<string>>();
 
+function listedLemma(key: string, form: string) {
+  const list = lemmaGroups[key];
+  if (!list) return false;
+  let known = lemmaIndex.get(key);
+  if (!known) lemmaIndex.set(key, known = new Set(list.split(' ')));
+  return known.has(form);
+}
+
 // A suffix group lists exact observed forms, never a general spelling rule.
 function checkedLemma(word: string, token?: z.infer<typeof corpusLanguageSchema>['tokens'][number]) {
   if (!token || token.lemma === word || !/^[a-z]+$/.test(word)) return;
   const { lemma, pos } = token;
   const suffix = word.startsWith(lemma) ? word.slice(lemma.length) : '';
   const key = suffix ? pos + ' ' + suffix : pos;
-  const list = lemmaGroups[key];
-  if (!list) return;
-  let known = lemmaIndex.get(key);
-  if (!known) lemmaIndex.set(key, known = new Set(list.split(' ')));
-  if (known.has(suffix ? lemma : word + ':' + lemma)) return lemma;
+  if (listedLemma(key, suffix ? lemma : word + ':' + lemma)) return lemma;
 }
 
 export function restoreWord(text: string, word: { index: number; word: string }, language?: z.infer<typeof corpusLanguageSchema>) {
@@ -103,13 +107,13 @@ export function corpusSequence(text: string, seed: number, sourceOrder?: ReturnT
   return { steps: [...selected.ordered.slice(rotation), ...selected.ordered.slice(0, rotation)], acceptedOrders: [selected.ordered], evidence: selected.evidence };
 }
 
-function selectSequence(text: string, seed: number, sentences: ReturnType<typeof sentenceSegments>,
+function selectSequence(text: string, seed: number, sentences: ReturnType<typeof sequenceSegments>,
   sourceOrder?: ReturnType<typeof corpusSentenceOrder>, previous?: { start: number; end: number }) {
   const labels = sentences.map(({ segment }) => questionLabel(segment));
   const inOrder = sourceOrder ?? corpusSentenceOrder(labels);
-  const usable = sentences.map(({ segment, index }) => {
+  const usable = sentences.map(({ segment, index, uncertain }) => {
     const sentence = segment.trim();
-    return sentence.length >= 20 && sentence.length <= 160 && !malformedSourceMarker.test(sentence)
+    return !uncertain && sentence.length >= 20 && sentence.length <= 160 && !malformedSourceMarker.test(sentence)
       && hasSentenceBoundaries(text, index, sentence) ? sentence : undefined;
   });
   const candidates = sentences.flatMap(({ index: start }, index) => {
@@ -137,7 +141,18 @@ function selectSequence(text: string, seed: number, sentences: ReturnType<typeof
 const printedYear = /\b(?:1[0-9]{3}|20[0-9]{2})\b/;
 
 const measurement = /^(?:\s+|[-‐‑])(?:years?|months?|weeks?|days?|hours?|hrs?|minutes?|seconds?|UTC|GMT|per\s*cent|people|locations?|(?:kilo|centi|milli)?met(?:er|re)s?|light[\s-]+years?|miles?|feet|foot|yards?|kilograms?|ton(?:ne)?s?|pounds?|km|cm|mm|kg|m)\b/i;
-const countedItems = /^\s+(?:cases|children|adults|patients|residents|students|words|movies|shows\s+(?:and|or)|stops|seats|passengers|visitors|books|homes|workers|vehicles)\b/i;
+const countedItems = /^\s+(?:to\s+\d[\d,]*\s+)?(?:cases|children|adults|patients|residents|students|pupils|members|fans|dollars|words|movies|shows\s+(?:and|or)|stops|seats|passengers|visitors|books|homes|workers|vehicles)\b/i;
+
+function followedByCountedItems(after: string) {
+  if (countedItems.test(after)) return true;
+  // Require a plausible end to the noun phrase. A verb such as “calls” can follow a date.
+  const word = /^\s+(?:to\s+\d[\d,]*\s+)?([a-z]{2,}s)(?=[.!?,;:]|\s+(?:and|or|each|per|from|in|with|for|during)\b)/.exec(after)?.[1];
+  if (!word) return false;
+  const listed = (pos: 'NOUN' | 'VERB') => listedLemma(pos + ' s', word.slice(0, -1))
+    || word.endsWith('es') && listedLemma(pos + ' es', word.slice(0, -2))
+    || word.endsWith('ies') && listedLemma(pos, word + ':' + word.slice(0, -3) + 'y');
+  return listed('NOUN') && !listed('VERB');
+}
 
 export function conflictingYearPrompts(sentences: readonly { text: string }[]) {
   const answers = new Map<string, string>(), conflicts = new Set<string>();
@@ -169,8 +184,11 @@ export function corpusDateFacts(text: string, conflicts?: ReadonlySet<string>) {
     const before = sentence.slice(0, year.index), after = sentence.slice(year.index + 4);
     if (printedYear.test(after) || !/\b(?:in|by|since|during|before|after|until|around|from)\s+$/i.test(before)
       || /^(?:[.,]\d|\s*[%‰])/.test(after) || measurement.test(after)) return [];
-    // "Around" and ratios also introduce counts. Keep verbs in phrases like "a report from 2020 shows".
-    if (/\b(?:around|(?:\d+|one)\s+in)\s+$/i.test(before) && countedItems.test(after)) return [];
+    // "Visited by 1500 students" gives a count. "By 2020 students could ..." opens a time clause.
+    const countContext = /\baround\s+$/i.test(before) || /\b(?!(?:and|but|or|that|if|when)\b)[a-z]+\s+(?:by|from)\s+$/i.test(before);
+    // "$100 in 2024 dollars" is a base year, even though "100 in 2024 cases" is a ratio.
+    const ratio = /\b(?:\d+|one)\s+in\s+$/i.test(before) && !/^\s+dollars\b/i.test(after);
+    if ((countContext || ratio) && followedByCountedItems(after)) return [];
     // Repeated sentences can still compete with a different year in the same blank.
     const label = before + '________' + after, key = questionLabel(label);
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -505,7 +523,8 @@ export function corpusEvaluation(text: string, seed: number) {
 
 export function completionExample(text: string, answer: string, seed: number, beginner: boolean, listening: boolean, overlaps: (start: number, end: number) => boolean, rootId?: string) {
   const exampleText = beginner ? local : english;
-  const candidates = sentenceSegments(text).flatMap(part => {
+  const candidates = sequenceSegments(sentenceSegments(text)).flatMap(part => {
+    if (part.uncertain) return [];
     const sentence = part.segment.trim();
     if (sentence.length < 20 || sentence.length > 180 || overlaps(part.index, part.index + part.segment.length)
       || sentence.toLowerCase().includes(answer.toLowerCase())) return [];

@@ -92,21 +92,46 @@ test('page proofs require the sealed HTML template and reject changed metadata',
 });
 
 test('recovery checkpoint preserves a service worker over 64 KiB and rejects an unhealthy old version', async () => {
-  const captured = await capturePublicEntry(fetchFixture().fetcher);
+  const fixture = fetchFixture({ version: old, change: (pathname, body) => pathname === '/sw.js'
+    ? new Response(body, { headers: { 'cache-control': 'no-store' } }) : undefined });
+  const captured = await capturePublicEntry(old, fixture.fetcher);
+  assert(fixture.requests.every(({ options }) => !options.headers['Cloudflare-Workers-Version-Overrides']));
   assert.equal(captured[1].bytes, 120142); assert.equal(captured[1].sha256, hash(contents['sw.js']));
-  await assert.rejects(capturePublicEntry(async () => new Response(null, { status: 500 })), /PUBLIC_STATUS/);
+  await assert.rejects(capturePublicEntry(old, async () => new Response(null, { status: 500 })), /PUBLIC_STATUS/);
+});
+
+test('a recovery checkpoint requires nonempty HTML and Service Worker bodies', async () => {
+  for (const path of ['/today', '/sw.js']) {
+    const fixture = fetchFixture({ version: old, change: pathname => pathname === path ? new Response(null, {
+      headers: { 'x-lingfern-version': old, 'content-security-policy': "frame-ancestors 'none'", 'cache-control': 'no-store' },
+    }) : undefined });
+    await assert.rejects(capturePublicEntry(old, fixture.fetcher), /EMPTY_PUBLIC_ENTRY/);
+  }
 });
 
 test('header failures release unread bodies without replacing the verification error', async () => {
   for (const [pathname, status, headers, error] of [
-    ['/today', 200, {}, /content-security-policy/],
+    ['/today', 200, {}, /WRONG_WORKER_VERSION/],
+    ['/today', 200, { 'x-lingfern-version': next }, /content-security-policy/],
     ['/sw.js', 200, {}, /cache-control/],
     ['/today', 500, {}, /PUBLIC_STATUS/],
   ]) {
     let cancelled = 0;
     const fixture = fetchFixture({ change: path => path === pathname ? new Response(new ReadableStream({ cancel() { cancelled++; throw Error('CANCEL_FAILED'); } }), { status, headers }) : undefined });
-    await assert.rejects(capturePublicEntry(fixture.fetcher), error);
+    await assert.rejects(capturePublicEntry(next, fixture.fetcher), error);
     assert.equal(cancelled, 1);
+  }
+});
+
+test('a stalled cancellation cannot hide an invalid status or an oversized public asset', { timeout: 5000 }, async () => {
+  for (const status of [503, 200]) {
+    let cancelled = false;
+    const fixture = fetchFixture({ change: path => path === '/sw.js' ? new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(20 * 1024 * 1024 + 1)); },
+      cancel() { cancelled = true; return new Promise(() => {}); },
+    }), { status, headers: { 'Cache-Control': 'no-store' } }) : undefined });
+    await assert.rejects(capturePublicEntry(next, fixture.fetcher), status === 503 ? /PUBLIC_STATUS/ : /PUBLIC_RESPONSE_TOO_LARGE/);
+    assert(cancelled);
   }
 });
 
@@ -199,6 +224,18 @@ test('publication uploads without traffic, validates 0% before 100%, then valida
   const f = publicationFixture(); assert.equal(await publishVerified(f.deps), next);
   assert.deepEqual(f.calls, ['capture', 'upload', `${old}@100,${next}@0`, 'verify candidate', `${next}@100`, 'verify ordinary']);
   assert.equal(f.events.at(-1).phase, 'accepted');
+});
+
+test('identical bytes from a different Worker cannot establish or confirm recovery', async () => {
+  for (const beforeUpload of [true, false]) {
+    const f = publicationFixture();
+    f.deps.captureCurrent = version => capturePublicEntry(version, fetchFixture({ version: beforeUpload ? next : old }).fetcher);
+    f.deps.verify = async () => { throw Error('ZIP500'); };
+    f.deps.verifyRecovery = (_, version) => capturePublicEntry(version, fetchFixture({ version: next }).fetcher);
+    await assert.rejects(publishVerified(f.deps), /WRONG_WORKER_VERSION/);
+    assert.equal(f.calls.includes('upload'), !beforeUpload);
+    assert(!f.events.some(event => ['accepted', 'recovered'].includes(event.phase)));
+  }
 });
 
 test('ordinary cutover waits for a candidate chunk and its map after candidate HTML is already served', async () => {

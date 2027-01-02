@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
 
 def tokens(text):
     return list(re.finditer(r"[a-z]+(?:['’][a-z]+)?|[0-9]+(?:[.,][0-9]+)*", text, re.I))

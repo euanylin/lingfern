@@ -37,17 +37,28 @@ try {
       const section = document.createElement('section'); section.id = 'local-clip-check'; section.style.paddingBottom = '120px';
       const paragraph = document.createElement('p'); paragraph.textContent = text;
       const audio = document.createElement('audio'); audio.controls = true;
+      audio.defaultPlaybackRate = 4;
       const raw = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
       audio.src = URL.createObjectURL(new Blob([raw], { type: 'audio/mpeg' }));
-      audio.onended = () => { section.dataset.ended = 'true'; URL.revokeObjectURL(audio.src); };
+      audio.onended = () => { audio.dataset.finished = 'true'; URL.revokeObjectURL(audio.src); };
       const button = document.createElement('button'); button.textContent = 'Play local clip';
-      button.onclick = () => { audio.playbackRate = 4; void audio.play(); };
+      button.onclick = () => {
+        audio.playbackRate = audio.defaultPlaybackRate;
+        audio.play().catch(error => { audio.dataset.failure = error.name; });
+      };
       section.append(paragraph, audio, button); document.body.append(section);
     }, { encoded: bytes.toString('base64'), text: clip.text });
     await page.getByRole('button', { name: 'Play local clip', exact: true }).click();
-    await expect(page.locator('#local-clip-check')).toHaveAttribute('data-ended', 'true', { timeout: clip.duration * 250 + 15000 });
-    const actual = await page.locator('#local-clip-check audio').evaluate(audio => ({ duration: audio.duration, ended: audio.ended, error: audio.error?.code }));
-    assert(actual.ended && !actual.error && Math.abs(actual.duration - clip.duration) < .2);
+    const state = () => page.locator('#local-clip-check audio').evaluate(audio => ({
+      finished: audio.dataset.finished, ended: audio.ended, error: audio.dataset.failure || audio.error?.code,
+      paused: audio.paused, time: audio.currentTime, duration: audio.duration, rate: audio.playbackRate,
+    }));
+    await expect.poll(async () => {
+      const status = await state();
+      return status.finished || status.error ? 'done' : status;
+    }, { timeout: clip.duration * 250 + 15000 }).toBe('done');
+    const actual = await state();
+    assert(actual.ended && !actual.error && Math.abs(actual.duration - clip.duration) < .2, JSON.stringify(actual));
   }
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
   console.log('PASS: Today rendered and three distinct, hash-verified clips finished offline playback in Chrome. Transcript and publication review remain separate.');

@@ -23,6 +23,10 @@ O Lingfern normaliza a grafia em NFC e mantém palavras isoladas, derivações c
 - O húngaro usa formas possessivas documentadas seguidas de marcas de caso, inclusive sufixos assimilados. Em finlandês, o caso pode preceder o possessivo e há limites para as sequências de clíticos. O compilador remove exemplos que tratam formas possessivas ou declinadas como novos lemas. As classes de flexão selecionadas aplicam-se também a käsi, vuosi, kieli, päivä e sade. Os nomes de agente finlandeses em -aja/-äjä e -ija/-ijä pertencem a classes distintas.
 - `scripts/morphology-supplements.mjs` lista paradigmas adicionais, correções por tipo e relações de prioridade menor. As análises cobrem algumas leituras de palavras isoladas. Sentidos lexicalizados, dialetos, nomes, compostos incomuns e formas muito produtivas podem exigir análise manual.
 
+Em alemão, -en pode ser um sufixo de derivação quando há registo dos dois substantivos e da relação entre eles. O particípio não leva ge- após um prefixo inseparável. Nos adjetivos terminados em -er ou -em, um substantivo com inicial maiúscula logo a seguir pode orientar a escolha da forma que concorda com ele. O editor mostra até seis leituras por ordem de prioridade. Se uma leitura admitir várias estruturas, podem aparecer até mais duas árvores no fim da lista.
+
+Em húngaro, os limites marcados com + permitem recuperar alternâncias do radical e derivações em -ik documentadas. Se o substantivo tiver paradigma próprio e um componente curto mudar de radical no plural, a palavra inteira pode surgir em primeiro lugar. A leitura composta continua disponível. Se também houver uma derivação a partir do núcleo verbal, a árvore completa do composto precede a leitura marcada com MorphyNet. Ambas mantêm o modificador.
+
 ## Reproduzir a compilação {#reproduction}
 
 Use o ambiente Node.js e as dependências do projeto junto com `xz`. Salve os arquivos com os nomes originais e confira os URLs e hashes SHA-256 indicados em `scripts/morphology-paradigms-sources.json`. O compilador lê 16 arquivos. O MorphyNet fornece uma tabela de derivação para cada um dos cinco idiomas e três tabelas de flexão para russo, húngaro e finlandês. Acrescente dois arquivos de treinamento do SIGMORPHON e seis do UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Mantenha intactos o ZIP de russo e o XZ de polonês.
@@ -31,7 +35,7 @@ Use o ambiente Node.js e as dependências do projeto junto com `xz`. Salve os ar
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Omita `--check` para gerar novamente os dicionários e o perfil de busca. A compilação normal e a análise local dispensam o acesso aos repositórios de origem.
+
+Com `--check`, os mesmos limites se aplicam a cada conjunto de cada idioma. A primeira leitura deve coincidir em pelo menos 170 de 200 casos. Admite-se a segmentação indevida de no máximo 3 em cada 100 palavras de controle.
 
 Em cada idioma, as amostras de regressão, revisão e diagnóstico têm listas distintas de palavras anotadas, sem sobreposição. A revisão exclui formas com caso ambíguo e compostos sem fronteiras marcadas. A amostra não filtrada preserva esses casos para diagnóstico. A comparação com o SIGMORPHON verifica apenas a sequência das folhas, sem validar a estrutura interna, a classe gramatical ou a flexão. Os arquivos separados do MorphyNet para alemão e do UniMorph para polonês medem a coincidência dos substantivos por lema, grafia, caso e número. Há sobreposição entre as fontes.

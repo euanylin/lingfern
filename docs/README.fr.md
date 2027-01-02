@@ -92,7 +92,7 @@ Vérifiez les liens et les commandes avec `npm run check:repo`. Après la [compi
 
 Par défaut, la [documentation](https://lingfern.com/docs) utilise l’option **Langue du navigateur**. Le menu des langues permet de garder le même article et la même section.
 
-Sélectionnez **Enregistrer cette langue hors ligne** pour consulter les articles et les images et faire des recherches hors ligne. Téléchargez les supports d’exercice séparément dans la bibliothèque.
+Sélectionnez **Enregistrer cette langue hors ligne** pour consulter les articles et les images et effectuer des recherches hors ligne. Attendez que la mention **Disponible hors ligne** apparaisse avant de vous déconnecter. Si la commande **Mettre à jour la copie hors ligne** échoue, la copie précédente reste accessible. Téléchargez les supports d’exercice séparément dans la bibliothèque.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ Dans Aujourd’hui, choisissez séparément les sujets, les supports et les type
 
 Vous pouvez choisir plusieurs sujets et types de questions. Si vous ne sélectionnez qu’un support, ajoutez-en un tiré d’une autre œuvre ou laissez Lingfern choisir les supports.
 
-Pour une leçon importée, sélectionnez tous ses supports, jusqu’à 32. Laissez **Type de question** sur **Automatique** ou incluez tous les types de la leçon initiale. Si vous dépassez la limite ou ne pouvez pas enregistrer la sélection, recherchez le titre avec **Rechercher des activités** dans Aujourd’hui. La liste des activités permet de commencer ou de reprendre l’entraînement sans proposer l’option **Test**.
+Pour une leçon importée, sélectionnez tous ses supports, jusqu’à 32. Si la leçon comporte des réponses courtes, laissez **Type de question** sur **Automatique**. Sinon, vous pouvez aussi sélectionner tous les types de la leçon d’origine. Si vous dépassez la limite ou ne pouvez pas enregistrer la sélection, recherchez le titre avec **Rechercher des activités** dans Aujourd’hui. La liste des activités permet de commencer ou de reprendre l’entraînement sans proposer l’option **Test**.
 
-L’aperçu peut expliquer le choix automatique. **Revoir** signale des erreurs consécutives sur la même compétence. **S’entraîner à nouveau** fait suite à une erreur ou à l’utilisation d’indices, du dictionnaire ou d’une réécoute. **Révision** indique que le moment de réviser est venu.
+L’aperçu peut expliquer le choix automatique. **Revoir** signale des erreurs consécutives sur la même compétence. **S’entraîner à nouveau** peut apparaître après une erreur, le recours à un indice ou au dictionnaire, ou plusieurs demandes de lecture du même enregistrement. Reprendre la lecture après une pause ou réessayer après un échec compte comme une nouvelle demande. **Révision** indique que le moment de réviser est venu.
 
 - **Entraînement** · Exemples, trois indices (objectif, piste, langue), dictionnaire et autoévaluation lorsqu’ils sont disponibles.
 - **Test** · Le même exercice, sans assistance ni IA ; retour après la fin. Réécoute et déplacement dans l’audio restent possibles.
@@ -127,11 +127,13 @@ Les questions objectives donnent lieu à une note et à une explication. Pour le
 
 Dans Aujourd’hui, ouvrez l’[Historique](https://lingfern.com/progress) pour revoir les séances et réponses ou reprendre une séance. Vous pouvez supprimer une séance ou un résultat synchronisé autonome après confirmation. Supprimer une séance combinée efface ses deux parties liées. Confirmez l’heure de fin si l’option de correction apparaît.
 
+La suppression d’un exercice conserve la trace des documents lus ou écoutés. Après synchronisation, les autres appareils en tiennent compte pour limiter les répétitions. **Recommencer** efface cette trace pour l’exercice concerné uniquement.
+
 Dans l’historique, cliquez sur la flèche à côté du titre pour voir les réponses enregistrées. Le titre d’une entrée complète ouvre les questions initiales, les commentaires et le score. Le titre d’un résumé synchronisé peut relancer l’exercice immédiatement.
 
 Pour recommencer, dépliez l’entrée et choisissez **Entraînement** si cette option est proposée. Vous reprenez le brouillon disponible pour la même série de questions hors entraînement combiné, ou vous démarrez une nouvelle tentative. Le résultat initial est conservé. Les règles du test restent en vigueur si vous reprenez le test soumis avec toutes ses questions.
 
-Dépliez aussi les résumés associés au même exercice. Avant de passer hors ligne, suivez les indications pour télécharger les ressources manquantes. Si l’énoncé initial manque, le mot à compléter peut changer dans l’exercice régénéré.
+Dépliez aussi les résumés associés au même exercice. Avant de passer hors ligne, suivez les indications pour télécharger les ressources manquantes. Si seuls les résumés synchronisés sont disponibles, les choix de réponse ou les étapes à remettre dans l’ordre peuvent varier. Sans l’énoncé initial, le mot à compléter peut aussi changer.
 
 Dans **Paramètres → [Compagnon du jour](https://lingfern.com/settings/growth)**, personnalisez l’un des 40 modèles ou importez votre création. Les réponses envoyées aux exercices et les recherches enregistrées font grandir votre compagnon. Toucher le compagnon déclenche une animation sans le faire grandir. [Guide et exemples en chinois](growth.md)
 
@@ -201,7 +203,7 @@ Si le navigateur le permet, utilisez son option d’installation ou d’ajout à
 
 Changez de profil dans **Paramètres → Sauvegarde**. À l’export du ZIP, gardez le nom proposé `lingfern-YYYY-MM-DD` ou choisissez-en un autre. Le nom enregistré dans le ZIP sera celui du profil restauré. Renommer le fichier téléchargé ne modifie pas ce nom. En cas de noms identiques, vérifiez la date et l’heure de création ou le numéro avant de changer de profil ou d’en supprimer un.
 
-Conservez le ZIP d’origine. En le recompressant, vous risquez de perdre les informations qui permettent à Lingfern de rapprocher les brouillons des données synchronisées et de repérer les questions passées.
+Le ZIP standard conserve votre brouillon actuel et, si l’espace le permet, les indices consultés par question et le choix d’utiliser la langue du navigateur. Gardez l’original. La recompression peut supprimer les liens avec les brouillons synchronisés et le récapitulatif des questions passées. Pour retrouver hors ligne les autres réponses visibles et les indices consultés dans les exercices en cours, cochez **Garder les autres réponses et les indices par question (import impossible sur les anciennes versions)** à l’export. Le ZIP enrichi conserve ces données après recompression.
 
 Vérifiez le nom et le nombre d’enregistrements avant l’import. Une fois l’import confirmé, le nouveau profil devient actif. La suppression d’un profil local demande confirmation. Les autres profils et les copies du dépôt distant sont conservés. Si vous supprimez le dernier profil, un nouveau profil local est créé. Si un document enregistré change pendant la confirmation, même dans la corbeille, relisez l’avertissement et confirmez à nouveau la suppression.
 

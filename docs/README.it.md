@@ -92,7 +92,7 @@ Controlla i link e i comandi con `npm run check:repo`. Dopo la [compilazione loc
 
 L’opzione predefinita della [documentazione](https://lingfern.com/docs) è **Usa la lingua del browser**. Se cambi lingua dal menu, resti nella stessa sezione dell’articolo.
 
-Scegli **Salva questa lingua offline** per consultare articoli e immagini e fare ricerche senza connessione. Scarica i materiali per gli esercizi separatamente dalla Biblioteca.
+Scegli **Salva questa lingua offline** per consultare articoli e immagini e fare ricerche senza connessione. Prima di disconnetterti, attendi che compaia **Disponibile offline**. Se il comando **Aggiorna copia offline** non riesce, puoi ancora leggere la copia precedente. Scarica i materiali per gli esercizi separatamente dalla Biblioteca.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ In Oggi, scegli separatamente argomenti, materiali e tipi di domanda per lettura
 
 Puoi scegliere più argomenti e tipi di domanda. Se selezioni un solo materiale, aggiungine un altro tratto da un’opera diversa o lascia che sia Lingfern a scegliere i materiali.
 
-Per una lezione importata seleziona tutti i materiali, fino a 32. Lascia **Tipo di domanda** su **Automatico** o includi tutti i tipi della lezione originale. Se superi il limite o non riesci a salvare la selezione, usa **Cerca attività** in Oggi per cercare il titolo. Dall’elenco puoi iniziare o riprendere la pratica senza l’opzione **Test**.
+Per una lezione importata seleziona tutti i materiali, fino a 32. Se la lezione include risposte brevi, lascia **Tipo di domanda** su **Automatico**. Negli altri casi puoi anche selezionare tutti i tipi della lezione originale. Se superi il limite o non riesci a salvare la selezione, usa **Cerca attività** in Oggi per cercare il titolo. Dall’elenco puoi iniziare o riprendere la pratica senza l’opzione **Test**.
 
-L’anteprima può spiegare la scelta automatica. **Rivedi** indica errori consecutivi sulla stessa abilità. **Ripeti la pratica** segue un errore o il ricorso a suggerimenti, al dizionario o a un secondo ascolto. **Ripassa** indica che è il momento di ripassare.
+L’anteprima può spiegare la scelta automatica. **Rivedi** indica errori consecutivi sulla stessa abilità. **Ripeti la pratica** può apparire se sbagli, usi un suggerimento, consulti il dizionario o chiedi di riprodurre più volte la stessa registrazione. Riprendere dopo una pausa o riprovare dopo un errore di riproduzione conta come una nuova richiesta. **Ripassa** indica che è il momento di ripassare.
 
 - **Pratica** · Esempi, tre suggerimenti (obiettivo, indizio, lingua), dizionario e autovalutazione quando disponibili.
 - **Test** · Lo stesso esercizio senza aiuti né IA; feedback dopo il completamento. Restano ripetizione e navigazione nell’audio.
@@ -127,11 +127,13 @@ Le domande oggettive ricevono un punteggio e una spiegazione. Per le risposte ap
 
 Da Oggi apri [Cronologia](https://lingfern.com/progress) per rivedere sessioni e risposte o riprendere un’attività. Dopo aver confermato, puoi eliminare una sessione o un risultato sincronizzato autonomo. L’eliminazione di una sessione combinata include entrambe le parti collegate. Conferma l’ora di completamento se compare la correzione dell’orario.
 
+Se elimini un esercizio, resta traccia dei materiali che hai letto o ascoltato. Dopo la sincronizzazione, anche gli altri dispositivi ne tengono conto per limitare le ripetizioni. **Ricomincia** cancella questa traccia solo per l’esercizio in questione.
+
 Nella cronologia, usa la freccia accanto al titolo per vedere le risposte salvate. Il titolo di una voce completa apre le domande originali, i commenti e il punteggio. Il titolo di un riepilogo sincronizzato può avviare subito un altro tentativo.
 
 Per riprovare, espandi la voce e scegli **Pratica** se disponibile. Viene ripresa la bozza disponibile per le stesse domande al di fuori dell’allenamento combinato, altrimenti inizia un nuovo tentativo. Il risultato originale resta invariato. Se ripeti un test consegnato con tutte le domande originali, valgono ancora le regole del test.
 
-Espandi anche gli altri riepiloghi dello stesso esercizio. Prima di passare alla modalità offline, segui le indicazioni per scaricare il materiale mancante. Se manca il testo della domanda originale, la parola da inserire può cambiare quando viene rigenerato l’esercizio.
+Espandi anche gli altri riepiloghi dello stesso esercizio. Prima di passare alla modalità offline, segui le indicazioni per scaricare il materiale mancante. Se restano solo i riepiloghi sincronizzati, ripetendo l’esercizio potresti trovare opzioni di risposta o passaggi da ordinare diversi. Senza il testo originale della domanda può cambiare anche la parola da inserire.
 
 In **Impostazioni → [Compagno del giorno](https://lingfern.com/settings/growth)** puoi personalizzare uno dei 40 modelli o importare una tua creazione. Le risposte inviate negli esercizi e le ricerche salvate aiutano il tuo compagno a crescere. Toccando il compagno si avvia un’animazione senza farlo crescere. [Guida ed esempi in cinese](growth.md)
 
@@ -201,7 +203,7 @@ Se il browser lo consente, installa Lingfern o aggiungilo alla schermata inizial
 
 Cambia profilo in **Impostazioni → Backup**. Quando esporti il file ZIP, usa il nome proposto `lingfern-YYYY-MM-DD` o scegline un altro. Il nome salvato all’interno dello ZIP diventa quello del profilo ripristinato. Rinominare il file scaricato non modifica il nome interno. Se più profili hanno lo stesso nome, controlla la data e l’ora di creazione o il numero prima di cambiare profilo o eliminarne uno.
 
-Conserva lo ZIP originale. Ricreando l’archivio potresti perdere i dati che Lingfern usa per abbinare le bozze ai dati sincronizzati e riconoscere le domande saltate.
+Lo ZIP standard conserva la bozza attuale e, se c’è spazio, i suggerimenti aperti per ogni domanda e la scelta di usare la lingua del browser. Conserva l’originale. Se ricomprimi i file, puoi perdere i riferimenti alle bozze sincronizzate e il riepilogo delle domande saltate. Per recuperare offline le alternative visibili e i suggerimenti aperti negli esercizi in corso, seleziona **Salva altre risposte e suggerimenti per domanda (importazione non disponibile nelle vecchie versioni)** durante l’esportazione. Lo ZIP esteso conserva questi dati anche dopo la ricompressione.
 
 Controlla il nome e il numero di record prima dell’importazione. Alla conferma, il profilo importato diventa attivo e resta distinto dagli altri. La rimozione di un profilo locale richiede conferma. Gli altri profili e le copie nel repository remoto si conservano. Se elimini l’ultimo profilo, viene creato un nuovo profilo locale. Se un documento salvato cambia mentre la finestra di conferma è aperta, anche nel cestino, rileggi l’avviso e conferma di nuovo l’eliminazione.
 

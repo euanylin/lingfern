@@ -131,16 +131,16 @@ function searchResults(t: Text) {
   return `<p role="status"></p><ol id="hits" aria-label="${e(t.results)}"></ol>`;
 }
 
-// Render navigation without React or profile access. Docs sits outside the four tabs.
-const navigation = new Map<Language, string>();
-function shell(locale: Language) {
-  let result = navigation.get(locale);
+// Each edition shares one static navigation bar.
+const navigation = new WeakMap<Edition, string>();
+function shell(edition: Edition) {
+  let result = navigation.get(edition);
   if (!result) {
-    const { app, writing } = JSON.parse(readFileSync(`src/locales/${locale}/messages.json`, 'utf8'));
+    const { app, writing } = JSON.parse(readFileSync(`src/locales/${edition.locale}/messages.json`, 'utf8'));
     const labels = { ...app, writing: writing.title };
     result = renderToStaticMarkup(createElement(HomeMark))
       + renderToStaticMarkup(createElement(AppNav, { labels, active: '', pending: true }));
-    navigation.set(locale, result);
+    navigation.set(edition, result);
   }
   return result;
 }
@@ -249,7 +249,7 @@ export function render(edition: Edition, doc?: Publication) {
   const top = e(edition.t.top);
   return `${head(edition, doc)}<body id="top"><div id="root">
 <a class="skip" href="#main">${e(edition.t.skip)}</a>
-<header class="mast" dir="ltr">${shell(edition.locale)}</header>
+<header class="mast" dir="ltr">${shell(edition)}</header>
 ${doc ? reading(edition, doc) : home(edition)}${footer(edition, doc)}
 ${doc ? `<button class="reading-bar enhanced" type="button" aria-label="${top}" disabled>
 <span class="reading-track" aria-hidden="true"><span class="reading-fill"></span></span>

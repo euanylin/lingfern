@@ -8,7 +8,7 @@ import { corpusOperation } from '../src/core/corpusPractice';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { score, practiceLocale, lessonSchema } from '../src/shared/content';
-import { corpusViewpoints, corpusRoleActions, corpusRequests, corpusDates, corpusWorkedExample, corpusAttribution, corpusEvidence, corpusQualification, corpusApartments, corpusSpeakers, corpusSequence, corpusLesson, corpusSchema, corpusRestoration, corpusStartingPoint, selectCorpusPassage } from '../src/core/corpus';
+import { corpusCanFocus, corpusViewpoints, corpusRoleActions, corpusRequests, corpusDates, corpusWorkedExample, corpusAttribution, corpusEvidence, corpusQualification, corpusApartments, corpusSpeakers, corpusSequence, corpusLesson, corpusSchema, corpusRestoration, corpusStartingPoint, selectCorpusPassage } from '../src/core/corpus';
 
 it.each([
   { id: 'frontiers-10.3389-frym.2019.00079', rootId: 'frontiers-article-10.3389-frym.2019.00079', url: 'https://kids.frontiersin.org/articles/10.3389/frym.2019.00079' },
@@ -648,6 +648,10 @@ it('uses bounded source language annotations for shorter content words and rejec
   const match = /\b[a-z]{3,5}\b/.exec(passage.text)!;
   passage.language = { generator: 'spacy-3.8.16/en_core_web_sm-3.8.0', modelSha256: 'a'.repeat(64), reviewStatus: 'pending',
     tokens: [{ start: match.index, end: match.index + match[0].length, lemma: match[0], pos: 'NOUN' }] };
+  const annotated = { ...passage, task: undefined, text: match[0], language: { ...passage.language, tokens: [{ ...passage.language.tokens[0], start: 0, end: match[0].length }] } };
+  expect(corpusCanFocus(annotated, 1, 'B2', 'completion')).toBe(true);
+  annotated.language.tokens.length = 0;
+  expect(corpusCanFocus(annotated, 2, 'B2', 'completion')).toBe(false);
   const checked = corpusSchema.parse(corpus);
   const restored = corpusRestoration(passage.text, 0, checked.records[0].passages[0].language)!;
   expect(restored.answer).toBe(match[0]);
@@ -895,10 +899,27 @@ it('keeps distances, counts and ratios out of year tables without losing date pr
     'The production run included around 1100 vehicles.',
     'The collection includes around 1000 shows and movies.',
     'The researchers observed a change in 85 in 1000 cases.',
+    'The park was visited by 1500 students.',
+    'The park was visited by 1500 guests.',
+    'The museum collected around 1200 paintings.',
+    'The gallery acquired around 1350 sketches.',
+    'The archives hold around 1600 photographs from overseas.',
+    'The charity received letters from 1700 families.',
+    'Attendance grew from 1200 to 2300 participants.',
+    'The library received feedback from 1500 residents.',
+    'The group grew by 1500 members.',
+    'The fee increased by 1500 dollars.',
+    'Enrolment grew from 1500 to 2300 pupils.',
+    'The cost rose from 1500 to 2300 dollars.',
   ].join(' ');
   const dates = 'A report from 2020 shows an increase. The study published in 2019 reports similar results.';
   expect(corpusDateFacts(quantities)).toEqual([]);
   expect(corpusDateFacts('A portrait from around 1605 shows a garden. The fee was $100 in 2024 dollars.').map(row => row.answer)).toEqual(['1605', '2024']);
+  expect(corpusDateFacts('By 2020 students could study online. From 2021 residents could borrow books. The park had reopened by 1998.')
+    .map(row => row.answer)).toEqual(['2020', '2021', '1998']);
+  expect(corpusDateFacts('The report says that by 2022 students had returned.').map(row => row.answer)).toEqual(['2022']);
+  expect(corpusDateFacts('A ledger from 1999 accounts for the missing funds. A report published around 2015 calls for change. By 2020 guests could book online.')
+    .map(row => row.answer)).toEqual(['1999', '2015', '2020']);
   expect(corpusDates(quantities, 0)).toBeUndefined();
   for (let seed = 0; seed < 4; seed++) {
     const text = quantities + ' ' + dates;

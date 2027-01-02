@@ -91,7 +91,11 @@ test('audio credits link to the complete lesson and IPA manifests', async ({ pag
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto('/settings/about');
   for (const label of [aboutCopy.originalRecordings, aboutCopy.ipaSounds, aboutCopy.englishExamples, aboutCopy.ipaLanguageRecordings]) {
-    await page.locator('summary').filter({ hasText: label }).click();
+    const summary = page.locator('summary').filter({ hasText: label });
+    await summary.click();
+    const section = summary.locator('..');
+    await expect(section).toHaveJSProperty('open', true);
+    await expect(section).not.toHaveAttribute('data-expanded', /.+/);
   }
   const paths = await page.locator('.about-credits a[href$=".json"]:visible').evaluateAll(links => links.map(link => link.getAttribute('href')!));
   const lessons = readdirSync('public/audio', { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.json'));

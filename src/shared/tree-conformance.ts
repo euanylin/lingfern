@@ -1,12 +1,12 @@
 import type { TreeDiagram } from './tree-diagram';
 import { ccgStep } from './tree-forms';
-import { columnArrow, isTraceLabel, movementPairs, movementPositions, withoutIndex, writtenGapSuffix } from './tree-movement';
+import { columnArrow, isTraceLabel, movementPairs, movementPositions, syntaxCategory, withoutIndex, writtenGapSuffix } from './tree-movement';
 import { isPunctuation } from './tree-punctuation';
 import { headDirection, localTheories, needsEmbeddedCP, projections, type MorphologyTheory, type SyntaxTheory, type TreeTheory } from './tree-theory';
 import { dependencyIssue, copyLabel, lowerCopy, silentNode } from './tree-validation';
 
 type Node = TreeDiagram['nodes'][number];
-const category = (node:Node) => withoutIndex(node.label).split('|')[0].replace(/(?:⁰|\^0)$/u,'').replace(/(?<=\p{L})'$/u,'′');
+const category = (node:Node) => syntaxCategory(node.label).replace(/(?<=\p{L})'$/u,'′');
 const issue = (node:Node, rule:string) => 'Node '+node.id+' — '+rule;
 export const clauseCategory = /^(?:S|SQ|SINV|TP|IP)$/u;
 const phrase = /^(?:[NDVPACITv]|Adv|Conj|Voice|Neg|Asp|Mod|Agr|Num|Deg|Poss|Pred)P$/u;

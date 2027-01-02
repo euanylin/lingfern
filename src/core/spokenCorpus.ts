@@ -69,14 +69,16 @@ export type SpokenPartner = {
 export type SpokenPartners = { rows: SpokenPartner[]; resolve: (selected: SpokenPartner) => Recording | undefined };
 
 // One draw only: every primary bank sees the same seed, limits, preferences and application banks.
-export function spokenApplications(index?: SpokenPartners) {
-  return { index, recordings: undefined as Recording[] | undefined, matches: new Map<string, Map<Recording, boolean>>(), scores: new Map<Recording, number>() };
+export function spokenApplications(index?: SpokenPartners, applicationGap?: { clip: Recording['clip']; seed: number }) {
+  return { index, applicationGap, recordings: undefined as Recording[] | undefined, matches: new Map<string, Map<Recording, boolean>>(), scores: new Map<Recording, number>() };
 }
 
 function spokenRules(startingPoint?: z.infer<typeof levelSchema>, focusOperation?: string) {
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
-  const canRestore = (clip: Recording['clip']) => !admittedLongText(clip.text) && hasRestoration(clip.text, clip.language);
-  const restore = (text: string, value: number, language?: SpokenCorpus['records'][number]['clips'][number]['language']) => admittedLongText(text) ? undefined : corpusRestoration(text, value, language);
+  const canRestore = (source: Recording['source'], clip: Recording['clip']) =>
+    !admittedLongText(clip.text) && hasRestoration(clip.text, clip.language, false, source.rootId);
+  const restore = (source: Recording['source'], clip: Recording['clip'], value: number) =>
+    admittedLongText(clip.text) ? undefined : corpusRestoration(clip.text, value, clip.language, false, source.rootId);
   const sequenceFor = (text: string, value: number) => admittedLongText(text) ? undefined : corpusSequence(text, value);
   const reference = (text: string, value: number, operation = focusOperation) => beginner || operation && operation !== 'choice:reference' ? undefined : corpusReference(text, value >>> 0);
   const outcome = (text: string, value: number, operation = focusOperation) => admittedLongText(text) || beginner || operation && operation !== 'choice:stated-outcome' ? undefined : corpusOutcome(text, value);
@@ -189,7 +191,7 @@ function spokenRules(startingPoint?: z.infer<typeof levelSchema>, focusOperation
     return scope && corpusComparison(clip.text, value >>> 0);
   };
   const supports = ({ source, clip }: Recording, value: number, target: CorpusQuestionKind, targetOperation?: string) =>
-    target === 'completion' ? canRestore(clip) : target === 'sequence' ? !!sequenceFor(clip.text, value) : target === 'table' ? !!dates(clip.text, value) : target === 'matching' ? !!matching(source, clip, value, targetOperation) : target === 'choice' ? !!outcome(clip.text, value, targetOperation) || !!reference(clip.text, value, targetOperation) || !!comparison(source, clip, value, targetOperation) || !!limited(source, clip, value, targetOperation) || !!attitude(source, clip, value, targetOperation) || !!synthesis(source, clip, value, targetOperation) || !!views(source, clip, value, targetOperation) || !!rhetoric(source, clip, value, targetOperation) || !!disagreement(source, clip, value, targetOperation) || !!paraphrase(source, clip, value, targetOperation) || !!pragmatics(source, clip, value, targetOperation) || !!layers(source, clip, value, targetOperation) || !!nuance(source, clip, value, targetOperation) || !!density(source, clip, value, targetOperation) || !!implicit(source, clip, value, targetOperation) : target === 'evidence' && !!semantic(clip.text, value, targetOperation);
+    target === 'completion' ? canRestore(source, clip) : target === 'sequence' ? !!sequenceFor(clip.text, value) : target === 'table' ? !!dates(clip.text, value) : target === 'matching' ? !!matching(source, clip, value, targetOperation) : target === 'choice' ? !!outcome(clip.text, value, targetOperation) || !!reference(clip.text, value, targetOperation) || !!comparison(source, clip, value, targetOperation) || !!limited(source, clip, value, targetOperation) || !!attitude(source, clip, value, targetOperation) || !!synthesis(source, clip, value, targetOperation) || !!views(source, clip, value, targetOperation) || !!rhetoric(source, clip, value, targetOperation) || !!disagreement(source, clip, value, targetOperation) || !!paraphrase(source, clip, value, targetOperation) || !!pragmatics(source, clip, value, targetOperation) || !!layers(source, clip, value, targetOperation) || !!nuance(source, clip, value, targetOperation) || !!density(source, clip, value, targetOperation) || !!implicit(source, clip, value, targetOperation) : target === 'evidence' && !!semantic(clip.text, value, targetOperation);
   return { canRestore, restore, sequenceFor, reference, outcome, dates, semantic, matching, rhetoric, disagreement, paraphrase, pragmatics, layers, nuance, density, implicit, views, synthesis, attitude, limited, comparison, supports };
 }
 
@@ -227,7 +229,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const permittedDuration = (clip: SpokenCorpus['records'][number]['clips'][number]) => clip.audio.duration <= maxSeconds && (clip.audio.duration <= 91 && clip.wordCount <= 180 || !!startingPoint && !!admittedLongClip(clip)?.runtimeTargets.includes(startingPoint));
   if (beginner && focusOperation === 'choice:stated-outcome') return;
   const { canRestore, restore, sequenceFor, reference, outcome, dates, semantic, matching, rhetoric, disagreement, paraphrase, pragmatics, layers, nuance, density, implicit, views, synthesis, attitude, limited, comparison, supports } = spokenRules(startingPoint, focusOperation);
-  const choices = bank.records.flatMap(source => source.clips.map(clip => ({ source, clip, packageId: bank.communityPackageId! }))).filter(({ source, clip }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && (canRestore(clip) || !!sequenceFor(clip.text, seed) || !!semantic(clip.text, seed) || !!dates(clip.text, seed) || !!matching(source, clip, seed) || !!outcome(clip.text, seed) || !!reference(clip.text, seed) || !!comparison(source, clip, seed) || !!limited(source, clip, seed) || !!attitude(source, clip, seed) || !!synthesis(source, clip, seed) || !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed)));
+  const choices = bank.records.flatMap(source => source.clips.map(clip => ({ source, clip, packageId: bank.communityPackageId! }))).filter(({ source, clip }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && (canRestore(source, clip) || !!sequenceFor(clip.text, seed) || !!semantic(clip.text, seed) || !!dates(clip.text, seed) || !!matching(source, clip, seed) || !!outcome(clip.text, seed) || !!reference(clip.text, seed) || !!comparison(source, clip, seed) || !!limited(source, clip, seed) || !!attitude(source, clip, seed) || !!synthesis(source, clip, seed) || !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed)));
   if (!choices.length) return;
   const primaryRoots = new Set(bank.records.map(source => source.rootId));
   scan.recordings ??= applicationBanks.flatMap(other => other.records.flatMap(source => source.clips
@@ -238,7 +240,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   if (choices.some(({ clip }) => dates(clip.text, seed))) operationKinds.push('table');
   if (choices.some(({ clip }) => sequenceFor(clip.text, seed))) operationKinds.push('sequence');
   if (choices.some(({ clip }) => semantic(clip.text, seed))) operationKinds.push('evidence');
-  if (choices.some(({ clip }) => canRestore(clip))) operationKinds.push('completion');
+  if (choices.some(({ source, clip }) => canRestore(source, clip))) operationKinds.push('completion');
   if (choices.some(({ source, clip }) => matching(source, clip, seed))) operationKinds.push('matching');
   const all = [...choices, ...foreign];
   type Matches = (item: Recording) => unknown;
@@ -292,7 +294,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const choiceChecks = [...paired.values()];
   const focused = choices.filter(item => {
     const { source, clip } = item;
-    if (selectedKind === 'completion') return canRestore(clip);
+    if (selectedKind === 'completion') return canRestore(source, clip);
     if (selectedKind === 'sequence') return !!sequenceFor(clip.text, seed);
     if (selectedKind === 'table') return !!dates(clip.text, seed);
     if (selectedKind === 'matching') return !!matching(source, clip, seed);
@@ -325,7 +327,9 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
       if (!parts.length) throw new Error('MISSING_SPOKEN_EVIDENCE');
       return { ...span, audioStart: parts[0].audioStart, audioEnd: parts.at(-1)!.audioEnd };
     };
-    const word = restore(clip.text, seed + index, clip.language);
+    // Revised word lists can make a saved pair impossible to draw with consecutive seeds.
+    const gapSeed = index && scan.applicationGap?.clip === clip ? scan.applicationGap.seed : seed + index;
+    const word = restore(source, clip, gapSeed);
     const segment = word ? clip.segments.find(segment => segment.start <= word.evidence.start && segment.end >= word.evidence.end) : undefined;
     const sentence = word && restorationSentence(clip.text, word.evidence, true);
     const gap = sentence?.gap ?? '';

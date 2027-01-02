@@ -1,22 +1,17 @@
 import { catalogueCacheName, catalogueMaxBytes, cataloguePath, resourceCatalogueSchema, type ResourceCatalogue } from '../shared/resourceCatalogue';
-import { consumeResource, resourceDigest } from './resourceBytes';
+import { readLimitedBytes, readResourceBytes, resourceDigest } from './resourceBytes';
 import { untilAborted, withDeadline } from '../shared/deadline';
 
 export async function readCatalogue(response: Response, signal?: AbortSignal) {
   const length = response.headers.get('content-length');
-  const failure = !response.ok || !response.body || /text\/html/i.test(response.headers.get('content-type') ?? '') ? 'RESOURCE_CATALOGUE_HTTP'
-    : length && (!/^\d+$/.test(length) || Number(length) > catalogueMaxBytes) ? 'RESOURCE_CATALOGUE_SIZE' : undefined;
+  const failure = response.status !== 200 || !response.body || /text\/html/i.test(response.headers.get('content-type') ?? '') ? 'RESOURCE_CATALOGUE_HTTP'
+    : length !== null && (!/^\d+$/.test(length) || Number(length) > catalogueMaxBytes) ? 'RESOURCE_CATALOGUE_SIZE' : undefined;
   if (failure) { void response.body?.cancel().catch(() => {}); throw new Error(failure); }
-  const chunks: Uint8Array[] = []; let size = 0;
-  await consumeResource(response.body!, signal, chunk => {
-    size += chunk.byteLength;
-    if (size > catalogueMaxBytes) throw new Error('RESOURCE_CATALOGUE_SIZE');
-    chunks.push(chunk);
-  });
-  const body = new Uint8Array(size); let offset = 0;
-  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
-  // Build-time validation covers only byte-identical copies. Future updates,
-  // custom catalogues and damaged caches always go through the full schema.
+  // Fetch decodes compressed bodies but keeps their wire length.
+  const body = length !== null && !response.headers.has('content-encoding')
+    ? await readResourceBytes(response.body!, Number(length), 'RESOURCE_CATALOGUE_SIZE', { signal })
+    : await readLimitedBytes(response.body!, catalogueMaxBytes, 'RESOURCE_CATALOGUE_SIZE', signal);
+  // Only byte-identical copies can reuse build-time validation.
   const matches = typeof __LINGFERN_CATALOGUE_DIGESTS__ !== 'undefined' && globalThis.crypto?.subtle
     && __LINGFERN_CATALOGUE_DIGESTS__.includes(await resourceDigest(body).catch(() => ''));
   const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));

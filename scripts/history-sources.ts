@@ -17,6 +17,7 @@ function historySources() {
   const catalogue: ResourceCatalogue = JSON.parse(readFileSync('public/resources/catalogue.json', 'utf8'));
   const sourceOnly: Record<string, 'reading' | 'listening'> = {};
   const roots = new Map<string, Map<string, { title: string; excerpts: Set<string> }>>();
+  const recordings = new Map<string, string | null>();
   function add(skill: string, root: string, title: string, pack: string, id: string) {
     const key = skill + ':' + root;
     const matches = roots.get(key) ?? new Map();
@@ -37,9 +38,20 @@ function historySources() {
     } });
     if (!mixed && JSON.parse(new TextDecoder().decode(metadata['lessons.json'])).length === 0) sourceOnly[pack.sha256] = pack.skill;
     const { records }: { records: Source[] } = JSON.parse(new TextDecoder().decode(metadata[file]));
-    for (const record of records) for (const excerpt of record.passages ?? record.clips ?? []) {
-      const root = excerpt.quoteProvenance?.rightsEvidence.workId.replace('gutenberg-', 'gutenberg-book-') ?? record.rootId;
-      add(pack.skill, root, record.title, pack.sha256, excerpt.id);
+    for (const record of records) {
+      const { clips, ...source } = record;
+      const provenance = clips && createHash('sha256').update(JSON.stringify(source));
+      for (const excerpt of record.passages ?? clips ?? []) {
+        const root = excerpt.quoteProvenance?.rightsEvidence.workId.replace('gutenberg-', 'gutenberg-book-') ?? record.rootId;
+        if (provenance) {
+          // A shared clip must have the same source, credits, transcript and recording in every pack.
+          const key = 'listening:' + root + ':' + excerpt.id.slice(0, 16);
+          const digest = provenance.copy().update(JSON.stringify(excerpt)).digest('hex');
+          const previous = recordings.get(key);
+          recordings.set(key, previous === undefined || previous === digest ? digest : null);
+        }
+        add(pack.skill, root, record.title, pack.sha256, excerpt.id);
+      }
     }
   }
   // Identical recordings can have different cache paths in separate packs.
@@ -75,9 +87,9 @@ function historySources() {
   for (const [key, matches] of roots) {
     // Shared prefixes need the full ID to distinguish a copy from a different passage.
     const seen = new Set<string>(), shared = new Set<string>();
-    if (matches.size > 1 && key.startsWith('reading:')) for (const { excerpts } of matches.values()) for (const id of excerpts) {
+    if (matches.size > 1) for (const { excerpts } of matches.values()) for (const id of excerpts) {
       const prefix = id.slice(0, 16);
-      if (seen.has(prefix)) shared.add(prefix);
+      if (seen.has(prefix) && (key.startsWith('reading:') || recordings.get(key + ':' + prefix))) shared.add(prefix);
       seen.add(prefix);
     }
     for (const [pack, { title, excerpts }] of matches) {

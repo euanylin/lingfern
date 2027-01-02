@@ -3,8 +3,8 @@ import {attempts,db,settings,type Attempt} from '../../data/db';
 import type {Lesson,Locale} from '../../shared/content';
 import {writingPlan} from '../../shared/writingAi';
 import {messages} from '../../locales';
-import {modelConnection,modelLabel} from './agent';
-import {replyFailureText} from './provider';
+import {modelConnection} from './agent';
+import {describeReplyFailure,formatReplyFailure,type ReplyFailure} from './provider';
 import {useAssistantRequests} from './request';
 import {assistantTurn} from './turn';
 import {useApiSettings} from './useApiSettings';
@@ -18,7 +18,7 @@ export function PracticeFeedback({attempt,locale,skill,instruction,sections,onRe
   const api=useApiSettings(attempt.profileId,skill);
   const requests=useAssistantRequests(attempt.profileId,api.active);
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState('');
+  const [error,setError]=useState<ReplyFailure>();
   const w=messages('writing')[locale],t=messages('aiHandoff')[locale];
   const model=api.active;
   if (!model || !api.ready || !navigator.onLine) return null;
@@ -28,7 +28,7 @@ export function PracticeFeedback({attempt,locale,skill,instruction,sections,onRe
     const action=requests.begin(()=>setBusy(false));
     if (!action) return;
     setBusy(true);
-    setError('');
+    setError(undefined);
     try {
       const same=()=>db.transaction('r',attempts,settings,async()=>{
         const [current,profile]=await Promise.all([attempts.get(attempt.id),settings.get('activeProfile')]);
@@ -51,7 +51,7 @@ export function PracticeFeedback({attempt,locale,skill,instruction,sections,onRe
       if (!await same()) throw Error('SCOPE');
       if (action.current()) onReply(text);
     } catch(failure) {
-      if (action.current()) setError(replyFailureText(failure,locale,t.invalid));
+      if (action.current()) setError(describeReplyFailure(failure));
     } finally {
       if (action.finish()) setBusy(false);
     }
@@ -59,9 +59,9 @@ export function PracticeFeedback({attempt,locale,skill,instruction,sections,onRe
   return <div className="ai-direct-feedback">
     <button type="button" className="button" disabled={!busy && (api.switching || !sections.length)}
       onClick={()=>busy?requests.cancel():void ask()}>
-      {busy?w.stop:<>{w.askPreview} · <bdi>{modelLabel(model.item,api.available)}</bdi></>}
+      {busy?w.stop:<>{w.askPreview} · <bdi>{model.compact}</bdi></>}
     </button>
     {busy && <p role="status">{requests.label(w)??w.running}</p>}
-    {error && <p role="alert" className="error">{error}</p>}
+    {error && <p role="alert" className="error">{formatReplyFailure(error,locale,t.invalid)}</p>}
   </div>;
 }

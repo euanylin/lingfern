@@ -15,11 +15,17 @@ type Props = {
 type Dropper = new()=>{open:(options:{signal:AbortSignal})=>Promise<{sRGBHex:string}>};
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 
-function position(popup:HTMLElement,button:HTMLElement) {
+function position(popup:HTMLElement,button:HTMLElement,opening=false) {
   const visual=window.visualViewport;
   const screen={left:visual?.offsetLeft??0,top:visual?.offsetTop??0,width:visual?.width??innerWidth,height:visual?.height??innerHeight};
   // Reserve four touch targets, gaps and screen insets. The keyboard may displace the preview.
-  const viewport=editorPickerViewport(button,screen,222)??screen;
+  const measure=()=>editorPickerViewport(button,screen,222);
+  let bounds=measure();
+  if(opening && bounds?.revealBy){
+    window.scrollBy({top:bounds.revealBy,behavior:'instant'});
+    bounds=measure();
+  }
+  const viewport=bounds??screen;
   popup.toggleAttribute('data-compact',viewport.height<238 && viewport.width>=500);
   popup.style.maxWidth=Math.max(0,viewport.width-16)+'px';
   popup.style.maxHeight=Math.max(0,viewport.height-16)+'px';
@@ -57,7 +63,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
     const popup=menu.current,button=trigger.current;
     if(!popup.matches(':popover-open'))popup.showPopover();
     const place=()=>position(popup,button);
-    place();
+    position(popup,button,true);
     popup.querySelector('input')?.focus({preventScroll:true});
     const away=(e:Event)=>{
       if(e.target instanceof Node && !popup.contains(e.target) && !button.contains(e.target))setOpen(false);
@@ -129,7 +135,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
       }}>
       <bdi>{name}</bdi><span className="growth-paint" style={{backgroundColor:value}}/>
     </button>
-    {present && <div ref={menu} id={id} className="setting-menu growth-picker" popover="manual" role="dialog" aria-label={name}
+    {present && <div ref={menu} id={id} className="setting-menu growth-picker" popover="manual" role="dialog" tabIndex={-1} aria-label={name}
       inert={!open} aria-hidden={!open} data-open={open}
       onKeyDown={event=>{
         if(isImeKey(event.nativeEvent))return;

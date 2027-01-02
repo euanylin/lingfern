@@ -92,7 +92,7 @@ Prüfe Links und Befehle mit `npm run check:repo`. Führe nach dem [lokalen Buil
 
 Für die [Dokumentation](https://lingfern.com/docs) ist **Browsersprache verwenden** voreingestellt. Beim Wechsel über das Sprachmenü bleiben Artikel und Abschnitt geöffnet.
 
-Mit **Diese Sprache offline speichern** kannst du Artikel und Bilder offline ansehen und die Dokumentation durchsuchen. Übungsmaterial lädst du separat in der Bibliothek herunter.
+Mit **Diese Sprache offline speichern** kannst du Artikel und Bilder offline ansehen und die Dokumentation durchsuchen. Warte auf **Offline verfügbar**, bevor du die Verbindung trennst. Wenn **Offline-Kopie aktualisieren** fehlschlägt, bleibt die gespeicherte Kopie lesbar. Übungsmaterial lädst du separat in der Bibliothek herunter.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ Wähle auf Heute Themen, Materialien und Fragetypen für Lesen und Hören getren
 
 Du kannst mehrere Themen und Fragetypen auswählen. Hast du nur einen Beitrag ausgewählt, ergänze einen aus einem anderen Werk oder lass Lingfern die Materialien auswählen.
 
-Wähle für eine importierte Lektion alle zugehörigen Materialien aus, höchstens 32. Lass **Aufgabentyp** auf **Automatisch** oder wähle alle Aufgabentypen der Lektion aus. Bei zu vielen Materialien oder Speicherproblemen findest du die Lektion unter „Heute“ über **Aufgaben suchen** anhand ihres Titels. Über die Aufgabenliste kannst du die Übung beginnen oder fortsetzen. Die Option **Test** fehlt dort.
+Wähle für eine importierte Lektion alle zugehörigen Materialien aus, höchstens 32. Bei Kurzantworten muss **Aufgabentyp** auf **Automatisch** stehen. Sonst kannst du auch alle Aufgabentypen der ursprünglichen Lektion auswählen. Bei zu vielen Materialien oder Speicherproblemen findest du die Lektion unter „Heute“ über **Aufgaben suchen** anhand ihres Titels. Über die Aufgabenliste kannst du die Übung beginnen oder fortsetzen. Die Option **Test** fehlt dort.
 
-Die Vorschau kann die automatische Auswahl erklären. **Erneut ansehen** folgt auf mehrere Fehler in Folge bei derselben Fertigkeit. **Erneut üben** folgt auf einen Fehler oder die Nutzung von Hinweisen, Wörterbuch oder erneutem Abspielen. **Wiederholen** zeigt an, dass eine Wiederholung ansteht.
+Die Vorschau kann die automatische Auswahl erklären. **Erneut ansehen** folgt auf mehrere Fehler in Folge bei derselben Fertigkeit. **Erneut üben** kann erscheinen, wenn du einen Fehler machst, einen Hinweis nutzt, ein Wort nachschlägst oder mehrmals versuchst, dieselbe Aufnahme abzuspielen. Auch wenn du nach einer Pause fortfährst oder es nach einem Wiedergabefehler erneut versuchst, zählt das als weiterer Versuch. **Wiederholen** zeigt an, dass eine Wiederholung ansteht.
 
 - **Üben** · Verfügbare Beispiele, drei Hinweise (Ziel, Anhaltspunkt, Sprache), Wörterbuch und Selbsteinschätzung.
 - **Test** · Dieselbe Übung ohne Hilfen oder KI; Rückmeldung nach Abschluss. Wiederholen und Springen im Audio bleiben möglich.
@@ -127,11 +127,13 @@ Für objektive Fragen erhältst du Punkte und Erklärungen. Nutze bei offenen An
 
 Öffne auf Heute den [Verlauf](https://lingfern.com/progress), um Übungen und Antworten anzusehen oder eine Übung fortzusetzen. Nach Bestätigung lassen sich eine Übung oder ein eigenständiger synchronisierter Eintrag löschen. Das Löschen einer kombinierten Übung entfernt beide verbundenen Teile. Wenn die Zeitkorrektur angeboten wird, kannst du den Abschlusszeitpunkt bestätigen.
 
+Wenn du eine Übung löschst, bleibt gespeichert, welche Texte oder Aufnahmen du schon kennst. Nach der Synchronisierung nutzen andere Geräte diese Angaben, um Wiederholungen zu vermeiden. **Neu starten** entfernt diese Angaben nur für die betreffende Übung.
+
 Öffne im Verlauf mit dem Pfeil neben dem Titel die gespeicherten Antworten. Der Titel eines vollständigen Eintrags führt zu den ursprünglichen Fragen, dem Feedback und der Punktzahl. Bei einer synchronisierten Zusammenfassung kann ein Klick auf den Titel direkt die Wiederholung starten.
 
 Klappe für eine Wiederholung den Eintrag auf und wähle **Üben**, falls verfügbar. Ein passender Entwurf für dieselben Fragen außerhalb des kombinierten Trainings wird fortgesetzt. Sonst beginnt ein neuer Versuch. Das ursprüngliche Ergebnis bleibt erhalten. Für die Wiederholung eines vollständig gespeicherten, abgegebenen Tests gelten weiterhin die Testregeln.
 
-Klappe auch zugehörige Zusammenfassungen derselben Übung auf. Lade vor dem Wechsel in den Offlinemodus die angezeigten fehlenden Materialien herunter. Fehlt der ursprüngliche Aufgabentext, kann die Lücke in der neu erstellten Übung an einer anderen Stelle stehen.
+Klappe auch zugehörige Zusammenfassungen derselben Übung auf. Lade vor dem Wechsel in den Offlinemodus die angezeigten fehlenden Materialien herunter. Sind nur noch synchronisierte Zusammenfassungen vorhanden, können sich die Antwortmöglichkeiten oder die zu ordnenden Schritte ändern. Ohne den ursprünglichen Aufgabentext kann auch die Lücke an einer anderen Stelle stehen.
 
 Unter **Einstellungen → [Begleiter des Tages](https://lingfern.com/settings/growth)** kannst du aus 40 Motiven wählen, sie anpassen oder eigene Werke importieren. Abgegebene Übungsantworten und gespeicherte Suchanfragen helfen deinem Begleiter zu wachsen. Wenn du deinen Begleiter antippst, bewegt er sich, ohne weiterzuwachsen. [Anleitung und Beispiele auf Chinesisch](growth.md)
 
@@ -201,7 +203,7 @@ Unterstützte Browser können Lingfern über „Installieren/Zum Startbildschirm
 
 Wechsle das Profil unter **Einstellungen → Backup**. Verwende beim Export den vorgeschlagenen Namen `lingfern-YYYY-MM-DD` oder wähle einen eigenen. Der in der ZIP-Datei gespeicherte Name wird beim Wiederherstellen zum Profilnamen. Ein Umbenennen der Datei ändert ihn nicht. Prüfe bei gleichnamigen Profilen vor dem Wechseln oder Löschen die Erstellungszeit oder die Nummer.
 
-Bewahre die ursprüngliche ZIP-Datei auf. Beim erneuten Packen können Angaben verloren gehen, die Lingfern zum Abgleichen von Entwürfen mit synchronisierten Einträgen und zum Erkennen übersprungener Fragen braucht.
+Die normale ZIP-Datei enthält den aktuellen Entwurf und bei ausreichendem Platz auch die pro Frage geöffneten Hinweise und die Einstellung zur Browsersprache. Bewahre das Original auf. Beim erneuten Packen können Verweise auf synchronisierte Entwürfe und die Übersicht übersprungener Fragen verloren gehen. Wähle beim Export **Andere Antworten und Hinweise pro Frage sichern (kein Import in älteren App-Versionen)**, um die sichtbaren Alternativen und geöffneten Hinweise laufender Übungen offline wiederherzustellen. In der erweiterten ZIP-Datei bleiben diese Angaben beim erneuten Packen erhalten.
 
 Prüfe vor dem Import Namen und Anzahl der Einträge. Nach der Bestätigung wird das importierte Profil als separates Profil aktiviert. Das Löschen eines lokalen Profils erfordert eine Bestätigung. Andere Profile und Kopien im entfernten Repository bleiben erhalten. Löschst du das letzte Profil, wird ein neues lokales Profil angelegt. Ändert sich bei geöffnetem Dialog ein gespeichertes Dokument, auch im Papierkorb, prüfe den aktualisierten Hinweis und bestätige das Löschen erneut.
 

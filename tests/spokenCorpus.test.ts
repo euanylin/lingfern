@@ -8,7 +8,7 @@ import fc from 'fast-check';
 import { corpusSchema, corpusRestoration, corpusWorkedExample } from '../src/core/corpus';
 import { corpusOperation, qualificationPrompt } from '../src/core/corpusPractice';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { spokenCorpusLesson, spokenCorpusSchema, maxInstalledSpokenBanks, type SpokenCorpus } from '../src/core/spokenCorpus';
+import { spokenCapabilities, spokenCorpusLesson, spokenCorpusSchema, maxInstalledSpokenBanks, type SpokenCorpus } from '../src/core/spokenCorpus';
 import { lessonSchema, questions, score, practiceLocale, type Lesson } from '../src/shared/content';
 
 // Keep synthetic audio metadata within invariant tests.
@@ -35,6 +35,24 @@ it('supports the expanded installed listening catalogue while bounding applicati
     [{ ...corpus, communityPackageId: undefined }])).toThrow('INVALID_SPOKEN_APPLICATION');
 });
 
+it('excludes an only held target from listening capabilities and both sides of a draw', () => {
+  const corpus = bank(), [source, other] = corpus.records;
+  const text = 'He was of tall stature. ' + 'I had a book in my bag. '.repeat(4).trim();
+  const clip = { ...source.clips[0], text, wordCount: text.split(/\s+/).length,
+    segments: [{ start: 0, end: text.length, text, audioStart: .15, audioEnd: 19.8 }] };
+  const capable = spokenCapabilities();
+  const primary = { ...corpus, records: [{ ...source, clips: [clip] }] };
+  const partner = { ...corpus, records: [other] };
+  const operations = () => capable({ source: primary.records[0], clip, packageId: corpus.communityPackageId! }).shared;
+  const draw = (a: SpokenCorpus, b: SpokenCorpus) => spokenCorpusLesson(a, new Set(), 0, 60, 'B2', [], 'completion', undefined, [b]);
+  expect(operations()).toContain('completion');
+  expect(draw(primary, partner)?.materials[0].questions[0]).toMatchObject({ answer: 'stature' });
+  primary.records[0].rootId = 'wikipedia-article-712580';
+  expect(operations()).not.toContain('completion');
+  expect(draw(primary, partner)).toBeUndefined();
+  expect(draw(partner, primary)).toBeUndefined();
+});
+
 it('rejects unverified short recordings and accepts allowlisted FLEURS sentences', () => {
   const corpus = bank(), source = corpus.records[0];
   const text = 'The river carries fresh water through the valley.';
@@ -47,6 +65,15 @@ it('rejects unverified short recordings and accepts allowlisted FLEURS sentences
   expect(spokenCorpusSchema.safeParse(corpus).success).toBe(true);
   source.downloadUrl = 'https://example.com/not-the-source';
   expect(spokenCorpusSchema.safeParse(corpus).success).toBe(false);
+});
+
+it('filters mismatched articles individually in installed audio and rejects them in new packs', async () => {
+  const { reviewedSpokenBank } = await import('../src/data/spokenCorpora');
+  const corpus = bank(), [bad, good] = corpus.records;
+  bad.rootId = 'gutenberg-book-999999';
+  expect(spokenCorpusSchema.safeParse(corpus).success).toBe(false);
+  expect((await reviewedSpokenBank(corpus, corpus.communityPackageId!))?.records).toEqual([good]);
+  expect(corpus.records).toHaveLength(2);
 });
 
 it('accepts the numeric canonical VOA URL only for the matching source identity', () => {

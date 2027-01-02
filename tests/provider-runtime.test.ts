@@ -44,6 +44,25 @@ it.each(['openai','custom'])('sends explicit Responses requests, instructions an
   expect(await streamProvider(path,input,signal)).toBe(response.output[1].arguments);
 });
 
+it.each([
+  [{code:'invalid_api_key'},'PROVIDER_AUTH'],
+  [{code:'insufficient_quota'},'PROVIDER_QUOTA'],
+  [{code:'rate_limit_exceeded'},'PROVIDER_RATE'],
+  [{code:'model_not_found'},'PROVIDER_MODEL'],
+  [{code:'rate_limit_exceeded',error:{code:'insufficient_quota'}},'PROVIDER_QUOTA'],
+  [{code:'unknown'},'PROVIDER_ERROR'],
+] as const)('classifies Responses errors by machine code and hides diagnostics: %j',async(fields,expected)=>{
+  const payload={type:'error',...fields,message:'invalid_api_key '+key};
+  const input={provider:'openai',apiMode:'responses',key,model:'model-a',messages:[{role:'user',content:'Check'}]};
+  for (const upstream of [Response.json(payload),new Response(event(payload),{headers:{'Content-Type':'text/event-stream'}})]) {
+    vi.stubGlobal('fetch',async()=>upstream);
+    const result=(await writingRoute(request(input),{}))!;
+    expect(await result.clone().text()).not.toContain(key);
+    vi.stubGlobal('fetch',async()=>result);
+    await expect(streamProvider(path,input,signal)).rejects.toThrow(expected);
+  }
+});
+
 it('validates complete Responses snapshots at every byte split and refuses partial or crossed replies',()=>{
   const frames=[{type:'response.created',response:{id:response.id}},
     {type:'response.function_call_arguments.delta',delta:'{"intent":'},

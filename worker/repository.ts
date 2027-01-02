@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
-import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
+import { ApiError, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
+import { boundedJson } from './body';
 import { github, githubRequestTimeout } from './github';
 import { aiVaultBlob, keyBackupFile, vaultFileLimit } from '../src/shared/aiVault';
 import { contentHash, keyBackupSchema, visibleSyncBatch, syncViews, isMediaBatch, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncRecordLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, validateSyncBatch } from '../src/shared/sync';
@@ -95,7 +96,7 @@ async function readBatchBlob(api: ReturnType<typeof github>, repository: z.infer
 }
 async function input<T>(request: Request, schema: z.ZodType<T>, limit = 4096): Promise<T> {
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new ApiError('CONTENT_TYPE', 415);
-  try { return schema.parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body, limit)))); }
+  try { return schema.parse(await boundedJson(request, limit)); }
   catch (error) { if (error instanceof Error && error.message === 'BODY_SIZE') throw new ApiError('SYNC_CAPACITY', 413); throw new ApiError('REPOSITORY_INPUT', 400); }
 }
 

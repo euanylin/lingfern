@@ -25,6 +25,7 @@ export function EmptyQuote({ text, resizing }: { text: string; resizing: boolean
       return canvas.measureText(part).width;
     };
     const frozen = resizing ? fitted.current : undefined;
+    if (frozen?.wrap) setLines(frozen.lines);
     const longest = frozen ? Math.max(...frozen.lines.map(line => measure(line, frozen.fontSizeRem * rootPx))) : 0;
     let previousWidth = 0;
     const apply = () => {
@@ -48,7 +49,7 @@ export function EmptyQuote({ text, resizing }: { text: string; resizing: boolean
       const next = fitEmptyQuote(text, width, measure, rootPx);
       fitted.current = next;
       setFontSizeRem(next.fontSizeRem);
-      setLines(next.lines);
+      setLines(next.wrap ? [text] : next.lines);
     };
     apply();
     const observer = new ResizeObserver(apply);

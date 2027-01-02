@@ -23,7 +23,7 @@ npm run check -- --full --browser
 
 [檢查範圍](../../../scripts/local-check.mjs)由尚未提交的檔案決定。使用 `--full` 檢查整個專案，使用 `--browser` 加入瀏覽器互動測試，使用 `--serial` 將 Vitest 和 Playwright 分別限制為一個工作程序。Node 內建測試仍按自身的並行設定執行。完整檢查包括靜態分析、不依賴私人原始資料的測試、原始碼匯出驗證、建置、資源檢查、部署預演和隔離 Worker 驗證，全程不會發佈網站。
 
-Wikiquote 和詞典的資料準備測試使用 Python 標準函式庫。找不到 `python3` 時，測試程式會將這兩項標記為已略過。
+資料準備測試使用 Python 標準函式庫。找不到 `python3` 時，測試程式會略過需要 Python 的檢查。請用 `python3 -E` 執行驗證指令碼，不加 `-O` 或 `-OO`，這樣即使設定了 `PYTHONOPTIMIZE`，斷言仍會生效。
 
 | 獨立檢查 | 何時使用 |
 | --- | --- |
@@ -43,7 +43,7 @@ Wikiquote 和詞典的資料準備測試使用 Python 標準函式庫。找不�
 
 ### 正式環境的建置結果 {#production-bundles}
 
-依次執行 `npm run build` 和 `npm run check:dist`。[資源檢查](../../../scripts/check-dist.mjs)會驗證 Service Worker 和公開檔案。`dist/assets` 中每個 JavaScript 檔案預設上限為 500,000 位元組，模組 Worker 也受此限制。圖表配置、圖表解析器和 Graphviz 分塊的上限分別為 600,000、680,000 和 850,000 位元組。[分塊規則](../../../scripts/build-chunks.ts)讓功能資料和編輯器程式碼按需載入。[引擎拆分指令碼](../../../scripts/bundle-modules.ts)處理預打包的 ESM 相依套件。更換這些相依套件後，請在建置後的預覽中驗證 Word 編輯、PDF 匯入和離線還原。
+依次執行 `npm run build` 和 `npm run check:dist`。[資源檢查](../../../scripts/check-dist.mjs)會驗證 Service Worker 和公開檔案。`dist/assets` 中每個 JavaScript 檔案都不得超過 500,000 位元組，包括模組 Worker 和圖表分塊。[分塊規則](../../../scripts/build-chunks.ts)讓功能資料和編輯器程式碼按需載入。[引擎拆分指令碼](../../../scripts/bundle-modules.ts)處理預打包的 ESM 相依套件。更換這些相依套件後，請在建置後的預覽中驗證 Word 編輯、PDF 匯入和離線還原。
 
 下載套件更新中斷時，請保留 `content/resource-packs.json.retiring.tmp`，以相同的輸入檔重新執行 `npm run packs:build`。如果未列入清單的 ZIP 檔阻礙更新，請先確認檔案來源，再決定是否移走。
 
@@ -71,7 +71,7 @@ Wikiquote 和詞典的資料準備測試使用 Python 標準函式庫。找不�
 
 [網站配對](../../../worker/agentPairs.ts)與 [OAuth 用戶端](../../../docs/mcp-clients.md#use-a-native-mcp-connector)共用[工作佇列實作](../../../worker/agents.ts)，各自使用獨立的資料表和授權。一次性程式碼僅用於綁定任務接收方。瀏覽器存取需要同源 HttpOnly Cookie 以及目前分頁和個人檔案對應的分組。Worker 對邀請碼、用戶端權杖和瀏覽器憑據計算摘要後再儲存。待處理的任務正文和回覆使用 AES-GCM 加密，並將接收方、任務和傳輸方向綁定為附加資料。每個佇列只接收一個未過期的任務。領取任務時原子更新狀態。[D1 批處理](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)一起提交佇列狀態和加密分塊，確認接收後清除加密分塊。[部署前提](../../../worker/identity-setup.md#writing-mcp-connections)
 
-建置網站後，執行 `npm run test:mcp` 測試 OAuth、網站配對、選項驗證、回覆傳遞和取消。[隔離瀏覽器測試](../../../tests/agent-pairs.mjs)攔截發往公開站點的全部請求，並用模擬代理執行受信任的[設定程式碼](../../../docs/lingfern-agent.en.md)。[指令列轉接器測試](../../../tests/browser/agent-pairing.spec.ts)使用 Python 3 和獨立 PATH 中的模擬程序。這兩項測試均無法證明外部模型可用。[Codex 應用伺服器](https://developers.openai.com/codex/app-server)提供元資料。僅當相應代理執行可選輔助程序時，才會透過 [Codex exec](https://developers.openai.com/codex/cli/reference) 或 [Claude Code 的 print 模式](https://code.claude.com/docs/en/cli-reference)產生內容。程序參數中不要包含任務或圖片資料。
+建置網站後，執行 `npm run test:mcp` 測試 OAuth、網站配對、選項驗證、回覆傳遞和取消。[隔離瀏覽器測試](../../../tests/agent-pairs.mjs)攔截發往公開站點的全部請求，並用模擬代理執行受信任的[設定程式碼](../../../docs/lingfern-agent.en.md)。[指令列轉接器測試](../../../tests/browser/agent-pairing.spec.ts)使用 `python3` 和獨立 PATH 中的模擬程序。這兩項測試均無法證明外部模型可用。[Codex 應用伺服器](https://developers.openai.com/codex/app-server)提供元資料。僅當相應代理執行可選輔助程序時，才會透過 [Codex exec](https://developers.openai.com/codex/cli/reference) 或 [Claude Code 的 print 模式](https://code.claude.com/docs/en/cli-reference)產生內容。程序參數中不要包含任務或圖片資料。
 
 [請求管理](../../../src/app/api/request.ts)和[結果驗證](../../../src/app/api/turn.ts)參考 Vercel 的[聊天模組](https://github.com/vercel/ai/blob/main/packages/ai/src/ui/chat.ts)與[工具解析器](https://github.com/vercel/ai/blob/main/packages/ai/src/generate-text/parse-tool-call.ts)處理取消和修正。已取消或被替代的請求無法完成後續輪次。驗證失敗時可以修正一次，傳輸中斷則結束本輪。
 

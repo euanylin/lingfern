@@ -5,6 +5,7 @@ import rawCheck from './fixtures/content/a1-check-reading.json';
 import { asTestLesson, lessonSchema, questions } from '../src/shared/content';
 import type { Attempt, Session } from '../src/data/db';
 import { fernActivity, progressRecords, mergeLearningRecords } from '../src/data/progress';
+import { growthAt, growthFor } from '../src/growth/progress';
 
 import { syncEventSchema, type SyncEvent } from '../src/shared/sync';
 import { goalReviews } from '../src/data/goalReview';
@@ -33,6 +34,24 @@ it('weights complete tests above practice, credits partial saved work and dedupl
   expect(fernActivity([...complete].reverse())).toEqual(fernActivity(complete));
   expect(fernActivity(entries(tested).slice(1)).reading).toBeLessThan(1);
   expect(fernActivity([])).toEqual({ reading: 0, listening: 0, tests: 0 });
+});
+
+it('keeps partial practice credit at the season boundary across session orders', () => {
+  const items = [1, 2, 3].map(n => ({ rootId: 'a', questionId: String(n), slots: 1 }));
+  const entries = (id: string, mode: 'test' | 'practice') => {
+    const lesson = { mode, skill: 'reading' as const, contentHash: 'a'.repeat(64), items };
+    return items.slice(0, mode === 'test' ? 3 : 2).map(attempt => ({ session: { id, lesson }, attempt }));
+  };
+  const partial = Array.from({ length: 3 }, (_, i) => entries('b' + i, 'practice')).flat();
+  for (const prefix of ['a', 'z']) {
+    const tests = Array.from({ length: 14 }, (_, i) => entries(prefix + i, 'test')).flat();
+    const activity = fernActivity([...tests, ...partial]);
+    expect(activity).toEqual({ reading: 44, listening: 0, tests: 14 });
+    expect(growthFor(activity, 0)).toMatchObject({ season: 1, fraction: 0 });
+  }
+  expect(growthAt(42 + 2/3 + 2/3 + 2/3)).toMatchObject({ season: 1, fraction: 0 });
+  expect(growthAt(43.999999999).season).toBe(0);
+  expect(growthAt(44.000000001).fraction).toBeGreaterThan(0);
 });
 
 it('resolves ordinary Test completion summaries from their exact snapshot without changing the wire mode', async () => {

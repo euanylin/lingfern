@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { lessonSchema, questions } from '../../src/shared/content';
 import { validateSyncBatch } from '../../src/shared/sync';
@@ -76,7 +76,7 @@ for (const [locale, title, confirm] of [['zh-Hans', '核对学习记录时间', 
   expect(await page.evaluate(async () => { const path = '/src/data/db.ts'; return (await import(path)).attempts.count(); })).toBe(0);
 });
 
-test('keeps an edited time separate when a peer changes the same record', async ({ page }) => {
+async function openTimeCheck(page: Page) {
   await page.goto('/today');
   const sourceId = await page.evaluate(async lesson => {
     const { appendSyncEvent } = await import('/src/data/sync.ts' as string);
@@ -93,6 +93,34 @@ test('keeps an edited time separate when a peer changes the same record', async 
   await page.goto('/progress');
   const panel = page.locator('.completion-timing'), input = panel.locator('input');
   await panel.locator('summary').click();
+  return { panel, input, sourceId };
+}
+
+test('time corrections follow the system zone without reinterpreting an unfinished entry', async ({ page }) => {
+  const session = await page.context().newCDPSession(page);
+  const changeZone = async (timezoneId: string) => {
+    await session.send('Emulation.setTimezoneOverride', { timezoneId });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  };
+  await changeZone('Asia/Shanghai');
+  const { input, panel } = await openTimeCheck(page);
+  await expect(input).toHaveValue('2099-01-01T08:00');
+  await changeZone('UTC');
+  await expect(input).toHaveValue('2099-01-01T00:00');
+  const draft = '2025-10-20T11:00';
+  await input.fill(draft);
+  await changeZone('Asia/Shanghai');
+  await expect(input).toHaveValue(draft);
+  const confirm = panel.getByRole('button', { name: 'Use this time' });
+  await expect(confirm).toHaveCount(0);
+  await expect(panel.getByRole('alert')).toContainText('Asia/Shanghai');
+  await panel.getByRole('button', { name: 'Keep my entry' }).click();
+  await expect(confirm).toBeVisible();
+  await expect(input).toHaveValue(draft);
+});
+
+test('keeps an edited time separate when a peer changes the same record', async ({ page }) => {
+  const { panel, input, sourceId } = await openTimeCheck(page);
   const draft = '2025-10-20T11:00';
   await input.fill(draft);
   const peer = await page.context().newPage();

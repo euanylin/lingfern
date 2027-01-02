@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import fs, { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { zipPackage } from './package-zip.mjs';
+import { writeAtomic } from './atomic-file.mjs';
 import { graphemePrefix } from '../src/shared/graphemes.ts';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 const metadataLimit = 5 * 1024 * 1024, assetLimit = 20 * 1024 * 1024;
@@ -13,29 +14,35 @@ export function coverageKeys(entries) {
   return entries.flatMap(entry => excerpts(entry).map(excerpt => `${entry.skill}\0${entry.record.rootId}\0${entry.record.sourceHash}\0${excerpt.id}\0${sha(JSON.stringify(excerpt))}`)).sort();
 }
 const topicId = /^(reading|listening)-[a-z-]+-[a-f0-9]{12}$/;
-const optionalFile = path => readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
-
-export async function writeAtomic(path, bytes, createOnly = false) {
-  const temp = path + '.' + randomUUID() + '.tmp';
-  try {
-    await fs.writeFile(temp, bytes, { flag: 'wx' });
-    if (createOnly) await fs.link(temp, path);
-    else await fs.rename(temp, path);
-  } finally {
-    await fs.rm(temp, { force: true });
-  }
+const optionalStat = path => fs.lstat(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+async function optionalFile(path) {
+  const info = await optionalStat(path);
+  if (!info) return;
+  if (!info.isFile()) throw Error('UNSAFE_TOPIC_FILE: ' + path);
+  return readFile(path);
 }
+
+async function topicDirectory(root, ...parts) {
+  let path = root;
+  for (const dir of parts) {
+    path = join(path, dir);
+    const info = await optionalStat(path);
+    if (info && !info.isDirectory()) throw Error('UNSAFE_TOPIC_DIRECTORY: ' + path);
+  }
+  return path;
+}
+
+export { writeAtomic };
 
 async function verifiedObsoleteTopic(path, entry) {
   const bytes = await optionalFile(path);
-  if (bytes === undefined) return false;
-  if (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
-  return true;
+  if (bytes && (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256)) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
+  return bytes;
 }
 
-// Only archives recorded by the previous base-pack run can be retired here.
-export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks) {
-  const owned = new Map(previousBasePacks.map(pack => [pack.id, pack]));
+// Only retire archives recorded by the same packager.
+export async function obsoleteTopicFiles(publicRoot, obsolete, previousPacks) {
+  const owned = new Map(previousPacks.map(pack => [pack.id, pack]));
   const files = [];
   for (const entry of obsolete) {
     const previous = owned.get(entry.id);
@@ -52,6 +59,9 @@ export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks
 // Keep the same base, teaching and expansion order as source-packs.mjs.
 export function replaceTeachingPacks(current, previous, teaching, expansion) {
   const old = new Set(previous.map(pack => pack.id));
+  if (old.size !== previous.length || JSON.stringify(current.filter(pack => old.has(pack.id))) !== JSON.stringify(previous)) {
+    throw Error('TEACHING_SOURCE_MISMATCH');
+  }
   const tail = new Set(expansion.map(pack => pack.id));
   const retained = current.filter(pack => tail.has(pack.id));
   if (retained.some(pack => old.has(pack.id)) || JSON.stringify(retained) !== JSON.stringify(expansion)) {
@@ -63,7 +73,55 @@ export function replaceTeachingPacks(current, previous, teaching, expansion) {
   return merged;
 }
 
-export async function publishTopicPacks(root, packs, generated, check = false) {
+const catalogueText = packs => JSON.stringify({ version: 1, packs }, null, 2) + '\n';
+const teachingText = async path => (await optionalFile(path))?.toString('utf8') ?? null;
+
+// A retry can see either side of each manifest switch. Rebuild the exact plan from the archived inputs.
+async function teachingUpdate(root, previous, packs, pending) {
+  const path = join(root, 'content/corpus/teaching-source-packs.json');
+  const active = await teachingText(path);
+  const digest = pending ? pending.before : sha(previous);
+  if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('TOPIC_RETIREMENT_CHANGED');
+  const history = await topicDirectory(root, 'private', 'corpus', 'teaching-pack-history', digest);
+  const source = pending ? await teachingText(join(history, 'source-packs.json')) : previous;
+  if (source === null) throw Error('TEACHING_HISTORY_MISSING');
+  const prior = pending ? await teachingText(join(history, 'teaching-source-packs.json')) : active;
+  const parse = text => {
+    const value = JSON.parse(text);
+    if (value.version !== 1 || !Array.isArray(value.packs)) throw Error('TEACHING_SOURCE_MISMATCH');
+    return value.packs;
+  };
+  const expansion = parse(await readFile(join(root, 'content/corpus/topic-expansion-source-packs.json'), 'utf8'));
+  const original = parse(source), owned = prior === null ? [] : parse(prior);
+  const merged = replaceTeachingPacks(original, owned, packs, expansion);
+  const target = catalogueText(packs), manifest = catalogueText(merged);
+  const plan = { scope: 'teaching', before: sha(source), prior: prior === null ? null : sha(prior), after: sha(manifest), target: sha(target) };
+  if (pending && JSON.stringify(pending) !== JSON.stringify(plan)) throw Error('TOPIC_RETIREMENT_CHANGED');
+  if (![source, manifest].includes(previous) || ![prior, target].includes(active)) throw Error('TEACHING_SOURCE_CHANGED');
+  const receipt = source !== manifest || prior !== target ? json(plan) : undefined;
+  return { path, active, target, history, source, prior, original, owned, merged, receipt };
+}
+
+async function archiveTeachingPacks(update, publicRoot, retired) {
+  const { history, source, prior } = update;
+  await fs.mkdir(history, { recursive: true });
+  const keep = async (name, bytes) => {
+    const path = join(history, name);
+    const saved = await optionalFile(path);
+    if (!saved) await writeAtomic(path, bytes, true);
+    else if (!saved.equals(typeof bytes === 'string' ? Buffer.from(bytes) : bytes)) throw Error('TEACHING_HISTORY_CHANGED: ' + name);
+  };
+  await keep('source-packs.json', source);
+  if (prior !== null) await keep('teaching-source-packs.json', prior);
+  for (const entry of retired) {
+    const file = entry.id + '.zip';
+    const bytes = await verifiedObsoleteTopic(join(publicRoot, entry.path), entry);
+    if (bytes) await keep(file, bytes);
+    if (!await verifiedObsoleteTopic(join(history, file), entry)) throw Error('TEACHING_HISTORY_MISSING: ' + entry.id);
+  }
+}
+
+export async function publishTopicPacks(root, packs, generated, check = false, scope = 'base') {
   const publicRoot = join(root, 'public');
   const cataloguePath = join(root, 'content/source-packs.json');
   const retainedPath = join(root, 'content/corpus/retained-listening-packs.json');
@@ -71,20 +129,26 @@ export async function publishTopicPacks(root, packs, generated, check = false) {
   const previous = await readFile(cataloguePath, 'utf8');
   const pending = await optionalFile(pendingPath);
   if (check && pending) throw Error('PENDING_TOPIC_RETIREMENT');
+  const journal = pending && JSON.parse(pending);
+  if (pending && (scope === 'teaching' ? journal?.scope !== 'teaching' : !Array.isArray(journal))) throw Error('PENDING_TOPIC_RETIREMENT');
+  const update = scope === 'teaching' ? await teachingUpdate(root, previous, packs, journal) : undefined;
+  if (update) packs = update.merged;
+  const sourceRoot = await topicDirectory(root, 'public', 'source-packs');
+  if (update && !check) await fs.mkdir(sourceRoot, { recursive: true });
   const current = new Map(packs.map(entry => [entry.path, entry]));
   const obsolete = new Map();
-  for (const entry of [...(pending ? JSON.parse(pending) : []), ...JSON.parse(previous).packs]) {
+  for (const entry of update?.original ?? [...(journal ?? []), ...JSON.parse(previous).packs]) {
     const existing = current.get(entry.path) ?? obsolete.get(entry.path);
     if (existing && (existing.sha256 !== entry.sha256 || existing.bytes !== entry.bytes)) throw Error('PUBLISHED_TOPIC_CHANGED: ' + entry.path);
     if (!existing && topicId.test(entry.id)) obsolete.set(entry.path, entry);
   }
   const retired = [...obsolete.values()];
   const obsoleteFiles = retired.length && !check
-    ? await obsoleteTopicFiles(publicRoot, retired, JSON.parse(await readFile(join(root, 'private/corpus/theme-pack-coverage.json'), 'utf8')).packs)
+    ? await obsoleteTopicFiles(publicRoot, retired, update?.owned ?? JSON.parse(await readFile(join(root, 'private/corpus/theme-pack-coverage.json'), 'utf8')).packs)
     : [];
   const expected = new Set([...packs.map(entry => join(publicRoot, entry.path)), ...obsoleteFiles]);
-  for (const name of await fs.readdir(join(publicRoot, 'source-packs'), { recursive: true })) {
-    if (/\.zip$/i.test(name) && !expected.has(join(publicRoot, 'source-packs', name))) throw Error('UNLISTED_SOURCE_ASSET: ' + name);
+  for (const name of await fs.readdir(sourceRoot, { recursive: true })) {
+    if (/\.zip$/i.test(name) && !expected.has(join(sourceRoot, name))) throw Error('UNLISTED_SOURCE_ASSET: ' + name);
   }
 
   const retainedText = await readFile(retainedPath, 'utf8');
@@ -95,7 +159,8 @@ export async function publishTopicPacks(root, packs, generated, check = false) {
     if (!known) retained.records.push({ id: entry.id, sha256: entry.sha256 });
   }
   const retainedBytes = JSON.stringify(retained, null, 2) + '\n';
-  const manifest = JSON.stringify({ version: 1, packs }, null, 2) + '\n';
+  const manifest = catalogueText(packs);
+  if (update?.receipt && !check) await archiveTeachingPacks(update, publicRoot, retired);
   for (const { entry, bytes } of generated) {
     const file = join(publicRoot, entry.path);
     const existing = await optionalFile(file);
@@ -104,32 +169,47 @@ export async function publishTopicPacks(root, packs, generated, check = false) {
     await writeAtomic(file, bytes, true);
   }
   if (check) {
+    if (update && update.active !== update.target) throw Error('TEACHING_SOURCE_MISMATCH');
     if (retainedText !== retainedBytes) throw Error('RETAINED_SITE_PACKS');
     if (previous !== manifest) throw Error('SOURCE_CATALOGUE');
-    return;
+    return packs;
   }
-  if (retainedText !== retainedBytes) await writeAtomic(retainedPath, retainedBytes);
+  if (retainedText !== retainedBytes) {
+    if (await readFile(retainedPath, 'utf8') !== retainedText) throw Error('RETAINED_SITE_PACK_CHANGED');
+    await writeAtomic(retainedPath, retainedBytes);
+  }
   // Keep retirement evidence through the catalogue switch and every unlink.
-  const receipt = retired.length ? Buffer.from(JSON.stringify(retired)) : pending;
+  const receipt = update ? update.receipt : retired.length ? json(retired) : pending;
   if (pending && !(await readFile(pendingPath)).equals(pending)) throw Error('TOPIC_RETIREMENT_CHANGED');
-  if (retired.length && !pending?.equals(receipt)) await writeAtomic(pendingPath, receipt, !pending);
+  if (receipt && !pending?.equals(receipt)) await writeAtomic(pendingPath, receipt, !pending);
   if (previous !== manifest) {
     if (await readFile(cataloguePath, 'utf8') !== previous) throw Error('SOURCE_CATALOGUE_CHANGED');
     await writeAtomic(cataloguePath, manifest);
   }
   if (receipt) {
-    const verifySwitch = async () => {
+    const verifySwitch = async (expected = update?.target) => {
       if (await readFile(cataloguePath, 'utf8') !== manifest) throw Error('SOURCE_CATALOGUE_CHANGED');
+      if (await readFile(retainedPath, 'utf8') !== retainedBytes) throw Error('RETAINED_SITE_PACK_CHANGED');
       if (!(await readFile(pendingPath)).equals(receipt)) throw Error('TOPIC_RETIREMENT_CHANGED');
+      if (update && await teachingText(update.path) !== expected) throw Error('TEACHING_SOURCE_CHANGED');
+      if (update && (await teachingText(join(update.history, 'source-packs.json')) !== update.source
+          || await teachingText(join(update.history, 'teaching-source-packs.json')) !== update.prior)) throw Error('TEACHING_HISTORY_CHANGED');
     };
+    if (update && update.active !== update.target) {
+      await verifySwitch(update.active);
+      await writeAtomic(update.path, update.target, update.active === null);
+    }
     const retiring = new Map(retired.map(entry => [join(publicRoot, entry.path), entry]));
     for (const file of obsoleteFiles) {
       await verifySwitch();
-      if (await verifiedObsoleteTopic(file, retiring.get(file))) await fs.unlink(file);
+      const entry = retiring.get(file);
+      if (update && !await verifiedObsoleteTopic(join(update.history, entry.id + '.zip'), entry)) throw Error('TEACHING_HISTORY_MISSING: ' + entry.id);
+      if (await verifiedObsoleteTopic(file, entry)) await fs.unlink(file);
     }
     await verifySwitch();
     await fs.unlink(pendingPath);
   }
+  return packs;
 }
 
 function filesFor(entries, terms) {

@@ -1,11 +1,12 @@
 import { compareTimestamps } from '../shared/timestamps';
 import Dexie from 'dexie';
 import { sha256Hex } from '../shared/digest';
-import { attempts, db, draftChoiceKey, exposures, feedbackNotes, profiles, restoredEditKey, sessionInUse, sessions, settings, syncClocks, syncEvents, type Attempt, type Session } from './db';
+import { attempts, db, draftChoiceKey, exposures, feedbackNotes, profiles, requireActiveProfile, restoredEditKey, sessionInUse, sessions, settings, syncClocks, syncEvents, type Attempt, type Session } from './db';
 import { appendSyncEvent, boundedAttempts, boundedReferences, practiceGuardKey, practiceRecordIds, readSyncEvents, readSyncSnapshot, receivedPurgeKey, resealedPartKey, syncReference, type StoredBatch, type StoredEvent } from './sync';
 import { activeSyncLease } from './syncClient';
 import { batchExtension, exposureContactKey, projectSyncEvents, type SyncEvent } from '../shared/sync';
 import { questions } from '../shared/content';
+import { draftsOf } from '../shared/practiceWorkspace';
 import { orderedExposure, type Exposure } from '../shared/exposure';
 import { profileIdSchema } from '../shared/repository';
 import { pendingViewKey, readWritingRevisions, writingPositionKey } from './writing';
@@ -160,15 +161,25 @@ async function profileAnswers(profileId: string) {
   return boundedAttempts(await attempts.where('profileId').equals(profileId).toArray());
 }
 
+export const partialDraftKey = (profileId: string, id: string) => `profile:${profileId}:partialDraft:${id}`;
+
 async function purge(profileId: string, knownAnswers?: Attempt[]) {
   const { events, merged: projected } = await readSyncSnapshot(profileId, db, ['deletion']);
   const deleted = projected.deletedRecords;
   const localSessions = deleted.size ? await sessions.where('profileId').equals(profileId).toArray() : [];
   const { removed, affected: affectedSessions } = await deletedPractice(profileId, events, deleted, localSessions);
+  // Only a locally submitted answer can trigger draft cleanup. A peer may
+  // delete its own submission while this device still has a private draft.
+  const prefix = partialDraftKey(profileId, '');
+  const partialKeys = deleted.size ? await settings.where('key').startsWith(prefix).primaryKeys() : [];
+  const previous = new Set(partialKeys.map(key => key.slice(prefix.length))), retainedDrafts = new Set<string>();
+  const submitted = new Map<string, Set<string>>();
+  if (previous.size) for (const session of localSessions) {
+    if (previous.has(session.id) && affectedSessions.has(session.syncSessionId ?? session.id)) submitted.set(session.id, new Set());
+  }
   if (deleted.size) await preserveSkips(profileId, deleted, affectedSessions, localSessions);
   const erasedEdits = [...affectedSessions].flatMap(id => [restoredEditKey(profileId, id), draftChoiceKey(profileId, id)]);
   if (erasedEdits.length) await settings.bulkDelete(erasedEdits);
-  const erasedQuestions = new Map<string, Set<string>>();
   if (deleted.size) {
     // Reseal surviving events with their original IDs.
     const batches = db.table<StoredBatch, [string, string, string]>('syncBatches');
@@ -177,8 +188,8 @@ async function purge(profileId: string, knownAnswers?: Attempt[]) {
     const erased = (event: SyncEvent) =>
       event.type === 'submitted_answer' && deleted.has(event.payload.recordId)
       || event.type === 'practice_part' && affectedSessions.has(event.payload.sessionId);
-    const answers = await batches.bulkGet(keys.filter(key => [8, 9].includes(batchExtension(key[2]))));
-    const affected = answers.filter((row): row is StoredBatch => !!row && row.state !== 'conflict' && row.batch.events.some(erased));
+    const answerBatches = await batches.bulkGet(keys.filter(key => [8, 9].includes(batchExtension(key[2]))));
+    const affected = answerBatches.filter((row): row is StoredBatch => !!row && row.state !== 'conflict' && row.batch.events.some(erased));
     const removed = new Map(affected.map(row => [row.deviceId + '/' + row.batchId, row]));
     // Keep the verified blob identity, never the removed text. A changed blob
     // or a different binding must still go through normal verification.
@@ -216,13 +227,14 @@ async function purge(profileId: string, knownAnswers?: Attempt[]) {
     if (discarded.size) await settings.bulkDelete([...discarded]);
     // Group erased answers before touching the potentially large lesson snapshot.
     const ids: string[] = [];
-    for (const attempt of knownAnswers ?? await profileAnswers(profileId)) {
+    const answers = knownAnswers ?? await profileAnswers(profileId);
+    for (const attempt of answers) {
       if (!deleted.has(attempt.syncRecordId ?? attempt.id)) continue;
       ids.push(attempt.id);
-      const erased = erasedQuestions.get(attempt.sessionId);
-      if (erased) erased.add(attempt.questionId);
-      else erasedQuestions.set(attempt.sessionId, new Set([attempt.questionId]));
+      if (!submitted.has(attempt.sessionId)) submitted.set(attempt.sessionId, new Set());
     }
+    // Never recover a submitted answer from a duplicate draft.
+    if (submitted.size) for (const attempt of answers) submitted.get(attempt.sessionId)?.add(attempt.questionId);
     if (ids.length) {
       await feedbackNotes.where('attemptId').anyOf(ids).filter(note => note.profileId === profileId).delete();
       await attempts.bulkDelete(ids);
@@ -231,18 +243,32 @@ async function purge(profileId: string, knownAnswers?: Attempt[]) {
   for (const session of localSessions) if (removed.has(session.id) && (session.practiceGroupId || session.checkGroupId) && localSessions.some(sibling => !removed.has(sibling.id)
     && (!!session.practiceGroupId && sibling.practiceGroupId === session.practiceGroupId || !!session.checkGroupId && sibling.checkGroupId === session.checkGroupId))) removed.delete(session.id);
   for (const session of localSessions) {
-    const erased = erasedQuestions.get(session.id);
-    if (!erased || removed.has(session.id)) continue;
-    // Only an unanswered, undeleted sequential draft can survive a partial deletion.
-    const current = session.status === 'active' && session.lesson.mode !== 'check' && !session.lesson.organization
-      && !session.workspace && session.draft !== undefined && questions(session.lesson)[session.position]?.question.id;
-    if (current && !erased.has(current) && !await attempts.get(session.id + ':' + current)
-      && !deleted.has(await Dexie.waitFor(syncReference((session.syncSessionId ?? session.id) + ':' + current)))) {
-      await sessions.update(session.id, { readingAnnotations: undefined });
-      continue;
+    const answered = submitted.get(session.id);
+    if (!answered || removed.has(session.id)) continue;
+    if (session.status === 'active' && session.lesson.mode !== 'check' && !session.lesson.organization) {
+      const { workspace } = session;
+      const entries = Object.entries(draftsOf(session.lesson, session));
+      const ids = [...entries.map(([id]) => id), ...(workspace?.skipped ?? [])];
+      const reference = await practiceRecordIds(session.syncSessionId ?? session.id, ids);
+      const keep = (id: string) => !answered.has(id) && !deleted.has(reference(id));
+      const surviving = entries.filter(([id]) => keep(id));
+      if (surviving.length) {
+        retainedDrafts.add(session.id);
+        const skipped = workspace?.skipped?.filter(keep);
+        if (previous.has(session.id) && !session.readingAnnotations && surviving.length + (skipped?.length ?? 0) === ids.length) continue;
+        await sessions.update(session.id, {
+          readingAnnotations: undefined, draft: workspace ? undefined : session.draft,
+          workspace: workspace && { ...workspace, drafts: Object.fromEntries(surviving), skipped: skipped?.length ? skipped : undefined },
+        });
+        continue;
+      }
     }
     await sessions.update(session.id, { workspace: undefined, localHints: undefined, draft: undefined, draftSavedAt: undefined, readingAnnotations: undefined, recordsDeleted: true, owner: undefined, leaseUntil: 0 });
   }
+  const additions = [...retainedDrafts].filter(id => !previous.has(id));
+  const stale = partialKeys.filter(key => !retainedDrafts.has(key.slice(prefix.length)));
+  if (additions.length) await settings.bulkPut(additions.map(id => ({ key: prefix + id, value: '1' })));
+  if (stale.length) await settings.bulkDelete(stale);
   const roots = new Set(projected.deletedExposures);
   for (const event of events) if (event.type === 'deletion' && event.payload.target === 'exposure_contact') roots.add(event.payload.targetId);
   const syncIds = new Map<string, string>();
@@ -252,6 +278,7 @@ async function purge(profileId: string, knownAnswers?: Attempt[]) {
   }
   if (roots.size) await purgeContacts(profileId, roots, syncIds, removed, projected);
   if (removed.size) await sessions.bulkDelete([...removed]);
+  return retainedDrafts;
 }
 
 async function purgeContacts(profileId: string, roots: Set<string>, syncIds: Map<string, string>, removed: Set<string>,
@@ -315,7 +342,7 @@ async function purgeContacts(profileId: string, roots: Set<string>, syncIds: Map
 // Retain immutable batches and minimal tombstones; erase private answers and feedback.
 export async function purgeDeletedRecords(profileId: string) {
   profileIdSchema.parse(profileId);
-  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], () => purge(profileId));
+  return db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], () => purge(profileId));
 }
 
 // A legacy composite ID or imported alias can refer to multiple exercises.
@@ -362,8 +389,7 @@ export async function deleteLearningRecord(profileId: string, recordId: string) 
   const event = await boundedReferences({ type: 'deletion', payload: { target: 'record', targetId: recordId } });
   if (event.type !== 'deletion') throw new Error('NOT_FOUND');
   await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
-    const active = await settings.get('activeProfile');
-    if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
+    await requireActiveProfile(profileId);
     const answers = await profileAnswers(profileId);
     const local = answers.find(attempt => (attempt.syncRecordId ?? attempt.id) === event.payload.targetId);
     const { merged: projected } = await readSyncSnapshot(profileId, db, ['completion', 'deletion']);
@@ -389,8 +415,7 @@ export async function deleteLearningRecord(profileId: string, recordId: string) 
 export async function restartPractice(profileId: string, sessionId: string, shown?: readonly Session[], responses?: string) {
   profileIdSchema.parse(profileId);
   await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
-    const active = await settings.get('activeProfile');
-    if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
+    await requireActiveProfile(profileId);
     const current = await sessions.get(sessionId);
     if (!current || current.profileId !== profileId) throw new Error('NOT_FOUND');
     if (current.lesson.mode === 'check' || current.checkGroupId || current.status !== 'active') throw new Error('PRACTICE_RESTRICTED');
@@ -440,8 +465,7 @@ export function prepareSessionDeletion(profileId: string, current: Session, hist
 export async function deleteLearningSession(profileId: string, sessionId: string, shown?: { selected: readonly Session[]; responses: string }) {
   profileIdSchema.parse(profileId);
   await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
-    const active = await settings.get('activeProfile');
-    if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
+    await requireActiveProfile(profileId);
     const current = await sessions.get(sessionId);
     if (!current || current.profileId !== profileId) throw new Error('NOT_FOUND');
     const selected = current.practiceGroupId || current.checkGroupId

@@ -1,8 +1,129 @@
 import { expect, test } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
+import type { Lesson } from '../../src/shared/content';
+import { confirmTask } from './task-start';
+import { communityZip } from '../fixtures/community-zip';
 import { signedNumberReading } from '../fixtures/workspace-lessons';
 
 test.use({ hasTouch: true });
+
+for (const entry of ['catalogue', 'materials']) test('an installed course with partial question counts opens from ' + entry, async ({ page }) => {
+  await page.goto('/library');
+  const today = page.locator('.desktop-nav a[href="/today"]');
+  await expect(today).toBeVisible();
+  const hash = 'b'.repeat(64);
+  await page.evaluate(async hash => {
+    const { default: raw } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    const { organizePractice } = await import('/src/core/practiceOrganization.ts' as string);
+    const { communityCacheName, communityMarker } = await import('/src/data/communityInstall.ts' as string);
+    const { communityPacks, saveSetting } = await import('/src/data/db.ts' as string);
+    const lesson: Lesson = organizePractice(raw);
+    const source = { id: lesson.sourceId, title: 'Sample', author: 'Author', license: 'Original', attribution: 'Author' };
+    const scoped = (id: string) => `community:${hash}:${id}`;
+    lesson.id = scoped(lesson.id);
+    lesson.sourceId = scoped(source.id);
+    lesson.reviewStatus = 'draft';
+    lesson.communityPackageId = hash;
+    for (const item of lesson.materials) item.rootId = scoped(item.rootId);
+    delete lesson.materials[1].quantity;
+    lesson.materials[1].blocks[0].title = 'Vocabulary';
+    const profileId = 'local-guest';
+    const cache = await caches.open(communityCacheName(hash));
+    await cache.put(communityMarker(hash), new Response('ready'));
+    await communityPacks.put({ profileId, hash, id: 'sample', lessons: [lesson], sources: [source],
+      state: 'ready', installedAt: new Date().toISOString() });
+    const materials = lesson.materials.map(item => item.rootId);
+    await saveSetting(profileId, 'readingPractice', JSON.stringify({ topics: [], kinds: [], materials }));
+  }, hash);
+  await today.click();
+  await expect(page.locator('.community-task')).toHaveCount(1);
+  await expect(page.locator('.reading-task [data-practice-skill=reading]')).toHaveAttribute('data-configured', 'true');
+  if (entry === 'catalogue') await page.locator('.community-task button.primary').click();
+  else await page.locator('.reading-task .practice-card-action').click();
+  await expect(page.locator('.task-detail button[data-mode=practice]')).toBeEnabled();
+  await confirmTask(page);
+  await expect(page).toHaveURL(/\/learn\//);
+  expect(await page.evaluate(async hash => {
+    const { communityPacks, sessions } = await import('/src/data/db.ts' as string);
+    const installed = await communityPacks.get(['local-guest', hash]);
+    const saved = await sessions.get(location.pathname.split('/').at(-1));
+    const counts = (lesson: Lesson) => lesson.materials.map(item => !!item.quantity);
+    return [saved.lesson.communityPackageId, counts(saved.lesson), counts(installed.lessons[0])];
+  }, hash)).toEqual([hash, [false, false], [true, false]]);
+});
+
+for (const mode of ['practice', 'test'] as const) test(`a filtered imported table stays intact when starting ${mode}`, async ({ page }) => {
+  const lesson = signedNumberReading();
+  lesson.targetLevel = 'B1';
+  // A three-row table needs the authored fallback. An unfiltered draw can fit a single gap.
+  lesson.materials = ['We', 'They'].map(id => ({
+    id, rootId: id, title: id, blocks: [{ id: 'text', text: id + ' visited the beautiful country during summer and enjoyed a wonderful holiday.' }],
+    questions: [{ kind: 'table', id: 'table-' + id, blockId: 'text', prompt: 'Complete the details.',
+      rows: [id, 'visited', 'summer'].map((answer, i) => ({ label: ['Who', 'Action', 'When'][i], answer, accepted: [answer] })),
+      evidence: { start: 0, end: 55 }, hints: [lesson.goal, lesson.goal, lesson.goal], explanation: lesson.goal }],
+  }));
+  const bytes = communityZip({
+    'lessons.json': Buffer.from(JSON.stringify([lesson])),
+    'sources.json': Buffer.from(JSON.stringify([{ id: lesson.sourceId, title: 'Sample', author: 'Author', license: 'Original', attribution: 'Author' }])),
+  }, 'short-tables', lesson.targetLevel, lesson.materials.length);
+  await page.goto('/today');
+  const start = page.locator('.reading-task .practice-card-action');
+  await expect(start).toBeEnabled();
+  await page.evaluate(async bytes => {
+    const { inspectCommunityPack } = await import('/src/data/communityPack.ts' as string);
+    const { communityCacheName, communityMarker } = await import('/src/data/communityInstall.ts' as string);
+    const { communityPacks, saveSetting } = await import('/src/data/db.ts' as string);
+    const profileId = 'local-guest', pack = await inspectCommunityPack(new Uint8Array(bytes));
+    const cache = await caches.open(communityCacheName(pack.hash));
+    await cache.put(communityMarker(pack.hash), new Response('ready'));
+    await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: new Date().toISOString() });
+    const materials = pack.lessons[0].materials.map(({ rootId }: { rootId: string }) => rootId);
+    await saveSetting(profileId, 'readingPractice', JSON.stringify({ topics: [], kinds: ['table'], materials }));
+  }, Array.from(bytes));
+  await expect(page.locator('.reading-task [data-practice-skill=reading]')).toHaveAttribute('data-configured', 'true');
+  await start.click();
+  const dialog = page.locator('.task-detail');
+  await expect(dialog.locator('dd').first()).toHaveText(languagePacks['zh-Hans'].taskDetail.kinds.table);
+  await dialog.locator(`button[data-mode=${mode}]`).click();
+  await expect(page).toHaveURL(/\/learn\//);
+  const saved = await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    return (await sessions.get(location.pathname.split('/').at(-1))).lesson;
+  });
+  expect(saved.mode).toBe(mode === 'test' ? 'test' : undefined);
+  expect(saved.materials).toMatchObject(lesson.materials.map(({ questions }) => ({
+    questions: questions.map(({ id }) => ({ id, kind: 'table' })),
+  })));
+});
+
+test('Today updates materials and discards outdated previews when another tab saves starting levels', async ({ page, context }) => {
+  await page.goto('/today');
+  const options = page.locator('[data-practice-skill=listening]').first();
+  await expect(options).toBeEnabled();
+  const peer = await context.newPage();
+  await peer.goto('/settings');
+  await expect(peer.locator('.settings-page')).toBeVisible();
+  const setLevel = (level: string) => peer.evaluate(async value => {
+    const { savePreferences } = await import('/src/data/db.ts' as string);
+    await savePreferences('local-guest', { reading: value, listening: value, interests: [], step: 4, completed: true }, 'zh-Hans');
+  }, level);
+
+  await options.click();
+  const panel = page.locator('.practice-options-dialog');
+  const word = panel.getByRole('checkbox', { name: 'cat', exact: true });
+  await setLevel('A1');
+  await expect(word).toBeVisible();
+  await setLevel('B2');
+  await expect(word).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.reading-task .practice-card-action').click();
+  const preview = page.locator('.task-detail');
+  await expect(preview).toBeVisible();
+  await setLevel('A1');
+  await expect(preview).toBeHidden();
+  await expect(page).toHaveURL(/\/today$/);
+});
 
 test('a slow Today refresh keeps practice choices made in another tab', async ({ page, context }) => {
   await page.route(/\/src\/data\/progress\.ts(?:\?t=\d+)?$/, route => route.fulfill({
@@ -191,7 +312,8 @@ for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'da
   page.on('request', request => requested.push(new URL(request.url()).pathname));
   if (width < 768) await button.tap(); else { await button.focus(); await page.keyboard.press('Enter'); }
   const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: new RegExp(t.listeningSettings) }) });
-  await expect(dialog).toBeVisible();
+  // The first open loads the picker module and builds the listening index.
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   await expect(dialog).toHaveCSS('opacity', '1');
   expect(requested.filter(path => /prepareCorpusPractice|spokenShort|\/corpus\/|\/audio\/|\/ipa\//.test(path))).toEqual([]);
   expect(await button.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');

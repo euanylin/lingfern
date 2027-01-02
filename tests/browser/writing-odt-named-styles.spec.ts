@@ -63,6 +63,88 @@ async function expectCharacterStyles(page: Page) {
   }
 }
 
+test('Strict Word exports and print retain list restarts and explicit typography', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { officePackage } = await import('/src/app/writing/officeImport.ts' as string);
+    const { formattedWordBody } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const root = document.createElement('div');
+    root.innerHTML = '<ol start="4"><li>First</li><li>Next</li></ol><ol start="8"><li>Again</li></ol>';
+    const bytes = new Uint8Array(await (await exportOffice(root, 'docx', 'Strict')).arrayBuffer());
+    const files: Record<string, Uint8Array> = officePackage(bytes);
+    const main = 'word/document.xml', decoder = new TextDecoder(), encoder = new TextEncoder();
+    const xml = decoder.decode(files[main]).replace('<w:r>', '<w:r><w:rPr><w:rFonts w:ascii="Aptos"/><w:sz w:val="28"/></w:rPr>');
+    files[main] = encoder.encode(xml);
+    const expected = await formattedWordBody(files);
+    for (const [name, data] of Object.entries(files)) {
+      if (!/\.(xml|rels)$/.test(name)) continue;
+      files[name] = encoder.encode(decoder.decode(data).replace(/http:\/\/schemas.openxmlformats.org\/(wordprocessingml|officeDocument|drawingml)\/2006\//g,
+        'http://purl.oclc.org/ooxml/$1/'));
+    }
+    const original = decoder.decode(files[main]);
+    const html = (await formattedWordBody(files)).innerHTML;
+    const print = (await formattedWordBody(files, true)).innerHTML;
+    return { expected: expected.innerHTML, html, print, untouched: decoder.decode(files[main]) === original };
+  });
+  expect(result.expected).toContain('Aptos');
+  expect(result.expected).toContain('14pt');
+  expect(result.expected).toContain('start="8"');
+  expect(result.html).toBe(result.expected);
+  expect(result.print).toBe(result.expected);
+  expect(result.untouched).toBe(true);
+});
+
+test('Word list boundaries and signed numbers survive RTF and ODT export', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { importOffice, officePackage } = await import('/src/app/writing/officeImport.ts' as string);
+    const { formattedWordBody } = await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const { rtfToMarkdown } = await import('/src/app/writing/formats.ts' as string);
+    const root = document.createElement('div');
+    root.innerHTML = '<ol start="4"><li><p>Parent</p><ol><li>Child</li></ol><p>After</p></li><li>Next</li></ol>'
+      + '<ul><li><p>One <strong>bold</strong></p><ul><li>Two</li></ul></li><li><p>Three</p><p>More</p></li></ul>'
+      + '<ol start="-2"><li><p>First</p></li><li><p>Second</p></li></ol>';
+    const word = new Uint8Array(await (await exportOffice(root, 'docx', 'Items')).arrayBuffer());
+    const body = await formattedWordBody(officePackage(word));
+    const rtf = await (await exportOffice(body, 'rtf', 'Items')).text();
+    const odt = new Uint8Array(await (await exportOffice(body, 'odt', 'Items')).arrayBuffer());
+    return { text: rtfToMarkdown(rtf, true), html: await importOffice(odt, 'odt') };
+  });
+  expect(result.text).toBe(['4. Parent', '1. Child', 'After', '5. Next', '• One bold', '• Two', '• Three', 'More',
+    '-2. First', '-1. Second'].join('\n\n'));
+  expect(result.html).toContain('<ol start="4">');
+  expect(result.html).toContain('<p>-2. First</p><p>-1. Second</p>');
+});
+
+test('Word and ODT table cells keep lists and paragraphs as separate blocks', async ({ page }) => {
+  await page.goto('/writing');
+  const result = await page.evaluate(async () => {
+    const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+    const { officePackage } = await import('/src/app/writing/officeImport.ts' as string);
+    const root = document.createElement('div');
+    root.innerHTML = '<table><tr><td><ul><li>One</li><li>Two</li></ul></td>'
+      + '<td><p>Three</p><p>Four</p></td><td>Before <em>list</em><ol><li>Later</li></ol>After</td></tr></table>';
+    const parts = async (type: string, name: string) => {
+      const file = await exportOffice(root, type, 'Cells');
+      const bytes = officePackage(new Uint8Array(await file.arrayBuffer()))[name];
+      return new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'application/xml');
+    };
+    const word = await parts('docx', 'word/document.xml');
+    const odt = await parts('odt', 'content.xml');
+    const cells = (doc: Document, name: string) => [...doc.getElementsByTagNameNS('*', name)];
+    return {
+      paragraphs: cells(word, 'tc').map(cell => [...cell.children].filter(el => el.localName === 'p').map(el => el.textContent)),
+      numbered: cells(word, 'numPr').length,
+      blocks: cells(odt, 'table-cell').map(cell => [...cell.children].map(el => el.localName)),
+    };
+  });
+  expect(result.blocks).toEqual([['list'], ['p', 'p'], ['p', 'list', 'p']]);
+  expect(result.paragraphs).toEqual([['One', 'Two'], ['Three', 'Four'], ['Before list', 'Later', 'After']]);
+  expect(result.numbered).toBe(3);
+});
+
 test('ODT emits a nested list image once and keeps formula paragraphs and scene breaks in ODT and RTF', async ({page}) => {
   await page.goto('/writing');
   const result = await page.evaluate(async () => {

@@ -23,6 +23,10 @@ Lingfern は`content/morphology-{de,ru,pl,hu,fi}.json` の改編した辞書、`
 - ハンガリー語では所有標識の外側に格標識が付く実例を使い、同化した接尾辞も含めます。フィンランド語は格標識が所有標識に先行でき、接語の連続には制限があります。所有標識付きの語や格変化した語を別の見出し語とした例は除きます。käsi、vuosi、kieli、päivä、sade にも該当する屈折の型を適用します。フィンランド語の動作主名詞では -aja/-äjä と -ija/-ijä を別の型として扱います。
 - `scripts/morphology-supplements.mjs` には追加の変化表、種類別の修正と優先度の低い関係を記載しています。文脈のない単語について、可能な解釈の一部を示します。語彙化した意味、方言、固有名詞、珍しい複合語、生産性の高い形は手作業での分析が必要になることがあります。
 
+ドイツ語では、二つの名詞とその派生関係が辞書にある場合、-en を派生接尾辞として扱えます。非分離前綴りの後には分詞の ge- を加えません。-er や -em で終わる形容詞の直後に大文字で始まる名詞があると、その名詞との一致を考慮して候補を並べます。エディターには優先度の高い順に最大6件の解釈が表示されます。同じ解釈で語の構造が複数考えられる場合は、リストの末尾に最大2件の樹形図が追加されます。
+
+ハンガリー語では、+ で境界を指定すると、記録のある語幹交替や -ik による派生を認識できます。独自の屈折体系を持つ名詞で、短い構成要素の語幹が複数形で変わる場合、語全体の読みが優先されることがあります。複合語の読みも選べます。動詞の主要部からの派生も確認できる場合、複合語全体の木が MorphyNet と表示された読みより先に並びます。どちらも修飾部を残します。
+
 ## ビルドの再現 {#reproduction}
 
 プロジェクト指定の Node.js 環境と依存パッケージに加え、`xz` コマンドが必要です。`scripts/morphology-paradigms-sources.json` にあるファイル名、配布元の URL、SHA-256 の値を確認し、16 個のファイルを用意してください。MorphyNet の派生表 5 個とロシア語・ハンガリー語・フィンランド語の屈折表 3 個、SIGMORPHON の訓練用ファイル 2 個、UniMorph のファイル 6 個（`deu`、`rus`、`pol.xz`、`hun`、`fin.1`、`fin.2`）を使います。ロシア語の ZIP とポーランド語の XZ は展開せず、名前も変えないでください。
@@ -31,7 +35,7 @@ Lingfern は`content/morphology-{de,ru,pl,hu,fi}.json` の改編した辞書、`
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 `--check` を省くと辞書と検索用のプロファイルを再生成します。通常のビルドやローカルでの解析では配布元のリポジトリに接続しません。
+
+`--check` では、各言語の各テストセットに同じ基準を適用します。200 件中 170 件以上で第一候補が正解と一致し、対照語 100 語のうち誤って分割される語が 3 語以下であることが条件です。
 
 各言語の回帰テスト用、確認用、診断用の標本で、注釈を付けた語は重複しません。確認用の標本では格の解釈が複数ある語形や境界が未標示の複合語を除き、診断用の未選別標本では残します。SIGMORPHON との比較で確認できるのは葉の並びだけで、内部の結合関係、品詞、屈折の正しさは判断できません。別途、ドイツ語の MorphyNet とポーランド語の UniMorph のファイルを使い、見出し語、綴り、格、数について名詞の一致度を調べます。元の資料には重複があります。

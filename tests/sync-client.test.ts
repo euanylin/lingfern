@@ -320,6 +320,23 @@ it('a manual Writing upload survives an interrupted download and a foreground re
   expect((await readSyncState('p', scope))?.phase).toBe('synced');
 });
 
+function blockedUploads(code: string) {
+  const sent: { type: string; batchId: string }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const params = new URL(path, 'https://local.test').searchParams;
+      return Response.json(params.has('sinceCommit') ? { scope, commit: 'c'.repeat(40), unchanged: true }
+        : { scope, commit: 'c'.repeat(40), cursor: 'full', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    sent.push({ type: batch.events[0].type, batchId: batch.batchId });
+    if ([4, 5, 7, 8, 9, 10].includes(batch.formatVersion)) return Response.json({ error: code }, { status: 413 });
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  }));
+  return sent;
+}
+
 it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'] as const)('continues learning sync when %s is blocked by capacity', async kind => {
   await db.table('syncEvents').clear();
   const version = { id: crypto.randomUUID(), revision: crypto.randomUUID(), title: 'Synthetic draft', folder: '', markdown: 'Body',
@@ -336,19 +353,7 @@ it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'
   }
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } });
   await appendSyncEvent('p', { type: 'practice_skip', payload: { sourceId: 'source', sourceHash: 'b'.repeat(64) } });
-  const sent: { type: string; batchId: string }[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
-    if (path === '/api/session') return Response.json(summary);
-    if (path.startsWith('/api/sync/changes?')) {
-      const params = new URL(path, 'https://local.test').searchParams;
-      return Response.json(params.has('sinceCommit') ? { scope, commit: 'c'.repeat(40), unchanged: true }
-        : { scope, commit: 'c'.repeat(40), cursor: 'full', total: 0, files: [], batches: [] });
-    }
-    const { batch, hash } = JSON.parse(init.body as string);
-    sent.push({ type: batch.events[0].type, batchId: batch.batchId });
-    if ([4, 5, 7, 8].includes(batch.formatVersion)) return Response.json({ error: code }, { status: 413 });
-    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
-  }));
+  const sent = blockedUploads(code);
   const consent = (await prepareAutoSync('p', summary))!;
   await synchronize('p', consent, async () => {}, new AbortController().signal);
   expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'practice_skip']);
@@ -370,6 +375,56 @@ it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'
   await synchronize('p', consent, merge, new AbortController().signal);
   expect(merge).toHaveBeenCalledOnce();
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
+});
+
+it.each(['lesson', 'progress'])('sends only a new multipart %s skip proof after capacity is reached', async split => {
+  const { claimSession, createSession, releaseSession, saveWorkspaceDraft, skipWorkspaceQuestion, submitWorkspace } = await import('../src/data/db');
+  const { questions } = await import('../src/shared/content');
+  const { skippedQuestionHash } = await import('../src/data/progress');
+  const { readSyncEvents } = await import('../src/data/sync');
+  const { default: response } = await import('./fixtures/content/b1-summary-reading.json');
+  const practice = await import('../src/data/practiceSync');
+  const code = split === 'lesson' ? 'MEDIA_REPOSITORY_CAPACITY' : 'WRITING_REPOSITORY_CAPACITY';
+  if (split === 'lesson') await appendSyncEvent('p', { type: 'growth_piece', payload: { hash: 'a'.repeat(64), data: 'AAAA' } });
+  else await appendSyncEvent('p', { type: 'writing_version', payload: { id: crypto.randomUUID(), revision: crypto.randomUUID(),
+    title: 'Draft', folder: '', markdown: 'Body', deleted: false, parents: [], updatedAt: '2026-04-01T00:00:00.000Z' } }, db, { occurredAt: '2026-04-01T00:00:00.000Z' });
+  const sent = blockedUploads(code);
+  const consent = (await prepareAutoSync('p', summary))!;
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await run();
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
+  const blocked = (await nextSyncUpload('p', scope))!.batchId;
+  const draft = await createSession(response, 'p');
+  const lesson = structuredClone(response);
+  const parts = Array.from({ length: 12 }, (_, i) => 'Explain point ' + (i + 1));
+  if (split === 'lesson') lesson.materials[0].blocks[0].text += 'A long reading passage. '.repeat(1600);
+  else Object.assign(lesson.materials[0].questions[0], { parts });
+  const source = await createSession(lesson, 'p');
+  const [first, second] = questions(source.lesson).map(item => item.question.id);
+  await claimSession(source.id, 'writer');
+  await saveWorkspaceDraft(source.id, 'writer', first, split === 'lesson' ? 'One answer' : parts.map(() => 'Test'.repeat(900)));
+  await skipWorkspaceQuestion(source.id, 'writer', second, true);
+  await submitWorkspace(source.id, 'writer');
+  await releaseSession(source.id, 'writer');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
+  const before = sent.length;
+  await run();
+  expect(sent.slice(before).map(row => row.type).sort()).toEqual(['completion', 'growth_activity', 'practice_skip']);
+  const proofs = await readSyncEvents('p', db, ['practice_skip', 'practice_part']);
+  expect(proofs.map(event => event.payload)).toEqual([{ contentHash: source.contentHash,
+    questionHashes: [await skippedQuestionHash(source.id, source.contentHash, second)] }]);
+  expect((await nextSyncUpload('p', scope))?.batchId).toBe(blocked);
+  const prepare = vi.spyOn(practice, 'preparePracticeUploads');
+  clock.mockReturnValue(Date.now() + 125_000);
+  await run();
+  expect(prepare).not.toHaveBeenCalled();
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
+  await requestSyncNow('p', scope);
+  await run();
+  const pending = await readSyncEvents('p', db, ['practice_part']);
+  expect(pending.some(event => event.type === 'practice_part' && event.payload.sessionId === draft.id)).toBe(true);
+  expect(pending.some(event => event.type === 'practice_part' && event.payload.sessionId === source.id)).toBe(true);
+  expect(sent.filter(row => row.type === 'practice_skip')).toHaveLength(1);
 });
 
 it('retains the outbox and never reports success when the initial remote read fails', async () => {
@@ -699,7 +754,7 @@ it.each(['{', JSON.stringify({ owner: crypto.randomUUID(), expiresAt: Date.now()
   expect(await settings.get('profile:p:syncLease')).toBeUndefined();
 });
 
-it.each(['{"scope":', '{}'])('retries an incomplete success response (%s) without acknowledging or resealing the pending batch', async body => {
+it.each(['{"scope":', '{}', 'partial'])('retries an incomplete success response (%s) without acknowledging or resealing the pending batch', async body => {
   const consent = (await prepareAutoSync('p', summary))!;
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
   const ids: string[] = [];
@@ -712,8 +767,10 @@ it.each(['{"scope":', '{}'])('retries an incomplete success response (%s) withou
     }
     const { batch, hash } = JSON.parse(init.body as string);
     ids.push(batch.batchId);
-    if (ids.length === 1) return new Response(body, { headers: { 'Content-Type': 'application/json' } });
-    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: true });
+    const receipt = { scope, batchId: batch.batchId, hash, previouslyWritten: true };
+    if (ids.length > 1) return Response.json(receipt);
+    return body === 'partial' ? Response.json(receipt, { status: 206 })
+      : new Response(body, { headers: { 'Content-Type': 'application/json' } });
   });
   const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
   await expect(run()).rejects.toThrow('SYNC_RESPONSE_INVALID');

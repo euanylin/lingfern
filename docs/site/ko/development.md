@@ -23,7 +23,7 @@ npm run check -- --full --browser
 
 [테스트 선택](../../../scripts/local-check.mjs)은 커밋하지 않은 변경 사항이 있는 파일 경로를 기준으로 합니다. 커밋한 변경 사항까지 검사하려면 `--full`, 브라우저 상호작용을 확인하려면 `--browser`, Vitest와 Playwright의 워커를 각각 하나로 제한하려면 `--serial`을 사용하세요. Node 내장 테스트 실행기의 동시 실행 설정은 그대로 유지됩니다. 전체 로컬 검사에는 린트, 비공개 원본 없이 실행할 수 있는 테스트, 소스 내보내기 검증, 빌드, 자산 검사, 배포 모의 실행, 격리된 Worker 검증이 포함됩니다. 이 과정에서 사이트는 배포되지 않습니다.
 
-Wikiquote와 사전 데이터 준비 테스트에는 Python 표준 라이브러리를 사용합니다. `python3` 명령을 찾을 수 없으면 두 테스트가 건너뛴 항목으로 표시됩니다.
+자료 준비 테스트는 Python 표준 라이브러리를 사용합니다. `python3`을 찾을 수 없으면 Python이 필요한 검사를 건너뜁니다. `PYTHONOPTIMIZE` 설정과 관계없이 어설션이 작동하도록 `-O`나 `-OO` 없이 `python3 -E`로 검증 스크립트를 실행하세요.
 
 | 개별 검사 | 실행 시점 |
 | --- | --- |
@@ -43,7 +43,7 @@ Wikiquote와 사전 데이터 준비 테스트에는 Python 표준 라이브러�
 
 ### 배포용 번들 {#production-bundles}
 
-`npm run build` 실행 후 `npm run check:dist`를 실행합니다. [자산 검사](../../../scripts/check-dist.mjs)는 서비스 워커와 공개 파일을 확인합니다. `dist/assets`의 JavaScript 파일은 모듈 워커를 포함해 파일당 기본 한도가 500,000바이트입니다. 다이어그램 레이아웃, 파서, Graphviz 모듈에는 각각 600,000바이트, 680,000바이트, 850,000바이트의 별도 한도가 있습니다. [번들 그룹](../../../scripts/build-chunks.ts)은 기능별 데이터와 편집기 코드를 필요할 때 불러오도록 분리합니다. [엔진 분리 로직](../../../scripts/bundle-modules.ts)은 미리 묶인 ESM 의존성을 처리합니다. 이 의존성을 변경한 뒤에는 빌드된 사이트의 미리보기에서 Word 편집, PDF 가져오기와 오프라인 복구를 확인합니다.
+`npm run build` 실행 후 `npm run check:dist`를 실행합니다. [자산 검사](../../../scripts/check-dist.mjs)는 서비스 워커와 공개 파일을 확인합니다. `dist/assets`의 JavaScript 파일은 모듈 워커와 다이어그램 관련 청크를 포함해 파일당 최대 500,000바이트까지 허용됩니다. [번들 그룹](../../../scripts/build-chunks.ts)은 기능별 데이터와 편집기 코드를 필요할 때 불러오도록 분리합니다. [엔진 분리 로직](../../../scripts/bundle-modules.ts)은 미리 묶인 ESM 의존성을 처리합니다. 이 의존성을 변경한 뒤에는 빌드된 사이트의 미리보기에서 Word 편집, PDF 가져오기와 오프라인 복구를 확인합니다.
 
 다운로드 패키지 업데이트가 중단되면 `content/resource-packs.json.retiring.tmp` 파일을 보관하고 같은 입력 파일로 `npm run packs:build` 명령을 다시 실행하세요. 목록에 없는 ZIP 파일 때문에 업데이트가 막히면 파일을 옮기기 전에 출처를 확인하세요.
 
@@ -71,7 +71,7 @@ Wikiquote와 사전 데이터 준비 테스트에는 Python 표준 라이브러�
 
 [웹사이트 연결](../../../worker/agentPairs.ts)과 [OAuth 클라이언트](../../../docs/mcp-clients.md#use-a-native-mcp-connector)는 [작업 대기열 구현](../../../worker/agents.ts)을 공유하지만 테이블과 권한은 분리됩니다. 일회용 코드는 작업 수신자만 지정합니다. 브라우저에서 접근하려면 동일 출처의 HttpOnly 쿠키와 각 탭 및 프로필에 해당하는 그룹이 필요합니다. Worker는 초대 정보, 클라이언트의 Bearer 토큰, 브라우저 증명값을 해시한 뒤 저장합니다. 대기 중인 작업의 본문과 응답은 AES-GCM으로 암호화하며 수신자, 작업, 전송 방향을 추가 인증 데이터로 사용합니다. 각 대기열에 만료되지 않은 작업은 하나만 허용됩니다. 작업을 가져가는 순간 상태가 원자적으로 바뀝니다. [D1 일괄 처리](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)로 대기열 상태와 암호화된 조각을 함께 저장합니다. 수신 확인이 끝나면 해당 작업의 암호화된 조각을 지웁니다. [배포 전제 조건](../../../worker/identity-setup.md#writing-mcp-connections)
 
-사이트를 빌드한 뒤 `npm run test:mcp`를 실행해 OAuth, 웹사이트 페어링, 옵션 검증, 응답 전달, 취소를 확인하세요. [격리된 브라우저 테스트](../../../tests/agent-pairs.mjs)는 공개 사이트로 가는 모든 요청을 가로채고 모의 에이전트로 신뢰할 수 있는 [설정 코드](../../../docs/lingfern-agent.en.md)를 실행합니다. [CLI 어댑터 테스트](../../../tests/browser/agent-pairing.spec.ts)는 Python 3과 별도 PATH에 둔 모의 실행 파일을 사용합니다. 두 테스트 모두 외부 모델에 접근할 수 있는지는 확인하지 않습니다. [Codex 앱 서버](https://developers.openai.com/codex/app-server)는 메타데이터를 제공합니다. 해당 에이전트가 선택 사항인 보조 도구를 실행할 때만 [Codex exec](https://developers.openai.com/codex/cli/reference) 또는 [Claude Code 출력 모드](https://code.claude.com/docs/en/cli-reference)로 응답을 생성합니다. 작업 내용과 이미지 데이터를 프로세스 인수로 전달하지 마세요.
+사이트를 빌드한 뒤 `npm run test:mcp`를 실행해 OAuth, 웹사이트 페어링, 옵션 검증, 응답 전달, 취소를 확인하세요. [격리된 브라우저 테스트](../../../tests/agent-pairs.mjs)는 공개 사이트로 가는 모든 요청을 가로채고 모의 에이전트로 신뢰할 수 있는 [설정 코드](../../../docs/lingfern-agent.en.md)를 실행합니다. [CLI 어댑터 테스트](../../../tests/browser/agent-pairing.spec.ts)는 `python3`와 별도 PATH에 둔 모의 실행 파일을 사용합니다. 두 테스트 모두 외부 모델에 접근할 수 있는지는 확인하지 않습니다. [Codex 앱 서버](https://developers.openai.com/codex/app-server)는 메타데이터를 제공합니다. 해당 에이전트가 선택 사항인 보조 도구를 실행할 때만 [Codex exec](https://developers.openai.com/codex/cli/reference) 또는 [Claude Code 출력 모드](https://code.claude.com/docs/en/cli-reference)로 응답을 생성합니다. 작업 내용과 이미지 데이터를 프로세스 인수로 전달하지 마세요.
 
 [요청 관리](../../../src/app/api/request.ts) 및 [검증](../../../src/app/api/turn.ts)은 Vercel의 [채팅](https://github.com/vercel/ai/blob/main/packages/ai/src/ui/chat.ts) 및 [도구 파서](https://github.com/vercel/ai/blob/main/packages/ai/src/generate-text/parse-tool-call.ts)에서 사용하는 취소 및 수정 패턴에 따라 동작합니다. 취소되거나 대체된 요청은 이후 턴을 완료할 수 없습니다. 검증 실패는 한 번의 수정을 유도할 수 있습니다. 전송 중단은 턴을 종료합니다.
 

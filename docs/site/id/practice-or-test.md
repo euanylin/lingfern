@@ -10,7 +10,7 @@ description: "Bandingkan petunjuk, kontrol pemutaran, dan umpan balik dalam kedu
 
 Pada soal isian, `Use match 2 of 3` berarti ada tiga kalimat yang cocok. Isikan kata dari kalimat kedua. Untuk soal menyimak, waktu dalam kurung menunjukkan perkiraan posisi untuk memutar ulang kalimat tersebut.
 
-Saat melanjutkan draf yang sama di perangkat yang sama, Anda dapat melihat petunjuk yang sudah dibuka untuk setiap soal. Tingkat petunjuk dicatat per soal saat jawaban dikirim. Draf lama atau draf yang dipulihkan lewat sinkronisasi atau cadangan sebelum dikirim mungkin hanya menyimpan satu tingkat petunjuk untuk semua soal dari satu bacaan atau rekaman.
+Jika Anda melanjutkan di perangkat yang sama, petunjuk yang sudah dibuka tetap terlihat pada setiap soal. Sebelum jawaban dikirim, hanya tingkat petunjuk tertinggi untuk tiap bacaan atau rekaman yang disinkronkan. Jika Anda membuka petunjuk dengan tingkat yang sama atau lebih rendah di perangkat lain lalu mengirim jawaban dari perangkat pertama, petunjuk itu mungkin tidak tercatat pada soal terkait. Jika hanya tingkat keseluruhan yang tersedia, tingkat itu berlaku untuk semua soal pada materi tersebut.
 
 Jika satu pelajaran memiliki lebih dari 100 kolom jawaban, **Lembar jawaban** dan umpan balik setelah pengiriman ditampilkan menurut rentang nomor soal. Draf tetap tersimpan saat Anda memilih rentang lain. Semua bagian dari satu soal tetap berada dalam rentang yang sama.
 

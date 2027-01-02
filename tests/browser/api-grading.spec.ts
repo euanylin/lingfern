@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { lessonSchema, type Lesson } from '../../src/shared/content';
 import { languagePacks } from '../../src/locales';
 import { paletteIds } from '../../src/shared/palettes';
 import type { GradeContext } from '../../src/shared/aiGrading';
-import { fillQuestion, focusQuestion, playMaterial, submitWorkspace } from './workspace';
+import { completeWorkspace, fillQuestion, focusQuestion, openSnapshot, playMaterial, submitWorkspace } from './workspace';
 import { openWritingPanels } from './writing-workspace';
 import { expectPickerAlignment, selectPicker } from './picker';
 
@@ -50,6 +51,38 @@ async function setupProvider(page: Page, primaryModel = model) {
   await pick(page, '全局默认模型', new RegExp(primaryModel));
   return requests;
 }
+
+test('a key edit cannot outlive a replacement or removal in another tab', async ({ page, context }) => {
+  await setupProvider(page);
+  const peer = await context.newPage();
+  await peer.goto('/settings');
+  const t = languagePacks['zh-Hans'].writing;
+  const card = page.locator('.api-keys');
+  const open = card.locator('[title="' + t.editKey + '"]');
+  const form = card.locator('.writing-credential-rename');
+  const change = (remove: boolean) => peer.evaluate(async remove => {
+    const { settings } = await import('/src/data/db.ts' as string);
+    const { readAiCredentials, saveAiKey, removeAiKey } = await import('/src/data/aiVault.ts' as string);
+    const profileId = (await settings.get('activeProfile'))?.value ?? 'local-guest';
+    const [record] = await readAiCredentials(profileId);
+    if (remove) await removeAiKey(profileId, record.id);
+    else await saveAiKey(profileId, { ...record, key: 'synthetic-replacement-way-1' });
+  }, remove);
+  try {
+    await open.click();
+    await form.locator('input[name=baseUrl]').fill(revisedEndpoint);
+    await form.locator('[type=submit]').click();
+    await expect(form.getByRole('alert')).toContainText(revisedEndpoint);
+    await change(false);
+    await expect(form).toHaveCount(0);
+    await open.click();
+    await expect(form.locator('input[name=baseUrl]')).toHaveValue(endpoint);
+    await expect(form.getByRole('alert')).toHaveCount(0);
+    await change(true);
+    await expect(form).toHaveCount(0);
+    await expect(card.locator('.writing-add-credential')).toBeEnabled();
+  } finally { await peer.close(); }
+});
 
 test('custom endpoint validation follows the language and clears on correction or cancellation', async ({ page, context }) => {
   await setupProvider(page);
@@ -158,7 +191,7 @@ async function prepareMcp(page: Page, plan: boolean) {
   })).toBe(!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches));
   await expect(dialog).toHaveCount(0);
   await page.locator('.api-grade-controls').getByRole('button',{name:'MCP 服务'}).click();
-  const tab = page.context().browser()?.browserType().name() === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const tab = tabKey(page.context().browser()?.browserType().name());
   const close = dialog.locator('.mcp-title button');
   const tools = dialog.locator('.api-tools > summary');
   await close.focus();
@@ -191,6 +224,94 @@ async function openPractice(page: Page, lesson: Lesson) {
   await page.goto(`/learn/${id}`);
   return id;
 }
+
+test('practice feedback identifies the recipient when model names and key suffixes match', async ({ page }) => {
+  const { lesson } = await openSnapshot(page, 'a1-reading', true);
+  await completeWorkspace(page, lesson);
+  const calls: string[] = [];
+  await page.route('**/api/writing/generate', route => {
+    calls.push(route.request().postDataJSON().baseUrl);
+    return sse(route, JSON.stringify({ intent: 'answer', answer: 'Synthetic feedback.' }));
+  });
+  const profileId = await page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string);
+    const { saveAiKey } = await import('/src/data/aiVault.ts' as string);
+    const { writeApiSettings } = await import('/src/data/apiSettings.ts' as string);
+    const profileId = (await settings.get('activeProfile'))?.value ?? 'local-guest';
+    const models = ['school', 'personal', 'other'].map(id => ({
+      provider: 'custom', model: 'shared', credentialId: id,
+      baseUrl: 'https://' + (id === 'other' ? 'school' : id) + '.example.com/private-' + id,
+    }));
+    for (const { credentialId: id, baseUrl } of models) {
+      await saveAiKey(profileId, { id, provider: 'custom', baseUrl, label: 'Gateway', key: 'synthetic-' + id + '-8888' });
+    }
+    await writeApiSettings(profileId, () => ({ profileId, models, defaultModel: 'custom/shared#school', choices: {} }));
+    return profileId;
+  });
+  const handoff = page.locator('.ai-handoff').first();
+  await handoff.locator(':scope > summary').click();
+  const ask = handoff.getByRole('button', { name: /^发送预览内容并提问.*shared/ });
+  const assign = (id: string) => page.evaluate(async ({ profileId, id }) => {
+    const { chooseApiModel } = await import('/src/app/api/useApiSettings.ts' as string);
+    await chooseApiModel(profileId, 'reading', 'custom/shared#' + id);
+  }, { profileId, id });
+  await expect(ask).toContainText('school.example.com (2)');
+  await assign('other');
+  await expect(ask).toContainText('school.example.com (1)');
+  await assign('personal');
+  await expect(ask).toContainText('personal.example.com');
+  await expect(ask).not.toContainText(/private-|synthetic-|custom\/shared#/);
+  expect(calls).toEqual([]);
+  await ask.click();
+  await expect(handoff.locator('.ai-import .ai-preview')).toContainText('Synthetic feedback.');
+  expect(calls).toEqual(['https://personal.example.com/private-personal']);
+  await page.goto('/settings/assistant');
+  const { editKey, remove } = languagePacks['zh-Hans'].writing;
+  for (const action of [editKey, remove]) {
+    const buttons = page.locator('.writing-credentials button[title="' + action + '"]');
+    await expect(buttons).toHaveCount(3);
+    const labels = await buttons.evaluateAll(items => items.map(button => button.getAttribute('aria-label')));
+    expect(new Set(labels).size).toBe(3);
+    expect(labels.join()).not.toMatch(/private-|synthetic-/);
+    expect(labels.join()).toContain('school.example.com (2)');
+  }
+});
+
+test('skips only oversized grading items and marks their reviews', async ({ page }) => {
+  await setupProvider(page);
+  const lesson = lessonSchema.parse(JSON.parse(readFileSync('tests/fixtures/content/b1-summary-reading.json', 'utf8')));
+  const [first, second] = lesson.materials.map(material => material.questions[0]);
+  if (!('criteria' in first)) throw Error('Expected an open answer');
+  first.criteria[0].en = 'x'.repeat(1801);
+  await openPractice(page, lesson);
+  for (const [index, response] of answers.slice(0, 2).entries()) {
+    await (await focusQuestion(page, lesson, index)).getByRole('textbox').fill(response);
+  }
+  await submitWorkspace(page);
+  const requests: GradeContext[] = [];
+  await page.route('**/api/ai/grade', route => {
+    const context: GradeContext = route.request().postDataJSON().context;
+    requests.push(context);
+    return sse(route, JSON.stringify(context.items.map(item => ({
+      id: item.id, criteria: item.criteria.map(() => ({ points: 1, reason: 'Met.' })),
+    }))));
+  });
+  const t = languagePacks['zh-Hans'].api;
+  const grading = page.locator('.api-grade-controls'), reviews = page.locator('.workspace-review');
+  const grade = grading.getByRole('button', { name: t.gradeAll });
+  await grade.click();
+  await expect(reviews.nth(1).locator('.api-grade-result')).toBeVisible();
+  await expect(grading).toContainText(t.gradeTooLarge + ' 1');
+  await expect(reviews.first()).toContainText(t.gradeTooLarge);
+  await expect(reviews.first()).toContainText(answers[0]);
+  await expect(reviews.first().locator('.api-grade-result')).toHaveCount(0);
+  await expect(reviews.nth(1)).not.toContainText(t.gradeTooLarge);
+  await grade.click();
+  await expect(grading).toHaveAttribute('aria-busy', 'false');
+  await expect(grading).toContainText(t.gradeTooLarge + ' 1');
+  expect(requests.map(request => request.items.map(item => item.id))).toEqual([[second.id]]);
+  expect(JSON.stringify(requests)).not.toContain(answers[0]);
+});
 
 test('manages a shared provider and completes grading, retries, recovery and local history for reading', async ({ page, context }, info) => {
   test.setTimeout(120_000);
@@ -236,6 +357,8 @@ test('manages a shared provider and completes grading, retries, recovery and loc
   const id = await openPractice(page, lesson);
   for (const [index, answer] of answers.entries()) await (await focusQuestion(page, lesson, index)).getByRole('textbox').fill(answer);
   await (await focusQuestion(page, lesson, 3)).getByRole('button', { name: '跳过此题' }).click();
+  // Open the picker before the results finish sliding into place.
+  const entrance = await page.addStyleTag({ content: '.feedback:not([data-restored]) { animation-play-state: paused }' });
   await submitWorkspace(page);
   const grading = page.getByRole('region', { name: 'AI 批改' });
   const reviews = page.locator('.workspace-review');
@@ -263,6 +386,9 @@ test('manages a shared provider and completes grading, retries, recovery and loc
   const modelPicker = grading.getByRole('button', { name: /^选择模型: synthetic-alternate/ });
   await modelPicker.click();
   await expect(grading.getByRole('listbox')).toHaveCSS('opacity', '1');
+  await expectPickerAlignment(modelPicker, 'end');
+  await entrance.evaluate(style => { style.parentNode?.removeChild(style); });
+  await expect(page.locator('.feedback')).toHaveCSS('translate', 'none');
   await expectPickerAlignment(modelPicker, 'end');
   await page.keyboard.press('Escape');
   await expect(modelPicker).toBeFocused();

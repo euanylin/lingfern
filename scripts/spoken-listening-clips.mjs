@@ -126,6 +126,7 @@ export function clipRecord(row, clips, retained) {
 }
 
 async function main() {
+  const { writeAtomic } = await import('./atomic-file.mjs');
   const directory = 'private/corpus/spoken';
   const sources = JSON.parse(await readFile(`${directory}/processed.json`, 'utf8'));
   const aligned = JSON.parse(await readFile(`${directory}/alignment-candidates.json`, 'utf8'));
@@ -152,8 +153,7 @@ async function main() {
       clips: records.reduce((sum, record) => sum + record.clips.length, 0), audioSeconds: records.reduce((sum, record) => sum + record.clips.reduce((total, clip) => total + clip.duration, 0), 0),
       humanReviewed: 0, approvedListeningTasks: 0, published: false, records };
     const output = `${target}/${complete ? 'index' : 'index.in-progress'}.json`;
-    await writeFile(`${output}.tmp`, JSON.stringify(report));
-    await rename(`${output}.tmp`, output);
+    await writeAtomic(output, JSON.stringify(report));
     console.log(JSON.stringify({ ...report, records: undefined }));
   };
   for (const row of aligned.records) {

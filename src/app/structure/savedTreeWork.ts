@@ -8,8 +8,9 @@ export function savedTreeWork(works: readonly TreeWork[], id: string, term: stri
   if (exact) return exact;
   if (linked.length !== 1) return;
   const [work] = linked;
-  const { title } = work;
-  // Accept only an old spelling produced by folding phonetic modifier letters.
+  const title = work.title?.normalize().trim().replace(/\s+/g, ' ');
+  if (title === term) return work;
+  // Older clients also folded phonetic modifier letters.
   if (title && normalizeWithPhonetics(title) === title && title.normalize('NFKC') === term
     && title.replace(/\p{Lm}/gu, letter => letter.normalize('NFKC')) === term) return work;
 }

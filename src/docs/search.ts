@@ -1,5 +1,5 @@
 import { docsPath, isSearchIndex, type SearchEntry } from '../shared/docs';
-import { offlineDocument } from '../shared/docCache';
+import { docFileMaxBytes, offlineDocument, readDocumentText } from '../shared/docCache';
 import { referenceJson } from '../shared/referenceJson';
 import { graphemePrefix, normalizeWithPhonetics, segmentAt } from '../shared/graphemes';
 import type { Language } from '../shared/languages';
@@ -65,16 +65,15 @@ function excerpt(source: string, normalized: string, locale: Language, token: st
 export async function loadSearch(locale: Language, groups: Record<string, string>) {
   const path = docsPath(locale, 'search.json');
   try {
-    const index = await referenceJson<SearchEntry[]>(path, 'SEARCH', { credentials: 'omit' });
+    const index = await referenceJson<SearchEntry[]>(path, 'SEARCH', { credentials: 'omit', maxBytes: docFileMaxBytes });
     return makeSearch(index, locale, groups);
   } catch (error) {
-    // The connection can fail after the worker has forwarded the response headers.
-    // A page without a controlling worker may also see a server error or an empty 200.
+    // Keep redirects and client errors visible. An incomplete success can use a saved index.
     if (error instanceof Error && error.message === 'SEARCH') {
       const status = error.cause;
-      if (typeof status !== 'number' || status !== 200 && status < 500) throw error;
+      if (typeof status !== 'number' || status >= 300 && status < 500) throw error;
     }
-    const search = await offlineDocument(path, locale, async cached => makeSearch(await cached.json(), locale, groups));
+    const search = await offlineDocument(path, locale, async cached => makeSearch(JSON.parse(await readDocumentText(cached)), locale, groups));
     if (!search) throw error;
     return search;
   }

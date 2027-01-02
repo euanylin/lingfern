@@ -23,6 +23,10 @@ Lingfern normalizza la grafia in NFC e conserva parole singole, derivazioni clas
 - Per l’ungherese si usano forme possessive attestate seguite da marche di caso, compresi i suffissi assimilati. In finlandese il caso può precedere il possessivo e le sequenze di clitici sono limitate. Il compilatore scarta gli esempi che trattano forme possessive o declinate come nuovi lemmi. Le classi flessive scelte si applicano anche a käsi, vuosi, kieli, päivä e sade. I nomi d’agente finlandesi in -aja/-äjä e -ija/-ijä appartengono a classi distinte.
 - `scripts/morphology-supplements.mjs` elenca paradigmi aggiuntivi, correzioni per tipo e relazioni a priorità ridotta. Le analisi coprono alcune letture di parole isolate. I significati lessicalizzati, i dialetti, i nomi, i composti insoliti e le forme molto produttive possono richiedere un’analisi manuale.
 
+In tedesco -en può essere un suffisso derivativo se sono attestati entrambi i sostantivi e il loro rapporto di derivazione. Il participio non prende ge- dopo un prefisso inseparabile. Per gli aggettivi in -er o -em, un sostantivo con iniziale maiuscola subito dopo l’aggettivo può guidare la scelta della forma concordata. L’editor mostra fino a sei letture in ordine di priorità. Se una lettura ammette più strutture, in fondo all’elenco possono comparire fino a due alberi in più.
+
+In ungherese i confini indicati con + permettono di riconoscere alternanze del tema e derivazioni in -ik documentate. Se il sostantivo ha un paradigma proprio e un elemento breve cambia tema al plurale, la parola intera può comparire per prima. Resta disponibile la lettura come composto. Se è attestata anche una derivazione dalla testa verbale, l’albero completo del composto precede la lettura contrassegnata da MorphyNet. Entrambe conservano il modificatore.
+
 ## Riprodurre la compilazione {#reproduction}
 
 Usa l’ambiente Node.js del progetto, le sue dipendenze e `xz`. Salva i file con i nomi originali e verificali usando gli URL e gli hash SHA-256 indicati in `scripts/morphology-paradigms-sources.json`. Il compilatore legge 16 file. MorphyNet fornisce una tabella di derivazione per ciascuna delle cinque lingue e tre di flessione per il russo, l’ungherese e il finlandese. Aggiungi due file di addestramento di SIGMORPHON e sei file UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Lascia intatti l’archivio ZIP russo e il file XZ polacco.
@@ -31,7 +35,7 @@ Usa l’ambiente Node.js del progetto, le sue dipendenze e `xz`. Salva i file co
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Ometti `--check` per rigenerare i dizionari e il profilo di ricerca. La compilazione ordinaria e l’analisi locale non richiedono accesso agli archivi di origine.
+
+Con `--check` si applicano le stesse soglie a ogni insieme di prove per ciascuna lingua. La prima lettura deve corrispondere in almeno 170 casi su 200. Sono ammesse al massimo 3 segmentazioni errate su 100 parole di controllo.
 
 Per ogni lingua gli elenchi di parole annotate nei campioni di regressione, revisione e diagnosi non si sovrappongono. La revisione esclude le forme con più letture di caso e i composti privi di confini marcati. Il campione non filtrato li conserva per la diagnosi. Il confronto con SIGMORPHON verifica solo la sequenza delle foglie, senza convalidare la struttura interna, la categoria grammaticale o la flessione. I file separati di MorphyNet per il tedesco e di UniMorph per il polacco misurano la corrispondenza dei nomi per lemma, grafia, caso e numero. Le fonti si sovrappongono.

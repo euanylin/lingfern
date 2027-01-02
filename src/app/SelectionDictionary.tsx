@@ -78,7 +78,8 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
       const { community: local, ...found } = result;
       const related = found.suggestion ? [found.suggestion] : [];
       const suggestions = !local.length && !found.course.length && !found.senses.length
-        ? [...new Set([...related, ...await suggestDictionary(term, () => token === request.current).catch(() => [])])].filter(word => word !== term).slice(0, 3) : [];
+        ? [...new Set([...related, ...await suggestDictionary(term, () => token === request.current).catch(() => [])])].filter(word => word !== term).slice(0, 3)
+        : found.alternatives ?? [];
       if (token === request.current) {
         setEntry(found); setCommunity(local); setSuggestions(suggestions); setError(undefined);
       }
@@ -116,7 +117,8 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
         {loading && <p className="sr-only" role="status">{t.loading}</p>}
         {error && <p role="alert">{error === 'recordFailed' ? t.recordFailed : t.failed} <button type="button" disabled={loading} onClick={() => void lookup(term)}>{messages('app')[locale].retry}</button></p>}
         {entry && <>{entry.matched !== entry.term && <p className="muted">{t.base}: <span lang="en">{entry.matched}</span></p>}
-          {!entry.course.length && !community.length && !entry.senses.length && <><p>{t.missing}</p>{suggestions.map(word => <button className="selection-dictionary-suggestion" key={word} type="button" onClick={() => void lookup(word)}>{t.suggestion} <span lang="en">{word}</span>?</button>)}</>}
+          {!entry.course.length && !community.length && !entry.senses.length && <p>{t.missing}</p>}
+          {suggestions.map(word => <button className="selection-dictionary-suggestion" key={word} type="button" onClick={() => void lookup(word)}>{t.suggestion} <bdi lang="en">{word}</bdi>?</button>)}
           {entry.course.map((sense, i) => <article key={`${sense.term}-${i}`}><small>{t.course}</small><p lang="en">{sense.definition}</p><p className="muted" lang="en">{sense.example}</p></article>)}
           {community.map((sense, i) => <article key={`${sense.sourceId}-${i}`}><small>{t.community} · {sense.source}</small><p lang="en">{sense.definition}</p><p className="muted" lang="en">{sense.example}</p></article>)}
           {entry.senses.length > 0 && <><small>{t.source}</small>{entry.senses.slice(0, all ? undefined : 2).map(sense => <article key={sense.id}><small lang="en">{sense.pos}</small><p lang="en">{sense.definition}</p>{sense.example && <p className="muted" lang="en">{sense.example}</p>}</article>)}{entry.senses.length > 2 && !all && <button className="selection-dictionary-more" type="button" onClick={() => setAll(true)}>{t.more} ({entry.senses.length})</button>}</>}

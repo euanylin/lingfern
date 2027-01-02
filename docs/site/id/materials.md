@@ -8,7 +8,7 @@ description: "Atur cakupan membaca dan menyimak secara terpisah. Jika pilihan ma
 3. Untuk bacaan tertentu, cari dan pilih di **Materi yang digunakan**. Tentukan satu atau beberapa bentuk soal di **Jenis soal**.
 4. Kembali ke kartu dan tekan **Mulai**. Periksa **Jenis soal** di pratinjau. Soal akan muncul saat Anda memulai latihan atau tes.
 
-Untuk pelajaran yang diimpor, pilih semua materinya, maksimal 32. Biarkan **Jenis soal** pada **Otomatis** atau pilih semua jenis soal dalam pelajaran asli. Jika melebihi batas atau pilihan tidak bisa disimpan, gunakan **Cari tugas** di Hari Ini untuk mencari judul pelajaran. Daftar tugas memungkinkan Anda memulai atau melanjutkan latihan tanpa opsi **Tes**.
+Untuk pelajaran yang diimpor, pilih semua materinya, maksimal 32. Jika pelajaran mencakup soal dengan jawaban singkat, biarkan **Jenis soal** pada **Otomatis**. Jika tidak, Anda juga bisa memilih semua jenis soal dalam pelajaran asli. Jika melebihi batas atau pilihan tidak bisa disimpan, gunakan **Cari tugas** di Hari Ini untuk mencari judul pelajaran. Daftar tugas memungkinkan Anda memulai atau melanjutkan latihan tanpa opsi **Tes**.
 
 Pratinjau dapat menjelaskan alasan pemilihan otomatis. **Kunjungi lagi** menunjukkan kesalahan berturut-turut pada keterampilan yang sama. **Latihan lagi** dapat muncul jika Anda menjawab salah, menggunakan petunjuk, membuka kamus, atau meminta pemutaran rekaman yang sama lebih dari sekali. Melanjutkan setelah jeda atau mencoba lagi setelah pemutaran gagal juga dihitung sebagai permintaan baru. **Tinjau** menandakan sudah waktunya mengulang materi.
 

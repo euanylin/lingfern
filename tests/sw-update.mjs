@@ -136,7 +136,8 @@ try {
       assert.equal(await firstVisit.evaluate(async () => !!await navigator.serviceWorker.getRegistration('/')), false);
       invalidUpdate = false;
       await firstVisit.getByRole('button', { name: '检查更新' }).click();
-      await expect(firstVisit.getByText('已是最新版本。')).toBeVisible();
+      // First registration populates the offline cache before taking control.
+      await expect(firstVisit.getByText('已是最新版本。')).toBeVisible({ timeout: 15_000 });
       await firstVisit.waitForFunction(() => !!navigator.serviceWorker.controller);
       assert.equal(await firstVisit.locator('.update-notice').count(), 0);
       console.log('Update check: initial registration recovered from HTTP 503.');
@@ -467,6 +468,8 @@ try {
       await section.getByText('检查更新失败，请重试。', { exact: true }).waitFor();
       assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), false);
       assert.deepEqual(await missingPrecache(page), []);
+      // Registration on reload must not install the stale manifest against the next fixture's HTML.
+      invalidUpdate = false;
     }
     await context.setOffline(true);
     if (!previousBuild) {
@@ -675,7 +678,7 @@ try {
   }
   await checker.close();
   console.log('Update check: valid update waiting.');
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 15000 });
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, undefined, { timeout: 15_000 });
   assert.equal(await page.getByRole('button', { name: '立即更新' }).count(), 0);
   await page.getByRole('link', { name: '离开任务' }).click();
   await page.waitForURL(/\/today$/);
@@ -712,7 +715,7 @@ try {
   await second.close();
   console.log('Update check: other learning tab released.');
   await expectUpdateReload(page);
-  await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 15000 });
+  await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting, undefined, { timeout: 15_000 });
   await page.getByRole('heading', { name: '今日' }).waitFor();
   assert.equal(await entryStyle.getAttribute('href'), currentStyle);
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);

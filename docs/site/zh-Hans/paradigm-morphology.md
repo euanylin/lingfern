@@ -23,6 +23,10 @@ Lingfern 将拼写规范化为 NFC 形式，保留单词、标有类型的派生
 - 匈牙利语采用有词例支持的领属形式，格标记接在领属标记之后，也包括发生同化的后缀。芬兰语允许格标记先于领属标记，也允许有限的附着词序列。编译器会滤掉把带领属标记或已变格的词误列为新词元的条目。käsi、vuosi、kieli、päivä 和 sade 也适用选定的芬兰语屈折类别。施事名词的 -aja/-äjä 和 -ija/-ijä 分属不同类别。
 - `scripts/morphology-supplements.mjs` 列出补充范式、按类型标注的修正和优先级较低的关系。这些分析只涵盖单个词在没有上下文时的部分可能解释。词汇化义、方言、专名、罕见复合词和能产性很高的形式可能需要人工分析。
 
+德语中，如果词典同时收录两个名词及其派生关系，分析器可将 -en 识别为构词后缀。不可分前缀后不另加分词标记 ge-。以 -er 或 -em 结尾的形容词后若紧跟首字母大写的名词，分析器会参考该名词的性、数和格来排列候选。编辑器按优先级列出最多六种读法。如果同一读法有不同的构词结构，列表末尾还会显示最多两棵可单独选择的树。
+
+匈牙利语输入可用 + 标出构词边界，分析器会核对有记录的词干变化和 -ik 派生。若名词有独立的屈折范式，且较短的复合成分在复数中变换词干，整词读法可能优先，复合词读法仍可选。若还有从动词中心语派生的记录，完整复合词树排在标有 MorphyNet 的读法之前。两种读法都保留修饰成分。
+
 ## 复现构建结果 {#reproduction}
 
 使用项目指定的 Node.js 环境、依赖和 `xz` 命令。按 `scripts/morphology-paradigms-sources.json` 中的文件名、来源网址和 SHA-256 校验值准备 16 份原始文件。MorphyNet 提供五种语言的派生表和俄语、匈牙利语、芬兰语的三份屈折表，另需两份 SIGMORPHON 训练文件和六份 UniMorph 文件（`deu`、`rus`、`pol.xz`、`hun`、`fin.1`、`fin.2`）。俄语 ZIP 和波兰语 XZ 文件须保留原名和压缩格式。
@@ -31,7 +35,7 @@ Lingfern 将拼写规范化为 NFC 形式，保留单词、标有类型的派生
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 省略 `--check` 即可重新生成词典和查询配置。常规构建和本机分析都无需访问源仓库。
+
+加上 `--check` 后，每种语言的每组样本都按同一标准验收。200 个分析项中至少 170 个首选命中，100 个对照词中误拆不超过 3 个。
 
 每种语言的回归集、复核集和未筛选样本使用互不重叠的标注词表。复核集排除了格有多种解读的词形和未标出构词边界的复合词，未筛选样本保留这些例子供诊断。SIGMORPHON 对照只比较叶节点序列，无法验证内部附着关系、词类或屈折分析。另用德语 MorphyNet 和波兰语 UniMorph 文件，按词元、拼写、格和数比对名词词典的重合度。上游数据来源有重叠。

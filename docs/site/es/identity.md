@@ -40,7 +40,9 @@ Mantén las dos claves separadas y estables. Si se pierde la clave de tokens, lo
 | Endpoint | Propósito |
 |---|---|
 | `/api/auth/callback` | Callback de autorización de GitHub |
-| `/api/auth/setup` | Verificar la cuenta, la instalación y la configuración del repositorio |
+| `GET /api/auth/setup` | Verificar la cuenta y los permisos de la GitHub App instalada y volver a la configuración |
+| `POST /api/sync/inspect` | Comprobar que el repositorio seleccionado sea privado y revisar los permisos de acceso, el contenido y la marca de perfil, si existe |
+| `POST /api/sync/bind` | Tras la confirmación, volver a verificar el repositorio, crear `profile.json` si falta y guardar la vinculación |
 | `/api/auth/webhook` | Webhook firmado de GitHub |
 | `/mcp` | MCP mediante Streamable HTTP para instantáneas compartidas, herramientas del catálogo y tareas del agente |
 | `GET /api/ai/agents?discover=1` | Consultar la disponibilidad del emparejamiento y los clientes activos del navegador y grupo de pestañas. Con la sesión iniciada también se muestran los clientes OAuth autorizados |

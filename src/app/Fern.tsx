@@ -84,7 +84,7 @@ export function Fern({profileId,entries,locale}:FernProps) {
   const look=garden.looks.get(art.work.id)??{};
   return <div className="today-growth">
     <Artwork key={art.work.id} profile={profileId} prepared={art} state={state} look={look}
-      label={name+' · '+info.title+' · '+description} interactive={art.work.parts.some(p=>p.motion?.some(m=>m.trigger==='tap'))}/>
+      label={name+' · '+info.title+' · '+description} interactive/>
     {failed && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].failed}</p>}
     {garden.damaged && <p className="muted" role="status">{t.errors.damaged}</p>}
   </div>;

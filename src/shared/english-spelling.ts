@@ -1,3 +1,6 @@
+// Both dictionary lookups and morphology use these attested degree forms.
+export const extraGradable = 'bitter calm choice clever gentle grand gross handsome humble keen likely new noble odd old pleasant polite profound proud pure quiet remote safe severe simple smart still subtle wise';
+
 // Some compounds take the plural before the final component.
 export const internalPlurals = new Map<string, string>([
   ['passerby','passersby'], ['lady-in-waiting','ladies-in-waiting'],
@@ -47,4 +50,12 @@ const doubleFinal = new Set([
   'omit', 'patrol', 'permit', 'prefer', 'propel', 'rebel', 'recur', 'refer', 'regret', 'remit', 'repel',
   'submit', 'transfer', 'transmit',
 ]);
-export const requiresDoubling = (base: string) => doubleFinal.has(base);
+
+// Both indexes record doubled forms, including optional regional spellings.
+// A missing entry alone says nothing about the stress of the final syllable.
+const optionalDouble = /l$|^(?:bayonet|benefit|bias|brevet|bus|carburet|coif|combat|coquet|curvet|diagram|kidnap|nonplus|program|ricochet|worship)$/;
+export function doublingRule(base: string, attested = false) {
+  if (doubleFinal.has(base)) return 'required';
+  if (!attested) return 'none';
+  return optionalDouble.test(base) ? 'optional' : 'required';
+}

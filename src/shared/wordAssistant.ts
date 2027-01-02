@@ -46,7 +46,7 @@ export const partOrdinals: [RegExp, number][] = qualifiers.map(([n,before,id,ar]
 ]);
 partOrdinals.push([/(?:\p{L}{1,40}(?:ième|zehnte[nrs]?)|열\p{L}{0,8} ?번째)\s*(?=§)/iu,0]);
 
-export const currentEastAsianDocument = /(?:[当當]前|目前|[现現]在|打[开開])的?(?:文[档檔稿件]|稿件)|開いている文書|現在の文書|현재 문서|열려 있는 문서/u;
+export const currentEastAsianDocument = /(?:(?:[当當]前|目前|[现現]在)(?:正在)?(?:打[开開]|[开開][启啟]|[编編][辑輯])?|打[开開]|[开開][启啟]|我?正在[编編][辑輯])的?(?:文[档檔稿件章]|稿件|檔案|[论論]文|[草初手原定]稿)|開いている文書|現在の文書|현재 문서|열려 있는 문서/u;
 export const uploadedDocument = /(?:(?:我(?:[刚剛][刚剛]?)?)?上[传傳]|所附|附[加带帶])的?\s*(?:Word\s*)?(?:文[档檔件稿]|檔案)|(?:アップロードした|添付)(?:ファイル|文書)|(?:업로드한|첨부) (?:파일|문서)/iu;
 const partSource = new RegExp('^(?:'+currentEastAsianDocument.source+'|附件|…)(?:\\s*…)?\\s*(?:[中里裡]面?)?(?:的|の|의)?\\s*','u');
 
@@ -172,7 +172,7 @@ export function withoutPartLimit(text:string) {
   return plain===text ? text : plain.replace(/\s+/gu,' ').trim();
 }
 
-export const wordBodyName = /正文|本文|본문|\b(?:the )?(?:body|main text)\b|le corps(?: du texte)?|el cuerpo(?: del texto)?|den Haupttext|o corpo(?: do texto)?|il corpo(?: del testo)?|основной текст|المتن|मुख्य पाठ|\bisi(?: utama)?\b/iu;
+export const wordBodyName = /正文|本文(?![档檔件章稿])|본문|\b(?:the )?(?:body|main text)\b|le corps(?: du texte)?|el cuerpo(?: del texto)?|den Haupttext|o corpo(?: do texto)?|il corpo(?: del testo)?|основной текст|المتن|मुख्य पाठ|\bisi(?: utama)?\b/iu;
 const listJoin = /(?:[和及与與、과와とو]|\b(?:and|et|y|und|e|dan)\b|и|और)/;
 const bodyInList = new RegExp('('+wordBodyName.source+')\\s*'+listJoin.source+'|'+listJoin.source+'\\s*(?:'+wordBodyName.source+')','iu');
 

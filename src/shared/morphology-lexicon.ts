@@ -1,4 +1,4 @@
-import { internalPlurals } from './english-spelling';
+import { extraGradable, internalPlurals } from './english-spelling';
 import type { Category, Edge } from './morphology-engine';
 export type { Category, Edge } from './morphology-engine';
 import data from '../../content/morphology-en.json';
@@ -13,8 +13,9 @@ const nouns = set(data.nouns + ' ex-serviceman ex-servicewoman g-man g-woman t-m
 for (const base of internalPlurals.keys()) nouns.add(base);
 const adverbs = set(data.adverbs);
 const productive = set(data.productive);
-export const doubles = set(data.doubles);
-export const gradable = set(data.gradable + ' big sad hot nice happy young easy simple lucky wise old pretty healthy quiet hard weak smart fast tall long rich poor early clever narrow gentle');
+// The compact index excludes the dictionary's hyphenated verb spellings.
+export const doubles = set(data.doubles + ' ad-lib baby-sit belly-flop blue-pencil co-star court-martial flip-flop pistol-whip skinny-dip soft-pedal tut-tut window-shop');
+export const gradable = set(data.gradable + ' ' + extraGradable);
 export const paradigms = data.irregular;
 export const edVariants = set(data.variants);
 export const nounExceptions = data.plurals.split(' ');

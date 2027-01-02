@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { boundedJson, discardBody } from './body';
+
+export { boundedBody } from './body';
 
 export interface AuthEnv {
   AUTH_DB?: D1Database;
@@ -71,25 +74,14 @@ const tokenSchema = z.object({ access_token: z.string().min(1).max(4096), token_
 const userSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/) });
 export async function githubJson(url: string, init: RequestInit) {
   const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
+  if (!response.ok || response.status === 206) {
+    discardBody(response.body);
     throw new GithubError(response.status);
   }
-  return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, 65536)));
+  return boundedJson(response, 65536);
 }
 async function githubUser(access: string) {
   return userSchema.parse(await githubJson('https://api.github.com/user', { headers: { Authorization: `Bearer ${access}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' } }));
-}
-export async function boundedBody(body: ReadableStream<Uint8Array> | null, limit: number) {
-  const reader = body?.getReader();
-  if (!reader) throw new Error('BODY');
-  const chunks: Uint8Array[] = []; let length = 0;
-  try {
-    while (true) { const next = await reader.read(); if (next.done) break; length += next.value.byteLength; if (length > limit) { await reader.cancel().catch(() => {}); throw new Error('BODY_SIZE'); } chunks.push(next.value); }
-  } finally { reader.releaseLock(); }
-  const combined = new Uint8Array(length); let offset = 0;
-  for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.length; }
-  return combined;
 }
 
 class GithubError extends Error {
@@ -234,15 +226,14 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
     if (!validOrigin || request.headers.get('X-CSRF-Token') !== session.csrf) return privateJson({ error: 'CSRF' }, 403);
     if (url.pathname === '/api/auth/disconnect') {
       if (!request.headers.get('Content-Type')?.startsWith('application/json')) return privateJson({ error: 'CONTENT_TYPE' }, 415);
-      try { z.object({ confirm: z.literal(true) }).strict().parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body, 1024)))); }
+      try { z.object({ confirm: z.literal(true) }).strict().parse(await boundedJson(request, 1024)); }
       catch { return privateJson({ error: 'CONFIRMATION_REQUIRED' }, 400); }
       let providerRevoked = false;
       try {
         const access = await githubToken(env, session.id);
         const response = await fetch(`https://api.github.com/applications/${encodeURIComponent(env.GITHUB_CLIENT_ID)}/grant`, { method: 'DELETE', redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Basic ${btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`)}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' }, body: JSON.stringify({ access_token: access }) });
-        if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new GithubError(response.status); }
         providerRevoked = response.status === 204;
-        await response.body?.cancel();
+        discardBody(response.body);
       } catch { /* Allow local revocation while GitHub is unavailable. */ }
       await revokeAccount(db, session.id);
       const response = privateJson({ disconnected: true, providerRevoked });

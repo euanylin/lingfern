@@ -102,6 +102,20 @@ it('rechecks availability when the passage text changes and keeps task selection
  expect(corpusCanFocus(passage, 1, 'C2', 'sequence')).toBe(true);
 });
 
+it('separates beginner words and table formats in availability checks', () => {
+ const passage = { id: 'a'.repeat(64), text: 'I can see a fox.', wordCount: 5 };
+ expect(corpusCanFocus(passage, 0, 'A1', 'completion')).toBe(true);
+ expect(corpusCanFocus(passage, 1, 'B2', 'completion')).toBe(false);
+ passage.text = 'The library opened in 1991. The hall was rebuilt in 2002. The garden reopened in 2013.';
+ expect(corpusCanFocus(passage, 0, 'B2', 'completion')).toBe(true);
+ expect(corpusCanFocus(passage, 0, 'B2', 'table')).toBe(true);
+ expect(corpusCanFocus(passage, 1, 'A2', 'table')).toBe(false);
+ expect(() => corpusCanFocus(passage, -1, 'B2', 'table')).toThrow('INVALID_CORPUS_DATES');
+ passage.text = "Anna: I’m in apartment A1.\nPete: And I'm in Apartment B2!";
+ expect(corpusCanFocus(passage, 0, 'B2', 'table')).toBe(false);
+ expect(corpusCanFocus(passage, 0, 'A2', 'table')).toBe(true);
+});
+
 // Scan each passage once per rule; bound generation by operations and source families.
 function verifyRepresentatives(pool: ReturnType<typeof readingPool>, supporting: Candidate[], operation?: string) {
  if (!supporting.length) return;

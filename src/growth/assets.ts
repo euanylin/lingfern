@@ -29,10 +29,17 @@ export async function vectorAsset(raw: string, field: string): Promise<Asset> {
   if (byteSize(source)>limits.asset || (source.match(/</g)?.length ?? 0) > 2*limits.svgNodes) throw new WorkError(field,'large');
   if (!/^<svg[\s>]/.test(source) || /<!DOCTYPE|<!ENTITY|<\?|(?:href|src|style|on\w+)\s*=|<\s*(?:script|foreignObject|style|image|use)\b/i.test(source))
     throw new WorkError(field,'unsafe');
-  const xml = new DOMParser().parseFromString(source,'image/svg+xml');
-  const root = xml.documentElement;
+  const parser = new DOMParser();
+  const xml = parser.parseFromString(source,'image/svg+xml');
+  let root = xml.documentElement;
   if (root.localName !== 'svg' || xml.querySelector('parsererror')) throw new WorkError(field);
-  if (!root.getAttribute('xmlns')) root.setAttribute('xmlns',svgNS);
+  // Setting xmlns after parsing leaves the children in the empty namespace.
+  if (!root.getAttribute('xmlns')) {
+    root.removeAttribute('xmlns');
+    const declared = new XMLSerializer().serializeToString(root).replace(/^<svg/, '<svg xmlns="'+svgNS+'"');
+    root = parser.parseFromString(declared,'image/svg+xml').documentElement;
+    if (root.namespaceURI !== svgNS || root.querySelector('parsererror')) throw new WorkError(field);
+  }
   if(root.getAttribute('xmlns:xlink')==='http://www.w3.org/1999/xlink')root.removeAttribute('xmlns:xlink');
   if(['1.0','1.1','2.0'].includes(root.getAttribute('version')??''))root.removeAttribute('version');
   for(const n of ['width','height']){
@@ -94,7 +101,7 @@ export async function vectorAsset(raw: string, field: string): Promise<Asset> {
     ALLOWED_TAGS:tags, ALLOWED_ATTR:attributes, ALLOW_DATA_ATTR:false, ALLOW_ARIA_ATTR:false, PARSER_MEDIA_TYPE:'application/xhtml+xml',
   });
   ids.clear(); refs.length=0; count=0; cost=0;
-  const safe = new DOMParser().parseFromString(clean,'image/svg+xml').documentElement;
+  const safe = parser.parseFromString(clean,'image/svg+xml').documentElement;
   if (safe.tagName!=='svg') throw new WorkError(field,'unsafe');
   const vector = parse(safe,0);
   if (cost>limits.numbers) throw new WorkError(field,'large');

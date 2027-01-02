@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { sep } from 'node:path';
+import { verifyFixtureAudio } from '../scripts/fixture-audio.ts';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { lessonSchema, savedLessonSchema, questions, score, scoreParts, validateAnswer, answerText, practiceLocale } from '../src/shared/content';
@@ -26,8 +28,6 @@ import retained from '../content/retained-resource-packs.json';
 import sources from '../content/sources.json';
 import publicAudioSources from '../content/audio-sources.json';
 import fixtureAudioSources from './fixtures/audio-sources.json';
-const allAudioSources = [...publicAudioSources, ...fixtureAudioSources];
-const audioFile = (src: string) => (fixtureAudioSources.some(source => source.path === src) ? 'tests/fixtures/public' : 'public') + src;
 
 it('keeps bundled short recording paths unique for exact source lookup', () => {
   type Source = { audio: { src: string } };
@@ -65,6 +65,22 @@ const downloadable = [...packs.packs, ...retained.packs];
 const excluded = new Set(fixtureAudioSources.map(source => source.path));
 const fileSha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
+it('matches every listening fixture to its original digest and duration and rejects partial or damaged recordings', () => {
+  const drafts = [rawA2Listening, rawB1Listening, rawB2Listening, rawC1Listening, rawC2Listening];
+  const recordings = drafts.flatMap(raw => lessonSchema.parse(raw).materials.map(material => material.audio!));
+  expect(recordings).toHaveLength(fixtureAudioSources.length);
+  expect(new Set(recordings.map(audio => audio.src))).toEqual(excluded);
+  for (const { src, sha256, duration } of recordings) {
+    expect(fixtureAudioSources.find(source => source.path === src)).toMatchObject({ sha256, duration });
+  }
+  expect(verifyFixtureAudio).not.toThrow();
+});
+
+it('keeps synthetic lessons out of the app outside fixture mode', async () => {
+  const { catalogue } = await import('virtual:fixture-catalogue');
+  expect(catalogue).toEqual([]);
+});
+
 it('public assets and pack listings exclude fictional test recordings', () => {
   expect(fixtureAudioSources).toHaveLength(10);
   const drafts = ['voa-a1', 'voa-a2', 'voa-b1', 'voa-b2', 'archival-c1', 'voa-c1', 'archival-c2', 'eisenhower-c2'];
@@ -81,7 +97,8 @@ it('public assets and pack listings exclude fictional test recordings', () => {
   for (const path of excluded) expect(existsSync('public' + path)).toBe(false);
   expect(publicAudioSources.every(source => !excluded.has(source.path))).toBe(true);
   expect(resources.groups.flatMap(group => group.files).every(file => !excluded.has(file.path))).toBe(true);
-  expect(readdirSync('public/packs').filter(name => name.endsWith('.zip')).sort()).toEqual(downloadable.map(pack => pack.path.split('/').at(-1)!).sort());
+  const archives = readdirSync('public/packs', { recursive: true, encoding: 'utf8' }).filter(name => /\.zip$/i.test(name));
+  expect(archives.map(name => '/packs/' + name.split(sep).join('/')).sort()).toEqual(downloadable.map(pack => pack.path).sort());
 });
 
 it.each(downloadable)('$path matches its catalogue and excludes fictional test recordings', pack => {
@@ -257,7 +274,7 @@ describe('listening assets', () => {
     for (const material of lesson.materials) {
       const audio = material.audio!;
       const source = publicAudioSources.find(s => s.path === audio.src)!;
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
+      expect(fileSha256('public' + audio.src)).toBe(audio.sha256);
       expect(createHash('sha1').update(readFileSync('public/audio/a1-words/' + source.title)).digest('hex')).toBe(source.originalSha1);
       expect(material.blocks[0].text).toBe(source.transcript);
       expect(audio.license).toBe('CC-BY-SA-3.0');
@@ -311,6 +328,30 @@ describe('A2 information table draft', () => {
     expect(score(table, answer).correct).toBe(false);
   });
 
+  it('keeps exponents distinct in table cells without revising saved scores', () => {
+    const table = lessonSchema.parse(rawA2).materials[0].questions[0];
+    if (!('rows' in table)) throw Error('Expected table');
+    const [first, second] = table.rows;
+    first.answer = first.accepted[0] = '10³';
+    const answer = ['103', second.answer];
+    expect(score(table, answer).correct).toBe(false);
+    expect(scoreParts(table, answer, { rule: 'table-authored-variants-v2', correct: true })[0].correct).toBe(true);
+  });
+
+  it('restores a mixed-number table saved before exponents were distinguished', () => {
+    const lesson = lessonSchema.parse(rawA2), table = lesson.materials[0].questions[0];
+    if (!('rows' in table)) throw Error('Expected table');
+    const [first, second] = table.rows;
+    first.answer = '10³ and 2½';
+    first.accepted = ['103 and 2 1/2'];
+    expect(lessonSchema.safeParse(lesson).success).toBe(false);
+    expect(savedLessonSchema.parse(lesson)).toEqual(lesson);
+    expect(score(table, [first.answer, second.answer]).correct).toBe(true);
+    const old = [first.accepted[0], second.answer];
+    expect(score(table, old).correct).toBe(false);
+    expect(scoreParts(table, old, { rule: 'table-authored-variants-v2', correct: true })[0].correct).toBe(true);
+  });
+
   it('requires complete authored cells and cites both the usual rule and its exception', () => {
     const lesson = lessonSchema.parse(rawA2);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
@@ -318,7 +359,7 @@ describe('A2 information table draft', () => {
     for (const material of lesson.materials) {
       const question = material.questions[0];
       if (!('rows' in question)) throw new Error('Expected table question');
-      expect(score(question, question.rows.map(row => row.answer))).toMatchObject({ correct: true, rule: 'table-authored-variants-v2' });
+      expect(score(question, question.rows.map(row => row.answer))).toMatchObject({ correct: true, rule: 'table-authored-variants-v3' });
       expect(score(question, question.rows.map(row => row.accepted[1])).correct).toBe(true);
       expect(score(question, [...question.rows.map(row => row.answer)].reverse()).correct).toBe(false);
       expect(score(question, ['11.00', question.rows[1].answer]).correct).toBe(false);
@@ -371,23 +412,20 @@ describe('A2 ordering draft', () => {
 });
 
 describe('C2 synthetic listening draft', () => {
-  it('uses two distinct complete local recordings with timed evidence and declared provenance', () => {
+  it('has distinct scripts with timed evidence and declared provenance', () => {
     const lesson = lessonSchema.parse(rawC2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);
     for (const material of lesson.materials) {
       const audio = material.audio!;
-      const source = allAudioSources.find(item => item.path === audio.src)!;
       expect(audio.synthetic).toBe(true);
-      expect(source.sha256).toBe(audio.sha256);
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       expect(material.questions[0].additionalEvidence?.[0].blockId).toBe(material.blocks[1].id);
     }
   });
 });
 
 describe('A2 short-notice listening draft', () => {
-  it('has two local recordings, distinct roots, timed evidence and scorable responses', () => {
+  it('has distinct roots, timed evidence and scorable responses', () => {
     const lesson = lessonSchema.parse(rawA2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -395,8 +433,6 @@ describe('A2 short-notice listening draft', () => {
     for (const material of lesson.materials) {
       const audio = material.audio!;
       expect(audio.synthetic).toBe(true);
-      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if ('kind' in question && question.kind === 'completion') {
           expect(score(question, question.answer).correct).toBe(true);
@@ -453,8 +489,6 @@ describe('B1 conditional listening draft', () => {
       const audio = material.audio!;
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(45);
-      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if (!('options' in question)) throw new Error('Expected choice question');
         expect(score(question, question.answer).correct).toBe(true);
@@ -487,7 +521,7 @@ describe('B2 survey scope reading draft', () => {
 });
 
 describe('B2 survey discussion listening draft', () => {
-  it('has two local discussions with timed claim and revision evidence', () => {
+  it('has two discussions with timed claim and revision evidence', () => {
     const lesson = lessonSchema.parse(rawB2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -497,8 +531,6 @@ describe('B2 survey discussion listening draft', () => {
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(90);
       expect(audio.duration).toBeLessThanOrEqual(240);
-      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       expect(material.blocks).toHaveLength(3);
       expect(material.blocks.reduce((count, block) => count + block.text.split(/\s+/).length, 0)).toBeGreaterThanOrEqual(300);
       for (const question of material.questions) {
@@ -543,8 +575,6 @@ describe('C1 approval and indirect-intention drafts', () => {
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(120);
       expect(audio.duration).toBeLessThanOrEqual(360);
-      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if (!('options' in question)) throw new Error('Expected choice question');
         expect(score(question, question.answer).correct).toBe(true);

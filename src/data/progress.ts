@@ -6,6 +6,7 @@ import type { Attempt, Session } from './db';
 import { completionTiming } from './completionTiming';
 import { canonicalJson, eventHash, type SyncEvent, type SyncSnapshot } from '../shared/sync';
 import { questionSlots } from '../shared/practiceQuantity';
+import { measuredSum } from '../shared/measurements';
 import { indexedQuestions } from '../shared/practiceWorkspace';
 import { boundedAttempts, practiceRecordIds, syncReference } from './sync';
 
@@ -37,15 +38,27 @@ export function fernActivity(entries: ActivityEntry[]) {
     const item = JSON.stringify([attempt.rootId, attempt.questionId]);
     if (activity.items.has(item)) activity.answered.add(item);
   }
-  const result = { reading: 0, listening: 0, tests: 0 };
-  // Sum deterministically so sync/recovery order cannot change the graphic.
-  for (const [, { lesson, items, answered }] of [...sessions].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+  const credit = { reading: new Map<number, number>(), listening: new Map<number, number>() };
+  let tests = 0;
+  for (const { lesson, items, answered } of sessions.values()) {
     if (!items.size) continue;
     const completedTest = answered.size === items.size && (lesson.mode === 'test' || lesson.mode === 'check');
-    result[lesson.skill] += completedTest ? 3 : [...answered].reduce((sum, key) => sum + items.get(key)!, 0) / [...items.values()].reduce((sum, value) => sum + value, 0);
-    if (completedTest) result.tests++;
+    if (completedTest) tests++;
+    // Combine equal denominators before division to avoid order-dependent credit.
+    let slots = 1, earned = completedTest ? 3 : 1;
+    if (answered.size !== items.size) {
+      slots = earned = 0;
+      for (const [key, count] of items) {
+        slots += count;
+        if (answered.has(key)) earned += count;
+      }
+    }
+    const totals = credit[lesson.skill];
+    totals.set(slots, (totals.get(slots) ?? 0) + earned);
   }
-  return result;
+  const units = (totals: Map<number, number>) =>
+    measuredSum([...totals].sort(([a], [b]) => a - b).map(([slots, earned]) => earned / slots));
+  return { reading: units(credit.reading), listening: units(credit.listening), tests };
 }
 
 const goalKey = (lesson: Lesson) => `${lesson.skill}:${lesson.targetLevel}:${lesson.goalId}`;

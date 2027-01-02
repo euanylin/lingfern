@@ -9,9 +9,8 @@ import { copy } from '../i18n';
 import { preventRepeatedEnter } from '../ime';
 import { McpSettingsCard } from './AssistantMcp';
 import { ModelSettings } from './ModelSettings';
-import { chooseApiModel, credentialName, modelOption, saveApiModels, useApiSettings } from './useApiSettings';
+import { chooseApiModel, saveApiModels, useApiSettings } from './useApiSettings';
 import { boundCredential } from './credentials';
-import { modelName } from './agent';
 import { apiCopy } from './copy';
 import '../writing/writing.css';
 import '../writing/assistant.css';
@@ -26,7 +25,7 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
   const [saving, setSaving] = useState(false), [error, setError] = useState(false);
   const { reading, listening } = messages('firstRun_firstRunCopy')[locale];
   const names = { writing: t.title, reading, listening };
-  const options = api.available.map(choice => modelOption(choice, api.available));
+  const options = api.available.map(choice => choice.option);
   function choose(feature: ApiFeature | undefined, value: string) {
     setSaving(true); setError(false);
     void chooseApiModel(profileId, feature, value === useDefault ? undefined : value, 'assignment', api.automatic)
@@ -41,8 +40,8 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
     const inactive = missing && (boundCredential(api.credentials,missing)?.disabled ? t.keyDisabled : t.missingKey);
     return <SettingsPicker floating menuTitle={t.chooseModel} key={feature ?? useDefault} label={feature ? names[feature] : labels.defaultModel}
       value={id ?? useDefault} disabled={saving || (!options.length && !missing && !unpaired)}
-      display={selected ? modelName(selected.item) : unpaired || missing?.model}
-      displayDetail={selected ? credentialName(selected.credential) : unpaired ? 'MCP' : inactive}
+      display={selected ? selected.displayName : unpaired || missing?.model}
+      displayDetail={selected ? selected.displayDetail : unpaired ? 'MCP' : inactive}
       options={[{ value: useDefault, label: feature ? labels.useDefault : t.chooseModel }, ...options]}
       onChange={value => choose(feature, value)}/>;
   }

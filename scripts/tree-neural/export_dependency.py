@@ -4,6 +4,9 @@ import hashlib
 import json
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 import numpy as np
 import torch
 from torch import nn

@@ -8,7 +8,7 @@ description: "Instala lecturas, grabaciones o diccionarios desde la Biblioteca o
 3. Para un ZIP compatible, selecciona **Importar ZIP** en **Importar recursos**. Si un lote se interrumpe, vuelve a intentar solo los paquetes pendientes.
 4. Desconéctate y abre el diccionario, la tabla o el ejercicio instalado. Si es de escucha, reproduce el audio.
 
-En el nivel A1 empiezas escuchando palabras sueltas. Para practicar sin conexión, descarga **Sonidos y grabaciones IPA** en **Referencias**. Para las frases cortas, descarga también **Comprensión auditiva inicial** en **Comprensión auditiva**.
+En el nivel A1 empiezas escuchando palabras sueltas. Para practicar sin conexión, descarga **Sonidos y grabaciones IPA** en **Referencias**. Para las frases cortas, descarga también **Comprensión auditiva inicial** en **Comprensión auditiva**. [Consulta cuándo puedes practicar frases cortas](doc:listening).
 
 Si cambia un paquete en espera, pulsa **Reintentar**. Revisa la selección y el tamaño total y vuelve a pulsar **Descargar**.
 

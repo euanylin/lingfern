@@ -1,6 +1,6 @@
 import { graphemePrefix } from './graphemes';
 import { orderedDependencyNodes, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
-import { columnArrow, isTraceLabel, labelIndex, movementPairs, normalizeTreeInput, nullPronoun, silentFeature, withoutIndex, writtenGapSuffix } from './tree-movement';
+import { columnArrow, isTraceLabel, labelIndex, movementPairs, normalizeTreeInput, nullPronoun, silentFeature, syntaxCategory, withoutIndex, writtenGapSuffix } from './tree-movement';
 import { headDirection, localTheories, theoryConflict } from './tree-theory';
 import { isPunctuation } from './tree-punctuation';
 
@@ -17,7 +17,7 @@ type Diagnostic = {
   node:string; kind:'data'|'constraint'|'interpretation'|'variant'|'notation'; code:string;
 };
 type Labeled = {label:string;children:readonly unknown[]};
-const label = (node?: Labeled) => node ? withoutIndex(node.label).split('|')[0].replace(/⁰$/u,'') : '';
+const label = (node?: Labeled) => node ? syntaxCategory(node.label) : '';
 const bars = /^[A-Za-z]+[′']$/u;
 // With indices hidden, the clipboard can use a column address alone.
 // The silent end must stay out of any larger phrase containing it.
@@ -27,7 +27,7 @@ export const silentNode = (node: Labeled, parent?: Labeled) => !node.children.le
   isTraceLabel(node.label) || lowerCopy(node.label) || /^(?:∅(?:CAUSE)?|Ø|ε|\*[^*]*\*|(?:t|e|∅|pro|PRO)_[a-z])$/u.test(label(node))
   || columnArrow.test(node.label) && (!!writtenGapSuffix(node.label) || /^(?:t|e|∅)$/u.test(node.label.replace(columnArrow,'')))
   || parent?.label === '-NONE-' && /^\*T\*-[1-9]\d*$/u.test(node.label)
-  || silentFeature(node.label, label(parent))
+  || silentFeature(node.label, parent?.label)
   // A tagged lexical item (pro|N) or the noun in a simplified NP
   // with a determiner (a pro) is pronounced. Retain explicit control.
   || /^(?:pro|PRO)$/.test(label(node)) && (!!labelIndex(node.label) || !node.label.includes('|')

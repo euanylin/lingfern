@@ -8,6 +8,8 @@ description: "Erfasse zuerst die Hauptaussage und höre dann gezielt auf Einzelh
 3. Lies die Fragen zur Aufnahme. Pausiere oder ziehe den Regler zurück zu einem wichtigen Satz. Beim Fragenwechsel bleiben Position und Antwortentwürfe erhalten.
 4. Wähle **Übung abgeben**. Vergleiche bei jeder falschen Antwort die überhörten Wörter mit dem, was du zuerst verstanden hast.
 
+Auf **A1** beginnst du mit einzelnen Wörtern. Für kurze Sätze musst du in mindestens zwei Übungsreihen, darunter der letzten, das zweite Wort richtig erkennen. Es muss jeweils ein Wort sein, das du noch nicht geübt hast. In der letzten Reihe muss auch das erste Wort stimmen. Höre jede Aufnahme nur einmal bis zum Ende, ohne Tipps oder Wörterbuch. Wenn du bei einem Lückensatz einen Fehler machst, erneut zuhörst oder Hilfe nutzt, übe so noch eine Reihe mit neuen Wörtern.
+
 ## Korrekturen im Gespräch erkennen {#check}
 
 Notiere in `Meet at six, no, at seven.` beide Uhrzeiten. Welche wurde korrigiert? Achte beim zweiten Hören besonders auf die Wörter nach `no`.

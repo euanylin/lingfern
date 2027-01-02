@@ -53,7 +53,7 @@
     "slug": "guide",
     "group": "start",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "first-steps",
       "offline-resources",
@@ -80,22 +80,19 @@
     "slug": "listening",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-24",
+    "updated": "2027-01-01",
     "related": [
       "practice-or-test",
       "offline-resources",
       "resume"
     ],
-    "app": "/today",
-    "translationsUpdated": {
-      "ko": "2026-12-30"
-    }
+    "app": "/today"
   },
   {
     "slug": "practice-or-test",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-30",
+    "updated": "2027-01-01",
     "related": [
       "first-reading",
       "listening",
@@ -107,23 +104,19 @@
     "slug": "materials",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-29",
+    "updated": "2027-01-01",
     "related": [
       "levels",
       "teaching-coverage",
       "offline-resources"
     ],
-    "app": "/today",
-    "translationsUpdated": {
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
-    }
+    "app": "/today"
   },
   {
     "slug": "resume",
     "group": "practice",
     "kind": "tutorial",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "practice-or-test",
       "backup-sync"
@@ -149,7 +142,7 @@
     "slug": "dictionary",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "usage",
       "ipa",
@@ -186,7 +179,7 @@
     "slug": "offline-resources",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-30",
+    "updated": "2027-01-01",
     "related": [
       "install",
       "parsers",
@@ -354,7 +347,7 @@
     "slug": "structure-tree",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "syntax",
       "morphology",
@@ -362,7 +355,7 @@
     ],
     "source": "docs/structure-tree.md",
     "original": "zh-Hans",
-    "digest": "f8ce494dbfc1b60a2094c8a904e8318d782df312e11f6d969202bafd68fb9718",
+    "digest": "67d1f73d9ddec9c9bad8ff558567f1b697a52e9ecd5d31cf9c71bd9bb6c8cd8e",
     "title": "结构树编辑器使用手册",
     "description": "介绍如何从句子、括号记法或单词生成结构树，比较句法理论和构词分析，调整节点与样式，并选择保存或导出格式。"
   },
@@ -475,14 +468,15 @@
       "de": "2026-12-30",
       "es": "2026-12-30",
       "fr": "2026-12-30",
+      "hi": "2027-01-01",
       "id": "2026-12-30",
       "it": "2026-12-30",
-      "ja": "2026-12-30",
-      "ko": "2026-12-30",
+      "ja": "2027-01-01",
+      "ko": "2027-01-01",
       "pt": "2026-12-30",
       "ru": "2026-12-30",
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
+      "zh-Hans": "2027-01-01",
+      "zh-Hant": "2027-01-01"
     }
   },
   {
@@ -566,26 +560,30 @@
     "slug": "paradigm-morphology",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-29",
+    "updated": "2026-12-31",
     "related": [
       "morphology",
       "morphology-dictionaries"
     ],
     "source": "public/licenses/paradigm-morphology/README.md",
     "original": "en",
-    "digest": "4fc36d0c9cf4345c7ec07cc753ec0454c7e6c6ecb00f6b4d86582ab9cfb60d50",
+    "digest": "30c21f7d0caf84111252f1894c993a1d811defa01cf6196a0264e28602d59a9c",
     "title": "Analysing word forms with inflectional paradigms",
     "description": "Trace the paradigm tables for German, Russian, Polish, Hungarian and Finnish and review the limits of matching an inflected form to a stem.",
     "translationsUpdated": {
-      "de": "2026-12-30",
-      "es": "2026-12-30",
-      "fr": "2026-12-30",
-      "it": "2026-12-30",
-      "ja": "2026-12-30",
-      "ko": "2026-12-30",
-      "pt": "2026-12-30",
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
+      "ar": "2026-12-31",
+      "de": "2026-12-31",
+      "es": "2026-12-31",
+      "fr": "2026-12-31",
+      "hi": "2026-12-31",
+      "id": "2026-12-31",
+      "it": "2026-12-31",
+      "ja": "2026-12-31",
+      "ko": "2026-12-31",
+      "pt": "2026-12-31",
+      "ru": "2026-12-31",
+      "zh-Hans": "2026-12-31",
+      "zh-Hant": "2026-12-31"
     }
   },
   {
@@ -694,7 +692,7 @@
     "slug": "writing",
     "group": "writing",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "word",
       "writing-docx",
@@ -702,7 +700,7 @@
     ],
     "source": "docs/writing.md",
     "original": "en",
-    "digest": "d92f7d9a97e9fb5863c613811116294071107fb857e82650f1f80dd2ec21b0c9",
+    "digest": "834796b37fce08f1ea82b3ff575dd9c6695d4a0ce65e55fb76c4480cb24eaaac",
     "title": "Writing workspace reference",
     "description": "Find editing commands, document storage and recovery options, file exchange formats, model settings and ways to use writing skills and external tools."
   },
@@ -710,14 +708,14 @@
     "slug": "writing-docx",
     "group": "writing",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "files",
       "writing"
     ],
     "source": "docs/writing-docx.md",
     "original": "en",
-    "digest": "9b4f4f5ad2008874bf4e49e0dc28fc8893136ccf120f5e46bf394970fdcd7235",
+    "digest": "e937728bd0d7bd269218cd6d9ed92be446eb6fb3397dbb5415fac97e29052cd6",
     "title": "Word document compatibility on import and export",
     "description": "Check which DOCX elements remain editable, which formatting is preserved on export and when to compare the result against the original file."
   },
@@ -764,23 +762,19 @@
     "slug": "ai-feedback",
     "group": "ai",
     "kind": "tutorial",
-    "updated": "2026-12-29",
+    "updated": "2027-01-01",
     "related": [
       "api",
       "practice-or-test",
       "writing"
     ],
-    "app": "/writing",
-    "translationsUpdated": {
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
-    }
+    "app": "/writing"
   },
   {
     "slug": "mcp-clients",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-30",
+    "updated": "2027-01-01",
     "related": [
       "external-agent",
       "agent-setup",
@@ -788,7 +782,7 @@
     ],
     "source": "docs/mcp-clients.md",
     "original": "en",
-    "digest": "23676f150c4a00a20e81f068dd1d934b46e6c0b4051897f13c9345a883b6cf6a",
+    "digest": "2fdd51158f2e8afcdf62215e3bee1d57a37790f4c1c26c138fae01a6cf195c46",
     "title": "MCP client connections, permissions and sharing",
     "description": "Compare tasks sent from a paired browser tab with explicitly shared practice snapshots. Check each client’s connection method and available tools."
   },
@@ -848,7 +842,7 @@
     "slug": "backup-sync",
     "group": "data",
     "kind": "tutorial",
-    "updated": "2026-12-31",
+    "updated": "2027-01-02",
     "related": [
       "restore",
       "offline-resources",
@@ -860,36 +854,22 @@
     "slug": "growth",
     "group": "data",
     "kind": "reference",
-    "updated": "2026-12-29",
+    "updated": "2027-01-01",
     "related": [
       "companion",
       "backup-sync"
     ],
     "source": "docs/growth.md",
     "original": "zh-Hans",
-    "digest": "f5fb0ca0c8c6873df3889dacc3338df4d5b1fff9c0679766dadae29c4b1337e3",
+    "digest": "c8d24d0db8fc3798f5021a207d9a3cac29e0648254e0dac28bf9cf951bfbdfe9",
     "title": "「今日」伙伴的成长规则与自定义作品",
-    "description": "查阅成长值的计算方式，了解如何制作、导入、管理和备份自定义伙伴，以及各项外观设置的作用。",
-    "translationsUpdated": {
-      "ar": "2026-12-30",
-      "de": "2026-12-30",
-      "es": "2026-12-30",
-      "fr": "2026-12-30",
-      "hi": "2026-12-30",
-      "id": "2026-12-30",
-      "it": "2026-12-30",
-      "ja": "2026-12-30",
-      "ko": "2026-12-30",
-      "pt": "2026-12-30",
-      "ru": "2026-12-30",
-      "zh-Hant": "2026-12-30"
-    }
+    "description": "查阅成长值的计算方式，了解如何制作、导入、管理和备份自定义伙伴，以及各项外观设置的作用。"
   },
   {
     "slug": "development",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "project-backups",
       "release",
@@ -897,7 +877,7 @@
     ],
     "source": "docs/development.md",
     "original": "en",
-    "digest": "864d537e99cf5706e0724772b8d91482fca5c4c286edb484ac3a633a5e248606",
+    "digest": "024ebd6a903da2c24775aa5fbeabe5b43f947c7beee4e88e72bb3dcc716d0b1b",
     "title": "Local development and build checks for Lingfern",
     "description": "Start a local preview, verify the built site and troubleshoot loading or document conversion issues in a development environment."
   },
@@ -928,61 +908,31 @@
     "slug": "release",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-29",
+    "updated": "2027-01-01",
     "related": [
       "development",
       "project-backups"
     ],
     "source": "docs/release-runbook.md",
     "original": "en",
-    "digest": "fdaf444396f7550eaf185533cff5570d2fbfd95b125e3e6edb787302d5f89f65",
+    "digest": "41a0b84eed69dc4d41fede68ab4db524f406d40ccec28a661f8734ab11ede9fc",
     "title": "Lingfern release checks and recovery",
-    "description": "A maintainer’s guide to confirming authorisation, testing a release candidate, recording deployment and source sync, and determining the scope of recovery.",
-    "translationsUpdated": {
-      "ar": "2026-12-30",
-      "de": "2026-12-30",
-      "es": "2026-12-30",
-      "fr": "2026-12-30",
-      "hi": "2026-12-30",
-      "id": "2026-12-30",
-      "it": "2026-12-30",
-      "ja": "2026-12-30",
-      "ko": "2026-12-30",
-      "pt": "2026-12-30",
-      "ru": "2026-12-30",
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
-    }
+    "description": "A maintainer’s guide to confirming authorisation, testing a release candidate, recording deployment and source sync, and determining the scope of recovery."
   },
   {
     "slug": "identity",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-28",
+    "updated": "2027-01-01",
     "related": [
       "mcp-clients",
       "development"
     ],
     "source": "worker/identity-setup.md",
     "original": "en",
-    "digest": "b62baac54db3954e9e77e69c0d8dab43cf60d4b835da44cc6dab2ea068a0124e",
+    "digest": "7daddaaf24e60851186e16a20b4fc98b1b82617f54c058078e9ea1c54a1a6f05",
     "title": "Authentication, repository sync and MCP configuration",
-    "description": "Set up and verify GitHub sign-in, private repository sync and MCP connections in an isolated environment. Check which settings belong in production.",
-    "translationsUpdated": {
-      "ar": "2026-12-30",
-      "de": "2026-12-30",
-      "es": "2026-12-30",
-      "fr": "2026-12-30",
-      "hi": "2026-12-30",
-      "id": "2026-12-30",
-      "it": "2026-12-30",
-      "ja": "2026-12-30",
-      "ko": "2026-12-30",
-      "pt": "2026-12-30",
-      "ru": "2026-12-30",
-      "zh-Hans": "2026-12-30",
-      "zh-Hant": "2026-12-30"
-    }
+    "description": "Set up and verify GitHub sign-in, private repository sync and MCP connections in an isolated environment. Check which settings belong in production."
   },
   {
     "slug": "tree-analyzers",
@@ -1140,14 +1090,14 @@
     "slug": "prepare-audio",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "audio",
       "corpus"
     ],
     "source": "scripts/listening-colab.md",
     "original": "en",
-    "digest": "c5fc46ab91512c23f07fd45529aa083b13795725d065fb770a872dcb492010f6",
+    "digest": "0e907ebd12d42c7a481b37a867f57a4dbdb9247140ca4e1156185a7359ef286a",
     "title": "Preparing English listening material in Colab",
     "description": "Choose a workflow by recording source, process audio in a dedicated runtime and check acceptance criteria and restrictions for data such as FLEURS."
   },
@@ -1155,14 +1105,14 @@
     "slug": "prepare-reading",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "quotes",
       "extra-reading"
     ],
     "source": "scripts/wikiquote-colab-cli.md",
     "original": "en",
-    "digest": "84b1fe436be7955f0e17bec6c67c4a73677f9ee2d028453e082c051504e14ed0",
+    "digest": "6d30a904e24e1f41126695149d7ccc7b6f4dac5972f97df1bdbc5847c2ac676e",
     "title": "Reading passages and Wikiquote excerpts in Colab CLI",
     "description": "Process reading selections and quotations separately, limit sampling to the approved scope and verify source records before merging the results."
   },
@@ -1170,16 +1120,16 @@
     "slug": "community",
     "group": "project",
     "kind": "reference",
-    "updated": "2026-12-31",
+    "updated": "2027-01-01",
     "related": [
       "corpus",
       "licensing"
     ],
     "source": "community-content.md",
     "original": "en",
-    "digest": "16c7f62599377dd9beb92afa0a21cfe25d0b89a826884a26d63b2992daaa7976",
-    "title": "Creating community course ZIPs for offline use",
-    "description": "Check source eligibility, licences and credits, package a course for import and verify that its reading and listening material is available by topic."
+    "digest": "2798b03a689796a4ed44a814469a0b49cad95797940df7bee62f8aa857fdb2b5",
+    "title": "Community course ZIPs and offline access",
+    "description": "Check sources, licences and credits, confirm that a ZIP meets the import requirements and find reading and listening material by topic."
   },
   {
     "slug": "audio",

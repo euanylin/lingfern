@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import readingMaterials from 'virtual:reading-materials';
 import type { Corpus } from '../src/core/corpus';
 import { corpusLesson } from '../src/core/corpus';
 import { prepareCorpusPractice } from '../src/app/CorpusPractice';
@@ -20,7 +21,10 @@ import { wordListeningLesson } from '../src/core/wordListening';
 import { corpusInterestMatch, corpusOperation } from '../src/core/corpusPractice';
 import * as practiceHistory from '../src/core/corpusPractice';
 import { sentencePolarityLesson } from '../src/core/beginnerListening';
-import type { Attempt, Session } from '../src/data/db';
+import { createSession, db, markExposure, type Attempt, type Session } from '../src/data/db';
+import { deleteLearningSession, restartPractice } from '../src/data/deletion';
+import { readSyncSnapshot } from '../src/data/sync';
+import { drainUploads, local, receivePractice, resetSyncProfiles, select } from './fixtures/profile-sync';
 import wordSources from '../public/ipa/SOURCES.json';
 import sentenceSources from '../public/audio/a1-sentences/SENTENCES.json';
 
@@ -55,6 +59,41 @@ it('generates A1 reading polarity without an audio prerequisite and excludes roo
   expect(afterListening.lesson?.goalId).toBe('stated-polarity-verification');
   expect(afterListening.lesson!.materials.every(material => !heard.materials.some(old => old.rootId === material.rootId))).toBe(true);
   expect(corpusLesson).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['reading', 'delete'], ['reading', 'restart'], ['listening', 'delete'], ['listening', 'restart'],
+] as const)('respects synced A1 %s exposure after %s on another device', async (skill, operation) => {
+  await resetSyncProfiles();
+  if (skill === 'listening') {
+    const words = await vi.importActual<typeof import('../src/core/wordListening')>('../src/core/wordListening');
+    vi.mocked(wordListeningLesson).mockImplementation(words.wordListeningLesson);
+  }
+  vi.spyOn(crypto, 'getRandomValues').mockReturnValue(new Uint32Array([1, 1]));
+  const draw = async (profileId: string) => (await prepareCorpusPractice({
+    locale: 'en', profileId, preferences: { reading: 'A1', listening: 'A1', interests: [], step: 4, completed: true },
+    history: await local(profileId), records: [], online: skill === 'listening', skill,
+  })).lesson!;
+  const contacts = async (profileId: string) => (await readSyncSnapshot(profileId, db, ['exposure', 'deletion']))
+    .merged.exposures.map(({ payload }) => [payload.rootId, payload.questionId]);
+  const session = await createSession(await draw('a'), 'a');
+  const first = session.lesson.materials[0], question = first.questions[0].id;
+  await markExposure(session);
+  const seen = [[first.rootId, question]];
+  expect(await contacts('a')).toEqual(seen);
+  if (operation === 'restart') await restartPractice('a', session.id);
+  else await deleteLearningSession('a', session.id);
+  await receivePractice(await drainUploads());
+
+  const remaining = operation === 'restart' ? [] : seen;
+  for (const profile of ['a', 'b']) {
+    await select(profile);
+    expect(await local(profile)).toEqual([]);
+    expect(await contacts(profile)).toEqual(remaining);
+    const ids = (await draw(profile)).materials.flatMap(material => material.questions.map(q => q.id));
+    if (operation === 'restart') expect(ids[0], profile).toBe(question);
+    else expect(ids, profile).not.toContain(question);
+  }
 });
 
 it('routes the new A1 meaning operation only after real word prerequisites, and never changes operation on exhaustion', async () => {
@@ -232,8 +271,12 @@ it('keeps short apartment tables intact even with enough one-point alternatives'
   vi.mocked(corpusLesson).mockImplementation(core.corpusLesson);
   vi.spyOn(crypto, 'getRandomValues').mockReturnValue(new Uint32Array([0, 0]));
   const { lesson } = await prepareCorpusPractice({ ...base, skill: 'reading', preferences: { reading: 'A1', interests: [], step: 4, completed: true } });
+  const selected = vi.mocked(loadReadingCorpus).mock.lastCall?.[2];
   expect(lesson?.materials).toHaveLength(2);
   for (const material of lesson!.materials) {
+    const row = readingMaterials.rows.find(([root, , , , , a1]) => root === material.rootId && a1);
+    expect(row).toBeDefined();
+    expect(selected?.has(readingMaterials.files[row![3]].path)).toBe(true);
     expect(material.questions[0]).toMatchObject({ kind: 'table', prompt: 'Write each person’s apartment code.' });
     expect(material.quantity).toMatchObject({ baseline: 1, target: 2, actual: 2, reasons: ['intact-groups'] });
   }

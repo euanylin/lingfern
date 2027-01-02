@@ -1,6 +1,6 @@
 import { escapeMarkup as escape } from './markup.ts';
 import { localeDirection, type Locale } from './locale.ts';
-import { pageRoute } from './pageRoutes.ts';
+import { learningRoute } from './pageRoutes.ts';
 import { seoCopy } from '../locales/seo.ts';
 import { publicSearch } from './indexing.ts';
 
@@ -50,7 +50,7 @@ function publicTitle(page: PublicPage, locale: Locale) {
 export function pageSeo(pathname: string, search = '', locale: Locale = 'en') {
   const path = pathname === '/' ? '/introduction' : pathname;
   const page = publicPages[path];
-  const descriptionKey = page?.key ?? (path.startsWith('/learn/') && pageRoute(path) ? 'learn' : privateDescriptions[path]);
+  const descriptionKey = page?.key ?? (learningRoute(path) ? 'learn' : privateDescriptions[path]);
   const index = isPublicDocument(path, search);
   return {
     title: page ? publicTitle(page, locale) : 'Lingfern',

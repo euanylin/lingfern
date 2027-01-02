@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { db, profiles } from '../src/data/db';
-import { findSavedTree, lookupHistoryUrl, recordLookup, recordTree, removeLookup } from '../src/data/lookupHistory';
-import { pendingSyncBatch } from '../src/data/sync';
+import { clearLookupHistory, findSavedTree, lookupHistoryUrl, readLookupHistory, recordLookup, recordTree, removeLookup } from '../src/data/lookupHistory';
+import { pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
+import { projectLookupHistory } from '../src/shared/sync';
 import { analyze } from '../src/shared/morphology-fa';
 import { readTreeJson, treeJson } from '../src/shared/tree-diagram';
 
@@ -36,6 +37,69 @@ it.each([['ph', 'pʰ'], ['tʲ', 'tj']])('protects a full-length %s title if %s w
   await expect(recordTree(id, other, tree)).rejects.toThrow('TREE_NAME_CONFLICT');
   expect((await findSavedTree(id, first))?.id).toBe(saved);
   expect(await findSavedTree(id, other)).toBeUndefined();
+});
+
+it.each(['remove', 'clear'])('releases a full-length tree alias after %s, including for readers that fold phonetics', async action => {
+  const id = crypto.randomUUID();
+  await profiles.put({ id, name: 'Synthetic', createdAt: new Date().toISOString() });
+  await db.table('settings').put({ key: 'activeProfile', value: id });
+  const [tree] = analyze('کتاب‌ها', { language: 'fa', convention: 'standard' });
+  const first = 'ph'.padEnd(80, 'a'), other = 'pʰ'.padEnd(80, 'a');
+  const original = await recordTree(id, first, tree);
+  if (action === 'remove') await removeLookup(id, original);
+  else await clearLookupHistory(id);
+  const saved = await recordTree(id, other, tree);
+  const { batch } = (await pendingSyncBatch(id))!;
+  const folded = structuredClone(batch.events);
+  for (const event of folded) if (event.type === 'lookup' || event.type === 'lookup_remove') {
+    event.payload.term = event.payload.term.normalize('NFKC');
+  }
+  expect(projectLookupHistory(folded).map(row => row.id)).toEqual([saved]);
+  const restored = await importBackup(await inspectBackup(await exportBackup(id)));
+  expect(await findSavedTree(restored, first)).toBeUndefined();
+  expect((await findSavedTree(restored, other))?.id).toBe(saved);
+});
+
+it('protects aliases beyond the history window and on peers unseen at the time of a clear', async () => {
+  const id = crypto.randomUUID(), peer = crypto.randomUUID();
+  await db.table('settings').put({ key: 'activeProfile', value: id });
+  await db.table('syncClocks').put({ profileId: peer, logicalProfileId: id, deviceId: peer, counter: 0 });
+  const [tree] = analyze('کتاب‌ها', { language: 'fa', convention: 'standard' });
+  const first = 'ph'.padEnd(80, 'a'), other = 'pʰ'.padEnd(80, 'a');
+  await recordTree(id, first, tree);
+  const remote = await recordTree(peer, first, tree);
+  for (let i = 0; i < 100; i++) await recordLookup(id, 'dictionary', 'word ' + i);
+  expect((await readLookupHistory(id)).every(row => row.kind !== 'tree')).toBe(true);
+  await expect(recordTree(id, other, tree)).rejects.toThrow('TREE_NAME_CONFLICT');
+  await clearLookupHistory(id);
+  const { batch, hash } = (await pendingSyncBatch(peer))!;
+  await receiveSyncBatch(id, batch, hash);
+  await expect(recordTree(id, other, tree)).rejects.toThrow('TREE_NAME_CONFLICT');
+  expect((await findSavedTree(id, first))?.id).toBe(remote);
+});
+
+it('opens old tree links beyond recent history and follows only the latest surviving title', async () => {
+  const id = crypto.randomUUID();
+  await db.table('settings').put({ key: 'activeProfile', value: id });
+  const [first] = analyze('کتاب‌ها', { language: 'fa', convention: 'standard' });
+  const [second] = analyze('خانه‌ها', { language: 'fa', convention: 'standard' });
+  const original = await recordTree(id, 'Pʰ Trees', first);
+  const link = lookupHistoryUrl((await findSavedTree(id, 'Pʰ Trees'))!);
+  const query = new URL(link, 'https://lingfern.com').searchParams.get('q')!;
+  expect(query).toBe('Pʰ Trees');
+  for (let i = 0; i < 100; i++) await recordLookup(id, 'dictionary', 'word ' + i);
+  const recent = await readLookupHistory(id);
+  expect(recent).toHaveLength(100);
+  expect(recent.every(row => row.kind === 'dictionary')).toBe(true);
+  expect((await findSavedTree(id, query))?.id).toBe(original);
+  expect(await findSavedTree(id, 'Ph Trees')).toBeUndefined();
+  const updated = await recordTree(id, 'pʰ trees', second);
+  expect(await findSavedTree(id, query)).toMatchObject({ id: updated, term: 'pʰ trees', diagram: readTreeJson(treeJson(second).text) });
+  await removeLookup(id, updated);
+  expect(await findSavedTree(id, query)).toBeUndefined();
+  await recordTree(id, 'Pʰ Trees', first);
+  await clearLookupHistory(id);
+  expect(await findSavedTree(id, query)).toBeUndefined();
 });
 
 it('preserves word joiners in tree names while keeping format 3 readable by earlier clients', async () => {

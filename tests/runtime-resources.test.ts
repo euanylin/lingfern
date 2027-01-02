@@ -307,6 +307,19 @@ describe('runtime resource catalogue trust boundary', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { headers: { 'Content-Length': String(catalogueMaxBytes + 1) } })));
     await expect(module.loadRuntimeResources(true)).rejects.toThrow('RESOURCE_CATALOGUE_SIZE');
   });
+  it('requires a complete catalogue even when a partial response contains valid JSON', async () => {
+    const { readCatalogue } = await import('../src/data/catalogueReader');
+    const data = fixture();
+    const body = JSON.stringify(data);
+    const length = new TextEncoder().encode(body).length;
+    await expect(readCatalogue(new Response(body, { status: 206 }))).rejects.toThrow('RESOURCE_CATALOGUE_HTTP');
+    for (const bytes of [length - 1, length + 1]) {
+      const headers = { 'Content-Length': String(bytes) };
+      await expect(readCatalogue(new Response(body, { headers }))).rejects.toThrow('RESOURCE_CATALOGUE_SIZE');
+    }
+    const headers = { 'Content-Length': '100', 'Content-Encoding': 'gzip' };
+    await expect(readCatalogue(new Response(body, { headers }))).resolves.toEqual(data);
+  });
   it.each(['open', 'put', 'notify'])('keeps a validated network catalogue when cache %s fails', async phase => {
     const previous = fixture(), next = fixture();
     next.offline.version = 'r2';

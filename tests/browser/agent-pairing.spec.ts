@@ -31,6 +31,76 @@ assert client.post('/mcp', {})['result']['structuredContent'] == task
 `]);
 });
 
+test('the CLI stops its own POSIX children after a launcher exits with stdout still open',()=>{
+  test.skip(process.platform==='win32');
+  execFileSync('python3',['-I','-c',String.raw`
+import fcntl, os, runpy, sys, tempfile, time
+from pathlib import Path
+from unittest.mock import Mock
+runner = runpy.run_path('scripts/lingfern-agent.py')
+generate = runner['generate']
+task = dict(job='job', agent='claude_code', model='example', prompt='test', images=[])
+link = Mock()
+link.active.return_value = False
+with tempfile.TemporaryDirectory() as directory:
+    lock = Path(directory) / 'child'
+    child = f"""
+import fcntl, os, sys, time
+assert os.getpgrp() == int(sys.argv[1])
+handle = open({str(lock)!r}, 'w')
+fcntl.flock(handle, fcntl.LOCK_EX)
+print('ready', flush=True)
+time.sleep(6)
+print('leaked', flush=True)
+"""
+    launcher = f"""import os, subprocess, sys
+subprocess.Popen([sys.executable, '-I', '-c', {child!r}, str(os.getpid())])
+"""
+    args = [sys.executable, '-I', '-c', launcher]
+    def check_stopped():
+        with lock.open() as handle:
+            until = time.monotonic() + 1
+            while True:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() > until:
+                        raise AssertionError('child still running')
+                    time.sleep(0.01)
+        lock.unlink()
+    with runner['metadata_process'](args, directory, 1) as cli:
+        assert cli.stdout.readline().strip() == 'ready'
+        assert cli.stdout.readline() == ''
+    assert cli.returncode == 0
+    check_stopped()
+    generate.__globals__['invocation'] = lambda *_: (args, b'')
+    for seconds in (1, 30):
+        assert generate(link, task, [task], time.monotonic() + seconds) == ''
+        check_stopped()
+    link.active.assert_called_once_with('job')
+    args = [sys.executable, '-I', '-c', """print('{"type":"result","is_error":false,"result":"done"}')"""]
+    assert generate(link, task, [task], time.monotonic() + 10) == 'done'
+`],{timeout:20000});
+});
+
+test('the CLI uses only its process handle on non-POSIX platforms',()=>{
+  execFileSync('python3',['-I','-c',String.raw`
+import runpy
+from types import SimpleNamespace
+from unittest.mock import patch
+runner = runpy.run_path('scripts/lingfern-agent.py')
+runner['stop_client'].__globals__['os'] = SimpleNamespace(name='nt')
+for status in (None, 0):
+    with patch('subprocess.Popen') as spawn:
+        cli = spawn.return_value.__enter__.return_value
+        cli.returncode = status
+        with runner['client_process'](['synthetic'], '.'):
+            assert spawn.call_args.kwargs['start_new_session'] is False
+        assert cli.kill.call_count == int(status is None)
+`]);
+});
+
 test('the copied invitation runs the CLI adapters with isolated models for Writing, Reading and Listening',async({page})=>{
   test.setTimeout(150000);
   const directory=await mkdtemp(join(tmpdir(),'lingfern-session-'));

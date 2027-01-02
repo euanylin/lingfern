@@ -6,6 +6,9 @@ import { convertTheory } from '../src/shared/theory-conversion';
 import { generatePhrases } from '../src/shared/tree-phrases';
 import { layoutTree } from '../src/shared/tree-render';
 import { treeLatex } from '../src/shared/tree-latex';
+import { surfaceWords } from '../src/shared/tree-edit';
+import { syntaxTerminals } from '../src/shared/tree-validation';
+import { displaySyntax } from '../src/shared/theory-view';
 
 it('retains phonetic modifiers in typed and edited leaves across text copies', () => {
   const typed = drawTree('［Ｓ ［Ｎ pʰ］ ［Ｖ tʲ］］');
@@ -324,6 +327,25 @@ it('uses the full passive subject exactly once when realizing lower copies',()=>
     expect(anchorMovements(tree)).toBe(tree);
     roundTrip(tree);
   }
+});
+
+it('keeps tense features silent inside a copied relative clause with marked heads',()=>{
+  const sentence='The boy who came ran.';
+  const source=shown(drawTree(sentence),{heads:true});
+  source.analysis.original=sentence;
+  const tree=convertTheory(source,theoryPresets.minimalist);
+  expect(routes(tree,true)).toHaveLength(2);
+  const text=roundTrip(tree);
+  expect(text).toContain('[T^0 past]');
+  expect(syntaxTerminals(drawTree(text))).toEqual(['The','boy','who','came','ran','.']);
+});
+
+it.each(['T^0','I^0','T⁰','I⁰'])('distinguishes silent %s from a spoken word',head=>{
+  const tree=shown(drawTree('[TP [NP They] ['+head+' past] [VP [V walked] [P past]]]'),{empty:false});
+  const words=['They','walked','past'];
+  expect(syntaxTerminals(tree)).toEqual(words);
+  expect(surfaceWords(tree)).toEqual(words);
+  expect(displaySyntax(tree,false).nodes.filter(n=>!n.children.length).map(n=>n.label)).toEqual(words);
 });
 
 it('preserves the lexical subscript inside the full text of a lower copy',()=>{

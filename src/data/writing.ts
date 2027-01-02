@@ -1,6 +1,6 @@
 import { compareTimestamps } from '../shared/timestamps';
 import { writingGrant } from './syncClient';
-import { db, settings, syncClocks, syncEvents } from './db';
+import { db, requireActiveProfile, settings, syncClocks, syncEvents } from './db';
 import { assertCurrentChat, chatQueueKey, removeTargetChats, type Conversation } from './assistantChats';
 import { writingBackup, writingContent, writingSyncVersion, type WritingContent, type WritingRevision, type WritingExtension } from '../shared/writing';
 import { appendSyncEvent, type StoredEvent } from './sync';
@@ -103,7 +103,10 @@ export async function writingHistory(profileId: string, id: string) {
 }
 
 export function deleteWritingVersion(profileId: string, id: string, revision: string) {
-  return versions.delete([profileId, id, revision]);
+  return db.transaction('rw', settings, versions, async () => {
+    await requireActiveProfile(profileId);
+    await versions.delete([profileId, id, revision]);
+  });
 }
 
 export async function exportWriting(profileId: string) {
@@ -196,9 +199,10 @@ async function discardPurgedDrafts(profileId: string, deviceId: string, purged: 
 // A document can be restored, edited and trashed again while confirmation is open.
 export async function purgeWriting(profileId: string, targets: readonly Pick<WritingRevision, 'id' | 'revision'>[]) {
   const bases = db.table('writingSyncBase');
-  return db.transaction('rw', [documents, versions, bases, syncClocks, settings, syncEvents], async () => {
+  return db.transaction('rw', [documents, versions, bases, syncClocks, settings, syncEvents, db.table('syncBatches')], async () => {
     const clock = await syncClocks.get(profileId);
     if (clock?.deleted) throw new Error('PROFILE_DELETED');
+    await requireActiveProfile(profileId);
     const removed = new Map<string, string>();
     for (const { id, revision } of targets) {
       const row = await documents.get([profileId, id]);

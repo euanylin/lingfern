@@ -31,7 +31,7 @@ Lingfern 按語言、文字系統和可用詞類篩選詞條，統一拼寫，�
 
 Lingfern 使用的 [JMdict](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) 依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權，著作權歸 James William Breen 和 Electronic Dictionary Research and Development Group 所有。請參閱 [EDRDG 授權聲明](https://www.edrdg.org/edrdg/licence.html)、[HTML 原始碼格式的本機副本](../../../public/licenses/multilingual-morphology/EDRDG-licence.txt)及 [Wiki 格式的本機專案文件](../../../public/licenses/multilingual-morphology/JMdict-documentation.txt)。
 
-Lingfern 使用[英文版 JMdict JSON 資料](https://github.com/scriptin/jmdict-simplified)，來源為 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)。日語詞典將其中的拼寫、讀音、詞類、常用形式和動詞、形容詞類別與維基詞典中的日語資料合併，不收錄 JMdict 的釋義。
+Lingfern 使用[英文版 JMdict JSON 資料](https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip)，來源為 [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)。日語詞典將其中的拼寫、讀音、詞類、常用形式和動詞、形容詞類別與維基詞典中的日語資料合併，不收錄 JMdict 的釋義。
 
 ## 現代標準阿拉伯語 {#modern-standard-arabic}
 

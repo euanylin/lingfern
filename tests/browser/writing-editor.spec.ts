@@ -1,4 +1,4 @@
-import { failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
+import { dropOn, failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
 
@@ -132,6 +132,104 @@ test('the document title autosaves without blurring and Escape restores its orig
   await expect(row).toHaveText('保留标题');
 });
 
+async function editFromPeer(page: Page, patch: { title?: string; markdown?: string }) {
+  return page.evaluate(async patch => {
+    const { readWritingDocuments, saveWriting } = await import('/src/data/writing.ts' as string) as typeof import('../../src/data/writing');
+    const { writingFields } = await import('/src/shared/writing.ts' as string) as typeof import('../../src/shared/writing');
+    const [row] = await readWritingDocuments('local-guest');
+    const saved = await saveWriting('local-guest', row.id, row.revision, { ...writingFields(row), ...patch }, false, 'sync');
+    return saved.revision;
+  }, patch);
+}
+
+async function openTitleFields(page: Page) {
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  await openWritingPanels(page, 'documents');
+  const title = page.locator('.writing-filename');
+  const row = page.locator('#writing-documents .writing-documents-title');
+  await title.fill('Original');
+  await title.press('Enter');
+  await expect(row).toHaveText('Original');
+  const more = page.locator('.writing-documents-more');
+  const rename = page.getByRole('textbox', { name: '重命名', exact: true });
+  const openRename = async () => {
+    await more.press('Enter');
+    await page.getByRole('menuitem', { name: '重命名', exact: true }).press('Enter');
+    await expect(rename).toBeFocused();
+  };
+  return { title, row, more, rename, openRename };
+}
+
+test('Escape respects a newer document title before and after a local autosave', async ({ page }) => {
+  const { title, row } = await openTitleFields(page);
+  for (const [index, peer] of ['First peer title', 'Second peer title'].entries()) {
+    await title.focus();
+    if (index) {
+      await title.fill('Local autosave');
+      await expect(row).toHaveText('Local autosave');
+    }
+    const revision = await editFromPeer(page, { title: peer });
+    await expect(row).toHaveText(peer);
+    await expect(title).toBeFocused();
+    await title.press('Escape');
+    await expect(title).not.toBeFocused();
+    await expect(title).toHaveValue(peer);
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+    expect((await savedBody(page)).revision).toBe(revision);
+  }
+});
+
+test('both document title fields preserve newer body edits when cancelling or submitting', async ({ page }) => {
+  const { title, row, more, rename, openRename } = await openTitleFields(page);
+  const editor = page.locator('#root .docx-pages');
+  await title.fill('Local autosave');
+  await expect(row).toHaveText('Local autosave');
+  await editFromPeer(page, { markdown: 'First peer body' });
+  await expect(editor).toHaveText('First peer body');
+  await expect(title).toBeFocused();
+  await title.press('Escape');
+  await expect(row).toHaveText('Original');
+  expect((await savedBody(page)).markdown).toBe('First peer body');
+
+  await openRename();
+  await rename.fill('Submitted');
+  await editFromPeer(page, { markdown: 'Second peer body' });
+  await expect(editor).toHaveText('Second peer body');
+  await expect(rename).toBeFocused();
+  await rename.press('Enter');
+  await expect(more).toBeFocused();
+  await expect(row).toHaveText('Submitted');
+  expect((await savedBody(page)).markdown).toBe('Second peer body');
+});
+
+for (const surface of ['toolbar', 'sidebar']) test(`a stale ${surface} rename keeps the newer document title and offers conflict recovery`, async ({ page }) => {
+  const { title, row, more, rename, openRename } = await openTitleFields(page);
+  if (surface === 'sidebar') {
+    await openRename();
+    await rename.fill('Cancelled');
+    await rename.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(row).toHaveText('Original');
+    await openRename();
+    await rename.fill('Local');
+  } else await title.focus();
+  const revision = await editFromPeer(page, { title: 'Peer' });
+  if (surface === 'sidebar') {
+    await expect(title).toHaveValue('Peer');
+    await rename.press('Enter');
+    await expect(more).toBeFocused();
+  } else {
+    await expect(row).toHaveText('Peer');
+    await title.fill('Local');
+    await title.press('Enter');
+  }
+  await expect(page.locator('.writing-main > [role=alert]')).toContainText('另一标签页已修改文档');
+  await expect(title).toHaveValue('Local');
+  await expect(row).toHaveText('Peer');
+  expect((await savedBody(page)).revision).toBe(revision);
+});
+
 test('holding Enter to apply a font size leaves the selected text intact', async ({ page }) => {
   const editor = await openDocument(page);
   await replaceWritingText(page, 'Keep this paragraph');
@@ -226,10 +324,7 @@ test('a failed save keeps the text and offers a recoverable package before retry
   await expect(editor).toHaveText('Draft kept after a failed save.');
 });
 
-for (const conflict of [false, true]) test('Word recovery includes typing during a pending ' + (conflict ? 'conflict' : 'write failure'), async ({ page }) => {
-  const editor = await openDocument(page);
-  const initial = await savedBody(page);
-  if (!conflict) await failNextDocumentWrite(page);
+async function holdWordWrite(page: Page, conflict = false) {
   await page.evaluate(async conflict => {
     const open = indexedDB.open('lingfern');
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -256,6 +351,78 @@ for (const conflict of [false, true]) test('Word recovery includes typing during
       return get.call(this, key);
     };
   }, conflict);
+}
+
+async function delayImage(page: Page) {
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'slow.svg') {
+        File.prototype.arrayBuffer = read;
+        document.documentElement.dataset.imageRead = 'pending';
+        await new Promise<void>(resolve => window.addEventListener('release-image', () => resolve(), { once: true }));
+      }
+      return read.call(this);
+    };
+  });
+}
+
+const imageFile = { name: 'slow.svg', type: 'image/svg+xml',
+  text: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24"/></svg>' };
+
+for (const valid of [false, true]) test('moving the caret while reading ' + (valid ? 'a valid' : 'an invalid') + ' image stops the batch', async ({ page }) => {
+  const editor = await openDocument(page);
+  await replaceWritingText(page, 'Caption');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await delayImage(page);
+  await dropOn(page, '.docx-page', [
+    valid ? imageFile : { ...imageFile, text: imageFile.text.replace('<rect', '<script/><rect') },
+    { name: 'next.png', type: 'image/png', png: true },
+  ]);
+  await expect(page.locator('html')).toHaveAttribute('data-image-read', 'pending');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.evaluate(() => window.dispatchEvent(new Event('release-image')));
+  const dialog = page.getByRole('alertdialog', { name: '无法插入图片' });
+  await expect(dialog).toHaveAccessibleDescription(valid ? '插入图片前文档已更改。请重新插入图片。' : '不支持插入此图像格式。');
+  await expect(editor.locator('img')).toHaveCount(0);
+  await expect(editor).toHaveText('Caption');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+});
+
+test('a save waits for an image added during the first commit', async ({ page }) => {
+  const editor = await openDocument(page);
+  await delayImage(page);
+  await holdWordWrite(page);
+  const trigger = page.locator('.writing-file-trigger');
+  try {
+    await replaceWritingText(page, 'Caption', false);
+    await trigger.click();
+    await expect(page.locator('html')).toHaveAttribute('data-word-write', 'pending');
+    await dropOn(page, '.docx-page', [imageFile]);
+    await expect(page.locator('html')).toHaveAttribute('data-image-read', 'pending');
+    await page.evaluate(() => window.dispatchEvent(new Event('release-word-write')));
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('Caption');
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.writing-footer [data-saved]')).toHaveCount(0);
+  } finally {
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('release-word-write'));
+      window.dispatchEvent(new Event('release-image'));
+    });
+  }
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(editor.locator('img')).toHaveCount(1);
+  await page.reload();
+  await expect(editor.locator('img')).toHaveCount(1);
+  await expect(editor).toContainText('Caption');
+});
+
+for (const conflict of [false, true]) test('Word recovery includes typing during a pending ' + (conflict ? 'conflict' : 'write failure'), async ({ page }) => {
+  const editor = await openDocument(page);
+  const initial = await savedBody(page);
+  if (!conflict) await failNextDocumentWrite(page);
+  await holdWordWrite(page, conflict);
   const latest = 'New draft 后续输入';
   try {
     await replaceWritingText(page, 'Earlier draft');
@@ -271,6 +438,47 @@ for (const conflict of [false, true]) test('Word recovery includes typing during
   expect(xml.replace(/<[^>]+>/g, '')).toContain(latest);
   expect((await savedBody(page)).markdown).toBe(conflict ? 'Peer version' : initial.markdown);
   await expect(editor).toHaveText(latest);
+});
+
+for (const source of ['system', 'another tab']) test('Word paper follows theme changes from ' + source + ' without losing edits', async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  const settings = source === 'another tab' ? await context.newPage() : undefined;
+  try {
+    await settings?.goto('/settings');
+    await page.goto('/writing');
+    await page.locator('.writing-empty-create').click();
+    const editor = page.locator('#root .docx-pages');
+    const paper = editor.locator('.docx-page').first();
+    await expect(editor).toBeEditable();
+    await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const original = await editor.elementHandle();
+    await replaceWritingText(page, 'Keep this draft');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('Keep this draft');
+    await failNextDocumentWrite(page);
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+b');
+    await page.keyboard.press('ControlOrMeta+s');
+    const failure = page.locator('.writing-paged [role=alert]');
+    await expect(failure).toContainText('保存失败');
+    await expect(editor).toBeFocused();
+    for (const mode of ['dark', 'light'] as const) {
+      if (settings) {
+        await settings.locator('.settings-appearance .setting-trigger').first().click();
+        await settings.locator('.settings-appearance [role=option][data-value=' + mode + ']').click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+      } else await page.emulateMedia({ colorScheme: mode });
+      await expect(paper).toHaveCSS('background-color', mode === 'dark' ? 'rgb(51, 51, 51)' : 'rgb(255, 255, 255)');
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveText('Keep this draft');
+      await expect(failure).toContainText('保存失败');
+      expect(await original.evaluate(node => node.isConnected)).toBe(true);
+    }
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('**Keep this draft**');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect.poll(async () => (await savedBody(page)).markdown.trim()).toBe('Keep this draft');
+  } finally { await settings?.close(); }
 });
 
 test('changing language in another tab keeps the Word draft and undo history', async ({ page }) => {

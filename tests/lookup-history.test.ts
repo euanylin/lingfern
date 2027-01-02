@@ -85,6 +85,7 @@ it('keeps lookups after failed deletion and rejects a changed active profile', a
   expect(await readLookupHistory('p')).toEqual(before); write.mockRestore();
   await settings.put({ key: 'activeProfile', value: 'other' });
   await expect(removeLookup('p', before[0].id)).rejects.toThrow('SYNC_SCOPE_CHANGED');
+  await expect(clearLookupHistory('p')).rejects.toThrow('SYNC_SCOPE_CHANGED');
   expect(await readLookupHistory('p')).toEqual(before);
 });
 

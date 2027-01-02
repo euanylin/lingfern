@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { chatPrefix, chatQueueKey, chatRemovals, indexChatEvents, parseLocal, queueChat, sameConversation, type ChatIndex, type ChatScope, type Conversation } from './assistantChats';
 import { db, settings, syncClocks, syncEvents } from './db';
-import { readLookupHistory } from './lookupHistory';
+import { readCurrentTreeSnapshots } from './lookupHistory';
 import { readTreeDraft, readTreeWorks, savedSnapshot, treeChat, type TreeDraft } from './treeDraft';
 import { identifier } from '../growth/appearance';
 import { readWritingDocument } from './writing';
 import { queueWriting } from './writingSync';
+import type { WritingSyncBase } from './writingBranches';
 import { writingSyncFits } from '../shared/writing';
 import { readSyncConsent } from './syncClient';
 import { treeSnapshotFits } from './sync';
@@ -13,13 +14,13 @@ import { chatFragments, chatPartLimit } from '../shared/sync';
 
 async function pendingLocalChats(profileId: string) {
   const prefix = `profile:${profileId}:assistant:`;
-  const [rows, active, works, history, removed] = await Promise.all([
+  const [rows, active, works, snapshots, removed] = await Promise.all([
     settings.where('key').startsWith(prefix).toArray(), readTreeDraft(profileId, () => {}), readTreeWorks(profileId),
-    readLookupHistory(profileId), chatRemovals(profileId, true),
+    readCurrentTreeSnapshots(profileId), chatRemovals(profileId, true),
   ]);
   const pending = new Map<string, { scope: ChatScope; chat: Conversation }>();
-  const snapshots = history.filter(row => row.kind === 'tree');
-  const trees = new Map(snapshots.map(row => [row.id, row.id]));
+  const trees = new Map<string, string>();
+  for (const id of snapshots.ids) trees.set(id, id);
   function collectTree(work: TreeDraft) {
     if (!work.workId || !work.title) return;
     const snapshot = savedSnapshot(work, snapshots);
@@ -69,11 +70,30 @@ export async function copyGuestChats(source: string, profileId: string) {
   }
 }
 
+// A deletion marker can be a document's only event. Keep just the IDs and
+// check all branches once, including revisions received before adoption.
+async function writingLinks(profileId: string) {
+  const links = new Map<string, 'trash' | 'linked'>();
+  await syncEvents.where('[profileId+type]').equals([profileId, 'writing_version']).each(({ payload }) => {
+    if (!payload.deleted) links.set(payload.id, 'linked');
+    else if (!links.has(payload.id)) links.set(payload.id, 'trash');
+  });
+  return links;
+}
+
 export async function prepareChatUploads(profileId: string, consentId: string) {
   const marker = chatQueueKey(profileId);
-  const complete = `complete:${consentId}`;
+  // Rescan older checkpoints once. They only covered the recent history page.
+  const version = 2;
+  const complete = `complete:${consentId}:${version}`;
   const checkpoint = (await settings.get(marker))?.value;
-  if (checkpoint === complete || checkpoint === `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}`) return;
+  // Receiving a peer's first usable document does not advance localRevision.
+  async function partialCheckpoint() {
+    const revision = (await syncClocks.get(profileId))?.localRevision ?? 0;
+    const count = await syncEvents.where('[profileId+type]').equals([profileId, 'writing_version']).count();
+    return `partial:${consentId}:${revision}:${count}:${version}`;
+  }
+  if (checkpoint === complete || checkpoint?.startsWith(`partial:${consentId}:`) && checkpoint === await partialCheckpoint()) return;
   await db.transaction('rw', [settings, syncClocks, syncEvents, db.table('writingDocuments'), db.table('writingSyncBase')], async () => {
     const consent = await readSyncConsent(profileId);
     if (consent?.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
@@ -82,9 +102,26 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
     });
     const { pending, changes } = await pendingLocalChats(profileId);
     let events: ChatIndex | undefined;
-    // Seed missing documents for peers without overwriting conflicts or restoring trash.
-    const documents = new Set<string>();
-    let partial = false;
+    const documents = new Map<string, boolean>();
+    let links: Awaited<ReturnType<typeof writingLinks>> | undefined;
+    let partial = false, waitingForSave = false;
+    async function readyDocument(id: string) {
+      const doc = await readWritingDocument(profileId, id);
+      if (!doc || doc.deleted) return false;
+      const base: WritingSyncBase | undefined = await db.table('writingSyncBase').get([profileId, id]);
+      if (base?.eventId && (await syncEvents.get([profileId, base.eventId]))?.payload.deleted === false) return true;
+      links ??= await writingLinks(profileId);
+      if (links.get(id) === 'linked') return true;
+      if (!writingSyncFits(doc, base?.parents)) { partial = true; return false; }
+      // Only seed a new document. Restoring trash requires an actual save
+      // under this grant, even when a chat is ready before Writing retries.
+      if (!base && !links.has(id)) await queueWriting(profileId, doc);
+      else if (!await queueWriting(profileId, doc, { saved: true, consentId })) {
+        waitingForSave = true;
+        return false;
+      }
+      return true;
+    }
     for (const { scope, chat } of pending.values()) {
       const count = chat.messages.reduce((n, m) => n + chatFragments(m), 0);
       if (count > chatPartLimit) { partial = true; continue; }
@@ -92,20 +129,14 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
         const tree = await syncEvents.get([profileId, scope.snapshotId]);
         if (!tree || !treeSnapshotFits(tree, consent.scope.profileId)) { partial = true; continue; }
       }
-      if (scope.area === 'writing' && scope.target && !documents.has(scope.target)) {
-        const doc = await readWritingDocument(profileId, scope.target);
-        if (!doc || doc.deleted) continue;
-        if (!await db.table('writingSyncBase').get([profileId, doc.id])
-          && !await syncEvents.where('[profileId+type]').equals([profileId, 'writing_version']).filter(row => row.payload.id === doc.id).first()) {
-          if (!writingSyncFits(doc)) { partial = true; continue; }
-          await queueWriting(profileId, doc);
-        }
-        documents.add(doc.id);
+      if (scope.area === 'writing' && scope.target) {
+        if (!documents.has(scope.target)) documents.set(scope.target, await readyDocument(scope.target));
+        if (!documents.get(scope.target)) continue;
       }
       events ??= await indexChatEvents(profileId, changes, pending.values());
       await queueChat(scope, chat, events);
     }
-    await settings.put({ key: marker, value: partial
-      ? `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}` : complete });
+    if (waitingForSave && !partial) return settings.delete(marker);
+    await settings.put({ key: marker, value: partial ? await partialCheckpoint() : complete });
   });
 }

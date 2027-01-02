@@ -309,6 +309,12 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dia
     expect(actions).toHaveLength(3);
     expect(actions.every(action => action.width >= 44 && action.height >= 44 && Math.abs(action.top - actions[0].top) < 1)).toBe(true);
     await trigger.click();
+    const recovery = dialog.getByRole('checkbox', { name: t.recovery, exact: true });
+    await expect(recovery).not.toBeChecked();
+    if (locale === 'zh-Hans') {
+      const words = dialog.locator('.backup-recovery .backup-word');
+      expect(await words.evaluateAll(items => items.length > 0 && items.every(item => item.getClientRects().length === 1))).toBe(true);
+    }
     await expect(input).toHaveValue('');
     await expect(input).toHaveAttribute('placeholder', 'lingfern-2026-10-24');
     expect(await input.evaluate(element => ({ start: (element as HTMLInputElement).selectionStart, end: (element as HTMLInputElement).selectionEnd }))).toEqual({ start: 0, end: 0 });
@@ -326,6 +332,7 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dia
     await expect(input).toBeFocused();
     await input.pressSequentially('My backup');
     await expect(input).toHaveValue('My backup');
+    await recovery.check();
     if (width === 1440) await page.keyboard.press('Escape');
     else await dialog.getByRole('button', { name: t.cancel, exact: true }).click();
     await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
@@ -339,6 +346,7 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dia
     const download = await pending;
     await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
     const files = unzipSync(await readFile((await download.path())!));
+    expect(files['recovery.json']).toBeUndefined();
     const selectedName = download.suggestedFilename().slice(0, -4);
     expect(JSON.parse(new TextDecoder().decode(files['manifest.json'])).profileName).toBe(selectedName);
     await page.getByLabel(t.choose).setInputFiles({ name: 'manually-renamed.zip', mimeType: 'application/zip', buffer: await readFile((await download.path())!) });

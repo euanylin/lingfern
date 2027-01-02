@@ -386,9 +386,15 @@ function setupSearch() {
   }, true);
 }
 
-function copy(text: string) {
-  if (!navigator.clipboard) { announce(t.copyError); return; }
-  void navigator.clipboard.writeText(text).then(() => announce(t.copied), () => announce(t.copyError));
+let lastCopy = 0;
+async function copy(text: string) {
+  const id = ++lastCopy;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (id === lastCopy) announce(t.copied);
+  } catch {
+    if (id === lastCopy) announce(t.copyError);
+  }
 }
 
 function setupScreenshots(zoom: HTMLDialogElement) {
@@ -462,7 +468,7 @@ function setupReading() {
   for (const link of all<HTMLAnchorElement>('.heading-link')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    copy(location.origin + docsPath(locale, page) + link.hash);
+    void copy(location.origin + docsPath(locale, page) + link.hash);
   });
   for (const button of all('[data-copy-code]')) button.addEventListener('click', () => copy(select('code', button.closest('.code-block')!).textContent!));
   for (const button of all<HTMLButtonElement>('.diagram')) button.addEventListener('click', () => {

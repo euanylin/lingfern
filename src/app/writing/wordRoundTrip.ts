@@ -5,6 +5,7 @@ import { assertWordPackage, officePackage, parseXml, word, wordHtml } from './of
 export { encodeBase64 as encodeWordSource } from '../../shared/base64';
 
 const main = 'word/document.xml';
+const strictWordNamespace = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 export { parseXml, word };
 const xmlSpace = 'http://www.w3.org/XML/1998/namespace';
 const paragraphs = 'p,h1,h2,h3,h4,h5,h6';
@@ -24,15 +25,19 @@ export function openWordSource(source: string) {
 // Keep the original bytes for unedited export. Only the working package
 // uses the Transitional namespaces understood by the paginated editor.
 export async function wordForEditing(source: ReturnType<typeof openWordSource>) {
-  if (!decoder.decode(source.files[main]).includes('http://purl.oclc.org/ooxml/wordprocessingml/main')) return source;
-  if (parseXml(source.files[main]).documentElement.namespaceURI !== 'http://purl.oclc.org/ooxml/wordprocessingml/main') return source;
+  if (!decoder.decode(source.files[main]).includes(strictWordNamespace)) return source;
+  if (parseXml(source.files[main]).documentElement.namespaceURI !== strictWordNamespace) return source;
   return (await import('./strictWord')).convertStrictWord(source.files);
 }
 
 // Give Mammoth temporary run styles on a copy. Only the generated IDs enter its style map.
 export async function formattedWordBody(files: Record<string, Uint8Array>, printing = false) {
   const { cleanWritingHtml } = await import('./markdown');
-  const xml = parseXml(files[main]);
+  let xml = parseXml(files[main]);
+  if (xml.documentElement.namespaceURI === strictWordNamespace) {
+    files = (await import('./strictWord')).convertStrictParts(files);
+    xml = parseXml(files[main]);
+  }
   const styles = new Map<string, { family: string; size: number; id: string }>();
   const child = (element: Element, name: string) => [...element.children].find(node => node.namespaceURI === word && node.localName === name);
   for (const run of xml.getElementsByTagNameNS(word, 'r')) {

@@ -2,26 +2,65 @@ import { liveQuery } from 'dexie';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readApiConnection } from '../../data/aiVault';
 import { writeApiSettings } from '../../data/apiSettings';
+import { duplicateLabels, visibleName } from '../duplicateLabels';
 import { useAgentDiscovery } from './agentDiscovery';
 import { agentChoices, modelLabel, modelName, type AgentCredential } from './agent';
 import { agentLabel, effectiveApiModel, hasAgentAssignment, type ApiFeature } from '../../shared/apiSettings';
-import { writingModelIdentity, type WritingModel } from '../../shared/writingAi';
+import { writingModelIdentity, writingProviderLabel, type WritingModel } from '../../shared/writingAi';
 import { credentialFor, type Credential } from './credentials';
 export { credentialFor, type Credential } from './credentials';
 
-const noCredentials: Credential[] = [];
+export type StoredCredential = Credential & { revision: string };
+const noCredentials: StoredCredential[] = [];
 const noModels: WritingModel[] = [];
 export const customLabel = (item: Credential) => item.label === item.key.slice(-4) || item.label==='••••' ? '' : item.label;
 export const credentialSuffix = (item: Credential) => '····' + (item.key.length>4?item.key.slice(-4):'');
 export const credentialName = (item: Credential|AgentCredential) => item.provider==='mcp' ? ['MCP',item.client].filter(Boolean).join(' · ') : [customLabel(item), credentialSuffix(item)].filter(Boolean).join(' ');
 
-type Available = ReturnType<typeof useApiSettings>['available'];
-export function modelOption(choice: Available[number], available: Available, compact = false) {
-  const { id, item, credential } = choice;
-  const label = item.provider === 'mcp' ? modelLabel(item, available)
-    : compact && !available.some(other => other.id !== id && modelName(other.item) === item.model)
-      ? item.model : item.model + ' · ' + credentialName(credential);
-  return { value: id, label };
+type Choice = { id: string; item: WritingModel; credential: Credential } | ReturnType<typeof agentChoices>[number];
+
+function repeated(names: string[]) {
+  const seen = new Set<string>(), duplicates = new Set<string>();
+  for (const name of names) {
+    if (seen.has(name)) duplicates.add(name);
+    seen.add(name);
+  }
+  return duplicates;
+}
+
+export function credentialLabels(credentials: Credential[]) {
+  const collisions = repeated(credentials.map(item => visibleName(credentialName(item))));
+  const options = credentials.map(item => {
+    let label = credentialName(item);
+    if (collisions.has(visibleName(label))) {
+      // Only the host is needed to tell gateways apart.
+      label += ' · ' + (item.baseUrl ? new URL(item.baseUrl).host : writingProviderLabel[item.provider]);
+    }
+    return { value: item.id, label };
+  });
+  return new Map(duplicateLabels(options, 'en').map(row => [row.value, { name: row.label + (row.detail ?? ''), suffix: row.detail }]));
+}
+
+// Number keys across the whole profile, even when only some offer this model.
+export function modelOptions(choices: Choice[], credentials: Credential[]) {
+  const keys = credentialLabels(credentials);
+  const names = choices.map(({ item }) => modelName(item));
+  const visible = names.map(visibleName);
+  const shared = repeated(visible);
+  const agents = repeated(visible.filter((_, index) => choices[index].item.provider === 'mcp'));
+  const labels = choices.map(({ item, credential, id }, index) => {
+    const key = credential.provider === 'mcp' ? credentialName(credential) : keys.get(credential.id)?.name ?? credentialName(credential);
+    const label = item.provider === 'mcp' ? modelLabel(item, credential, agents.has(visible[index])) : item.model + ' · ' + key;
+    return { value: id, label, key };
+  });
+  return duplicateLabels(labels, 'en').map(({ value, label, detail, key }, index) => {
+    const choice = choices[index], name = names[index];
+    const full = label + (detail ?? '');
+    const compact = choice.item.provider !== 'mcp' && !shared.has(visible[index]) ? name : full;
+    const displayName = choice.item.provider === 'mcp' && agents.has(visible[index]) ? full : name;
+    const displayDetail = choice.item.provider === 'mcp' ? key : key + (detail ?? '');
+    return { ...choice, option: { value, label: full }, compact, displayName, displayDetail };
+  });
 }
 
 export function useApiSettings(profileId: string, feature?: ApiFeature, enabled = true) {
@@ -51,10 +90,10 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
   // changing saved preferences just because a settings page was opened.
   const automatic = !value && !credentials.length && session ? discovery.initialModel : undefined;
   const modelId = (feature ? effectiveApiModel(value, feature) : value?.defaultModel) ?? automatic;
-  const available = useMemo(() => [...models.flatMap(model => {
+  const available = useMemo(() => modelOptions([...models.flatMap(model => {
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
-  }), ...agentChoices(current ? session : undefined,discovery.group)], [models,credentials,current,session,discovery.group]);
+  }), ...agentChoices(current ? session : undefined,discovery.group)], credentials), [models,credentials,current,session,discovery.group]);
   // Wait for a post-commit snapshot. Writes can beat live queries, and resets may retain the
   // same ID.
   const switching = saving || current && loaded.generation !== generation;

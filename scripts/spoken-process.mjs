@@ -1,4 +1,5 @@
-import { readFile, writeFile, stat, rename } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { writeAtomic } from './atomic-file.mjs';
 import { createHash } from 'node:crypto';
 import { chromium } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -19,15 +20,13 @@ export function prose(html) {
   return { title: document.title, sections, text: sections.map(section => section.text).join('\n\n') };
 }
 
-async function atomic(file, data) {
-  const temporary = new URL(file.href + '.tmp');
-  await writeFile(temporary, JSON.stringify(data) + '\n');
-  await rename(temporary, file);
+function save(file, data) {
+  return writeAtomic(file, JSON.stringify(data) + '\n');
 }
 
 export async function saveProcessing(directory, reportFile, records, report, complete) {
-  await atomic(new URL(complete ? 'processed.json' : 'processed.in-progress.json', directory), { version: 1, records });
-  await atomic(complete ? reportFile : new URL('processing-progress.json', directory), { ...report, complete });
+  await save(new URL(complete ? 'processed.json' : 'processed.in-progress.json', directory), { version: 1, records });
+  await save(complete ? reportFile : new URL('processing-progress.json', directory), { ...report, complete });
 }
 
 // Process independent roots concurrently; serialize commits and checkpoints.

@@ -1,3 +1,4 @@
+import { maxInstalledCorpusBanks } from '../core/corpusLimits';
 import { practiceInventory } from './practicePacks';
 import { pendingListening } from './sourcePacks';
 
@@ -34,7 +35,7 @@ export async function listeningPlan(profileId: string, online: boolean) {
   }
   const direct = !staged.size && online;
   const starter = direct && !hashes.length ? loadStarter() : undefined;
-  const draw = hashes.length >= 8 && hashes.length <= 512
+  const draw = hashes.length >= 8 && hashes.length <= maxInstalledCorpusBanks
     ? Promise.all([import('virtual:spoken-draw').then(module => installedIndex(module.default, hashes)), import('./spokenDraw')]).then(([index, module]) =>
       index ? (input: Parameters<typeof module.indexedListening>[2]) => module.indexedListening(index, hashes, input) : undefined,
     () => undefined) : undefined;

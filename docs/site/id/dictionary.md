@@ -14,6 +14,10 @@ Jika Anda mencari `children` di kamus, riwayat mencatat bentuk jamak tersebut. S
 
 Kamus mengutamakan entri yang sama persis dengan kata yang Anda ketik. Karena `tallest` dan `singed` tidak memiliki entri tersendiri, pencarian masing-masing menampilkan `tall` dan `singe`. Jika bentuk dasarnya belum pasti, kamus mungkin menampilkan saran. Pilih kata yang disarankan untuk mencarinya.
 
+Untuk frasa, pencarian `took place` menampilkan `take place`, sedangkan `ice skated` menampilkan `ice skate`.
+
+Jika ada beberapa kemungkinan bentuk dasar, pilih saran untuk melihat definisinya. Misalnya, jika `routed` merujuk pada rute perjalanan, buka `route`. Markah menyimpan makna di bawah entri yang Anda pilih.
+
 Untuk mencari kata tanpa internet, [unduh kamus ke perangkat](doc:offline-resources) terlebih dahulu.
 
 > [!TIP]

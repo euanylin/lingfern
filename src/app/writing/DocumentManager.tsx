@@ -53,13 +53,15 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
   const [menu, setMenu] = useState<string>();
   const menuRoot = useRef<HTMLDivElement>(null);
   const visibleMenu = useExitPresence(menu, menuRoot);
-  const [renaming, setRenaming] = useState<string>();
+  const [renaming, setRenaming] = useState<WritingRevision>();
   const [moving, setMoving] = useState<string>();
   const [picked, setPicked] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string>();
   const [batch, setBatch] = useState<'idle' | 'move' | 'confirm'>('idle');
   const [purging, setPurging] = useState<string>();
-  const [status, setStatus] = useState('');
+  const [result, setStatus] = useState<'batchFailed' | 'batchExported' | '' | { done: number; failed: number }>('');
+  const status = typeof result === 'string' ? result && t[result]
+    : t.batchPartial.replace('{done}', String(result.done)).replace('{failed}', String(result.failed));
   const [busy, setBusy] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   const selectAllButton = useRef<HTMLButtonElement>(null);
@@ -220,10 +222,9 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
     setBusy(true); setStatus(''); setPurging(undefined);
     try {
       const { done, failed } = await onBatch(action, rows, folder);
-      setStatus(failed ? t.batchPartial.replace('{done}', String(done)).replace('{failed}', String(failed))
-        : action === 'export' ? t.batchExported : '');
+      setStatus(failed ? { done, failed } : action === 'export' ? 'batchExported' : '');
       if (action !== 'export') setPicked([]);
-    } catch { setStatus(t.batchFailed); }
+    } catch { setStatus('batchFailed'); }
     finally {
       setBatch('idle'); setBusy(false);
       requestAnimationFrame(() => {
@@ -300,7 +301,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       {row.deleted
         ? <button type="button" role="menuitem" onClick={() => { setMenu(undefined); onTrash(row); }}><WritingIcon name="restore"/>{t.restore}</button>
         : <>
-          <button type="button" role="menuitem" onClick={() => { setMenu(undefined); setRenaming(row.id); }}><WritingIcon name="rename"/>{t.rename}</button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(undefined); setRenaming(row); }}><WritingIcon name="rename"/>{t.rename}</button>
           <button type="button" role="menuitem" onClick={() => { setMenu(undefined); onDuplicate(row); }}><WritingIcon name="plus"/>{t.duplicate}</button>
           <button type="button" role="menuitem" onClick={() => { setMenu(undefined); setMoving(row.id); }}><WritingIcon name="folder"/>{t.moveTo}</button>
         </>}
@@ -330,19 +331,24 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       <div className="writing-documents-row" data-current={current || undefined} data-menu={menu === row.id || undefined}
         data-document-id={row.id}>
         <label className="writing-row-select">{checkbox(row)}</label>
-        {!row.deleted && renaming === row.id
+        {!row.deleted && renaming?.id === row.id
           ? <form autoComplete="off" className="writing-documents-rename" onSubmit={event => {
             event.preventDefault();
-            const value = new FormData(event.currentTarget).get('title');
-            setRenaming(undefined);
-            onRename(row, String(value ?? ''));
+            event.currentTarget.querySelector('input')?.blur();
             requestAnimationFrame(() => focusRowMenu(row.id));
           }}>
-            <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={row.title} {...titleInputEvents()} autoFocus
-              onBlur={event => { setRenaming(undefined); onRename(row, event.currentTarget.value); }}
+            <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={renaming.title} {...titleInputEvents()} autoFocus
+              onBlur={event => {
+                setRenaming(undefined);
+                const value = event.currentTarget.value.trim();
+                // Rebase unrelated changes only if the title is still the one we opened.
+                if (value !== renaming.title && value !== row.title) onRename(row.title === renaming.title ? row : renaming, value);
+              }}
               onKeyDown={event => {
                 if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return;
-                event.preventDefault(); setRenaming(undefined);
+                event.preventDefault();
+                event.currentTarget.value = renaming.title;
+                event.currentTarget.blur();
                 requestAnimationFrame(() => focusRowMenu(row.id));
               }}/>
           </form>

@@ -9,6 +9,9 @@ import tempfile
 import tarfile
 import zipfile
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path('/content/lingfern-listening-diverse-20261011/fleurs-en-us')
 ACQUISITION_SHA256 = {'3f96a7e2e1a0506f72db85cd90a5aa72fe62cef813eb6ab2fbfdbd1cf4a6c272',

@@ -8,15 +8,17 @@ description: "文章と引用文を別々に処理し、公開データの抽出
 ## 公開データの処理範囲を決める {#prepare-a-scoped-public-workload}
 
 1. 利用権と利用保留中の資料を確認し、[出典の記録](../../../content/corpus/README.md#recovery-and-provenance)から処理対象を選びます。PG4710 は引き続き利用を保留し、アップロードしないでください。アップロードできるのは許可リストに明記された公開資料だけです。
-2. 処理スクリプトの入力と出力を確認します。Wikiquote には以下のパッケージ作成・実行スクリプト、対象の版と作品の許可リスト、本文の完全一致を調べるツールを使います。Wikiquote 以外の新しい読解教材には、各スクリプトの許可リストに該当する場合に `reading-expansion-colab.py`、`reading-expansion-additional-colab.py`、`reading-expansion-scope-colab.py` を使います。
+2. 処理スクリプトの入力と出力を確認します。Wikiquote には以下のパッケージ作成・実行スクリプト、対象の版と作品の許可リスト、本文の完全一致を調べるツールを使います。
 3. 最初のコマンドは既存の Wikiquote ZIP を検証します。ZIP がない場合はコマンドの末尾に `--inputs private/wikiquote/colab/inputs` を追加します。指定した別のディレクトリに、検証済みのコピーから 35 冊分の固定ファイル `content/corpus/gutenberg.json`、`content/corpus/raw/`、`private/wikiquote/`（`inventory.py`、`disambiguation-pageids.json`、`expansion/`）の入力データを復元してください。作業中のコーパスは変更しません。ローカルの `--self-test` はテスト用の ZIP を使い、パス、マニフェスト、ファイルの整合性、結果の上書き防止を確認します。引用文のパーサーのテストはクラウドで実行します。
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 作成したパッケージとマニフェストのハッシュ値を、実行スクリプトに指定された値とそれぞれ照合します。ローカルの自己テスト結果とクラウドで実行した証拠は区別して記録してください。
+
+Wikiquote 以外の読解教材を扱う 3 本のスクリプトには、保管済みの原本、ライセンス文書、出典台帳が必要です。`reading-expansion-additional-colab.py` または `reading-expansion-scope-colab.py` を実行する前に、`reading-expansion-colab.py` を変更せずに `/content/reading-expansion-colab-scope-reviewed.py` にコピーしてください。対象範囲の確認に使えるのは、指定された 2,424 段落と対応する台帳のメタデータに限られます。新しい教材は出典と利用権を別途確認してください。
 
 ## このタスク専用の環境で実行する {#execute-on-a-task-owned-runtime}
 

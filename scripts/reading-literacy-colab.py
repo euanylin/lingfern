@@ -6,6 +6,9 @@ import datetime, gzip, hashlib, io, json, os, pathlib, platform, re, subprocess,
 from collections import Counter
 from html.parser import HTMLParser
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 OUT = pathlib.Path('/content/lingfern-literacy-dialogue-20261010')
 LOG = pathlib.Path('/content/literacy-dialogue-log.txt')
 BY = 'https://creativecommons.org/licenses/by/4.0/'

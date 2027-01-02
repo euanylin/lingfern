@@ -332,6 +332,78 @@ test('shows the worked morphology example on first use and after reopening a cle
   await expect(candidates.getByRole('option')).toHaveText([/cannot be locked/, /can be unlocked/]);
 });
 
+test('undo and redo across clears keep each tree, snapshot and chat together', async ({page}) => {
+  await open(page);
+  const state = () => page.evaluate(async () => {
+    const { profiles, settings } = await import('/src/data/db.ts' as string);
+    const { readTreeWorks } = await import('/src/data/treeDraft.ts' as string);
+    const { id } = await profiles.toCollection().first();
+    const row = await settings.get('profile:' + id + ':treeDraft');
+    if (!row) return;
+    const draft = JSON.parse(row.value);
+    const others = await readTreeWorks(id);
+    return { ...draft, checkpoints: others.map((work: { workId: string }) => work.workId) };
+  });
+  const panel = agent(page), log = panel.getByRole('log'), input = panel.locator('.writing-chat-compose textarea');
+  const history = panel.getByRole('button', { name: '对话历史' });
+  const entries = panel.locator('.writing-conversation');
+  const resume = async (...topics: string[]) => {
+    await page.evaluate(async topics => {
+      const { profiles } = await import('/src/data/db.ts' as string);
+      const { readTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+      const { saveChat } = await import('/src/data/assistantChats.ts' as string);
+      const { id: profileId } = await profiles.toCollection().first();
+      const { workId: target, snapshotId } = await readTreeDraft(profileId);
+      for (const content of topics) await saveChat({profileId,area:'tree',target,snapshotId},
+        { id:crypto.randomUUID(), updated:Date.now(), messages:[{role:'user',content}] });
+    },topics);
+    await history.click();
+    await expect(entries).toHaveCount(topics.length);
+    await entries.filter({hasText:topics[0]}).click();
+    await expect(log).toContainText(topics[0]);
+  };
+  await save(page,'Before clear');
+  await expect.poll(state).toMatchObject({title:'Before clear'});
+  const first = await state();
+  await button(page,'AI 助手').click();
+  await resume('Current A','Archived A');
+  await input.fill('Draft A');
+  await button(page,'清空').click();
+  await expect(log).not.toContainText('Current A');
+  await expect(input).toHaveValue('');
+  await page.locator('#tree-label').fill('NewRoot');
+  await expect.poll(state).toMatchObject({diagram:{nodes:[{label:'NewRoot'}]},checkpoints:[first.workId]});
+  const second = await state();
+  expect(second.workId).not.toBe(first.workId);
+  expect(second.snapshotId).toBeUndefined();
+  expect(second.past).toHaveLength(1);
+  await resume('Current B');
+  await input.fill('Draft B');
+  await button(page,'清空').click();
+  await button(page,'撤销').click();
+  await expect(log).toContainText('Current B');
+  await button(page,'撤销').click();
+  await button(page,'撤销').click();
+  await expect(input).toHaveValue('Draft A');
+  await expect(log).toContainText('Current A');
+  await expect.poll(state).toMatchObject({workId:first.workId,snapshotId:first.snapshotId,checkpoints:[second.workId]});
+  expect((await state()).future).toBeUndefined();
+  await history.click();
+  await expect(entries).toHaveCount(2);
+  await expect(entries.filter({hasText:'Archived A'})).toHaveCount(1);
+  await entries.filter({hasText:'Current A'}).click();
+  await button(page,'重做').click();
+  await button(page,'重做').click();
+  await expect(input).toHaveValue('Draft B');
+  await expect(log).toContainText('Current B');
+  await expect(log).not.toContainText('Current A');
+  await button(page,'重做').click();
+  await expect.poll(async () => (await state()).checkpoints).toHaveLength(2);
+  await page.goto('/library/trees?q=Before%20clear');
+  await field(page).fill('Continue editing');
+  await expect.poll(state).toMatchObject({workId:first.workId,source:'Continue editing',chat:[{content:'Current A'}],checkpoints:[second.workId]});
+});
+
 test('redoing a clear after an ambiguous word restores the example on reload', async ({page}) => {
   await open(page);
   await chooseMode(page,'形态树');
@@ -363,6 +435,22 @@ test('keeps a clear undoable across modes and restores the example when reopenin
   await chooseMode(page,'形态树');
   await expect(field(page)).toHaveValue('ungrammatically');
   await expect(root(page)).toContainText('ungrammatically');
+  await expect(button(page,'撤销')).toBeDisabled();
+});
+
+test('restores the syntax example after leaving a clear in the other mode', async ({page}) => {
+  await open(page);
+  const original = await field(page).inputValue();
+  await button(page,'清空').click();
+  await chooseMode(page,'形态树');
+  await chooseMode(page,'句法树');
+  await expect(field(page)).toHaveValue('');
+  await expect(button(page,'撤销')).toBeEnabled();
+  await chooseMode(page,'形态树');
+  await expect.poll(async () => (await tree(page)).analysis?.mode).toBe('morphology');
+  await page.reload();
+  await chooseMode(page,'句法树');
+  await expect(field(page)).toHaveValue(original);
   await expect(button(page,'撤销')).toBeDisabled();
 });
 
@@ -1711,8 +1799,28 @@ test('exports multiline dependency labels, arrows and editable SVG text across a
   }
 });
 
+test('importing JSON into another mode retains the source of the previous board', async ({page}) => {
+  await open(page);
+  const source = field(page);
+  const original = await source.inputValue();
+  const json = JSON.stringify({root:'n1', nodes:[{id:'n1',label:'N',children:[]}],
+    analysis:{mode:'morphology',language:'en',convention:'standard',original:'lawful'}});
+  for (const pending of ['unfinished sentence', '', original]) {
+    await source.fill(pending);
+    await source.fill(json);
+    await source.press('Enter');
+    await expect(source).toHaveValue('lawful');
+    await chooseMode(page,'句法树');
+    await expect(source).toHaveValue(pending);
+  }
+  await switchTreeForm(page,'xbar');
+  await expect(source).toHaveValue(original);
+});
+
 test('large exported JSON bypasses sentence truncation and keeps the original text', async ({page}) => {
   await open(page);
+  await chooseMode(page,'形态树');
+  await field(page).fill('unfinished word');
   const source = 'a'.repeat(199990);
   const original = {root:'n1', nodes:[{id:'n1',label:'Large',children:[]}],
     analysis:{mode:'syntax',language:'en',convention:'standard',original:source}};
@@ -1733,6 +1841,8 @@ test('large exported JSON bypasses sentence truncation and keeps the original te
   await paste(json);
   await expect(root(page)).toHaveText('Large');
   expect(await field(page).inputValue()).toBe(source);
+  await chooseMode(page,'形态树');
+  await expect(field(page)).toHaveValue('unfinished word');
 });
 
 test('PDF readers can extract Unicode annotations, syntax symbols and affix labels as text',async ({page}) => {

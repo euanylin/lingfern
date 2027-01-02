@@ -8,7 +8,7 @@ import { previousParser, replaceBuildRoots } from './shared/portableWasm';
 import { verifiedResourceBytes, verifyBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
-import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
+import { assetHistorySchema, isBuildAsset, isDocumentAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 import { reusableChunks, type ChunkEntry } from './workerChunkReuse';
 import { packedNotices } from './workerNotices';
 import { ensureShell, startupAssets, usableAsset, verifiedAsset } from './workerShell';
@@ -175,6 +175,23 @@ const loadHistory = () => history ??= (async () => {
   if (stored) return assetHistorySchema.safeParse(await stored.json().catch(() => undefined)).data;
 })();
 
+async function ownsRetiredAsset(clientId: string, path: string) {
+  const state = await loadHistory();
+  if (!clientId || !state?.documents.length) return false;
+  const owners = state.documents.filter(group => group.paths.includes(path));
+  if (!owners.length) return false;
+  if (owners.some(group => group.clients.includes(clientId))) return true;
+  // Dedicated workers import their own chunks under a separate client ID.
+  const client = await sw.clients.get(clientId).catch(() => undefined);
+  if (client?.type !== 'worker') return false;
+  const entry = new URL(client.url);
+  if (entry.origin !== sw.location.origin || entry.search || !isBuildAsset(entry.pathname)
+    || state.current.includes(entry.pathname)) return false;
+  // A recovered registry may list the same worker in several releases.
+  const releases = state.documents.filter(group => group.paths.includes(entry.pathname));
+  return releases.length > 0 && releases.every(group => owners.includes(group));
+}
+
 sw.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(precache.strategy.cacheName);
@@ -183,7 +200,7 @@ sw.addEventListener('activate', event => {
     ]);
     const expected = new Set(precache.getURLsToCacheKeys().values());
     const paths = (urls: Iterable<string>) => Array.from(urls, url => url.slice(sw.location.origin.length))
-      .filter(isBuildAsset);
+      .filter(isDocumentAsset);
     const next = nextAssetHistory(previous, paths(expected), paths(cached.map(key => key.url)), windows.map(client => client.id));
     await (await caches.open(historyCache)).put(historyKey, new Response(JSON.stringify(next)));
     history = Promise.resolve(next);
@@ -216,14 +233,13 @@ registerRoute(new PrecacheRoute(precache, {
   },
 }));
 registerRoute(({ request, url }) => url.origin === sw.location.origin && !url.search &&
-  !request.headers.has('Authorization') && isBuildAsset(url.pathname), async ({ event, request, url }) => {
-  const state = await loadHistory();
-  if (state?.documents.some(group => group.clients.includes((event as FetchEvent).clientId) && group.paths.includes(url.pathname))) {
+  !request.headers.has('Authorization') && isDocumentAsset(url.pathname), async ({ event, request, url }) => {
+  if (await ownsRetiredAsset((event as FetchEvent).clientId, url.pathname)) {
     const cached = await (await caches.open(precache.strategy.cacheName)).match(url.href);
     if (cached) return cached;
   }
-  const saved = await savedAsset(url.pathname);
-  return saved ?? fetch(request);
+  if (!isBuildAsset(url.pathname)) return fetch(request);
+  return await savedAsset(url.pathname) ?? fetch(request);
 });
 // A confirmation belongs to the outgoing window only. Never cache the receipt
 // or show it to another tab that happens to be claimed at the same time.

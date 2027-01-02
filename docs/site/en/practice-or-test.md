@@ -10,7 +10,7 @@ description: "Compare hints, replay options and feedback in each mode, and decid
 
 In a gap question, `Use match 2 of 3` means three sentences fit the gap. Use the word from the second one. For listening, the time in parentheses tells you roughly where to replay the recording.
 
-When you resume the same draft on the same device, you can see the hints you opened for each question. Lingfern records the hint level per question when you submit. Older drafts and drafts restored via sync or backup before submission may retain just one hint level for all questions on a passage or recording.
+On the same device, each question keeps the hints you opened. Before submission, sync shares only the highest hint level for each passage or recording. If you open a hint at that level or below on another device, it may be missing from the question record when you submit on the first device. If only a passage or recording level is available, it applies to all its questions.
 
 In lessons with more than 100 response slots, the **Answer card** and feedback after submission group questions by number range. Select a different range to jump to it without losing draft answers. All parts of a question stay in the same range.
 

@@ -15,10 +15,28 @@
       if (matchMedia(source.media).matches) source.closest('a').href = source.srcset;
     }
   }, { once: true });
-  if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+  const navigation = performance.getEntriesByType('navigation')[0];
+  if (navigation?.type === 'reload') {
     try {
       if (sessionStorage.getItem('lingfern-reader-layout')) root.dataset.appearancePending = '';
     } catch { /* Native restoration is available without session storage. */ }
+  } else if (navigation?.type === 'navigate' && location.hash) {
+    // The browser can jump to the fragment after a reader has already scrolled.
+    const address = location.href;
+    document.addEventListener('DOMContentLoaded', () => {
+      const top = scrollY;
+      if (top <= 0 || location.href !== address) return;
+      const pending = new AbortController();
+      const cancel = () => pending.abort();
+      const options = { capture: true, passive: true, signal: pending.signal };
+      for (const event of ['pointerdown', 'touchmove', 'wheel', 'keydown', 'pagehide']) {
+        window.addEventListener(event, cancel, options);
+      }
+      window.addEventListener('load', () => {
+        cancel();
+        if (location.href === address && scrollY !== top) window.scrollTo({ top, behavior: 'instant' });
+      }, { signal: pending.signal });
+    }, { once: true });
   }
   // Keep the static page usable when a module could not load.
   const reveal = () => {

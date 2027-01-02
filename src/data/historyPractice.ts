@@ -3,35 +3,40 @@ import meaningScopes from '../../content/corpus/beginner-meaning-scopes.json';
 import shortReading from '../../content/corpus/short-reading-scopes.json';
 import { corpusCanFocus, corpusLesson, corpusMaterialRoot, corpusVerification, maxCorpusWords, readingFocusCycle, readingQuoteText, restorationWords, type Corpus } from '../core/corpus';
 import { corpusOperation, startingBounds } from '../core/corpusPractice';
-import { matchesSavedPrompt, restorationSentence } from '../core/corpusSegments';
-import { listeningComparisons, spokenCorpusLesson } from '../core/spokenCorpus';
+import { matchesSavedPrompt, matchesShortGap, restorationSentence } from '../core/corpusSegments';
+import { listeningComparisons, spokenApplications, spokenCorpusLesson } from '../core/spokenCorpus';
 import { matchingRecordingEdition, type SpokenCorpus } from '../core/spokenSchema';
 import { maxQualifiedSpokenSeconds } from '../core/spokenLongAdmission';
 import type { SentenceGap } from '../core/beginnerListening';
 import type { CorpusQuestionKind, Lesson } from '../shared/content';
 import { loadReadingCorpus, loadSpokenCorpora, reviewedReading } from './corpus';
 import { withReadingDraw } from './readingIndex';
+import { runtimeResources } from './runtimeResources';
 import type { CompletionSummary, SubmittedAnswer } from './progress';
 
 type Summary = CompletionSummary['payload'];
 type Prompt = Partial<Pick<SubmittedAnswer, 'prompt' | 'recordId' | 'sessionId' | 'contentHash' | 'rootId' | 'questionId'>>;
-type Excerpt = { text: string; language?: Parameters<typeof restorationWords>[1] };
+type Excerpt = Corpus['records'][number]['passages'][number] | SpokenCorpus['records'][number]['clips'][number];
 
 // Old single-question records do not contain a lesson. Match the gap against
 // the reviewed excerpt, never against the learner's (possibly wrong) answer.
-function savedGap(excerpt: Excerpt, prompt: string | undefined, beginner = false, rootId?: string) {
+function savedGap(excerpt: Excerpt, prompt: string | undefined, rootId: string) {
   const sentence = prompt?.split('\n').slice(1).join('\n');
   if (!sentence?.includes('________')) return;
   const [left, right] = sentence.split('________');
   const cue = prompt?.match(/^Use match \d+ of \d+\b/)?.[0];
   const { text, language } = excerpt;
+  const beginner = 'startingPoints' in excerpt && !!excerpt.startingPoints;
   let seed: number | undefined, fragment: number | undefined, count = 0;
   for (const { word, index } of restorationWords(text, language, beginner, rootId)) {
     const end = index + word.length;
     if (seed === undefined && index >= left.length && text.startsWith(left, index - left.length) && text.startsWith(right, end)) {
       // Prefer an exact sentence. Some older prompts kept only the words around the gap.
-      const found = restorationSentence(text, { start: index, end }, !rootId);
-      if (found?.gap === sentence && (!cue || found.cue === cue + '. ')) seed = count;
+      const matches = (legacy: boolean) => {
+        const found = restorationSentence(text, { start: index, end }, 'audio' in excerpt, legacy);
+        return found?.gap === sentence && (!cue || found.cue === cue + '. ');
+      };
+      if (matches(false) || matches(true)) seed = count;
       else if (!cue) fragment ??= count;
     }
     count++;
@@ -127,6 +132,15 @@ function recordedClip(banks: SpokenCorpus[], rootId: string, prefix: string) {
   const matches = banks.flatMap(bank => bank.records.filter(source => source.rootId === rootId)
     .flatMap(source => source.clips.filter(clip => clip.id.startsWith(prefix)).map(clip => ({ bank, source, clip }))));
   if (matches.length === 1) return matches[0];
+  if (matches.length > 1 && matches.every(({ bank }) => runtimeResources.sources.packs.some(pack =>
+    pack.skill === 'listening' && pack.sha256 === bank.communityPackageId))) {
+    // Reviewed copies can differ in their cache directory and the other clips in the pack.
+    const copies = new Set(matches.map(({ bank, source, clip }) => {
+      const audio = { ...clip.audio, src: clip.audio.src.replace('/audio/community-' + bank.communityPackageId + '/', '') };
+      return JSON.stringify([{ ...source, clips: undefined }, { ...clip, audio }]);
+    }));
+    if (copies.size === 1) return matches[0];
+  }
   if (matches.length !== 2) return;
   const pair = retainedListening.records.find(row => row.replacementSha256
     && matches.some(({ bank }) => bank.communityPackageId === row.sha256)
@@ -200,26 +214,33 @@ async function polarityHistory(value: Summary, prompt: string | undefined, peers
 
 const supplemental = /^corpus-[a-f0-9]{33}-(?:extra-\d+-\d+(?:-choice)?|meaning-\d+-\d+-\d+|(?:dates|order)-\d+-\d+)$/;
 
-type ReplayGroup = { responses: boolean; banks?: SpokenCorpus[] };
+type ReplayGroup = { responses: ReadonlyMap<string, string | undefined>; banks?: SpokenCorpus[] };
 
 async function replayGroup(profileId: string, value: Summary, group: Summary[], saved: (item: Summary) => string | undefined) {
   const anchors = new Map<string, Summary>();
+  // An original task identifies the operation. A response still has the full excerpt ID.
+  const priority = (id: string) => supplemental.test(id) ? 0 : id.endsWith('-response') ? 1 : 2;
   for (const row of group) {
     const previous = anchors.get(row.rootId);
-    if (!previous || supplemental.test(previous.questionId) || previous.questionId.endsWith('-response')) anchors.set(row.rootId, row);
+    if (!previous || priority(row.questionId) > priority(previous.questionId)) anchors.set(row.rootId, row);
   }
-  if (anchors.size !== 2) return;
+  if (anchors.size > 2) return;
   const pair = [...anchors.values()];
   const { organizePractice } = await import('../core/practiceOrganization');
-  const responses = group.some(item => item.questionId.endsWith('-response'));
-  const prompts = new Map(group.map(item => [item.questionId, saved(item)]));
-  // Supplement IDs are truncated. Prefer a full ID from each source, in either teaching order.
+  const prompts = new Map<string, string | undefined>();
+  for (const item of group) if (!prompts.get(item.questionId)) prompts.set(item.questionId, saved(item));
+  const responses = new Map([...prompts].filter(([id]) => id.endsWith('-response')));
+  // Try the original pair in either teaching order. A single source needs a new partner.
   for (const lead of pair) {
-    const other = lead === pair[0] ? pair[1] : pair[0], text = saved(other);
+    const other = lead === pair[0] ? pair[1] : pair[0], text = other && saved(other);
     const partner = text ? { rootId: other.rootId, prompt: text } : undefined;
     const context: ReplayGroup = { responses };
-    const raw = await replay(profileId, lead, saved(lead), [other], partner, context);
+    const raw = await replay(profileId, lead, saved(lead), other ? [other] : [], partner, context);
     if (!raw || raw.goalId !== value.goalId || raw.targetLevel !== value.level) continue;
+    // With just one surviving source, retain the new partner's first question.
+    if (!other) for (const material of raw.materials) {
+      if (material.rootId !== lead.rootId) prompts.set(material.questions[0].id, undefined);
+    }
     let lesson: Lesson;
     // Apply the same two-row C1 comparisons as the original draw before checking listening timing.
     const candidate = raw.skill === 'listening' ? listeningComparisons(raw, raw.generation?.seed ?? 0) : raw;
@@ -229,12 +250,21 @@ async function replayGroup(profileId: string, value: Summary, group: Summary[], 
       throw error;
     }
     if (group.every(item => matchesQuestion(lesson, item, saved(item)))) return lesson;
+    // Short older lessons could include a response beyond today's question budget.
+    if (responses.size && raw.materials.every(m => m.questions.every(q => prompts.has(q.id)))
+      && group.every(item => matchesQuestion(raw, item, saved(item)))) return raw;
   }
 }
 
 function matchesQuestion(lesson: Lesson | undefined, row: Summary, text?: string) {
   return lesson?.materials.some(material => material.rootId === row.rootId &&
-    material.questions.some(q => q.id === row.questionId && (!text || matchesSavedPrompt(q.prompt, text))));
+    material.questions.some(q => {
+      if (q.id !== row.questionId) return false;
+      if (!text || matchesSavedPrompt(q.prompt, text)) return true;
+      if (!q.id.endsWith('-restore') || !('kind' in q) || q.kind !== 'completion') return false;
+      const block = material.blocks.find(item => item.id === q.blockId);
+      return !!block && matchesShortGap(block.text, q.prompt, text, q.answer, q.evidence);
+    }));
 }
 
 // Start a separate practice on the identified excerpt. Only a verified sync
@@ -277,7 +307,7 @@ export async function historyLesson(profileId: string, value: Summary, prompt: s
 async function replayRows(profileId: string, rows: Summary[], saved: (item: Summary) => string | undefined) {
   const [value] = rows;
   const prompt = saved(value);
-  if (rows.some(item => supplemental.test(item.questionId))) {
+  if (rows.some(item => supplemental.test(item.questionId) || item.questionId.endsWith('-response'))) {
     const lesson = await replayGroup(profileId, value, rows, saved);
     if (lesson) return lesson;
   }
@@ -294,7 +324,7 @@ async function replayRows(profileId: string, rows: Summary[], saved: (item: Summ
 }
 
 async function replay(profileId: string, value: Summary, prompt: string | undefined, peers: Summary[], partner?: SentenceGap, group?: ReplayGroup) {
-  const includeResponse = group?.responses ?? false;
+  const includeResponse = !!group?.responses.size;
   const { rootId, level, questionId } = value;
   const prefix = excerptPrefix(questionId);
   if (!prefix) return;
@@ -321,9 +351,12 @@ async function replay(profileId: string, value: Summary, prompt: string | undefi
         clips: source.clips.filter(clip => paired(source.rootId, clip.id)),
       })).filter(source => source.clips.length) })).filter(bank => bank.records.length) : [];
       const otherClip = partner && partners[0]?.records[0]?.clips[0];
-      const seed = gapSeed(savedGap(clip, prompt), otherClip && savedGap(otherClip, partner?.prompt));
+      const pairedGap = partner && otherClip && savedGap(otherClip, partner.prompt, partner.rootId);
+      const seed = gapSeed(savedGap(clip, prompt, source.rootId), pairedGap);
+      const applicationGap = otherClip && pairedGap ? { clip: otherClip, seed: pairedGap.seed } : undefined;
       const draw = (other: typeof banks, op?: string) =>
-        spokenCorpusLesson(primary, seen, seed, maxQualifiedSpokenSeconds, level, [], focus, op, other, false);
+        spokenCorpusLesson(primary, seen, seed, maxQualifiedSpokenSeconds, level, [], focus, op, other, includeResponse,
+          spokenApplications(undefined, applicationGap));
       const generate = (other: typeof banks) => draw(other, operation) ?? (operation ? draw(other) : undefined);
       return (partners.length ? generate(partners) : undefined) ?? (pairOnly ? undefined : generate(banks));
     };
@@ -347,8 +380,8 @@ async function replay(profileId: string, value: Summary, prompt: string | undefi
       const points = level === 'B2' && passage.startingPoints ? passage.startingPoints : [level];
       const partners = peers.length ? readingMatches(corpus, paired).map(({ source, passage }) => ({ ...source, passages: [passage] })) : [];
       const other = partners.length === 1 ? partners[0].passages[0] : undefined;
-      const selectedGap = savedGap(passage, prompt, !!passage.startingPoints, source.rootId);
-      const pairedGap = other && savedGap(other, partner?.prompt, !!other.startingPoints, partners[0].rootId);
+      const selectedGap = savedGap(passage, prompt, source.rootId);
+      const pairedGap = other && savedGap(other, partner?.prompt, partners[0].rootId);
       const seed = prompt && questionId.endsWith('-verify')
         ? verificationSeed(passage.text, prompt, other?.text, partner?.prompt)
         : gapSeed(selectedGap, pairedGap);
@@ -369,8 +402,14 @@ async function replay(profileId: string, value: Summary, prompt: string | undefi
           // A revised word list can make the two recorded gaps impossible to draw with consecutive seeds.
           applicationGapSeed: follow?.kind === 'completion' ? (swap ? selectedGap : pairedGap)?.seed : undefined,
         };
-        const lesson = corpusLesson(exact, seen, firstSeed, maxCorpusWords, level, [],
+        const draw = (value: number) => corpusLesson(exact, seen, value, maxCorpusWords, level, [],
           replace ? 'completion' : lead?.kind, replace ? undefined : lead?.operation, undefined, includeResponse, undefined, plan);
+        const lesson = draw(firstSeed);
+        // The alternate sequence rotation can put two named speakers in the saved order.
+        if (lesson && lead?.kind === 'sequence' && group && lesson.materials.some(m =>
+          m.questions.some(q => group.responses.get(q.id) && group.responses.get(q.id) !== q.prompt))) {
+          return draw((firstSeed + 1) >>> 0) ?? lesson;
+        }
         if (lesson || pairOnly || swap) return lesson;
       }
       if (passage.quoteProvenance) return;

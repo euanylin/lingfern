@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zipPackage } from './package-zip.mjs';
-import { writeAtomic } from './topic-packs.mjs';
+import { writeAtomic } from './atomic-file.mjs';
 import assert from 'node:assert/strict';
 import { resourceCatalogueSchema, resourcePackLimits } from '../src/shared/resourceCatalogue.ts';
 

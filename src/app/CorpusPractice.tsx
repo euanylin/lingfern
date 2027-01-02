@@ -1,5 +1,6 @@
 import { messages } from '../locales';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMessageKey } from './useMessageKey';
 import { listeningPlan } from '../data/listeningPlan';
 import { activeCorpusPractice, previewPracticeTest, type PracticeTestPreview } from '../data/practice';
 import { loadRuntimeResources } from '../data/runtimeResources';
@@ -7,7 +8,7 @@ import { sameReadingFiles } from '../data/readingIndex';
 import type { Attempt, Session } from '../data/db';
 import { type Lesson, type Locale } from '../shared/content';
 import type { Preferences } from '../shared/preferences';
-import { PracticeCard, usePracticePreviews } from './PracticeCard';
+import { PracticeCard, usePracticePreviewKey, usePracticePreviews } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { practiceSelectionMatches, type PracticeSelection } from '../shared/practiceSelection';
 
@@ -64,20 +65,29 @@ export async function prepareCorpusPractice(input: Preparation) {
   const listening = import.meta.env.PROD && input.skill === 'listening' && point !== 'A1' && typeof caches !== 'undefined'
     && !input.selection?.materials.length
     ? point === 'A2' || point === 'B1' ? plan : plan() : undefined;
-  return (await import('./prepareCorpusPractice')).prepareCorpusPractice(input, listening);
+  const { prepareCorpusPractice: draw } = await import('./prepareCorpusPractice');
+  const result = await draw(input, listening);
+  if (result.lesson || !input.previewIds?.length || selected?.length || input.isCurrent?.() === false) return result;
+  // A dismissed preview is not a visit. Retry locally with all real exclusions intact.
+  const retry = await draw({ ...input, allowSourceInstall: false, previewIds: [], previewRoots: new Set() }, listening);
+  return retry.lesson ? retry : result;
 }
 
-export function CorpusPractice({ locale, profileId, preferences, selection, onSelection, today, history, records, historyRecords, busy, online, onStart, onCheck, startError = '', skill = 'reading', recommended = false, onRestart }: { selection: PracticeSelection; onSelection: (value: PracticeSelection) => Promise<void>; today?: { lesson?: Lesson; session?: Session }; recommended?: boolean; onRestart?: (session: Session, responses: string) => Promise<void>; preferences?: Preferences; skill?: 'reading' | 'listening'; locale: Locale; profileId: string; history: Session[]; records: Attempt[]; historyRecords: Attempt[]; busy: boolean; online: boolean; onStart: (lesson: Lesson) => Promise<void>; onCheck?: (test: PracticeTestPreview) => Promise<void>; startError?: string }) {
+export function CorpusPractice({ locale, profileId, preferences, selection, onSelection, today, history, records, historyRecords, busy, online, onStart, onCheck, startError = '', skill = 'reading', recommended = false, onRestart }: { selection: PracticeSelection; onSelection: (value: PracticeSelection) => Promise<void>; today?: { lesson?: Lesson; session?: Session }; recommended?: boolean; onRestart?: (session: Session, responses: string) => Promise<void>; preferences?: Preferences; skill?: 'reading' | 'listening'; locale: Locale; profileId: string; history: Session[]; records: Attempt[]; historyRecords: Attempt[]; busy: boolean; online: boolean; onStart: (lesson: Lesson, source?: 'preview') => Promise<void>; onCheck?: (test: PracticeTestPreview) => Promise<void>; startError?: string }) {
   const listenLabels = messages('corpusPractice_listenLabels');
   const t = skill === 'listening' ? { ...labels[locale], ...listenLabels[locale] } : labels[locale];
-  const [loading, setLoading] = useState(false), [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useMessageKey({
+    failed: t.failed, empty: t.empty, unsuitable: messages('practiceOptions')[locale].unsuitable,
+    topicEmpty: messages('corpusPractice_no_suitable_materials_for_this')[locale],
+  });
   const [detail, setDetail] = useState<Detail>();
   const invoker = useRef<HTMLElement | null>(null);
   const preview = useRef<string[]>([]);
   const previewRoots = useRef(new Set<string>());
   const previews = usePracticePreviews();
   const preparation = useRef(0);
-  const selectionKey = JSON.stringify(selection);
+  const selectionKey = usePracticePreviewKey(selection, preferences, skill);
   const previousSelection = useRef(selectionKey);
   function resetPreview() {
     preview.current = []; previewRoots.current = new Set();
@@ -109,8 +119,9 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
         if (request === preparation.current) setDetail({ View, lesson: organizePractice(fallback) });
         return;
       }
+      const exclude = selection.materials.length ? {} : { previewIds: preview.current, previewRoots: previewRoots.current };
       const [{ lesson: next, reason, downloadFailed }, { TaskDetail: View }] = await Promise.all([
-        prepareCorpusPractice({ locale, profileId, preferences, history, records, online, skill, selection, isCurrent: () => request === preparation.current, previewIds: selection.materials.length ? [] : preview.current, previewRoots: selection.materials.length ? new Set() : previewRoots.current }),
+        prepareCorpusPractice({ locale, profileId, preferences, history, records, online, skill, selection, isCurrent: () => request === preparation.current, ...exclude }),
         loadDetail(),
       ]);
       if (request !== preparation.current) return;
@@ -118,8 +129,8 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
         previewRoots.current = new Set(next.materials.map(material => material.rootId));
         preview.current = next.materials.map(material => material.id.slice('corpus-'.length));
         setDetail({ View, lesson: next, reason });
-      } else setError(downloadFailed ? t.failed : selection.kinds.length || selection.materials.length ? messages('practiceOptions')[locale].unsuitable : selection.topics.length ? (messages('corpusPractice_no_suitable_materials_for_this')[locale]) : t.empty);
-    } catch { if (request === preparation.current) setError(t.failed); }
+      } else setError(downloadFailed ? 'failed' : selection.kinds.length || selection.materials.length ? 'unsuitable' : selection.topics.length ? 'topicEmpty' : 'empty');
+    } catch { if (request === preparation.current) setError('failed'); }
     finally { finish?.(); if (request === preparation.current) setLoading(false); }
   }
   return <>
@@ -136,6 +147,6 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
       <PracticeOptions history={history} records={records} locale={locale} profileId={profileId} skill={skill} preferences={preferences} value={selection} disabled={busy || loading} onChange={onSelection}/>
     </PracticeCard>
     {error && <p className="practice-status" role="status">{error} <a href="/library">{t.install}</a></p>}
-    {detail && <detail.View key={detail.lesson.id} lesson={detail.lesson} locale={locale} profileId={profileId} action={t.confirm} practiceReason={detail.reason} available={true} busy={busy} onStart={onStart} onCheck={test && onCheck ? () => onCheck(test) : undefined} onClose={() => { setDetail(undefined); requestAnimationFrame(() => { if (invoker.current?.isConnected && !invoker.current.matches(':disabled')) invoker.current.focus({ preventScroll: true }); }); }} startError={startError}/>}
+    {detail && <detail.View key={detail.lesson.id} lesson={detail.lesson} locale={locale} profileId={profileId} action={t.confirm} practiceReason={detail.reason} available={true} busy={busy} onStart={lesson => onStart(lesson, 'preview')} onCheck={test && onCheck ? () => onCheck(test) : undefined} onClose={() => { setDetail(undefined); requestAnimationFrame(() => { if (invoker.current?.isConnected && !invoker.current.matches(':disabled')) invoker.current.focus({ preventScroll: true }); }); }} startError={startError}/>}
   </>;
 }

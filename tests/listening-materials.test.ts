@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import wordSources from '../public/ipa/SOURCES.json';
+import numericSources from '../public/audio/a1-sentences/NUMERIC.json';
+import { sentenceNumericLesson } from '../src/core/beginnerListening';
+import { corpusPracticeLimits } from '../src/core/corpusPractice';
 import { materialChoices } from '../src/app/practiceMaterials';
 import { practiceMaterials, prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
 import { wordListeningLesson } from '../src/core/wordListening';
@@ -78,24 +81,70 @@ it('keeps one-point short listening identical and defers longer recordings to th
   expect(longer).toBe(true);
 });
 
-it('keeps the word prerequisite and independent sentence recording availability', async () => {
-  vi.stubGlobal('navigator', { onLine: false });
-  const prefs = { listening: 'A1' as const, interests: [], step: 4, completed: true };
+function beginnerHistory(...sentences: Session['lesson'][]) {
   const first = wordListeningLesson(wordSources, new Set(), 0)!;
   const second = wordListeningLesson(wordSources, new Set(first.materials.map(material => material.audio!.sha256)), 0)!;
-  const history: Session[] = [first, second].map((lesson, index) => ({ id: 'isolated-' + index, profileId, lesson,
+  const history: Session[] = [first, second, ...sentences].map((lesson, index) => ({ id: 'isolated-' + index, profileId, lesson,
     contentHash: 'a'.repeat(64), position: 1, status: 'completed', startedAt: new Date(Date.now() - 10000 + index * 1000).toISOString(), assistance: { hintLevel: 0 }, leaseUntil: 0 }));
   const answers: Attempt[] = history.flatMap(session => session.lesson.materials.flatMap(material => material.questions.map(question => ({
     id: session.id + question.id, profileId, sessionId: session.id, questionId: question.id, rootId: material.rootId,
     answer: 'kind' in question && question.kind === 'completion' ? question.answer : '', correct: true, rule: 'isolated-word-test',
     assistance: { hintLevel: 0, audioCompleted: true, playbackRequests: 1 }, submittedAt: session.startedAt,
   }))));
+  return { history, answers };
+}
+
+it('keeps the word prerequisite and independent sentence recording availability', async () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  const prefs = { listening: 'A1' as const, interests: [], step: 4, completed: true };
+  const { history, answers } = beginnerHistory();
   const initial = await materialChoices(profileId, 'listening', prefs, [], []);
   const next = await materialChoices(profileId, 'listening', prefs, history, answers);
   expect(next).toEqual(await practiceMaterials(profileId, 'listening', prefs, history, answers));
   expect(next.length).toBeGreaterThan(initial.length);
   vi.mocked(offlineGroupReady).mockImplementation(async group => group === 'ipa');
   expect(await materialChoices(profileId, 'listening', prefs, history, answers)).toEqual(initial);
+});
+
+it('keeps automatic A1 sentences within the same duration limit as the material picker', async () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  const preferences = { listening: 'A1' as const, interests: [], step: 4, completed: true };
+  const { history, answers: records } = beginnerHistory(sentenceNumericLesson(numericSources.time, new Set(), 7, 'time')!);
+  const { maxSeconds } = corpusPracticeLimits(history, records, profileId, 'listening', 'A1');
+  expect(maxSeconds).toBe(8);
+  const choices = new Set((await materialChoices(profileId, 'listening', preferences, history, records)).map(choice => choice.value));
+  const random = vi.spyOn(crypto, 'getRandomValues');
+  try {
+    for (const seed of [1, 2, 6, 7, 11, 12]) {
+      random.mockReturnValue(new Uint32Array([0, seed]));
+      const { lesson } = await prepareCorpusPractice({ locale: 'en', skill: 'listening', profileId, preferences, history, records, online: false });
+      expect(lesson?.materials.length).toBeGreaterThanOrEqual(2);
+      for (const material of lesson!.materials) {
+        expect(material.audio?.duration, lesson!.goalId).toBeLessThanOrEqual(maxSeconds);
+        expect(choices.has(material.rootId), material.rootId).toBe(true);
+      }
+    }
+  } finally {
+    random.mockRestore();
+  }
+});
+
+it('reviews due A1 words before sentences and only labels a matching goal as a review', async () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  const { history, answers: records } = beginnerHistory();
+  for (const [index, session] of history.entries()) {
+    session.startedAt = new Date(Date.now() - 35 * 86400000 + index * 1000).toISOString();
+    for (const row of records) if (row.sessionId === session.id) row.submittedAt = session.startedAt;
+  }
+  const preferences = { listening: 'A1' as const, interests: [], step: 4, completed: true };
+  const input = { locale: 'en' as const, skill: 'listening' as const, profileId, preferences, history, records, online: false };
+  const review = await prepareCorpusPractice(input);
+  expect(review.reason).toBe('review');
+  expect(review.lesson?.goalId).toBe('heard-word-recognition');
+  vi.mocked(offlineGroupReady).mockImplementation(async group => group === 'audio-beginner');
+  const fallback = await prepareCorpusPractice(input);
+  expect(fallback.lesson?.goalId).toBe('heard-sentence-completion');
+  expect(fallback.reason).toBeUndefined();
 });
 
 it('shows only ready, current, profile-owned material, including imported lessons and removed recordings', async () => {

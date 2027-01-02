@@ -3,7 +3,9 @@ title: "Crescita del compagno e creazioni personalizzate"
 description: "Scopri come le attività salvate influiscono sulla crescita e come creare, importare, gestire e salvare copie delle illustrazioni del compagno del giorno."
 ---
 
-Scegli un compagno in **Impostazioni → Preferenze → [Compagno del giorno](https://lingfern.com/settings/growth)**. All’inizio troverai una felce di Boston. Premi **Salva e applica** per aggiornare [Oggi](https://lingfern.com/today). Se torni indietro o annulli, perdi le modifiche non salvate.
+Scegli un compagno in **Impostazioni → Preferenze → [Compagno del giorno](https://lingfern.com/settings/growth)**. All’inizio troverai una felce di Boston. Premi **Salva e applica** per aggiornare [Oggi](https://lingfern.com/today). Se torni indietro o annulli, perdi le modifiche non salvate. Salva o annulla le modifiche alla tua opera prima di aggiornare il sito. Se l’aggiornamento è bloccato, termina le modifiche o controlla le bozze in sospeso e riprova.
+
+Se cambi profilo in un’altra scheda mentre ci sono modifiche non salvate, l’editor mantiene il profilo originale. Salva o copia il lavoro prima di uscire.
 
 Tocca il compagno o il germoglio di felce nella pagina introduttiva per vederlo reagire. Tocchi, anteprime e cambi di compagno non danno punti crescita. Consulta i dati in [Cronologia e progressi](../../../docs/README.zh-CN.md#readme-history).
 

@@ -5,20 +5,28 @@ import { promisify } from 'node:util';
 import { languagePacks } from '../../src/locales';
 import { latexExamples } from '../fixtures/tree-latex';
 
-// Opt-in integration checks use TeX Live and Poppler's pdftotext. Only
-// compile fixed, synthetic boards in an isolated output directory.
+const compileTimeout = 60_000;
+const textTimeout = 15_000;
+
+// Leave the UI timeout unchanged until the exported file is ready.
+async function checkDownloadedTex(info: TestInfo, name: string, searchable: string) {
+  if (process.env.LINGFERN_TEX_TEST !== '1') return;
+  info.setTimeout(info.timeout + compileTimeout + textTimeout);
+  await checkTex(info, name, searchable);
+}
+
 async function checkTex(info: TestInfo, name: string, searchable = '') {
   const run = promisify(execFile);
   await Promise.all(['pdflatex', 'xelatex', 'lualatex'].map(async engine => {
     const cwd = info.outputPath(engine);
     await mkdir(cwd, { recursive: true });
     await run(engine, ['-no-shell-escape', '-file-line-error', '-interaction=nonstopmode', '-halt-on-error', info.outputPath(name + '.tex')],
-      { cwd, timeout: 60_000 });
+      { cwd, timeout: compileTimeout });
     const log = await readFile(info.outputPath(engine, name + '.log'), 'utf8');
     expect(log, engine + ' ' + name).not.toMatch(/Missing character:|Font .* not loadable|Overfull \\[hv]box/);
     expect(log).toMatch(/Output written on .*\.pdf \(1 page/);
     if (searchable) {
-      const { stdout } = await run('pdftotext', ['-enc', 'UTF-8', '-raw', name + '.pdf', '-'], { cwd, timeout: 15_000 });
+      const { stdout } = await run('pdftotext', ['-enc', 'UTF-8', '-raw', name + '.pdf', '-'], { cwd, timeout: textTimeout });
       for (const char of searchable) expect(stdout, engine + ' ' + name).toContain(char);
     }
   }));
@@ -38,11 +46,11 @@ async function checkLatexitHosts(info: TestInfo, name: string, doc: string) {
   for (const [kind, source] of [['baseline', baseline], ['service', service], ['editor', doc]]) {
     const job = 'latexit-' + kind + '-' + name;
     await writeFile(info.outputPath('latexit', job + '.tex'), source);
-    await run('pdflatex', ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', job + '.tex'], { cwd, timeout:60_000 });
+    await run('pdflatex', ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', job + '.tex'], { cwd, timeout: compileTimeout });
     const log = await readFile(info.outputPath('latexit', job + '.log'), 'utf8');
     expect(log, job).not.toMatch(/Missing character:|Overfull \\[hv]box/);
     expect(log, job).toMatch(/Output written on .*\.pdf \(1 page/);
-    const { stdout } = await run('pdftotext', ['-raw', job + '.pdf', '-'], { cwd });
+    const { stdout } = await run('pdftotext', ['-raw', job + '.pdf', '-'], { cwd, timeout: textTimeout });
     if (kind === 'baseline') expect(stdout.trim()).toBe('OK');
     else {
       expect(stdout.trim().length, job).toBeGreaterThan(0);
@@ -126,12 +134,12 @@ test('full LaTeX copy ignores the filename and matches the download with the sni
   const tex = await readFile(await file.path(), 'utf8');
   expect(full).toBe(tex);
   await writeFile(info.outputPath('copied.tex'), full);
-  if (process.env.LINGFERN_TEX_TEST === '1') await checkTex(info, 'copied', 'Kim');
   expect(tex).toContain(preamble + '\n\\begin{document}');
   expect(tex).toContain('\\begin{document}\n' + snippet + '\n\\end{document}');
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: '复制文本', exact: true }).click();
   expect(await page.evaluate(() => sessionStorage.getItem('test-clipboard'))).toBe('[S [NP Kim] [VP sleeps]]');
+  await checkDownloadedTex(info, 'copied', 'Kim');
 });
 
 test('copy failure leaves export usable, and the legacy clipboard works inside the dialog', async ({ page }) => {
@@ -349,7 +357,7 @@ test('all analysis languages share a portable preamble, even offline with mixed 
   const bitmaps = [...doc.matchAll(/\\LFmask\{(?:4e06|4e20|9ff0|9fff|d8[0-9a-f]{6})\}.*?\{%\n([0-9a-f\n]+)\}/g)].map(match => match[1]);
   expect(new Set(bitmaps).size).toBeGreaterThanOrEqual([...rare].length);
   expect(doc).toContain('책을');
-  if (process.env.LINGFERN_TEX_TEST === '1') await checkTex(info, 'languages', rare + '뷁');
+  await checkDownloadedTex(info, 'languages', rare + '뷁');
 });
 
 // Opt in on a machine with a full TeX Live installation. Only compile the

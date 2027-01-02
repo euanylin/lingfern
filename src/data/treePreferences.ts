@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { canonicalJson } from '../shared/sync';
 import { presetId, presetName, treeConfiguration, treePreset, type SavedPreset } from '../shared/treePreset';
 import { syntaxForms, type Mode } from '../shared/tree-theory';
-import { db, settings, syncClocks, syncEvents } from './db';
+import { db, settings, syncClocks, syncEvents } from './tables';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
 // Keep the retired default field readable in existing profiles without applying it to new trees.
@@ -94,9 +94,14 @@ async function store(profileId:string,mode:Mode,previous:Awaited<ReturnType<type
   await settings.put({key:key(profileId,mode),value:JSON.stringify(local)});
 }
 
+export async function requireTreeProfile(profileId: string) {
+  const active = await settings.get('activeProfile');
+  if (active && active.value !== profileId || !await db.table('profiles').get(profileId)) throw Error('TREE_DRAFT_SCOPE_CHANGED');
+}
+
 export async function writePreferences(profileId:string,mode:Mode,before:TreePreferences,after:TreePreferences) {
   return db.transaction('rw',[settings,'profiles',syncEvents,syncClocks],async () => {
-    if (!await db.table('profiles').get(profileId)) throw Error('TREE_DRAFT_SCOPE_CHANGED');
+    await requireTreeProfile(profileId);
     const previous = await load(profileId,mode);
     if (settingsKey(previous.preferences) !== settingsKey(before)) throw Error('TREE_DRAFT_CHANGED');
     await store(profileId,mode,previous,JSON.parse(JSON.stringify(after)));

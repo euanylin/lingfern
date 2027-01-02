@@ -191,7 +191,10 @@ test('imports the full dictionary ZIP and serves an unvisited entry after going 
   await expect(page.locator('.dictionary-results .sense-definition').first()).toBeVisible();
   const query = page.getByLabel('查询单词或短语');
   const results = page.locator('.dictionary-results');
-  for (const [form, lemma] of [['tallest', 'tall'], ['schoolchildren', 'schoolchild'], ['singed', 'singe']]) {
+  for (const [form, lemma] of [
+    ['tallest', 'tall'], ['schoolchildren', 'schoolchild'], ['took place', 'take place'],
+    ['ice skated', 'ice skate'], ['singed', 'singe'],
+  ]) {
     await query.fill(form);
     await query.press('Enter');
     await expect(results.locator('h3')).toHaveText(form);

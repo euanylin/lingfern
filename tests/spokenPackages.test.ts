@@ -257,7 +257,11 @@ it('plays retained listening snapshots from the matching local edition without c
   const { lesson } = await actualPractice();
   const replay = { ...lesson, communityPackageId: materials[0].communityPackageId, materials };
   const before = JSON.stringify(replay);
-  expect(await communityLessonReady(replay, profileId)).toBe(true);
+  const reads = vi.spyOn(communityPacks, 'get');
+  try {
+    expect(await communityLessonReady({ ...replay, materials: [...materials, ...materials] }, profileId)).toBe(true);
+    expect(reads).toHaveBeenCalledTimes(copies.length * 2);
+  } finally { reads.mockRestore(); }
   expect(JSON.stringify(replay)).toBe(before);
   const second = copies[1], media = stored.get(communityCacheName(second.replacementSha256!))!;
   media.set(materials[1].audio!.src.replace(second.sha256, second.replacementSha256!), new Response('bad', { headers: { 'Content-Type': 'audio/mpeg' } }));

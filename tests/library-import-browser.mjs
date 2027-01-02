@@ -22,22 +22,52 @@ try{
  const sample = {name:'private.zip',mimeType:'application/zip',buffer:custom};
  const bad = {name:'broken.zip',mimeType:'application/zip',buffer:Buffer.from('invalid')};
  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+ const offlineGroups=JSON.parse(await readFile('content/offline-resources.json')).groups;
+ const grammarFiles=offlineGroups.find(group=>group.id===grammar.id).files;
+ const grammarRow=page.locator('.package-row').filter({hasText:'英语用法词典'});
+ const remove=page.getByRole('button',{name:'删除所选资源',exact:true});
+ await grammarRow.locator('input').check();
+ await expect(remove).toHaveCount(0);
+ // One file survives a quota failure. It must be removable without a page reload.
+ await page.evaluate(second=>{
+   window.zipChanges=0;
+   window.addEventListener('lingfern-resources-installed',()=>window.zipChanges++);
+   const put=Cache.prototype.put;
+   Cache.prototype.put=async function(request,response) {
+     if(new URL(request instanceof Request?request.url:request,location.origin).pathname===second) {
+       Cache.prototype.put=put;
+       throw new DOMException('Full','QuotaExceededError');
+     }
+     return put.call(this,request,response);
+   };
+ },grammarFiles[1].path);
+ await chooser.setInputFiles([official,sample]);
+ await expect(status).toContainText('grammar.zip');
+ await expect(status).toContainText('已装 0/2');
+ await expect(grammarRow).not.toContainText('已安装');
+ await expect(remove).toBeEnabled();
+ assert.equal(await page.evaluate(()=>window.zipChanges),1);
+ await remove.click();
+ await page.getByRole('alertdialog').getByRole('button',{name:'删除所选资源',exact:true}).click();
+ await expect(grammarRow.locator('input')).not.toBeChecked();
+ await page.evaluate(()=>{window.zipChanges=0;});
  await chooser.setInputFiles([official,bad,sample]);
  await expect(status).toContainText('资源包无效或安装失败。');
  await expect(status).toContainText('broken.zip');
  await expect(status).toContainText('已装 1/3');
- await expect(page.locator('.package-row').filter({hasText:'英语用法词典'})).toContainText('已安装');
+ await expect(grammarRow).toContainText('已安装');
+ assert.equal(await page.evaluate(()=>window.zipChanges),1);
  await expect(page.locator('.installed-resources').getByText('ui-import-test', {exact:true})).toHaveCount(0);
 
  // Pause a real cache write on either side of publishing the ready marker.
- const offlineGroups=JSON.parse(await readFile('content/offline-resources.json')).groups;
- const lastGrammarFile=offlineGroups.find(group=>group.id===grammar.id).files.at(-1).path;
+ const lastGrammarFile=grammarFiles.at(-1).path;
  for(const [phase,expected] of [['before',0],['after',1]]) {
    await page.evaluate(async ({version,lastGrammarFile,phase})=>{
      const marker=`/offline-complete-grammar-${version}`;
      await (await caches.open(`lingfern-public-grammar-${version}`)).delete(marker);
      const target=phase==='before'?lastGrammarFile:marker,put=Cache.prototype.put;
      window.resumeZipWrite=undefined;
+     window.zipChanges=0;
      Cache.prototype.put=async function(request,response) {
        const path=new URL(request instanceof Request?request.url:request,location.origin).pathname;
        await put.call(this,request,response);
@@ -55,6 +85,9 @@ try{
    await expect(status).toContainText(`已装 ${expected}/2`);
    const ready=await page.evaluate(async version=>Boolean(await (await caches.open(`lingfern-public-grammar-${version}`)).match(`/offline-complete-grammar-${version}`)),grammar.version);
    assert.equal(ready,Boolean(expected));
+   assert.equal(await page.evaluate(()=>window.zipChanges),1);
+   if(expected) await expect(grammarRow).toContainText('已安装');
+   else await expect(grammarRow).not.toContainText('已安装');
  }
  // Keep the second file unread, including if a regression moves reading back to the page.
  await page.evaluate(() => {

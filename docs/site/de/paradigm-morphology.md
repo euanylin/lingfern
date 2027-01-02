@@ -23,6 +23,10 @@ Lingfern normalisiert Schreibweisen nach NFC und übernimmt Einzelwörter, typis
 - Für Ungarisch werden belegte Possessivformen mit nachgestellten Kasusmarkern einschließlich assimilierter Suffixe verwendet. Im Finnischen kann der Kasus vor dem Possessivsuffix stehen. Klitika können in begrenzten Folgen auftreten. Der Compiler entfernt Einträge, die possessiv markierte oder deklinierte Wörter als eigene Lemmata führen. Ausgewählte finnische Flexionsklassen gelten auch für käsi, vuosi, kieli, päivä und sade. Finnische Nomina agentis auf -aja/-äjä und -ija/-ijä gehören zu getrennten Klassen.
 - `scripts/morphology-supplements.mjs` enthält zusätzliche Paradigmen, nach Typ geordnete Korrekturen und nachrangige Beziehungen. Die Analyse erfasst ausgewählte Lesarten isolierter Wörter. Lexikalisierte Bedeutungen, Dialekte, Namen, seltene Komposita und sehr produktive Formen können eine manuelle Analyse erfordern.
 
+Im Deutschen kann -en als Ableitungssuffix erscheinen, wenn beide Substantive und ihre Ableitungsbeziehung belegt sind. Nach untrennbaren Präfixen entfällt das Partizipzeichen ge-. Bei Adjektiven auf -er oder -em kann ein nachfolgendes großgeschriebenes Substantiv die Wahl der passenden Flexionsform bestimmen. Der Editor zeigt bis zu sechs Lesarten nach Priorität an. Sind für eine Lesart mehrere Wortstrukturen möglich, können am Ende der Liste bis zu zwei weitere Bäume zur Auswahl stehen.
+
+Im Ungarischen helfen mit + markierte Grenzen, belegte Stammwechsel und Ableitungen auf -ik zu erkennen. Hat ein Substantiv ein eigenes Paradigma und wechselt ein kurzer Bestandteil im Plural den Stamm, kann das ganze Wort an erster Stelle stehen. Die Zusammensetzung bleibt wählbar. Ist auch eine Ableitung vom verbalen Kopf belegt, steht die vollständige Zusammensetzung vor der mit MorphyNet gekennzeichneten Lesart. Beide behalten das Bestimmungswort bei.
+
 ## Build reproduzieren {#reproduction}
 
 Verwende die Node.js-Umgebung und die Abhängigkeiten des Projekts sowie `xz`. In `scripts/morphology-paradigms-sources.json` stehen die Quelladressen und SHA-256-Prüfsummen. Speichere die Dateien unter ihren ursprünglichen Namen und prüfe sie anhand dieser Angaben. Der Compiler liest 16 Dateien. MorphyNet liefert je eine Ableitungstabelle für alle fünf Sprachen und je eine Flexionstabelle für Russisch, Ungarisch und Finnisch. Hinzu kommen zwei Trainingsdateien von SIGMORPHON und sechs Dateien von UniMorph (`deu`, `rus`, `pol.xz`, `hun`, `fin.1`, `fin.2`). Belasse die russische ZIP-Datei und die polnische XZ-Datei unverändert.
@@ -31,7 +35,7 @@ Verwende die Node.js-Umgebung und die Abhängigkeiten des Projekts sowie `xz`. I
 node --max-old-space-size=4500 scripts/morphology-paradigms.mjs /path/to/files --check
 node scripts/morphology-paradigms-benchmark.mjs --check
 node scripts/morphology-paradigms-benchmark.mjs --review --check
-node scripts/morphology-paradigms-benchmark.mjs --evaluation
+node scripts/morphology-paradigms-benchmark.mjs --evaluation --check
 node scripts/morphology-paradigms-benchmark.mjs --index
 node scripts/morphology-paradigms-benchmark.mjs --projections
 node scripts/morphology-paradigms-benchmark.mjs ru /path/to/files/rus.word.test.gold.tsv
@@ -41,5 +45,7 @@ node scripts/morphology-paradigms-benchmark.mjs pl /path/to/files/pol
 ```
 
 Lass `--check` weg, um Wörterbücher und Suchprofil neu zu erzeugen. Reguläre Builds und lokale Analysen benötigen keinen Zugriff auf die Quellrepositorys.
+
+Mit `--check` gelten für jeden Testsatz jeder Sprache dieselben Grenzen. Bei mindestens 170 von 200 Wörtern muss die erste Lesart passen. Höchstens 3 von 100 Kontrollwörtern dürfen fälschlich zerlegt werden.
 
 Die annotierten Wortlisten der drei Stichproben für Regression, Prüfung und Diagnose überschneiden sich innerhalb einer Sprache nicht. Die Prüfstichprobe schließt Formen mit mehrdeutigem Kasus und Komposita ohne markierte Wortgrenzen aus. Die ungefilterte Stichprobe behält sie zur Diagnose bei. Der Vergleich mit SIGMORPHON prüft nur die Abfolge der Blätter. Er belegt weder die interne Struktur noch Wortart oder Flexion. Die separaten deutschen MorphyNet- und polnischen UniMorph-Dateien messen die Übereinstimmung der Substantive nach Lemma, Schreibweise, Kasus und Numerus. Die Quellen überschneiden sich.

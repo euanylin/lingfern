@@ -5,7 +5,7 @@ import type { WritingContent, WritingRevision } from '../../shared/writing';
 import type { WritingFormat } from '../../shared/writingAi';
 import { inspectFormatting, paragraphSettings, selectRun, wordScope } from './wordInspection';
 import { patchTargets } from './wordTargets';
-import { wordAssistantSource } from './wordPrivacy';
+import { loadWordReader } from './wordReader';
 import { centimetersToTwips, maxPageLength } from './pageLayout';
 import { uniqueQuote, type WordPatches, type WordStyle } from '../../shared/wordAssistant';
 import { openDocument } from './wordDocument';
@@ -22,7 +22,6 @@ export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
   const command = commandForSlotValue(slot, slot === 'font.size' ? Number(value.replace(',', '.')) * 2 : value);
   if (!command || !editor.can(command).ok) return false;
   if (slot === 'font.family') {
-    // Set all script-specific font slots.
     return !!editor.surface && editor.surface.setRunProperty('rFonts', { ascii: value, hAnsi: value, eastAsia: value, cs: value }) === null;
   }
   const attributes = { val: String(Number(value.replace(',', '.')) * 2) };
@@ -87,7 +86,6 @@ export function stageWordText(base: WritingContent, markdown: string) {
 }
 
 export { fittedLayout, sameWordFormat } from './wordInspection';
-export { requestedStoryScope, scopeWordInstruction, wordHistory } from './wordScope';
 
 export async function readWordContext(base: WritingRevision, selection?: WordSelection, instruction?:string) {
   return inspectWordSource(await openDocument(base),selection,instruction);
@@ -96,7 +94,9 @@ export async function readWordContext(base: WritingRevision, selection?: WordSel
 // The layout is optional. A failed privacy check must never fall back to
 // sending the unfiltered local Markdown, even in a read-only document.
 export async function wordRequestContext(base: WritingRevision, range: DocumentSelection | undefined, instruction: string) {
-  const document = await openDocument(base);
+  const [document, { wordAssistantSource }] = await Promise.all([
+    openDocument(base), loadWordReader(() => import('./wordPrivacy'), 'wordPrivacy'),
+  ]);
   const source = await wordAssistantSource(document.files, base.markdown, range);
   const snapshot = !range || range.word
     ? await inspectWordSource(document, range?.word, instruction).catch(() => undefined) : undefined;
@@ -114,7 +114,7 @@ export async function inspectWordSource({bytes,files}:Pick<Awaited<ReturnType<ty
     return {...inspectFormatting(editor,body,files,selection,instruction),readOnly};
   } catch (error) {
     // A layout failure must never remove the protection flag.
-    if (readOnly) return {readOnly,wordFormat:undefined,wordLayout:undefined};
+    if (readOnly) return {readOnly,storyNumbers:undefined,wordFormat:undefined,wordLayout:undefined};
     throw error;
   } finally { editor.destroy(); }
 }

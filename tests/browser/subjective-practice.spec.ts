@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { holdEnter } from './keyboard';
 import { readFileSync } from 'node:fs';
 import { groupedListening } from '../fixtures/workspace-lessons';
 import { questionSlots } from '../../src/shared/practiceWorkspace';
@@ -78,7 +79,7 @@ for (const [skill, width, locale, theme, testMode] of [
       expect((await section.locator('.hint-text').first().boundingBox())!.y).toBeGreaterThan(current.y + current.height);
       await page.screenshot({ path: info.outputPath('question-actions.png') });
     }
-    if (width >= 1200) { await skip.focus(); await skip.press('Enter'); } else await skip.tap();
+    if (width >= 1200) { await skip.focus(); await holdEnter(page, () => expect(field).toBeDisabled()); } else await skip.tap();
     await expect(field).toBeDisabled(); await expect(section.getByRole('status')).toHaveText(w.skipped);
     await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).workspace.skipped, id)).toContain(open.id);
     await page.reload(); if (width < 1200 && skill === 'reading') await page.locator('.question-sheet-toggle').click();

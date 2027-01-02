@@ -80,6 +80,7 @@
 .selection-dictionary-body small{color:var(--muted);font-size:.75rem}.selection-dictionary-body article p:first-of-type{font-size:1rem;line-height:1.5}
 .selection-dictionary-more,.selection-dictionary-suggestion{display:block;min-height:44px;padding:7px 0;background:transparent;color:var(--accent);text-align:start}
 .selection-dictionary-online{display:block;margin:0 16px;padding:10px 0;border-top:1px solid var(--line);font-size:.875rem}
+@keyframes lookup-appear{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.selection-dictionary{animation:none}}
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.selection-dictionary-menu,.selection-dictionary{background:var(--raised)}}
 @media(prefers-reduced-transparency:reduce){.selection-dictionary-menu,.selection-dictionary{background:var(--raised);-webkit-backdrop-filter:none;backdrop-filter:none}}

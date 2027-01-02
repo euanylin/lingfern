@@ -42,13 +42,13 @@ Do not rerun existing migrations or export private production data for an ordina
 
 Use the existing local Cloudflare login with the [guarded release functions](../scripts/deploy-verified.mjs). The CLI entry and `npm run deploy` require a protected GitHub Actions context. For a local release use the shared functions with authenticated Wrangler operations. [Staging, promotion and rollback tests](../tests/deployment.test.mjs)
 
-1. Record the current deployment, configuration and entry and Service Worker hashes.
+1. Record the current deployment and configuration. Pass the active Worker version ID to `capturePublicEntry`. The `/today` response must identify that Worker in `X-Lingfern-Version`. Both `/today` and `/sw.js` must have nonempty bodies. Keep their byte counts and hashes for recovery.
 2. Verify the staged candidate and promoted site against the same sealed build. Recheck concurrent changes before accepting the result.
 3. Verify affected production controls and relevant installed-update/offline/data preservation in isolated synthetic profiles. Preserve immutable resources needed by supported installed snapshots. Do not inspect or overwrite real learner records.
 
 Cloudflare selects the Worker and its asset set per request. A successful ordinary verification covers the locations that handled the probes. Related requests may briefly use different versions during traffic changes. [Cloudflare version skew and static assets](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-On failure, the shared pipeline may restore only its own uniquely marked staged/promoted deployment and must verify the original entry/SW. Never overwrite another operator. After timeout or unknown outcome, inspect the existing operation before retrying an upload, traffic change or push. Stop mutations on suspension, invalid credentials or permission denial; honor provider retry/reset guidance without switching accounts or tokens.
+On failure, the shared pipeline may restore only its own uniquely marked staged or promoted deployment. Verify the original Worker ID on `/today` and compare both responses to the saved byte counts and hashes. Never overwrite another operator’s deployment. After a timeout or unknown outcome, inspect the existing operation before retrying an upload, traffic change or push. Stop mutations on suspension, invalid credentials or permission denial. Honor provider retry guidance without switching accounts or tokens.
 
 ## 4. Synchronize GitHub without CI
 

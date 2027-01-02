@@ -79,7 +79,7 @@ description: "区分网页主动发送的配对任务和单独分享的练习快
 
 Agent 通过 `POST /api/ai/agents/pair` 一次性兑换邀请，将返回的 Bearer 令牌保存在私有内存中。两种方式都使用 `/mcp`。配对凭据只允许调用 `agent_next` 和 `agent_reply` 两个工具。仅凭配对无法读取已分享的练习、浏览记录或自行改动文档。浏览器负责选取要发送的内容、校验回复和应用获准的修改。只有运行在服务器端的客户端可以使用配对凭据。使用回环地址预览时，客户端必须能访问同一台主机的回环地址。托管 Agent 应使用从已部署网站复制的邀请。
 
-若 Codex 或 Claude Code 所在环境已配置并登录对应的 CLI，可用[可选的运行脚本](../../../scripts/lingfern-agent.py)列出模型并处理任务。邀请中给出脚本网址和 SHA-256 摘要，Agent 在使用前应核对两者。脚本使用 Python 3 标准库和临时工作目录，禁用工具，为每项任务单独生成回复。脚本不会安装常驻服务。模型列表依据客户端提供的元数据生成。脚本读取 Codex [app-server](https://developers.openai.com/codex/app-server/) 的模型数据或 Claude Code 的初始化回复。用户明确指定时，会向对应客户端传入思考强度，并按选择启用 [Codex 快速模式](https://developers.openai.com/codex/config-reference)或 [Claude Code 快速模式](https://code.claude.com/docs/en/fast-mode)。访问权限、图片支持和可用额度仍可能使某次请求无法完成。不要在用户不知情的情况下改用其他模型。
+若 Codex 或 Claude Code 所在环境已配置并登录对应的 CLI，可用[可选的运行脚本](../../../scripts/lingfern-agent.py)列出模型并处理任务。邀请中给出脚本网址和 SHA-256 摘要，Agent 在使用前应核对两者。脚本使用 Python 标准库和临时工作目录，禁用工具，为每项任务单独生成回复。脚本不会安装常驻服务。模型列表依据客户端提供的元数据生成。脚本读取 Codex [app-server](https://developers.openai.com/codex/app-server/) 的模型数据或 Claude Code 的初始化回复。用户明确指定时，会向对应客户端传入思考强度，并按选择启用 [Codex 快速模式](https://developers.openai.com/codex/config-reference)或 [Claude Code 快速模式](https://code.claude.com/docs/en/fast-mode)。访问权限、图片支持和可用额度仍可能使某次请求无法完成。不要在用户不知情的情况下改用其他模型。
 
 ### 使用原生 MCP 连接器 {#use-a-native-mcp-connector}
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useDeferredValue, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { commitGarden, readGarden, type Garden } from '../../data/garden';
 import type { Conversation } from '../../data/assistantChats';
 import type { WritingMessage } from '../../shared/writingAi';
@@ -6,6 +6,7 @@ import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
 import type { Growth } from '../../growth/progress';
 import type { Prepared } from '../../growth/assets';
+import { defaultLook } from '../../growth/appearance';
 import { isBuiltin, restoredId } from '../../growth/catalogue';
 import { cached, defaultArt, loadBuiltin } from '../../growth/library';
 import { newId, WorkError, type Work } from '../../growth/work';
@@ -15,11 +16,13 @@ import { keyboardClick } from '../cardInteraction';
 import { preventRepeatedEnter } from '../ime';
 import { preloadTodayArt } from '../Fern';
 import { WritingIcon } from '../writing/WritingIcon';
-import { growthCopy, localWork, problem, workColors } from './copy';
+import { RecipientHistories } from '../api/request';
+import { describeProblem, formatProblem, growthCopy, localWork, workColors, type WorkProblem } from './copy';
+import { inheritHistory } from './history';
 import { allWorks, Gallery } from './Gallery';
 import { AppearancePanel } from './Appearance';
 import { Preview, useReduced, type Draft } from './Preview';
-import type { Composer } from './Creator';
+import type { Composer, ImportRepair } from './Creator';
 import { Exchange } from './Exchange';
 import { useStudioLayout } from './useStudioLayout';
 import './studio.css';
@@ -27,14 +30,16 @@ import './studio.css';
 const Creator=lazy(()=>import('./Creator'));
 type Tab='gallery'|'appearance'|'importTab'|'create';
 type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string; previousChat?:Conversation; receipt?:WritingMessage};
-type Props={initial:Garden;profileId:string;locale:Locale;state:Growth;readFailed:boolean;onApply:(keyboard:boolean)=>void};
+export type ReplaceCheck=RefObject<(() => boolean) | null>;
+type Props={initial:Garden;profileId:string;locale:Locale;state:Growth;readFailed:boolean;onApply:(keyboard:boolean)=>void;canReplace:ReplaceCheck;profileChanged:boolean};
 
-export default function Studio({initial,profileId,locale,state,onApply,readFailed}:Props) {
+export default function Studio({initial,profileId,locale,state,onApply,readFailed,canReplace,profileChanged}:Props) {
   const root=useRef<HTMLElement>(null);
   useStudioLayout(root);
   const reduced=useReduced();
   const revision=useRef(0);
   const composer=useRef<Composer|undefined>(undefined);
+  const histories=useContext(RecipientHistories);
   const [generating,setGenerating]=useState(false);
   const t=growthCopy[locale],w=messages('writing')[locale];
   const [library,refresh]=useState(initial);
@@ -64,11 +69,12 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
   const [input,change]=useState('');
   const editing=useRef<{id:string;look:Edit['look']}|undefined>(undefined);
   const renaming=useRef(false);
-  const [error,fail]=useState(''),[status,message]=useState<''|'changes'|'saved'>('');
+  const [failure,fail]=useState<WorkProblem|''|'conflict'>(''),[status,message]=useState<''|'changes'|'saved'>('');
+  const error=failure==='conflict'?t.errors.conflict:failure && formatProblem(failure,locale);
   const [confirm,ask]=useState(false),[busy,wait]=useState(false);
   const removeButton=useRef<HTMLButtonElement>(null);
   const cancelRemoval=useRef<HTMLButtonElement>(null);
-  const [repair,offer]=useState<{raw:string;error:string}>();
+  const [repair,offer]=useState<ImportRepair>();
   const [stale,conflict]=useState(false);
   const {prepared,look}=draft, work=prepared.work, built=isBuiltin(work.id);
   const previous=library.works.get(work.id)?.work;
@@ -95,9 +101,11 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
     scheme.addEventListener('change',syncColor);syncColor();
     return ()=>{revision.current++;scheme.removeEventListener('change',syncColor);observer.disconnect();};
   },[]);
-  function problemText(e:unknown){
-    if(e instanceof WorkError && e.code==='conflict'){conflict(true);fail(t.errors.conflict);}
-    else fail(problem(e,locale));
+  function reportProblem(e:unknown){
+    const issue=describeProblem(e);
+    if(issue.kind==='work' && issue.code==='conflict'){conflict(true);fail('conflict');}
+    else fail(issue);
+    return issue;
   }
   useLayoutEffect(()=>{
     if(confirm){
@@ -154,7 +162,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       edit({prepared:item,look:library.looks.get(id)??{}});
       offer(undefined);
     }catch(e){
-      if(request===revision.current){selecting(undefined);problemText(e);}
+      if(request===revision.current){selecting(undefined);reportProblem(e);}
     }
   }
   function replace(work:Work,record=true){
@@ -175,18 +183,18 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       if(request!==revision.current)return;
       if(isBuiltin(restoredId(item.work.id)))item={...item,work:{...item.work,id:newId(),revision:1}};
       const localEdit=typeof source==='string' && item.work.id===editing.current?.id;
-      const same=localEdit && item.work.id===work.id;
-      // Edit JSON already contains the effective colours. Reapplying saved
-      // overrides would mask edits, while unrelated styling stays in place.
-      const nextLook=keep?look:localEdit?{...editing.current?.look,colors:{}}:library.looks.get(item.work.id)??{};
-      edit({prepared:item,look:nextLook,incoming:keep || same?draft.incoming:true});
+      const same=(keep || localEdit) && item.work.id===work.id;
+      // A complete import supplies its own colours. Adding a stage keeps the current palette.
+      const inherited=localEdit?editing.current?.look:library.looks.get(item.work.id);
+      const nextLook=keep?look:{...inherited,colors:{}};
+      edit({...(same?draft:{incoming:true}),prepared:item,look:nextLook,receipt:undefined});
       updateInput('');message('changes');
     }catch(e){
       if(request!==revision.current)return;
-      problemText(e);
+      const issue=reportProblem(e);
       if(!keep && source){
         const raw=typeof source==='string'?source:source.size<=60_000 && /\.(json|svg)$/i.test(source.name)?await source.text().catch(()=>''):'';
-        if(request===revision.current && raw && raw.length<=60_000)offer({raw,error:problem(e,locale)});
+        if(request===revision.current && raw && raw.length<=60_000)offer({raw,issue});
       }
     }finally{wait(false);}
   }
@@ -208,6 +216,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
         {id:value?.id??work.id,work:value,apply:kind==='apply',look:nextLook,chatTarget:work.id,
           previousChat:draft.previousChat,chat:draft.history?.length?{id:draft.chatId??crypto.randomUUID(),messages:draft.history,
             updated:draft.previousChat?.messages===draft.history?draft.previousChat.updated:Date.now()}:undefined});
+      if(fresh && value)inheritHistory(histories,work.id,value.id,draft.chatId);
       if(request!==revision.current)return;
       if(kind==='apply'){
         await preloadTodayArt(profileId);
@@ -220,10 +229,20 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       edit({prepared:isBuiltin(id)?await loadBuiltin(id):next.works.get(id)??defaultArt,look:next.looks.get(id)??{}},false);
       setFilters(removing?allWorks:{...allWorks,source:'mine'});
       message('saved');show('gallery');
-    }catch(e){problemText(e);}
+    }catch(e){reportProblem(e);}
     finally{wait(false);}
   }
   const locked=busy || !!pending || generating;
+  // Browsing another tile is safe. Only an explicit save can commit artwork or its conversation.
+  useImperativeHandle(canReplace,()=>()=>{
+    if(locked || dirtyText || draft.incoming)return false;
+    if(!built && work!==previous && (!previous || Object.entries(work).some(([key,value])=>value!==previous[key as keyof Work])))return false;
+    if(draft.history?.length && draft.history!==draft.previousChat?.messages)return false;
+    const brief=composer.current;
+    if(brief?.id===work.id && (brief.text.trim() || brief.question?.owner===work))return false;
+    const appearance=(value:Edit['look']={})=>JSON.stringify({...defaultLook,...value,colors:workColors(work,value,brand)}).toLowerCase();
+    return appearance(look)===appearance(library.looks.get(work.id));
+  });
   const prior=undo.current.at(-1);
   const saveBlocked=!nameOk || older || stale || dirtyText;
   const warning=!nameOk?t.needsName:older?t.errors.older:stale?t.errors.conflict:'';
@@ -234,6 +253,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
           <WritingIcon name="undo"/>
         </button>
       </SettingsHeading>
+      {profileChanged && <p role="status" className="muted growth-profile-notice">{t.profileChanged}</p>}
       {(library.damaged || readFailed) && <p role="alert" className="error">{t.errors.damaged}</p>}
       <div className="growth-workspace">
         <Preview reducedMotion={reduced} draft={draft} state={state} locale={locale}/>
@@ -258,7 +278,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
                 front={front??0} onReady={reveal} current={pending??work.id} onSelect={id=>void select(id)}/>}
               {tab==='appearance' && <AppearancePanel reduced={reduced} t={t} confirm={w.confirm} draft={{...draft,brand}} edit={(look,record)=>edit({...draft,look,receipt:undefined},record)}/>}
               {tab==='importTab' && <Exchange draft={{...draft,brand}} locale={locale} input={input} change={updateInput}
-                run={(fn,keep,source)=>void run(fn,keep,source)} fail={problemText} duplicate={canDuplicate?copy:undefined}
+                run={(fn,keep,source)=>void run(fn,keep,source)} fail={reportProblem} duplicate={canDuplicate?copy:undefined}
                 error={error} repair={repair && <button className="button" type="button" disabled={busy} onClick={()=>selectTab('create')}>{t.create} · {t.fix}</button>}/>}
               {tab==='create' && <Creator composer={composer} running={generating} start={setGenerating} history={draft.history} locale={locale} draft={{...draft,brand}} revision={revision} profileId={profileId} original={repair}
                   saved={!!previous && !draft.incoming} chatId={draft.chatId} previousChat={draft.previousChat}
@@ -273,7 +293,9 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
                     set(forget);
                   }}
                   onDraft={(result,keep,history,repaired)=>{
-                    edit({prepared:result,history,receipt:history.at(-1),chatId:keep?draft.chatId:undefined,previousChat:keep?draft.previousChat:undefined,
+                    const chatId=keep && draft.chatId?draft.chatId:crypto.randomUUID();
+                    if(keep)inheritHistory(histories,work.id,result.work.id,draft.chatId);
+                    edit({prepared:result,history,receipt:history.at(-1),chatId,previousChat:keep?draft.previousChat:undefined,
                       look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
                     if(repaired)updateInput('');
                   }}/>}

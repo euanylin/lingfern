@@ -6,6 +6,7 @@ import fs, { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTopicPacks, obsoleteTopicFiles, publishTopicPacks, replaceTeachingPacks, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
+import { runtimeResources } from '../scripts/runtime-resources.mjs';
 
 test('rebuilding teaching packs preserves the complete public catalogue and the expansion suffix', () => {
   const original = readFileSync('content/source-packs.json', 'utf8');
@@ -201,6 +202,117 @@ async function publication(t) {
     publish: (check = false) => publishTopicPacks(root, newPacks, [same, added], check) };
 }
 
+const packList = packs => JSON.stringify({ version: 1, packs }, null, 2) + '\n';
+
+async function teachingPublication(t) {
+  const f = await publication(t);
+  const teaching = join(f.root, 'content/corpus/teaching-source-packs.json');
+  const old = [f.stale.entry, f.staleAudio.entry];
+  await writeFile(teaching, packList(old));
+  await writeFile(join(f.root, 'content/corpus/topic-expansion-source-packs.json'), packList([f.supplement.entry]));
+  await writeFile(join(f.root, 'private/corpus/theme-pack-coverage.json'), packList([f.same.entry]));
+  const original = await readFile(f.catalogue, 'utf8');
+  const history = join(f.root, 'private/corpus/teaching-pack-history', sha(original));
+  const publish = (check = false, pack = f.added) => publishTopicPacks(f.root, [pack.entry], [pack], check, 'teaching');
+  return { ...f, teaching, original, old, history, publish };
+}
+
+test('changing teaching IDs archives superseded bytes and keeps the public ZIP inventory complete', async t => {
+  const f = await teachingPublication(t);
+  await assert.rejects(f.publish(true));
+  assert.equal(await readFile(f.catalogue, 'utf8'), f.original);
+  await assert.rejects(stat(f.history), { code: 'ENOENT' });
+  await f.publish();
+  assert.equal(await readFile(f.catalogue, 'utf8'), packList(f.newPacks));
+  assert.equal(await readFile(f.teaching, 'utf8'), packList([f.added.entry]));
+  assert.equal(await readFile(join(f.history, 'source-packs.json'), 'utf8'), f.original);
+  assert.equal(await readFile(join(f.history, 'teaching-source-packs.json'), 'utf8'), packList(f.old));
+  for (const pack of [f.stale, f.staleAudio]) {
+    assert.deepEqual(await readFile(join(f.history, pack.entry.id + '.zip')), pack.bytes);
+    await assert.rejects(stat(f.archive(pack)), { code: 'ENOENT' });
+  }
+  assert.deepEqual(JSON.parse(await readFile(f.retained)).records, [{ id: f.staleAudio.entry.id, sha256: f.staleAudio.entry.sha256 }]);
+  for (const pack of [f.same, f.added, f.supplement]) assert.deepEqual(await readFile(f.archive(pack)), pack.bytes);
+  await f.publish(true);
+  await publishTopicPacks(f.root, f.newPacks, [f.same], true);
+});
+
+test('the runtime catalogue accepts a first teaching install and an updated source without stale ZIPs', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-teaching-catalogue-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const publicRoot = join(root, 'public'), catalogueRoot = join(root, 'content');
+  await mkdir(join(catalogueRoot, 'corpus'), { recursive: true });
+  for (const name of ['source-packs.json', 'resource-packs.json', 'corpus/topic-expansion-source-packs.json']) {
+    await writeFile(join(catalogueRoot, name), packList([]));
+  }
+  await writeFile(join(catalogueRoot, 'offline-resources.json'), JSON.stringify({ version: 'v1', groups: [] }));
+  await writeFile(join(catalogueRoot, 'corpus/retained-listening-packs.json'), JSON.stringify({ records: [] }, null, 2) + '\n');
+  for (const text of ['Initial text.', 'Updated text.']) {
+    const entry = make('reading', '1', [{ id: sha(text), text }]);
+    entry.record.title = 'Synthetic source';
+    const generated = createTopicPacks([entry], titles);
+    const packs = generated.map(({ entry }) => ({ ...entry, minWords: null, minSeconds: null }));
+    await publishTopicPacks(root, packs, generated, false, 'teaching');
+    const { catalogue } = await runtimeResources({ publicRoot, catalogueRoot });
+    assert.deepEqual(catalogue.sources.packs.map(row => row.id), [packs[0].id]);
+    await publishTopicPacks(root, packs, generated, true, 'teaching');
+    await runtimeResources({ publicRoot, catalogueRoot, check: true });
+  }
+});
+
+test('a teaching switch refuses missing or altered evidence and unrelated ZIPs before changing the catalogue', async t => {
+  for (const [name, error] of [
+    ['missing', /TEACHING_HISTORY_MISSING/], ['stale', /OBSOLETE_TOPIC_INTEGRITY/],
+    ['unlisted', /UNLISTED_SOURCE_ASSET/], ['foreign', /TEACHING_SOURCE_MISMATCH/],
+    ['link', /UNSAFE_TOPIC_FILE/], ['directory', /UNSAFE_TOPIC_DIRECTORY/],
+  ]) await t.test(name, async t => {
+    const f = await teachingPublication(t);
+    const file = f.archive(f.stale);
+    if (name === 'missing') await rm(file);
+    if (name === 'stale') await writeFile(file, 'changed');
+    if (name === 'unlisted') await writeFile(join(f.root, 'public/source-packs/unlisted.zip'), 'draft');
+    if (name === 'foreign') await writeFile(f.teaching, packList([{ ...f.stale.entry, bytes: 1 }, f.staleAudio.entry]));
+    if (name === 'link') {
+      await mkdir(f.history, { recursive: true });
+      await fs.symlink(file, join(f.history, f.stale.entry.id + '.zip'));
+    }
+    if (name === 'directory') {
+      await mkdir(join(f.history, '..'), { recursive: true });
+      await fs.symlink(join(f.root, 'public/source-packs'), f.history, 'dir');
+    }
+    const before = await readFile(f.teaching);
+    await assert.rejects(f.publish(), error);
+    assert.equal(await readFile(f.catalogue, 'utf8'), f.original);
+    assert.deepEqual(await readFile(f.teaching), before);
+    assert.deepEqual(await readFile(f.archive(f.staleAudio)), f.staleAudio.bytes);
+    await assert.rejects(stat(f.archive(f.added)), { code: 'ENOENT' });
+    await assert.rejects(stat(join(f.root, 'public/source-packs/source-packs.json')), { code: 'ENOENT' });
+  });
+});
+
+test('teaching updates resume the original switch after either manifest or a retirement is interrupted', async t => {
+  for (const phase of ['catalogue', 'teaching', 'cleanup']) await t.test(phase, async t => {
+    const f = await teachingPublication(t);
+    const operation = phase === 'cleanup' ? 'unlink' : 'rename';
+    const original = fs[operation];
+    const failure = t.mock.method(fs, operation, async (...args) => {
+      if (args.at(-1) === (phase === 'cleanup' ? f.archive(f.staleAudio) : f[phase])) throw Error('interrupted');
+      return original(...args);
+    });
+    await assert.rejects(f.publish(), /interrupted/);
+    failure.mock.restore();
+    assert.ok((await stat(f.journal)).isFile());
+    await assert.rejects(f.publish(true), /PENDING_TOPIC_RETIREMENT/);
+    await assert.rejects(f.publish(false, f.stale), /TOPIC_RETIREMENT_CHANGED/);
+    await assert.rejects(publishTopicPacks(f.root, f.newPacks, [f.same]), /PENDING_TOPIC_RETIREMENT/);
+    await f.publish();
+    await f.publish(true);
+    await assert.rejects(stat(f.journal), { code: 'ENOENT' });
+    assert.equal(await readFile(f.catalogue, 'utf8'), packList(f.newPacks));
+    for (const pack of [f.stale, f.staleAudio]) assert.deepEqual(await readFile(join(f.history, pack.entry.id + '.zip')), pack.bytes);
+  });
+});
+
 test('unlisted ZIPs block the catalogue switch before any archive is retired', async t => {
   const f = await publication(t), before = await readFile(f.catalogue);
   const folder = join(f.root, 'public/source-packs/staging');
@@ -216,9 +328,18 @@ test('cleanup preserves changes made during the catalogue switch', async t => {
     ['archive', /OBSOLETE_TOPIC_INTEGRITY/],
     ['catalogue', /SOURCE_CATALOGUE_CHANGED/],
     ['journal', /TOPIC_RETIREMENT_CHANGED/],
+    ['teaching', /TEACHING_SOURCE_CHANGED/],
+    ['retained', /RETAINED_SITE_PACK_CHANGED/],
+    ['history', /OBSOLETE_TOPIC_INTEGRITY/],
+    ['manifest', /TEACHING_HISTORY_CHANGED/],
   ]) await t.test(target, async t => {
-    const f = await publication(t);
-    const file = target === 'archive' ? f.archive(f.stale) : f[target];
+    const f = ['archive', 'catalogue', 'journal'].includes(target) ? await publication(t) : await teachingPublication(t);
+    const paths = { ...f, archive: f.archive(f.stale) };
+    if (f.history) {
+      paths.manifest = join(f.history, 'source-packs.json');
+      paths.history = join(f.history, f.stale.entry.id + '.zip');
+    }
+    const file = paths[target];
     const rename = fs.rename;
     t.mock.method(fs, 'rename', async (from, to) => {
       await rename(from, to);
@@ -226,6 +347,7 @@ test('cleanup preserves changes made during the catalogue switch', async t => {
     });
     await assert.rejects(f.publish(), error);
     assert.equal(await readFile(file, 'utf8'), 'independent edit');
+    if (target !== 'archive') assert.deepEqual(await readFile(f.archive(f.stale)), f.stale.bytes);
     assert.deepEqual(await readFile(f.archive(f.staleAudio)), f.staleAudio.bytes);
     assert.ok((await stat(f.journal)).isFile());
   });

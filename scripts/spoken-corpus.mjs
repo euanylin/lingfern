@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { writeAtomic } from './atomic-file.mjs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readLimitedBytes } from '../src/data/resourceBytes.ts';
 
 const run = promisify(execFile);
 const api = 'https://commons.wikimedia.org/w/api.php';
@@ -31,18 +33,23 @@ export function recording(page) {
   const links = [...description.matchAll(/href="(https:\/\/en\.wikipedia\.org\/[^"<>]+)"/g)].map(match => new URL(match[1]));
   const article = links.find(url => /^\d+$/.test(url.searchParams.get('oldid') ?? '') && (url.pathname.startsWith('/wiki/') || url.pathname === '/w/index.php'));
   if (!article || !Number.isSafeInteger(Number(article.searchParams.get('oldid'))) || Number(article.searchParams.get('oldid')) <= 0) return null;
-  const title = (article.pathname.startsWith('/wiki/') ? decodeURIComponent(article.pathname.slice(6)) : article.searchParams.get('title'))?.replaceAll('_', ' ').trim().normalize('NFC');
+  let title = article.searchParams.get('title');
+  if (article.pathname.startsWith('/wiki/')) {
+    try { title = decodeURIComponent(article.pathname.slice(6)); }
+    catch { return null; }
+  }
+  title = title?.replaceAll('_', ' ').trim().normalize('NFC');
   if (!title || /^(?:Wikipedia|File|Template|Help|Portal|User|Talk|Category):/i.test(title)) return null;
   return { fileId: page.pageid, title, articleUrl: article.href, revision: Number(article.searchParams.get('oldid')), audioUrl: info.url, audioSourceUrl: info.descriptionurl, sourceSha1: info.sha1, expectedBytes: info.size, duration: info.duration, licence: value('LicenseShortName'), licenceUrl: value('LicenseUrl'), artistHtml: value('Artist'), creditHtml: value('Credit'), recordedAt: value('DateTimeOriginal'), categories: value('Categories'), reviewStatus: 'pending', transcriptStatus: 'not-acquired', audioStatus: 'not-acquired' };
 }
 
 let apiRequests = Promise.resolve();
 let sourceBackoff = false;
-async function download(url, limit) {
+export async function download(url, limit) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || !['commons.wikimedia.org', 'upload.wikimedia.org', 'api.wikimedia.org'].includes(parsed.hostname) || parsed.username || parsed.password) throw new Error('UNTRUSTED_SOURCE');
   if (parsed.hostname === 'upload.wikimedia.org') return bytes(url, limit);
-  // Serialize API calls; pool static recording downloads only.
+  // Only static recordings may download in parallel.
   const request = apiRequests.then(() => bytes(url, limit));
   apiRequests = request.catch(() => {});
   return request;
@@ -55,29 +62,26 @@ async function bytes(url, limit) {
     if (![429, 503].includes(response.status)) break;
     const retry = response.headers.get('retry-after');
     const seconds = retry === null ? 5 : /^\d+$/.test(retry) ? Number(retry) : Math.max(0, (Date.parse(retry) - Date.now()) / 1000);
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     if (!Number.isFinite(seconds) || seconds > 300) { sourceBackoff = true; throw new Error('SOURCE_LONG_BACKOFF'); }
+    if (attempt) throw new Error(`HTTP_${response.status}`);
     await delay(Math.max(5, seconds) * 1000);
   }
-  if (!response.ok) throw new Error(`HTTP_${response.status}`);
-  const chunks = []; let size = 0;
-  if (Number(response.headers.get('content-length')) > limit) throw new Error('SOURCE_TOO_LARGE');
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > limit) throw new Error('SOURCE_TOO_LARGE');
-    chunks.push(chunk);
+  if (response.status !== 200 || !response.body || Number(response.headers.get('content-length')) > limit) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(response.status !== 200 || !response.body ? `HTTP_${response.status}` : 'SOURCE_TOO_LARGE');
   }
-  return Buffer.concat(chunks);
+  const data = await readLimitedBytes(response.body, limit, 'SOURCE_TOO_LARGE');
+  return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 }
 async function query(parameters) {
-  const data = JSON.parse(await download(`${api}?${new URLSearchParams({ action: 'query', format: 'json', maxlag: '5', ...parameters })}`, 12000000));
+  const source = await download(`${api}?${new URLSearchParams({ action: 'query', format: 'json', maxlag: '5', ...parameters })}`, 12000000);
+  const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(source));
   if (data.error) throw new Error(`API_${data.error.code}`);
   return data;
 }
-async function save(file, data) {
-  const temporary = new URL(file.href + '.tmp');
-  await writeFile(temporary, JSON.stringify(data, null, 2) + '\n');
-  await rename(temporary, file);
+function save(file, data) {
+  return writeAtomic(file, JSON.stringify(data, null, 2) + '\n');
 }
 export function counts(records) {
   const audio = records.filter(item => item.audioStatus === 'verified-download');
@@ -169,8 +173,7 @@ async function main() {
       if (!bytes || bytes.length !== item.expectedBytes || digest(bytes, 'sha1') !== item.sourceSha1) {
         bytes = await download(item.audioUrl, 50000000);
         if (bytes.length !== item.expectedBytes || digest(bytes, 'sha1') !== item.sourceSha1) throw new Error('AUDIO_INTEGRITY');
-        await writeFile(new URL(audioFile.href + '.tmp'), bytes);
-        await rename(new URL(audioFile.href + '.tmp'), audioFile);
+        await writeAtomic(audioFile, bytes);
       }
       const verified = await verifyAudio(bytes, audioFile, item);
       item.audioSha256 = verified.sha256; item.decodedDuration = verified.duration;
@@ -183,8 +186,7 @@ async function main() {
         const source = await download(`https://api.wikimedia.org/core/v1/wikipedia/en/revision/${item.revision}/html`, 8000000);
         const html = new TextDecoder('utf-8', { fatal: true }).decode(source);
         const { pageId } = articleIdentity(html, item.revision, item.title);
-        await writeFile(new URL(articleFile.href + '.tmp'), source);
-        await rename(new URL(articleFile.href + '.tmp'), articleFile);
+        await writeAtomic(articleFile, source);
         item.articlePageId = pageId;
         item.transcriptStatus = 'downloaded-source'; item.articleSha256 = digest(source);
       } catch (error) { item.transcriptStatus = 'failed'; failures.push({ fileId: item.fileId, stage: 'article', error: error.message }); }

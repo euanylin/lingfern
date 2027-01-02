@@ -1,7 +1,8 @@
 import languageRules from '../content/quote-language-rules.json' with {type:'json'};
 const archaic=new RegExp(`\\b(?:${languageRules.archaicForms.join('|')})\\b`,'i');
 import assert from 'node:assert/strict';
-import {readFile,writeFile,rename} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
+import {writeAtomic} from './atomic-file.mjs';
 import {createHash} from 'node:crypto';
 import {wikiquoteInputs} from './wikiquote-inputs.mjs';
 const {preparedSha256,prepared,inventory,report,filtered,screen}=await wikiquoteInputs();
@@ -15,5 +16,6 @@ assert.equal(new Set(quotes.map(q=>q.id)).size,quotes.length);assert.equal(new S
 for(const quote of quotes){assert(/^https:\/\/en\.wikiquote\.org\/w\/index\.php\?oldid=\d+(?:#.*)?$/.test(quote.url));assert(quote.revisionId>0&&quote.pageId>0&&quote.text.trim()&&/[A-Za-z]/.test(quote.text)&&quote.pageTitle.trim());assert(!/[<>]|\{\{|\}\}/.test(quote.text));assert(/^[a-f0-9]{64}$/.test(quote.rawBlockSha256));}
 const source={title:'English Wikiquote',url:'https://en.wikiquote.org/',license:'CC BY-SA 4.0 editorial arrangement; original quotation rights retained.',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',snapshotDate:inventory.dump.officialDumpDate,dumpSha256:inventory.dump.hashes.sha256,preparedSha256:preparedSha256};
 const metadata={source,quoteCount:quotes.length,pageCount:new Set(quotes.map(q=>q.pageId)).size,sourceSnapshot:inventory.counts,preparationCounts:report.counts,admissionScreen:{excluded:screen.rows.filter(row=>row.decision==='exclude').length,uncertain:screen.rows.filter(row=>row.decision==='uncertain').length},admissionOverrides:{excluded:filtered.quotes.length-admitted.length,ids:exclusions.map(exclusion=>exclusion.id)},fullPublicCoverage:false};
-for(const [path,value] of [['content/daily-quotes.json',{version:1,source,quotes}],['content/daily-quotes-metadata.json',metadata]]){await writeFile(path+'.tmp',JSON.stringify(value,null,2)+'\n');await rename(path+'.tmp',path);}
+await writeAtomic('content/daily-quotes.json', JSON.stringify({version:1,source,quotes}, null, 2) + '\n');
+await writeAtomic('content/daily-quotes-metadata.json', JSON.stringify(metadata, null, 2) + '\n');
 console.log(JSON.stringify({quoteCount:quotes.length,eligiblePages:metadata.pageCount,sourceSnapshot:inventory.counts,fullPublicCoverage:false}));

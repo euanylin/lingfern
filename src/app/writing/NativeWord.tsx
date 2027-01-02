@@ -2,7 +2,7 @@ import { isImeKey } from '../ime';
 import { writingShortcut } from './shortcuts';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
-import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { closeModal, isBackdropClick, showModal } from '../modal';
 import type { DocxEditorInstance, Editor } from '@docx-editor.dev/core';
@@ -13,7 +13,7 @@ import './word-workspace.css';
 import type { Locale } from '../../shared/locale';
 import { wordMime } from '../../shared/writing';
 import { downloadBlob } from '../downloadTextFile';
-import { extendedImage, fileStem } from './files';
+import { fileStem } from './files';
 import type { WritingCopy } from './copy';
 import { wordWriter, type WordWriter } from './nativeWordPackage';
 import { ChartButton, ChartPanel, WordChart } from './WordChart';
@@ -24,7 +24,7 @@ import { applyFormat } from './wordFormatActions';
 import type { PageHandle } from './WordWorkspace';
 import type { ReportSelection } from './offsets';
 import { WordEditUnsupported } from './wordRoundTrip';
-import { clipboardPicture, insertWordImage, wordImageAccept } from './wordImages';
+import { clipboardPictures, insertWordImage, wordImageAccept } from './wordImages';
 import { wordLocale } from './wordLocale';
 
 const { Menu, Toolbar } = DocxEditor;
@@ -162,11 +162,20 @@ export default function NativeWord(props: Props) {
   </LocaleProvider>;
 }
 
-function wordTheme() {
-  const theme = document.documentElement.dataset.theme;
-  const colorMode = theme === 'dark' || theme === 'light' ? theme : 'system';
-  const dark = colorMode === 'dark' || (colorMode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  return { colorMode, className: 'writing-word-editor docx-editor' + (dark ? ' dark' : '') } as const;
+// Keep the page filter and Word controls on the same theme without reopening the document.
+function useWordTheme() {
+  const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'));
+  const subscribe = useCallback((refresh: () => void) => {
+    const observer = new MutationObserver(refresh);
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    scheme.addEventListener('change', refresh);
+    return () => { observer.disconnect(); scheme.removeEventListener('change', refresh); };
+  }, [scheme]);
+  const dark = useSyncExternalStore(subscribe, () => {
+    const theme = document.documentElement.dataset.theme;
+    return theme === 'dark' || (theme !== 'light' && scheme.matches);
+  });
+  return { colorMode: dark ? 'dark' : 'light', className: 'writing-word-editor docx-editor' + (dark ? ' dark' : '') } as const;
 }
 
 function editorText(editor: Editor) {
@@ -183,7 +192,7 @@ function OpenFailure({ unsupported }: Pick<Props, 'unsupported'>) {
 // Protected and revision-tracked documents can still use the page renderer.
 // This view has no editing controls, change listener, or save callback.
 function WordReader({ bytes, locale, t, onText, unsupported }: Props) {
-  const { colorMode, className } = wordTheme();
+  const { colorMode, className } = useWordTheme();
   return <>
     <p className="writing-file-status" role="status">{t.wordRestricted}</p>
     <div className={className}>
@@ -292,23 +301,51 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
   const changes = useRef(0);
   const imagePicker = useRef<HTMLInputElement>(null);
   const [imageError, setImageError] = useState<TranslationKey>();
-  const inserting = useRef<Promise<void> | null>(null);
-  function insertPicture(file: File) {
-    if (!editor || !ready || inserting.current) return;
-    editor.surface?.flushPendingInput();
-    const revision = editor.surface?.session.packageRevision();
-    const range = JSON.stringify(editor.getSelectionRange());
-    inserting.current = insertWordImage(editor, file, () => !!pages.current && editor.surface?.session.packageRevision() === revision
-      && range === JSON.stringify(editor.getSelectionRange()))
-      .then(reason => { if (reason) setImageError(reason); })
-      .catch(() => setImageError('imageInsert.errors.invalidSignature'))
-      .finally(() => { inserting.current = null; });
-  }
+  const inserting = useRef<Promise<boolean> | null>(null);
   const stored = useRef(0);
+  async function insertPictures(files: File[], drop?: { x: number; y: number }) {
+    const surface = editor?.surface;
+    if (!editor || !surface || !ready || inserting.current) {
+      setImageError('imageInsert.errors.refused');
+      return false;
+    }
+    surface.flushPendingInput();
+    if (drop) {
+      const point = editor.positionAtPoint(drop.x, drop.y);
+      if (!point || !editor.exec({ type: 'setSelection', range: { anchor: point, head: point } }).ok) {
+        setImageError('imageInsert.errors.refused');
+        return false;
+      }
+      editor.focus();
+    }
+    const insert = async () => {
+      let error: TranslationKey | undefined;
+      for (const file of files) {
+        const revision = surface.session.packageRevision();
+        const range = JSON.stringify(editor.getSelectionRange());
+        const current = () => {
+          if (!pages.current || editor.surface !== surface) return false;
+          surface.flushPendingInput();
+          return surface.session.packageRevision() === revision && range === JSON.stringify(editor.getSelectionRange());
+        };
+        const reason = await insertWordImage(editor, file, current).catch(() => 'imageInsert.errors.invalidSignature' as const);
+        error ??= reason;
+        if (reason === 'imageInsert.errors.staleTarget' || reason && !current()) break;
+      }
+      if (error) setImageError(error);
+      return !error;
+    };
+    if (changes.current === stored.current) onState('saving');
+    inserting.current = insert().finally(() => {
+      inserting.current = null;
+      if (pages.current && changes.current === stored.current) onState('saved');
+    });
+    return inserting.current;
+  }
   const saveTimer = useRef<number>(undefined);
   const writing = useRef<Promise<boolean> | null>(null);
   const [saving, setSaving] = useState(false);
-  const { colorMode, className } = wordTheme();
+  const { colorMode, className } = useWordTheme();
 
   useEffect(() => {
     if (!editor) return;
@@ -339,7 +376,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
       verified = verify(new Uint8Array(await editor.save()));
       if (verified !== bytes || stored.current) await commit(verified);
       stored.current = target;
-      if (target === changes.current) onState('saved');
+      if (target === changes.current && !inserting.current) onState('saved');
       return true;
     } catch (failure) {
       // Input can continue during a failed write. Refresh only the recovery copy.
@@ -363,15 +400,15 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
   }
 
   async function save() {
-    if (inserting.current) await inserting.current;
-    // A visible IME edit may still be queued when saving starts.
-    editor?.surface?.flushPendingInput();
-    clearTimeout(saveTimer.current);
-    while (stored.current !== changes.current) {
+    // Images and IME input can arrive during a commit.
+    for (;;) {
+      if (inserting.current) await inserting.current;
+      editor?.surface?.flushPendingInput();
+      clearTimeout(saveTimer.current);
+      if (stored.current === changes.current) return true;
       writing.current ??= persist().finally(() => { writing.current = null; });
       if (!await writing.current) return false;
     }
-    return true;
   }
 
   function reportSelection() {
@@ -405,6 +442,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
   }
   useImperativeHandle(handle, () => ({
     flush: save, report: reportSelection,
+    dropImages: (files, x, y) => insertPictures(files, { x, y }),
     clearSelection() {
       const range=editor?.getSelectionRange();
       if (editor && range) editor.exec({type:'setSelection',range:{...range,anchor:range.head}});
@@ -463,7 +501,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
     const leaving = () => { if (document.visibilityState === 'hidden') autosave(); };
     const leave = (event: BeforeUnloadEvent) => {
       editor?.surface?.flushPendingInput();
-      if (changes.current !== stored.current) event.preventDefault();
+      if (inserting.current || changes.current !== stored.current) event.preventDefault();
     };
     window.addEventListener('beforeunload', leave);
     document.addEventListener('visibilitychange', leaving);
@@ -526,7 +564,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
         <input ref={imagePicker} hidden type="file" accept={wordImageAccept} onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file) insertPicture(file);
+          if (file) void insertPictures([file]);
         }}/>
         {imageError && <WordErrorDialog message={lookup(imageError)} onClose={() => setImageError(undefined)}/>}
         {!ready && <OpenFailure unsupported={unsupported}/>}
@@ -586,26 +624,11 @@ function WordSession({ bytes, parts, locale, title, t, markdown, locate, unsuppo
         <div className="writing-word-pages" ref={pages}
           onPasteCapture={event => {
             if (!(event.target as Element).closest('.docx-paginated-surface, .docx-image-selection-overlay')) return;
-            const file = clipboardPicture(event.clipboardData);
-            if (!file) return;
+            const files = clipboardPictures(event.clipboardData);
+            if (!files.length) return;
             event.preventDefault();
             event.stopPropagation();
-            insertPicture(file);
-          }}
-          onDropCapture={event => {
-            if (!editor || !(event.target as Element).closest('.docx-paginated-surface')) return;
-            const file = [...event.dataTransfer.files].find(extendedImage);
-            if (!file) return;
-            event.preventDefault();
-            event.stopPropagation();
-            editor.surface?.flushPendingInput();
-            const point = editor.positionAtPoint(event.clientX, event.clientY);
-            if (!point || !editor.exec({ type:'setSelection', range:{ anchor:point, head:point } }).ok) {
-              setImageError('imageInsert.errors.refused');
-              return;
-            }
-            editor.focus();
-            insertPicture(file);
+            void insertPictures(files);
           }}
         onClickCapture={event => {
           if (!document.documentElement.hasAttribute('data-touch-input')) return;

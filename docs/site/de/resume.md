@@ -9,7 +9,9 @@ description: "Kehre über den Verlauf zu offenen Fragen zurück, beginne einen n
 4. Öffne im Verlauf mit dem Pfeil neben dem Titel die gespeicherten Antworten. Der Titel eines vollständigen Eintrags führt zu den ursprünglichen Fragen, dem Feedback und der Punktzahl. Bei einer synchronisierten Zusammenfassung kann ein Klick auf den Titel direkt die Wiederholung starten.
 5. Klappe für eine Wiederholung den Eintrag auf und wähle **Üben**, falls verfügbar. Ein passender Entwurf für dieselben Fragen außerhalb des kombinierten Trainings wird fortgesetzt. Sonst beginnt ein neuer Versuch. Das ursprüngliche Ergebnis bleibt erhalten. Für die Wiederholung eines vollständig gespeicherten, abgegebenen Tests gelten weiterhin die Testregeln.
 
-Gib beim Korrigieren der Abschlusszeit die Ortszeit dieses Geräts ein. Ändert sich die gespeicherte Zeit während der Eingabe, kannst du **Gespeicherte Zeit übernehmen** wählen. Um deine Eingabe zu speichern, wähle **Meine Eingabe behalten** und dann **Diese Zeit verwenden**.
+Sind nur noch synchronisierte Zusammenfassungen vorhanden, können sich die Antwortmöglichkeiten oder die zu ordnenden Schritte ändern. Ohne den ursprünglichen Aufgabentext kann auch die Lücke an einer anderen Stelle stehen.
+
+Gib beim Korrigieren der Abschlusszeit die Ortszeit dieses Geräts ein. Ändert sich während der Eingabe die gespeicherte Zeit oder die Zeitzone des Geräts, kannst du **Gespeicherte Zeit übernehmen** wählen. Um deine Eingabe zu speichern, wähle **Meine Eingabe behalten** und dann **Diese Zeit verwenden**.
 
 ## Entwürfe nach einem Speicherfehler retten {#check}
 

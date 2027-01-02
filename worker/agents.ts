@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { agentCatalogue, agentOptions, agentRequestBytes, agentResult, agentTask } from '../src/shared/agentMcp';
-import { ApiError, boundedBody, privateJson, requireSession } from './auth';
+import { ApiError, privateJson, requireSession } from './auth';
+import { boundedJson } from './body';
 import { sharingLimit, type SharingEnv } from './sharing';
 
 const live = 'SELECT c.id FROM mcp_connections c JOIN accounts a ON c.account_id=a.id WHERE c.account_id=? AND c.revoked=0 AND a.revoked=0 AND c.contexts_read=1 AND c.expires_at>unixepoch()';
+// A withdrawn client can still have a final reply awaiting acknowledgement.
+export const activePair = 'expires_at>unixepoch() AND ((proof IS NOT NULL AND available_until>unixepoch()) OR deadline>unixepoch())';
 export function waitForAgent(ms:number,signal?:AbortSignal) {
   return new Promise<void>((resolve,reject)=>{
     const abort=()=>{clearTimeout(timer);reject(signal?.reason);};
@@ -74,7 +77,7 @@ export async function nextAgentTask(env:SharingEnv,id:string,input:z.infer<typeo
   const db=env.AUTH_DB!.withSession('first-primary');
   const {jobs}=queues[queue];
   const paired=queue==='pair';
-  const valid=paired ? 'expires_at>unixepoch() AND proof IS NOT NULL' :
+  const valid=paired ? `proof IS NOT NULL AND ${activePair}` :
     'EXISTS (SELECT 1 FROM sessions s JOIN mcp_connections c ON c.account_id=s.account_id WHERE c.id=mcp_agents.connection_id AND c.revoked=0 AND c.contexts_read=1 AND c.expires_at>unixepoch() AND s.hash=mcp_agents.owner AND s.expires_at>unixepoch() AND s.absolute_expires_at>unixepoch())';
   if (input.stop) {
     if (input.check || input.models || input.wait!==undefined) throw new ApiError('AGENT_INPUT',400);
@@ -114,9 +117,16 @@ export async function nextAgentTask(env:SharingEnv,id:string,input:z.infer<typeo
     if (status.state!=='ready') continue;
     const row=await db.prepare(`UPDATE ${jobs} SET state='claimed' WHERE connection_id=? AND state='ready' AND available_until>unixepoch() AND deadline>unixepoch() AND ${valid} RETURNING job`).bind(id).first<{job:string}>();
     if (row) {
-      const task=agentTask.parse(await open(queue,db,env.SHARE_ENCRYPTION_KEY!,id,row.job));
-      signal?.throwIfAborted();
-      return {job:row.job,...task};
+      try {
+        signal?.throwIfAborted();
+        const task=agentTask.parse(await open(queue,db,env.SHARE_ENCRYPTION_KEY!,id,row.job));
+        signal?.throwIfAborted();
+        return {job:row.job,...task};
+      } catch (error) {
+        // Release only the undelivered claim. A cancellation or replacement takes precedence.
+        await db.prepare(`UPDATE ${jobs} SET state='ready' WHERE connection_id=? AND job=? AND state='claimed' AND deadline>unixepoch()`).bind(id,row.job).run();
+        throw error;
+      }
     }
   }
   return {job:null};
@@ -216,7 +226,7 @@ export async function agentRoute(request:Request,env:SharingEnv,pairs?:{pairing:
       return directory(authorized,channels);
     }
     const id=z.uuid().parse(path.split('/').at(-1));
-    const action=webAction.parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body,agentRequestBytes))));
+    const action=webAction.parse(await boundedJson(request, agentRequestBytes));
     return await browserTask(env,id,action,request.signal,session);
   } catch(error) {
     if (discovery && error instanceof ApiError && ['UNAUTHENTICATED','AUTH_NOT_CONFIGURED','SHARING_NOT_CONFIGURED'].includes(error.code)) {

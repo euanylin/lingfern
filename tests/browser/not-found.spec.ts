@@ -4,6 +4,16 @@ import { readFileSync } from 'node:fs';
 const origin = 'http://127.0.0.1:8787';
 const locales = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'fr', 'es', 'de', 'pt', 'it', 'ru', 'ar', 'hi', 'id'];
 
+test('unknown subpaths show the full 404 navigation without a selected section', async ({ page }) => {
+  for (const path of ['/library/missing', '/settings/missing', '/learn/a/b']) {
+    expect((await page.goto(origin + path))!.status()).toBe(404);
+    await expect(page.locator('#root .not-found-copy')).toBeVisible();
+    await expect(page.locator('#root .desktop-nav a')).toHaveCount(4);
+    await expect(page.locator('#root .mobile-nav a')).toHaveCount(4);
+    await expect(page.locator('#root nav [aria-current]'), path).toHaveCount(0);
+  }
+});
+
 test('404 first paint waits for its language and complete navigation on reload', async ({ browser }, info) => {
   for (const width of [390, 1440]) {
     const context = await browser.newContext({ locale: 'zh-CN', viewport: { width, height: 900 }, serviceWorkers: 'block' });
@@ -117,6 +127,25 @@ test('404 keeps its English return link without JavaScript', async ({ browser })
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Today' }).click();
   await expect(page).toHaveURL(origin + '/today'); await context.close();
+});
+
+test('404 offers a way back to Today if the application script never responds', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release!: () => void;
+  const stalled = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route('**/assets/*.js', () => stalled);
+    expect((await page.goto(origin + '/missing-page', { waitUntil: 'commit' }))!.status()).toBe(404);
+    const back = page.getByRole('link', { name: 'Back to Today' });
+    await expect(back).toBeVisible({ timeout: 6500 });
+    await page.unroute('**/assets/*.js');
+    await back.click();
+    await expect(page).toHaveURL(origin + '/today');
+  } finally {
+    release();
+    await context.close();
+  }
 });
 
 test('404 retains a usable fallback when application or bootstrap scripts fail', async ({ browser }) => {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 // Used for packaged imports and generated replacements, not local document length.
 export const writingLimit = 2_000_000;
 export const writingDocxLimit = 24_000_000;
+export const writingAttachmentTextLimit = 200_000;
 export const officeImageLimit = 768_000;
 export const officePackageLimits = { maxCompressed: writingDocxLimit, maxExpanded: 32_000_000, maxFiles: 350 };
 export const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -26,6 +27,10 @@ export const writingRevision = writingContent.extend({
 }).strict();
 export type WritingContent = z.infer<typeof writingContent>;
 export type WritingRevision = z.infer<typeof writingRevision>;
+
+export function writingBranchLabel(revision: string, deleted: boolean) {
+  return `[${deleted ? 'deleted sync version' : 'sync version'} ${revision.slice(0, 8)}]`;
+}
 
 export function writingFields({ title, folder, markdown, deleted, docx, originalDocx }: WritingContent): WritingContent {
   return { title, folder, markdown, deleted, docx, originalDocx };

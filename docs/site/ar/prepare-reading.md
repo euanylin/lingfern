@@ -8,15 +8,17 @@ description: "عالج نصوص القراءة والاقتباسات كلًّا
 ## تحديد نطاق معالجة البيانات العامة {#prepare-a-scoped-public-workload}
 
 1. تحقّق من حقوق الاستخدام والقيود قبل اختيار المواد من [سجلات المصادر](../../../content/corpus/README.md#recovery-and-provenance). أبقِ PG4710 قيد التعليق ولا ترفعه إلى السحابة. ارفع فقط المدخلات العامة المدرجة صراحةً في قائمة السماح.
-2. راجع مدخلات برنامج التشغيل ومخرجاته. لويكي الاقتباس، استخدم برنامجي إعداد الحزمة وتشغيلها أدناه وقوائم الطبعات والأعمال المسموح بها وأدوات مطابقة النص حرفيًا. لنصوص القراءة الجديدة من مصادر أخرى، استخدم `reading-expansion-colab.py` و`reading-expansion-additional-colab.py` و`reading-expansion-scope-colab.py` وفق قائمة السماح الخاصة بكل برنامج.
+2. راجع مدخلات برنامج التشغيل ومخرجاته. لويكي الاقتباس، استخدم برنامجي إعداد الحزمة وتشغيلها أدناه وقوائم الطبعات والأعمال المسموح بها وأدوات مطابقة النص حرفيًا.
 3. يتحقق الأمر الأول من ملف ZIP الخاص بـ Wikiquote. إذا لم يكن موجودًا، فأضف `--inputs private/wikiquote/colab/inputs` إلى الأمر. في ذلك المجلد المنفصل، استعد من نسخ موثوقة ملف `content/corpus/gutenberg.json` المثبّت الذي يضم 35 كتابًا ومجلد `content/corpus/raw/` ومدخلات `private/wikiquote/` (`inventory.py`, `disambiguation-pageids.json`, `expansion/`). اترك مجموعة النصوص الحالية كما هي. يختبر `--self-test` محليًا حماية مسارات الأرشيف وقائمة الملفات وسلامة المحتوى ومنع الكتابة فوق النتائج باستخدام ملفات ZIP اصطناعية. يُختبر محلّل الاقتباسات على المنصة السحابية.
 
 ```sh
-python3 scripts/wikiquote-colab-bundle.py
-python3 scripts/wikiquote-colab-run.py --self-test
+python3 -E scripts/wikiquote-colab-bundle.py
+python3 -E scripts/wikiquote-colab-run.py --self-test
 ```
 
 قارن قيم تجزئة الحزمة الناتجة وقائمة ملفاتها بالقيم المثبّتة في برنامج التشغيل. افصل نتيجة الاختبار المحلي عن أدلة التنفيذ في السحابة.
+
+تتطلّب البرامج الثلاثة الخاصة بنصوص القراءة من خارج ويكي الاقتباس ملفات المصدر والتراخيص والسجلات المحفوظة. انسخ `reading-expansion-colab.py` دون تعديل إلى `/content/reading-expansion-colab-scope-reviewed.py` قبل تشغيل `reading-expansion-additional-colab.py` أو `reading-expansion-scope-colab.py`. لا يقبل فحص النطاق إلا المجموعة المحددة المؤلفة من 2,424 فقرة والبيانات الوصفية للسجل المطابق لها. تحقّق من مصادر المواد الجديدة وحقوق استخدامها على حدة.
 
 ## التنفيذ في بيئة مخصّصة للمهمة {#execute-on-a-task-owned-runtime}
 

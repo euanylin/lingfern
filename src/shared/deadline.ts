@@ -10,6 +10,15 @@ export async function untilAborted<T>(signal: AbortSignal, run: () => Promise<T>
   finally { signal.removeEventListener('abort', stop); }
 }
 
+// Some connections deliver a response even after cancellation.
+export function fetchUntilAborted(input: RequestInfo | URL, signal: AbortSignal, init?: RequestInit) {
+  return untilAborted(signal, async () => {
+    const response = await fetch(input, { ...init, signal });
+    if (signal.aborted) void response.body?.cancel().catch(() => {});
+    return response;
+  });
+}
+
 export async function withDeadline<T>(signal: AbortSignal, duration: number,
   run: (signal: AbortSignal, extend: (ms: number) => void) => Promise<T>,
   timeoutMessage = 'UPDATE_TIMEOUT',

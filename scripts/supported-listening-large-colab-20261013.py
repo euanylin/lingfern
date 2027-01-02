@@ -1,4 +1,8 @@
 import pathlib,json,hashlib,time,subprocess,re
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 from huggingface_hub import HfApi,snapshot_download
 from faster_whisper import WhisperModel
 root=pathlib.Path('/content/lingfern-supported-large-20261013');assert not root.exists();root.mkdir()

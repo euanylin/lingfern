@@ -8,7 +8,8 @@ import Image from '@tiptap/extension-image';
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import DOMPurify from 'dompurify';
 import { emphasisBeforeStrike, startsPrice } from './inlineMarkdown';
-import type { Range } from './offsets';
+import type { Range, WordSelection } from './offsets';
+import { listsWithCode, literalBlockText, numberedLine, protectIndentedMarker, selectionBlock } from './markdownLists';
 
 const raster = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i;
 const safeLink = (value: string) => /^(?:https?:\/\/|mailto:|#)/i.test(value.trim());
@@ -57,25 +58,56 @@ function padCode(text: string) {
   return /^\x60|[\x60\\]$/.test(text) || text.startsWith(' ') && text.endsWith(' ') && !!text.trim();
 }
 
-export function replaceWritingSelection(markdown: string, range: Range, replacement: string) {
+type EditRange = Range & { word?: WordSelection };
+
+const oddSlash = /(?:^|[^\\])(?:\\\\)*\\$/;
+const protectEnd = (text: string) => oddSlash.test(text) ? text.slice(0, -1) + '&#92;' : text;
+function headingBreaks(text: string) {
+  return text.split(/\r\n?|\n/).map((line, i, lines) => i === lines.length - 1 ? line : protectEnd(line)).join('&#10;');
+}
+
+export function replaceWritingSelection(markdown: string, range: EditRange, replacement: string) {
   if (range.split) return editSplit(markdown, range.start, range.end, range.split, replacement);
-  const result = editSelection(markdown, range, replacement);
-  // Deleting text can turn an ordinary paragraph into a list, rule or code block.
-  if (replacement.trim() || replacement.includes('\n') || markdown.slice(range.start, range.end).includes('\n')) return result;
+  const multiline = /[\r\n]/.test(replacement) && !/[\r\n]/.test(markdown.slice(range.start, range.end));
+  const container = selectionBlock(writingBlocks, markdown, range.start, range.end, multiline);
+  if (typeof container === 'object') {
+    // An empty first line turns a checkbox into ordinary text.
+    if (container.taskStart) replacement = replacement.replace(/^(?:[ \t]*(?:\r\n?|\n))+/, '');
+    let prefix = markdown.slice(0, range.start);
+    if (container.padFrom !== undefined && /^[ \t]*[\r\n]/.test(replacement)) {
+      prefix = prefix.slice(0, container.padFrom) + '    ' + prefix.slice(container.padFrom);
+    }
+    if (container.indent) replacement = replacement.replace(/\r\n?|\n/g, '$&' + container.indent);
+    return prefix + replacement + markdown.slice(range.end);
+  }
+  if (container === 'heading') replacement = headingBreaks(replacement);
+  const result = editSelection(markdown, range, replacement, container);
+  // An inline edit can turn the surrounding paragraph into a different block.
+  const blockMarker = /^(?:#{1,6}|>+|~{3,}|\x60{3,})$/.test(replacement.trim())
+    || /^(?:[a-z0-9]*[.)]|[*+-])$/i.test(replacement) && (!markdown[range.end] || /\s/.test(markdown[range.end]))
+    || /^[a-z0-9]+$/i.test(replacement) && /^[a-z0-9]*[.)](?=\s|$)/i.test(markdown.slice(range.end))
+    || /^[ \t]/.test(replacement) && /[.)*+-]/.test(markdown[range.start - 1]);
+  if ((replacement.trim() && !blockMarker) || replacement.includes('\n') || markdown.slice(range.start, range.end).includes('\n')) return result;
   const from = markdown.slice(0, range.start).lastIndexOf('\n') + 1;
   const line = (text: string) => {
     const end = text.indexOf('\n', from);
     return text.slice(from, end < 0 ? undefined : end);
   };
   const after = line(result);
-  const marker = /^(?:[a-z0-9]+[.)]|[ \t>#*+_=~\x60\x5b-])/i;
+  const marker = /^(?:[ \t]*(?:[a-z0-9]+[.)]|[*+-])(?=\s|$)|[ \t>#*+_=~\x60\x5b-])/i;
   if (!marker.test(after)) return result;
   // The paragraph can be inside a quotation or list. Preserve the outer markers.
   const before = line(markdown);
   let block: WritingTokens[number] | undefined = writingBlocks(before)[0];
   while (block?.type === 'blockquote' || block?.type === 'list') {
+    // Compact task items show their text literally, including any added backslash.
+    if ('items' in block && block.items[0]?.task) return result;
     const tokens: WritingTokens | undefined = 'items' in block ? block.items[0]?.tokens : block.tokens;
     block = tokens?.find(token => token.type !== 'checkbox');
+  }
+  if (block?.type === 'code' && block.codeBlockStyle === 'indented') {
+    const marker = /^[ \t>]*(?:[a-z0-9]+[.)]|[*+-])(?=\s|$)/i.exec(after);
+    if (marker) return protectIndentedMarker(writingBlocks, result, from, after, marker[0].length - 1);
   }
   if (!block?.raw || (block.type !== 'paragraph' && block.type !== 'text')) return result;
   const offset = before.lastIndexOf(block.raw);
@@ -89,7 +121,45 @@ export function replaceWritingSelection(markdown: string, range: Range, replacem
   return result.slice(0, at) + escape + result.slice(at + 1);
 }
 
-function editSelection(markdown: string, range: { start: number; end: number }, replacement: string): string {
+// An edit can turn a literal underscore in an identifier into an emphasis
+// delimiter. Only protect touching text, never an existing mark or escape.
+function literalEdges(markdown: string, tokens: WritingTokens, at: number, start: number, end: number) {
+  let first = start, last = end;
+  for (const token of tokens) {
+    const next = at + token.raw.length;
+    if (token.type === 'text') {
+      if (start <= next) while (first > at && /[*_~]/.test(markdown[first - 1])) first--;
+      if (end >= at) while (last < next && /[*_~]/.test(markdown[last])) last++;
+    }
+    if (next > end) break;
+    at = next;
+  }
+  return { first, last };
+}
+
+// Emphasis can span a line break but cannot cross a block boundary.
+function mapSelectionEdges(left: string, text: string, right: string, protect: (before: string, body: string, after: string) => string) {
+  if (!/[\r\n]/.test(text)) return protect(left, text, right);
+  const blocks = writingBlocks(text);
+  const first = blocks[0], last = blocks.at(-1);
+  if (blocks.length === 1 && first.type === 'paragraph') return protect(left, text, right);
+
+  const crlf = text.includes('\r\n');
+  const originalLines = (raw: string) => crlf ? raw.replaceAll('\n', '\r\n') : raw;
+  const head = first?.type === 'paragraph' && originalLines(first.raw);
+  if (head && text.startsWith(head)) text = protect(left, head, '') + text.slice(head.length);
+
+  const item = last?.type === 'list' ? last.items.at(-1) : undefined;
+  const tail: WritingTokens[number] | undefined = item ? item.tokens.at(-1)
+    : last?.type === 'blockquote' ? last.tokens?.at(-1) : last;
+  if (tail?.type !== 'paragraph' && (tail?.type !== 'text' || item?.task)) return text;
+  let raw = originalLines(tail.raw);
+  // Nested blocks can strip indentation from continuation lines.
+  if (!text.endsWith(raw) && tail.tokens?.every(token => token.type === 'text')) raw = raw.slice(raw.lastIndexOf('\n') + 1);
+  return raw && text.endsWith(raw) ? text.slice(0, -raw.length) + protect('', raw, right) : text;
+}
+
+function editSelection(markdown: string, range: EditRange, replacement: string, heading?: 'heading' | 'headingCode'): string {
   const { start, end } = range;
   const prefix = markdown.slice(0, start), suffix = markdown.slice(end);
   const lineStart = prefix.lastIndexOf('\n') + 1, nextLine = markdown.indexOf('\n', end);
@@ -104,25 +174,119 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
   const joinsCode = prefix.endsWith('`') && (replacement || suffix).startsWith('`')
     || replacement.endsWith('`') && suffix.startsWith('`');
   const formatted = joinsCode || /^[*_~]|[*_~]$/.test(replacement);
-  const hasStyle = /([*_~]).+\1|<u>/i.test(replacement);
+  // A single literal marker in 5*10 can close the surrounding emphasis.
+  const hasStyle = /[*_~]|<u>/i.test(replacement);
   const splitsParagraph = /\n[ \t]*\r?\n/.test(replacement);
   const beforeEdit = prefix.slice(lineStart), afterEdit = markdown.slice(end, limit);
   const insideCode = beforeEdit.includes('`') && afterEdit.includes('`');
   const insideLink = beforeEdit.includes('[') && afterEdit.includes(']');
-  const punctuation = /^[!-/:-@[-\x60{-~]/, oddSlash = /(?:^|[^\\])(?:\\\\)*\\$/;
+  const punctuation = /^[!-/:-@[-\x60{-~]/;
   const escapeLeft = punctuation.test(replacement || suffix) && oddSlash.test(prefix);
   const escapeRight = punctuation.test(suffix) && oddSlash.test(replacement);
-  if (!insideCode && !insideLink && !references && !insertsLink && !joinsLink && !formatted && !hasStyle && !splitsParagraph && !escapeLeft && !escapeRight
+  const { word: selection } = range;
+  const mixed = selection && selection.anchor.paragraph === selection.head.paragraph && /[*_~]/.test(selection.text)
+    && /[*_~]{3}/.test(markdown.slice(lineStart, limit));
+  if (!mixed && !insideCode && !insideLink && !references && !insertsLink && !joinsLink && !formatted && !hasStyle && !splitsParagraph && !escapeLeft && !escapeRight
     && !/(?:[*_~\[]|<u>)$/i.test(prefix) && !/^(?:[*_~]|\]\(|<\/u>)/i.test(suffix)) return prefix + replacement + suffix;
+  if (!markdown.slice(start, end).includes('\n') && literalBlockText(writingBlocks, markdown, start)) return prefix + replacement + suffix;
   const encode = (char: string) => '&#' + char.codePointAt(0) + ';';
   if (/^(?: {4}|\t| {0,3}(?:\x60{3}|~{3}|\$\$|<))/m.test(prefix)
     && isLiteralSelection(writingBlocks(markdown), 0, start, end)) return prefix + replacement + suffix;
+  // Visible stars can sit between several real marks. Reuse the structured
+  // edit when the editor's visible offsets also match this source line.
+  if (mixed && !insideCode && !references) {
+    const from = Math.min(selection.anchor.offset, selection.head.offset), to = Math.max(selection.anchor.offset, selection.head.offset);
+    const line = markdown.slice(lineStart, limit);
+    if (!line.includes('\n') && paragraph(line)?.textContent.slice(from, to) === selection.text) {
+      return editSplit(markdown, start, end, { start: lineStart, end: limit, from, to, text: selection.text }, replacement);
+    }
+  }
   const lexer = writingLexer(markdown);
   function intactLink(raw: string) {
     const token = lexer.inlineTokens(raw)[0];
     return token?.type === 'link' && token.raw === raw;
   }
-  function edit(from: number, to: number, tokens: WritingTokens, parent = ''): string {
+  // A code span containing a literal tick may parse only at the end of
+  // its link label. Keep the same destination on the remaining text.
+  function codeLabel(value: string, target: string): string | undefined {
+    const linked = (part: string) => {
+      if (!part) return '';
+      const link = '[' + part + target;
+      return intactLink(link) ? link : undefined;
+    };
+    const run = inlineRuns(lexer.inlineTokens(value), 0).find(run => run.body.includes('`')
+      && (run.mark.startsWith('`') || run.emphasis || run.mark.toLowerCase() === '<u>'));
+    if (!run) return;
+    const code = run.mark.startsWith('`');
+    const first = linked(value.slice(0, code ? run.end : run.start)), rest = linked(value.slice(run.end));
+    if (first === undefined || rest === undefined) return;
+    if (code) return first + rest;
+    const inner = linked(run.body) ?? codeLabel(run.body, target);
+    if (!inner) return;
+    // An underscore in a URL can close emphasis moved outside the link.
+    if (run.mark[0] === '_' && target.includes('_')) {
+      const stars = '*'.repeat(run.mark.length);
+      return first + stars + inner + stars + rest;
+    }
+    return first + run.mark + inner + run.target + rest;
+  }
+  // Equal fences around two code spans containing internal ticks can
+  // mask emphasis between them. Lengthen only the inserted span.
+  function separateCode(raw: string, fences?: ReadonlySet<number>) {
+    if (!fences?.size) return raw;
+    const width = /^\x60+/.exec(raw)![0].length;
+    if (!fences.has(width)) return raw;
+    let next = width + 1;
+    for (const [run] of raw.matchAll(/\x60+/g)) next = Math.max(next, run.length + 1);
+    while (fences.has(next)) next++;
+    const extra = '`'.repeat(next - width);
+    return extra + raw + extra;
+  }
+  // A link's label can contain several layers of emphasis. Escape only
+  // literal ticks, preserving existing escapes and complete code spans.
+  function labelText(tokens: WritingTokens, fences?: ReadonlySet<number>): string {
+    return tokens.map(token => {
+      if (!token.raw.includes('`')) return token.raw;
+      if (token.type === 'text') return token.raw.replaceAll('`', encode);
+      if (token.type === 'codespan' && token.text.includes('`')) return separateCode(token.raw, fences);
+      if (token.type === 'em' || token.type === 'strong' || token.type === 'del' || token.type === 'underline') {
+        const inner = token.tokens && labelText(token.tokens, fences);
+        if (inner) return token.raw.replace(token.text, () => inner);
+      }
+      return token.raw;
+    }).join('');
+  }
+  const escapeBang = (value: string) => value.replace(/(\\*)!$/, (match, slashes: string) => slashes.length % 2 ? match : slashes + encode('!'));
+  // Delimit the URL so punctuation cannot close an outer mark or fall off the link.
+  function editAutoLink(from: number, to: number, tokens: WritingTokens) {
+    let at = from;
+    for (const token of tokens) {
+      const first = at;
+      at += token.raw.length;
+      if (at <= start) continue;
+      if (token.type !== 'link' || first >= start || end > at || !/^(?:https?:\/\/|www\.)/i.test(token.raw)) return;
+      const url = markdown.slice(first, start) + replacement + markdown.slice(end, at);
+      if (!/^(?:https?:\/\/|www\.)[^\s<>\\]+$/i.test(url)) return;
+      const www = /^www\./i.test(url);
+      const link = www ? '[' + url.replace(/[[\]*_~`]/g, encode) + '](<http://' + url + '>)' : '<' + url + '>';
+      if (!intactLink(link)) return;
+      const left = markdown.slice(from, first);
+      return (www ? escapeBang(left) : left) + link + markdown.slice(at, to);
+    }
+  }
+  // Escape literal markers that pair across a selection boundary.
+  function protectMarkers(left: string, text: string, right: string) {
+    const first = left.length, last = first + text.length;
+    const crossing = new Set(inlineRuns(lexer.inlineTokens(left + text + right), 0)
+      .filter(run => run.emphasis && (run.start < first && first < run.end && run.end <= last
+        || first <= run.start && run.start < last && last < run.end)).map(run => run.mark[0]));
+    if (!crossing.size || literalBlockText(writingBlocks, markdown, start)) return text;
+    return lexer.inlineTokens(text).map(token => token.type === 'text'
+      ? token.raw.replace(/[*_~]/g, mark => crossing.has(mark) ? encode(mark) : mark) : token.raw).join('');
+  }
+  function edit(from: number, to: number, tokens: WritingTokens, parent = '', linkFences?: ReadonlySet<number>): string {
+    const linked = hasStyle && editAutoLink(from, to, tokens);
+    if (linked) return linked;
     const runs = inlineRuns(tokens, from);
     const containsEdit = (run: (typeof runs)[number]) => run.first <= start && end <= run.last;
     const enclosing = runs.find(containsEdit);
@@ -131,29 +295,42 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
     const after = runs.find(run => run.start === b && run.emphasis);
     const closing = before?.mark ?? '', opening = after?.mark ?? '';
     // A literal backtick can pair with new code or the repeated reference key.
-    function linkText(value: string) {
-      if (parent !== '[' || !value.includes('`')) return value;
-      return lexer.inlineTokens(value).map(token => token.type === 'text' ? token.raw.replaceAll('`', encode) : token.raw).join('');
+    function linkText(value: string, inserted = false) {
+      if (!linkFences || !value.includes('`')) return value;
+      return labelText(lexer.inlineTokens(value), inserted ? linkFences : undefined);
     }
     let left = linkText(markdown.slice(from, a));
-    const right = linkText(markdown.slice(b, to));
+    let right = linkText(markdown.slice(b, to));
+    const word = /^[\p{L}\p{M}\p{N}]+$/u;
+    if ((/[*_~]$/.test(left) || /^[*_~]/.test(right)) && !(word.test(replacement) && word.test(markdown.slice(a, b)))) {
+      const { first, last } = literalEdges(markdown, tokens, from, a, b);
+      if ((first < a || last > b) && (before || after) && !references && !parent && !enclosing && word.test(markdown.slice(start, end))) {
+        const joined = joinEmphasis(markdown.slice(from, to), start - from, end - from, replacement);
+        if (joined) return joined;
+      }
+      if (first < a) left = left.slice(0, first - a) + markdown.slice(first, a).replace(/./g, encode);
+      if (last > b) right = markdown.slice(b, last).replace(/./g, encode) + right.slice(last - b);
+    }
     if (enclosing?.mark.startsWith('`')) {
       // Keep edits literal and remove the delimiters with the last character.
       const body = markdown.slice(enclosing.first, start) + replacement + markdown.slice(end, enclosing.last);
       if (!body) return left + right;
       let fence = '`';
       for (const [run] of body.matchAll(/\x60+/g)) if (run.length >= fence.length) fence = run + '`';
-      const pad = padCode(body) ? ' ' : '';
-      return left + fence + pad + body + pad + fence + right;
+      const wrap = (line: string) => {
+        const pad = padCode(line) ? ' ' : '';
+        return line ? separateCode(fence + pad + line + pad + fence, linkFences) : '';
+      };
+      return left + (heading === 'headingCode' ? body.split(/\r\n?|\n/).map(wrap).join('&#10;') : wrap(body)) + right;
     }
     if ((escapeLeft || escapeRight) && isLiteralSelection(tokens, from, start, end)) return left + replacement + right;
     // Keep a literal backslash from escaping punctuation across the edit boundary.
     if (!enclosing && escapeLeft) left = left.slice(0, -1) + encode('\\');
     let text = !enclosing && escapeRight ? replacement.slice(0, -1) + encode('\\') : replacement;
-    if (!enclosing) text = linkText(text);
+    if (!enclosing && /^[_*~]/.test(parent) && /^(?:\*+|_+|~+)$/.test(text.trim())) text = text.replace(/[*_~]/g, encode);
+    if (!enclosing) text = linkText(text, true);
     // Keep the exclamation mark separate from a new or existing link.
     const protectLink = joinsLink && runs.some(run => run.start === end && run.mark === '[');
-    const escapeBang = (value: string) => value.replace(/(\\*)!$/, (match, slashes: string) => slashes.length % 2 ? match : slashes + encode('!'));
     if (insertsLink && !enclosing && !isLiteralSelection(tokens, from, start, end)
       && (text.includes(']:') ? writingLexer(text) : lexer).inlineTokens(text)[0]?.type === 'link') left = escapeBang(left);
     if (protectLink) {
@@ -162,7 +339,7 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
       text = safe;
     }
     const nestedPunctuation = !parent && enclosing?.emphasis && /[*_~]/.test(enclosing.body)
-      && /^[\p{P}\p{S}]|[\p{P}\p{S}]$/u.test(text);
+      && (/^[\p{P}\p{S}]|[\p{P}\p{S}]$/u.test(text) || word.test(markdown.slice(start, end)) && /[*_~]{2}/.test(enclosing.body));
     const combinesStyles = hasStyle && (enclosing?.emphasis || enclosing?.mark.toLowerCase() === '<u>');
     if ((!enclosing || (enclosing.emphasis || combinesStyles || splitsParagraph) && !((insideCode || joinsCode) && enclosing.body.includes('`')))
       && (joinsCode || !/^[_*~]/.test(parent)) && (splitsParagraph || !text.includes('\r'))
@@ -212,7 +389,9 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
       const alternate = parent[0] === mark[0] || closing[0] === mark[0] || opening[0] === mark[0]
         || mark[0] === '*' && opening[0] === '~' && end === last && /[\p{P}\p{S}]$/u.test(replacement || prefix);
       const delimiter = repeat ? '' : alternate && /^[_*]/.test(mark) ? (mark[0] === '*' ? '_' : '*').repeat(mark.length) : mark;
-      const value = edit(first, last, tokens, delimiter || parent);
+      const fences = mark === '['
+        ? new Set(Array.from(enclosing.body.matchAll(/\x60{2,}/g), ([ticks]) => ticks.length)) : linkFences;
+      const value = edit(first, last, tokens, delimiter || parent, fences);
       const body = value.trim();
       text = repeat && value.endsWith('!') && runs.some(run => run.start === b && run.mark === '[')
         ? escapeBang(value) : value;
@@ -222,11 +401,8 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
           // Partial edits can leave an unmatched bracket or escape the closing bracket.
           const label = value.replace(/\\[\\[\]]|[[\]]|\\$/g, c => c.length === 1 ? '\\' + c : c);
           if (label !== value && intactLink(mark + label + target)) return left + mark + label + target + right;
-          // Move the emphasis outside a link when nested backticks break its label.
-          const [style] = inlineRuns(lexer.inlineTokens(value), 0);
-          if (style?.emphasis && !style.start && style.end === value.length) {
-            return left + style.mark + mark + style.body + target + style.mark + right;
-          }
+          const code = value.includes('`') && codeLabel(value, target);
+          if (code) return left + code + right;
         }
         return left + mark + value + target + right;
       }
@@ -235,12 +411,19 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
         const offset = value.indexOf(body);
         const head = left + value.slice(0, offset), tail = value.slice(offset + body.length) + right;
         const edge = delimiter.startsWith('_') ? '.' : body;
-        return separateEmphasis(head, '', edge, encode) + delimiter + body + delimiter + separateEmphasis(tail, edge, '', encode);
+        return separateEmphasis(head, '', edge, encode) + delimiter + protectEnd(body) + delimiter + separateEmphasis(tail, edge, '', encode);
       }
     }
     const endText = emphasisEdge(before);
     const startText = emphasisEdge(after);
-    if (text) return left + separateEmphasis(text, endText, startText, encode) + right;
+    if (text) {
+      text = separateEmphasis(text, endText, startText, encode);
+      if (!enclosing && hasStyle && (/[*_~]/.test(left) || /[*_~]/.test(right))
+        && !isLiteralSelection(tokens, from, start, end)) {
+        text = mapSelectionEdges(left, text, right, protectMarkers);
+      }
+      return left + text + right;
+    }
     if (before && after) {
       if (closing === opening) return left.slice(0, -closing.length) + right.slice(opening.length);
       if (opening.startsWith('~') && closing.startsWith('~')) {
@@ -269,7 +452,8 @@ function editSelection(markdown: string, range: { start: number; end: number }, 
     const span = removed(tokens, lineStart);
     if (span !== range) return editSelection(markdown, span, '');
   }
-  return markdown.slice(0, lineStart) + edit(lineStart, limit, tokens) + markdown.slice(limit);
+  const line = edit(lineStart, limit, tokens);
+  return markdown.slice(0, lineStart) + (heading ? headingBreaks(line) : line) + markdown.slice(limit);
 }
 
 function emphasisEdge(run?: { mark: string; body: string }) {
@@ -281,6 +465,8 @@ function isLiteralSelection(tokens: WritingTokens, at: number, start: number, en
     if (at >= end) break;
     const first = at;
     at += token.raw.length;
+    // Backslashes inserted inside a bare URL become visible link text.
+    if (token.type === 'link' && !token.raw.startsWith('[') && first < start && end <= at) return true;
     if (token.type === 'codespan' && start <= first && at <= end) continue;
     if (at > start && ['code', 'codespan', 'html', 'inlineMath', 'blockMath'].includes(token.type)) return true;
   }
@@ -460,6 +646,10 @@ const writingKit = (projection: Projection, styledCode = false) => StarterKit.ex
       // Word can combine a code style with direct formatting. Keep the backticks
       // inside the other delimiters so they never become part of the example.
       if (styledCode && extension.name === 'code') return extension.extend({ priority: 90, excludes: 'code' });
+      // Legacy Word serializers register tokenizers on the same Marked instance.
+      if (extension.name === 'orderedList' && extension.config.markdownTokenizer) {
+        return extension.extend({ markdownTokenizer: listsWithCode(extension.config.markdownTokenizer) });
+      }
       if (extension.name === 'bold' && projection === 'current') return extension.extend({
         markdownTokenizer: {
           name: 'emphasisBeforeStrike', level: 'inline',
@@ -599,6 +789,20 @@ const extensions = [
   TableKit, LocalImage, BlockMath.configure({ katexOptions }), proseMath.configure({ katexOptions }),
 ];
 const converter = new MarkdownManager({ extensions });
+const tokenizeQuote = converter.instance.Tokenizer.prototype.blockquote;
+const quotedOrdinal = new RegExp('^ {0,3}>' + numberedLine.source.slice(1), 'm');
+converter.instance.use({ tokenizer: {
+  blockquote(source) {
+    const raw = this.rules.block.blockquote.exec(source)?.[0];
+    if (!raw || !/\n(?! {0,3}>|$)/.test(raw) || !quotedOrdinal.test(raw)) return false;
+    // Marked otherwise reparses a continued list without the editor's ordered-list tokenizer.
+    const original = raw.endsWith('\n') ? raw.slice(0, -1) : raw;
+    const quote = tokenizeQuote.call(this, original.replace(/\n(?! {0,3}>)/g, '\n> '));
+    if (!quote) return false;
+    quote.raw = original;
+    return quote;
+  },
+} });
 const schema = getSchema(extensions);
 const olderConverters = new Map<Projection, MarkdownManager>();
 

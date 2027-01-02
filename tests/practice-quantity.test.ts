@@ -35,6 +35,30 @@ it('estimates one playback per recording and includes the questions in every gro
   expect(taskMinutes({ ...lesson, expectedMinutes: 14 })).toBe(14);
   expect(taskMinutes(quantityFixture(120).lesson)).toBe(3);
 });
+it('rounds the total time once, independently of material order', () => {
+  const { lesson } = quantityFixture(400);
+  lesson.materials = [400, 135, 370, 175].map((words, i) => {
+    const material = quantityFixture(words).lesson.materials[0];
+    material.id = 'reading-' + i;
+    material.questions[0].id = 'first-' + i;
+    material.questions.push({ ...material.questions[0], id: 'second-' + i });
+    return material;
+  });
+  expect(taskMinutes(lesson)).toBe(13);
+  lesson.materials.reverse();
+  expect(taskMinutes(lesson)).toBe(13);
+  lesson.materials[0].blocks[0].text += ' extra';
+  expect(taskMinutes(lesson)).toBe(14);
+});
+it('does not add a minute when fractional audio durations total exactly five minutes', () => {
+  const { lesson } = quantityFixture(200, 47.2);
+  const second = lesson.materials[1].audio!;
+  second.src = '/audio/test-quantity/another.mp3';
+  second.duration = 252.8;
+  expect(taskMinutes(lesson)).toBe(6);
+  second.duration += .001;
+  expect(taskMinutes(lesson)).toBe(7);
+});
 it('counts groups by actual independent inputs, including long answers and ordinary multi-selection tasks', () => {
   const q = quantityFixture(300).lesson.materials[0].questions[0];
   const gaps = { kind: 'gap-fill', gaps: Array.from({ length: 4 }, () => ({})) } as Question;

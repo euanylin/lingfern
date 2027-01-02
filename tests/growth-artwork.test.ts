@@ -5,6 +5,7 @@ import { builtins, fantasy, plants, wildlife, type Builtin } from '../src/growth
 import { choices, type Appearance } from '../src/growth/appearance';
 import { growthAt, previewAt } from '../src/growth/progress';
 import { loadBuiltin } from '../src/growth/library';
+import { checkWork, format } from '../src/growth/work';
 import { Artwork } from '../src/app/growth/Artwork';
 import { accessoryBox, fitting } from '../src/app/growth/Wardrobe';
 import { colourPresets } from '../src/app/growth/presets';
@@ -17,6 +18,30 @@ async function drawing(id:Builtin){
     prepared,look,state:previewAt(time),thumbnail:true,label:'',
   }));
 }
+
+it.each([
+  [{effect:true},{effects:0},{}],
+  [{variant:'alternate'},{},{variant:'alternate'}],
+] as const)('suspends motion and taps beneath a hidden layer %o',(layer,hidden,shown)=>{
+  const paths=[{d:'M60 40L130 65L90 90Z',fill:'#497345'}];
+  const work=checkWork({
+    format,version:1,id:'still',revision:1,name:'Leaf',category:'plant',
+    viewBox:[0,0,240,180],stages:[{at:0,name:'Leaf'}],thumbnail:0,colors:{},
+    parts:[{id:'leaf',paths},{id:'decoration',...layer},{id:'star',parent:'decoration',paths,
+      motion:[{trigger:'idle',ms:1500,x:2},{trigger:'tap',ms:500,y:4}]}],
+  });
+  const render=(look:Appearance)=>renderToStaticMarkup(createElement(Artwork,{
+    prepared:{work,resources:{}},look,state:previewAt(0),label:'Leaf',interactive:true,
+  }));
+  const still=render(hidden);
+  expect(still).not.toContain('data-piece="star"');
+  expect(still).not.toContain('growth-touch');
+  expect(still).toContain('data-motion="paused"');
+  const moving=render(shown);
+  expect(moving).toContain('data-piece="star"');
+  expect(moving).toContain('growth-touch');
+  expect(moving).toContain('data-motion="active"');
+});
 
 it('fits the entire wardrobe at three ages and keeps pin joints separate from necklines',async()=>{
   const plates=new Set<string>();

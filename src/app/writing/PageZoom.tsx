@@ -97,6 +97,42 @@ function readPosition(key: string, id: string): Position | undefined {
 }
 const percent = (value: number) => Math.round(value * 100) + '%';
 
+function restorePosition(area: HTMLElement, saved: Position, scale: () => number, done: () => void) {
+  const interaction = new AbortController();
+  let frame = 0, timeout = 0;
+  let observer: ResizeObserver | undefined;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+    observer?.disconnect();
+    interaction.abort();
+    done();
+  };
+  for (const event of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+    window.addEventListener(event, stop, { capture: true, passive: true, signal: interaction.signal });
+  }
+  const restore = () => {
+    const ratio = scale() / saved.scale;
+    const top = saved.top * ratio, left = saved.left * ratio;
+    area.scrollTo({ top, left, behavior: 'instant' });
+    return Math.abs(area.scrollTop - top) < 1 && Math.abs(area.scrollLeft - left) < 1;
+  };
+  if (saved.fit) restore();
+  frame = requestAnimationFrame(() => {
+    restore();
+    frame = requestAnimationFrame(() => {
+      if (restore()) return stop();
+      // A late panel or page layout can temporarily clamp either scroll axis.
+      observer = new ResizeObserver(() => { if (restore()) stop(); });
+      observer.observe(area);
+      const stack = area.querySelector('.docx-paginated-surface');
+      if (stack) observer.observe(stack);
+      timeout = window.setTimeout(stop, 1000);
+    });
+  });
+  return stop;
+}
+
 export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
   zoom: number; setZoom: (scale: number) => void; auto: () => void; isFit: boolean; levels?: readonly number[];
 }) {
@@ -140,20 +176,10 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
     if (!area || !profileId || !documentId) return;
     const key = writingPositionKey(profileId);
     const saved = readPosition(key, documentId);
-    let restoring = Boolean(saved);
-    let restoreFrame = 0;
+    let cancelRestore: (() => void) | undefined;
     if (saved) {
       if (!saved.fit) view().setZoom(Math.max(min, Math.min(max, saved.scale)));
-      const restore = () => {
-        const ratio = view().zoom / saved.scale;
-        area.scrollTo({ top: saved.top * ratio, left: saved.left * ratio, behavior: 'instant' });
-      };
-      if (saved.fit) restore();
-      // Wait for Word to redraw at the saved scale.
-      restoreFrame = requestAnimationFrame(() => {
-        restore();
-        restoreFrame = requestAnimationFrame(() => { restore(); restoring = false; });
-      });
+      cancelRestore = restorePosition(area, saved, () => view().zoom, () => { cancelRestore = undefined; });
     }
 
     const capture = (): Position => {
@@ -172,13 +198,13 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
       pending = undefined;
     };
     const schedule = () => {
-      if (restoring) return;
+      if (cancelRestore) return;
       pending = capture();
       // Coalesce scroll and pinch events instead of writing storage every frame.
       saveTimer ??= window.setTimeout(flush, 150);
     };
     const leaving = () => {
-      if (!restoring) pending = capture();
+      if (!cancelRestore) pending = capture();
       flush();
     };
     scheduleSave.current = schedule;
@@ -187,7 +213,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
     return () => {
       area.removeEventListener('scroll', schedule);
       window.removeEventListener('pagehide', leaving);
-      cancelAnimationFrame(restoreFrame);
+      cancelRestore?.();
       flush();
       scheduleSave.current = undefined;
     };

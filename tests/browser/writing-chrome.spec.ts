@@ -1,3 +1,4 @@
+import { tabKey } from './keyboard';
 import { expectImeKey } from './ime';
 import { failNextDocumentWrite, openWritingPanels, replaceWritingText } from './writing-workspace';
 import { expect, test, type Locator } from '@playwright/test';
@@ -204,7 +205,6 @@ test('model settings, document rail and file menu keep every control clear of it
   expect(await overlaps(page, '.writing-file-menu')).toEqual([]);
 });
 
-const tabKey = (browser: string) => browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
 
 test('the document menu becomes inert on exit and can reopen during the fade', async ({ page }) => {
   await page.goto(origin + '/writing');
@@ -523,18 +523,31 @@ test('multi-selection supports whole-row clicks, modifier keys and batch trash',
   await expect(rail.getByText(/已选择/)).toHaveCount(0);
 });
 
-test('document search accepts multiline equations and clears without closing the panel', async ({ page }) => {
+test('document search accepts pasted text across equations, lists and images', async ({ page }) => {
   await page.goto(origin + '/writing');
   await page.locator('.writing-file-trigger').click();
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
   await page.locator('.writing-file-menu input[type=file]').setInputFiles(['x', 'y'].map(name => ({
-    name: name + '.md', mimeType: 'text/markdown', buffer: Buffer.from('See $$' + name + '^2$$ today'),
+    name: name + '.md', mimeType: 'text/markdown',
+    buffer: Buffer.from(`See $$${name}^2$$ today\n\nStart ![${name}](data:image/png;base64,${png}) end.\n\n$$${name}^3$$\n2) Numbered\n\n- One\n- Two\n  A. First ${name}\n  B. Second` +
+      `\n\nTitle\tOverview\n\n| Code | Meaning |\n| --- | --- |\n| \`cat ${name} | sort\` | Sorted |`),
   })));
   await openWritingPanels(page, 'documents');
   const rail = page.locator('#writing-documents');
   const field = rail.getByRole('searchbox');
   const titles = rail.locator('.writing-documents-title');
   await expect(titles).toHaveCount(2);
+  await field.fill('Start \n\ny end.');
+  await expect(titles).toHaveText('y');
+  await field.fill('$$\nx^3\n$$\n\nNumbered');
+  await expect(titles).toHaveText('x');
+  await field.fill('First y\nSecond');
+  await expect(titles).toHaveText('y');
   await field.fill('See\n\n$$\nx^2\n$$\n\ntoday');
+  await expect(titles).toHaveText('x');
+  await field.fill('Title\tOverview\nCode\nMeaning\ncat y | sort\nSorted');
+  await expect(titles).toHaveText('y');
+  await field.fill('cat x | sort\tSorted');
   await expect(titles).toHaveText('x');
   await field.press('Escape');
   await expect(field).toBeFocused();
@@ -722,6 +735,11 @@ for (const fixture of [{
   terms: ['Compute x*y*z today', 'bold and italic statement', 'Read the result here', 'https://example.org/p',
     'Compare this term again today', 'p_*one* here', 'here. End', 'the examples today', 'truly great item'],
   absent: 'Compute xyz today',
+}, {
+  name: 'Research.md', mimeType: 'text/markdown', label: 'dates inside numbered items',
+  text: '1. 7. Januar\n2. 8. Februar',
+  terms: ['7. Januar\n8. Februar', '1. 7. Januar\n2. 8. Februar'],
+  absent: 'Januar\nFebruar',
 }]) {
   test(`document and trash search find imported ${fixture.label} and retain Markdown searches`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 940 });
@@ -803,6 +821,16 @@ test('trash view restores a document into the folder it came from', async ({ pag
   // The trashed row still shows the folder it will return to.
   await expect(rail.locator('.writing-trash-row')).toContainText('研究/文献');
 
+  await expect(page.locator('#root .writing-empty-create')).toBeVisible();
+  await page.reload();
+  const snapshot = await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v2'));
+  expect(snapshot).toContain('writing-documents-meta');
+  expect(snapshot).not.toContain('研究/文献');
+  expect(snapshot).not.toContain('文献笔记');
+  await openWritingPanels(page, 'documents');
+  await trashLink.click();
+  await expect(rail.locator('.writing-trash-row')).toContainText('研究/文献');
+
   await rail.getByRole('button', { name: '全选' }).click();
   const downloading = page.waitForEvent('download');
   await rail.getByRole('button', { name: '批量下载' }).click();
@@ -820,6 +848,24 @@ test('trash view restores a document into the folder it came from', async ({ pag
   await expect(rail.locator('.writing-documents-folder')).toContainText('文献');
   await expect(rail.locator('.writing-documents-title')).toHaveText(['文献笔记']);
   await expect(rail.locator('.writing-documents-footer')).toContainText('1 个文档');
+});
+
+test('writing discards saved controls containing a private trash folder', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await expect(page.locator('#root .writing-empty-create')).toBeVisible();
+  await page.addInitScript(() => {
+    const key = 'lingfern-writing-refresh-v2';
+    const saved = JSON.parse(sessionStorage.getItem(key)!);
+    const folder = ['bdi', {}, ['Synthetic private/folder'], 0, {}];
+    saved.rails = [{ documents: true, x: 0, width: 300, children: [
+      ['span', { class: 'writing-documents-meta' }, [folder, '2026-01-01'], 0, {}],
+    ] }];
+    sessionStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.locator('#root .writing-empty-create')).toBeVisible();
+  expect(await page.pageErrors()).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v2'))).toBeNull();
 });
 
 test('a change in another tab invalidates an open empty-trash confirmation', async ({ page, context }) => {

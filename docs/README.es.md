@@ -92,7 +92,7 @@ Comprueba enlaces y comandos con `npm run check:repo`. Tras la [compilación loc
 
 La opción predeterminada de la [documentación](https://lingfern.com/docs) es **Idioma del navegador**. Al cambiar de idioma en el menú, se mantienen el artículo y la sección.
 
-Elige **Guardar este idioma sin conexión** para consultar los artículos, ver las imágenes y buscar en la documentación sin conexión. Descarga los materiales de práctica por separado en la Biblioteca.
+Elige **Guardar este idioma sin conexión** para consultar artículos e imágenes y buscar en la documentación sin conexión. Espera a que aparezca **Disponible sin conexión** antes de desconectarte. Si falla la opción **Actualizar copia sin conexión**, podrás seguir leyendo la copia anterior. Descarga los materiales de práctica por separado en la Biblioteca.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ En Hoy, elige temas, materiales y tipos de preguntas por separado para lectura y
 
 Puedes elegir varios temas y tipos de preguntas. Si solo eliges un material, añade otro de una obra distinta o deja que Lingfern seleccione los materiales.
 
-Para una lección importada, selecciona todos sus materiales, hasta 32. Deja **Tipo de pregunta** en **Automático** o incluye todos los tipos de la lección original. Si superas el límite o no puedes guardar la selección, usa **Buscar actividades** en Hoy para buscar el título. La lista te permite iniciar o reanudar la práctica sin la opción **Prueba**.
+Para una lección importada, selecciona todos sus materiales, hasta 32. Si la lección incluye respuestas breves, deja **Tipo de pregunta** en **Automático**. En los demás casos, también puedes seleccionar todos los tipos de la lección original. Si superas el límite o no puedes guardar la selección, usa **Buscar actividades** en Hoy para buscar el título. La lista te permite iniciar o reanudar la práctica sin la opción **Prueba**.
 
-La vista previa puede indicar el motivo de la selección automática. **Volver a estudiar** indica errores seguidos en la misma destreza. **Practicar de nuevo** aparece tras un error o el uso de pistas, del diccionario o de una repetición del audio. **Repaso** indica que ha llegado el momento de repasar.
+La vista previa puede indicar el motivo de la selección automática. **Volver a estudiar** indica errores seguidos en la misma destreza. **Practicar de nuevo** puede aparecer si te equivocas, usas una pista, consultas el diccionario o pides reproducir el mismo audio varias veces. Reanudarlo tras una pausa o volver a intentarlo tras un fallo también cuenta como otra solicitud. **Repaso** indica que ha llegado el momento de repasar.
 
 - **Práctica** · Ejemplos, tres pistas (objetivo, indicio, lengua), diccionario y autoevaluación cuando estén disponibles.
 - **Prueba** · El mismo ejercicio sin ayuda ni IA; comentarios tras finalizar. Permite repetir y desplazarse por el audio.
@@ -127,11 +127,13 @@ Las preguntas objetivas tienen puntuación y explicaciones. En las respuestas ab
 
 Abre el [Historial](https://lingfern.com/progress) desde Hoy para revisar sesiones y respuestas o reanudar una sesión. Tras confirmar, puedes eliminar una sesión o un registro sincronizado independiente. Al eliminar una sesión combinada se borran sus dos partes vinculadas. Confirma la hora de finalización si aparece la opción de corrección.
 
+Al eliminar una práctica se conserva el registro de los materiales que viste o escuchaste. Tras la sincronización, otros dispositivos lo usan para evitar repeticiones. **Reiniciar** borra las consultas de esa práctica sin afectar a las demás.
+
 En el historial, pulsa la flecha junto al título para ver las respuestas guardadas. El título de un registro completo abre las preguntas originales, los comentarios y la puntuación. El título de un resumen sincronizado puede iniciar otro intento de inmediato.
 
 Para volver a intentarlo, despliega el registro y elige **Práctica** si aparece. Se retoma el borrador disponible para las mismas preguntas fuera de la práctica combinada o se inicia otro intento. El resultado original se conserva. Si repites una prueba entregada con todas sus preguntas, se mantienen las reglas de la prueba.
 
-Despliega también los resúmenes relacionados con el mismo ejercicio. Antes de desconectarte, sigue las indicaciones para descargar el material que falte. Si falta el enunciado original, el ejercicio generado puede dejar otra palabra en blanco.
+Despliega también los resúmenes relacionados con el mismo ejercicio. Antes de desconectarte, sigue las indicaciones para descargar el material que falte. Si solo quedan los resúmenes sincronizados, al repetir el ejercicio pueden cambiar las opciones de respuesta o los pasos que debes ordenar. Sin el enunciado original, también puede cambiar la palabra que falta.
 
 En **Ajustes → [Compañero del día](https://lingfern.com/settings/growth)**, elige entre 40 diseños, personalízalos o importa uno propio. Las respuestas que envías en los ejercicios y las consultas guardadas ayudan a crecer a tu compañero. Al tocar a tu compañero se reproduce una animación sin sumar progreso. [Guía y ejemplos en chino](growth.md)
 
@@ -201,7 +203,7 @@ Si tu navegador lo permite, instala Lingfern o añádelo a la pantalla de inicio
 
 Cambia de perfil en **Ajustes → Copia de seguridad**. Al exportar el ZIP, usa el nombre sugerido `lingfern-YYYY-MM-DD` o elige otro. El nombre guardado dentro del ZIP será el del perfil restaurado. Cambiar el nombre del archivo descargado no modifica ese dato. Si varios perfiles tienen el mismo nombre, comprueba la fecha y hora de creación o el número antes de cambiar de perfil o eliminarlo.
 
-Conserva el ZIP original. Al volver a comprimirlo, se pueden perder datos que Lingfern usa para cotejar los borradores con los registros sincronizados e identificar las preguntas omitidas.
+El ZIP normal guarda el borrador actual y, si hay espacio, las pistas abiertas por pregunta y la opción de usar el idioma del navegador. Conserva el original. Al volver a comprimirlo puedes perder los vínculos con los borradores sincronizados y el resumen de preguntas omitidas. Para recuperar sin conexión las alternativas visibles y las pistas abiertas en los ejercicios pendientes, marca **Guardar otras respuestas y pistas por pregunta (las versiones antiguas no importan este ZIP)** al exportar. El ZIP ampliado conserva estos datos al volver a comprimirlo.
 
 Revisa el nombre y el número de registros antes de importar. Al confirmar, se activa el nuevo perfil independiente. Eliminar un perfil local requiere confirmación. Los demás perfiles y las copias del repositorio remoto se conservan. Si eliminas el último perfil, se crea uno local nuevo. Si cambia algún documento guardado mientras el cuadro de confirmación está abierto, incluso en la papelera, revisa el aviso actualizado y vuelve a confirmar.
 

@@ -10,7 +10,7 @@ description: "Compara las pistas, la repetición del audio y los comentarios de 
 
 En un ejercicio de completar huecos, `Use match 2 of 3` indica que hay tres frases que encajan. Escribe la palabra de la segunda. En las actividades de comprensión oral, el tiempo entre paréntesis indica dónde volver a escuchar la frase, aproximadamente.
 
-Al retomar el mismo borrador en el mismo dispositivo, verás las pistas que abriste en cada pregunta. Al enviar la práctica, se registra el nivel de pistas por pregunta. Los borradores antiguos o recuperados antes del envío mediante sincronización o copia de seguridad pueden conservar un único nivel para todas las preguntas de un texto o una grabación.
+Al continuar en el mismo dispositivo, cada pregunta conserva las pistas que abriste. Antes de enviar las respuestas, solo se sincroniza el nivel más alto de cada texto o grabación. Si abres pistas de ese nivel o de uno inferior en otro dispositivo, puede que no se registren en la pregunta al enviar desde el primero. Si solo hay un nivel para todo el material, se aplica a todas sus preguntas.
 
 Si la lección tiene más de 100 campos de respuesta, la **Hoja de respuestas** y los comentarios tras el envío se agrupan por intervalos de números de pregunta. Al elegir otro intervalo se conservan los borradores. Todas las partes de una pregunta quedan en el mismo intervalo.
 

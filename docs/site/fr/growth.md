@@ -3,7 +3,9 @@ title: "Croissance du compagnon et créations personnalisées"
 description: "Découvrez comment les activités enregistrées contribuent à la croissance et comment créer, importer, gérer et sauvegarder les illustrations du compagnon."
 ---
 
-Choisissez un compagnon dans **Paramètres → Préférences → [Compagnon du jour](https://lingfern.com/settings/growth)**. Au départ, vous avez une fougère de Boston. Sélectionnez **Enregistrer et appliquer** pour mettre à jour [Aujourd’hui](https://lingfern.com/today). Le retour en arrière ou l’annulation supprime les modifications non enregistrées.
+Choisissez un compagnon dans **Paramètres → Préférences → [Compagnon du jour](https://lingfern.com/settings/growth)**. Au départ, vous avez une fougère de Boston. Sélectionnez **Enregistrer et appliquer** pour mettre à jour [Aujourd’hui](https://lingfern.com/today). Le retour en arrière ou l’annulation supprime les modifications non enregistrées. Enregistrez ou abandonnez les modifications de votre création avant de mettre à jour le site. Si la mise à jour est bloquée, terminez les modifications ou vérifiez les brouillons en attente avant de réessayer.
+
+Si vous changez de profil dans un autre onglet alors que des modifications restent à enregistrer, l’éditeur conserve le profil initial. Enregistrez ou copiez votre création avant de quitter la page.
 
 Touchez le compagnon ou la pousse de fougère de la page d’accueil pour voir sa réaction. Les interactions, les aperçus et les changements de compagnon ne rapportent aucun point de croissance. Retrouvez vos résultats dans [Historique et progression](../../../docs/README.zh-CN.md#readme-history).
 

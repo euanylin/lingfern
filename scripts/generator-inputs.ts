@@ -40,7 +40,7 @@ export const generatorInputs = [...new Set([
   'src/data/corpus.ts', 'src/data/corpusReview.ts', 'src/data/spokenCorpora.ts', 'src/data/practicePacks.ts', 'src/data/communityInventory.ts', 'src/data/materialTopics.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
   'src/data/historyPractice.ts', 'src/data/readingDraw.ts', 'src/data/readingIndex.ts', 'src/data/readingArchive.ts', 'src/shared/readingDraw.ts', 'scripts/reading-draw.ts', 'scripts/reading-supplements.ts', 'scripts/reading-materials.ts',
   'src/data/spokenDraw.ts', 'scripts/spoken-draw.ts', 'src/data/listeningStart.ts', 'src/data/listeningPlan.ts', 'src/data/listeningPicker.ts', 'src/shared/listeningRanges.ts',
-  'src/shared/content.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts', 'src/shared/timestamps.ts',
+  'src/shared/content.ts', 'src/shared/answerMatching.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts', 'src/shared/timestamps.ts',
   'content/corpus/beginner-meaning-scopes.json', 'content/corpus/short-reading-scopes.json',
   'content/corpus/short-listening-overlaps.json', 'content/corpus/retained-listening-packs.json',
   'content/corpus/text-review-rules.json', 'content/corpus/topic-expansion-short-listening.json',

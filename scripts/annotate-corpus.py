@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import unicodedata
 
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 import spacy
 
 

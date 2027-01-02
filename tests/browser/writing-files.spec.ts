@@ -1,4 +1,4 @@
-import { dropOn, longWritingFixturePdf, openWritingPanels, writingFixturePdf } from './writing-workspace';
+import { dropOn, longWritingFixturePdf, openWritingPanels, pickCatalogModel, writingFixturePdf } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 
@@ -67,10 +67,13 @@ test('writing rejects imports while the document list has failed to load', async
   await expect(alert).toBeVisible();
   const file = [{ name: 'check-import.md', type: 'text/markdown', text: 'Synthetic sample' }];
   await dropOn(page, '.writing-layout', file);
-  await expect(page.locator('.writing-file-trigger')).toBeDisabled();
+  const trigger = page.locator('.writing-file-trigger');
+  await expect(trigger).toBeDisabled();
+  await expect(trigger).not.toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('.writing-drop')).toHaveCount(0);
   await page.locator('.writing-paged[role=alert] button').click();
   await expect(page.locator('.writing-empty-create')).toBeEnabled();
+  await expect(trigger).toBeEnabled();
   await dropOn(page, '.writing-layout', file);
   await expect(page.locator('.writing-filename')).toHaveValue('check-import');
   expect(await page.evaluate(async () =>
@@ -139,6 +142,76 @@ test('direct SVG drop and clipboard paste preserve editable content', async ({ p
   await expect(editor.locator('img')).toHaveCount(4);
 });
 
+for (const method of ['drop', 'paste'] as const) test(`a multi-image ${method} keeps every picture in order after reopening`, async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await page.keyboard.type('Caption');
+  const svg = (width: number) => ({
+    name: `tree-${width}.svg`, type: 'image/svg+xml',
+    text: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="30"><rect width="${width}" height="30" fill="orange"/></svg>`,
+  });
+  if (method === 'drop') {
+    await dropOn(page, '.docx-page', [{ name: 'first.png', type: 'image/png', png: true }, svg(60), svg(90)]);
+  } else {
+    await editor.evaluate((node, files) => {
+      const data = new DataTransfer();
+      for (const { name, type, text } of files) data.items.add(new File([text], name, { type }));
+      node.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+    }, [svg(60), svg(90)]);
+  }
+  const widths = () => editor.locator('img').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth));
+  const expected = method === 'drop' ? [24, 60, 90] : [60, 90];
+  await expect.poll(widths).toEqual(expected);
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.reload();
+  await expect.poll(widths).toEqual(expected);
+  await expect(editor).toContainText('Caption');
+});
+
+test('a document dropped with images opens after the pictures are saved in the original', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await rail.getByRole('button', { name: '新建文档' }).click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await page.keyboard.type('Original');
+  const title = await page.locator('.writing-filename').inputValue();
+  await dropOn(page, '.docx-page', [
+    { name: 'first.png', type: 'image/png', png: true },
+    { name: 'another.md', type: 'text/markdown', text: 'Another document' },
+    { name: 'last.svg', type: 'image/svg+xml', text: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><rect width="30" height="20"/></svg>' },
+  ]);
+  await expect(editor).toContainText('Another document');
+  await expect(editor.locator('img')).toHaveCount(0);
+  await rail.locator('.writing-documents-title').filter({ hasText: title }).click();
+  await expect(editor).toContainText('Original');
+  await expect(editor.locator('img')).toHaveCount(2);
+  await expect(page.locator('.writing-main > [role=alert], dialog:modal')).toHaveCount(0);
+});
+
+test('an invalid image reports one error and leaves the other pictures editable', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await dropOn(page, '.docx-page', [
+    { name: 'first.png', type: 'image/png', png: true },
+    { name: 'invalid.svg', type: 'image/svg+xml', text: '<svg>incomplete' },
+    { name: 'last.png', type: '', png: true },
+  ]);
+  const dialog = page.getByRole('alertdialog', { name: '无法插入图片' });
+  await expect(dialog).toHaveCount(1);
+  await dialog.getByRole('button', { name: '关闭' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator('img')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(editor.locator('img')).toHaveCount(1);
+});
+
 for (const width of [772, 320]) test('unsupported image shows a single Writing dialog at ' + width + 'px', async ({ page }, info) => {
   await page.setViewportSize({ width, height: 740 });
   await page.emulateMedia({ colorScheme: width === 772 ? 'dark' : 'light', reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
@@ -204,9 +277,7 @@ test('the composer attaches text and images, and the request carries them', asyn
   await composer.press('Enter');
   await assistant.getByLabel('API 密钥').fill('synthetic-key');
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
-  await assistant.getByRole('checkbox', { name: /^synthetic-model(?:$|\s)/ }).check();
-  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
-  await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
+  await pickCatalogModel(assistant);
   await expect(composer).toHaveValue('Summarise the attachment');
   const documentRows = page.locator('#writing-documents .writing-documents-open');
   await expect(documentRows).toHaveCount(1);
@@ -289,9 +360,7 @@ test('the assistant picker reads documents, worksheets, slides and source files 
   await composer.press('Enter');
   await assistant.getByLabel('API 密钥').fill('synthetic-key');
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
-  await assistant.getByRole('checkbox', { name: /^synthetic-model(?:$|\s)/ }).check();
-  await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
-  await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
+  await pickCatalogModel(assistant);
   const input = assistant.locator('.writing-attach input');
   await expect(input).toBeEnabled();
   expect(await input.getAttribute('accept')).toBeNull();

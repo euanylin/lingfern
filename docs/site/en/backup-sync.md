@@ -3,7 +3,7 @@ title: "Profile backups, GitHub sync and device transfers"
 description: "Export a profile ZIP before changing devices. Check which records sync through GitHub and how to move unnamed trees, document versions and offline resources."
 ---
 
-1. On the old device, open [Settings](https://lingfern.com/settings) → **Backup**. Check the active profile and choose **Download backup**. Give the ZIP a recognisable name and keep it private. It is unencrypted.
+1. On the old device, open [Settings](https://lingfern.com/settings) → **Backup**. Check the active profile and choose **Download backup**. To recover alternative answers offline, select **Keep alternative answers and hints per question (older apps can’t import this ZIP)**. Give the ZIP a recognisable name and keep it private. It is unencrypted.
 2. Export important trees and any unnamed drafts as JSON. Save large Word documents as DOCX. Use **Encrypted key backup** for keys. Reinstall resource packs and audio on the new device.
 3. Import the ZIP in the backup area on the new device. Check the profile name and record counts. The preview counts available answers, materials you’ve used and bookmarks. Local and synced copies of the same item in the ZIP count only once. Restore to a separate profile and check history, bookmarks, drafts and revisions.
 4. In Settings, choose **Connect GitHub**. If prompted, choose **Copy the current profile for this account** to sync a copy of your current or newly restored data. **Switch to the account profile** opens the account profile without merging your local data.
@@ -20,13 +20,16 @@ To recover a particular edit, [check the document’s version history](doc:resto
 
 Finish syncing on the first device before switching. Edits to different blanks, table cells, matching pairs or parts of a written response can merge independently. An ordering question syncs as a single answer.
 
-If two devices change the same field, an underlined number on the **Answer card** marks an available alternative. Before submitting, open **Other synced answers** for that question and select **Use this answer** to replace just that field. The ZIP saves only the current draft of the exercise. Sync again after restoring. Incomplete records or older apps may limit which alternatives appear.
+If two devices change the same field, an underlined number on the **Answer card** marks an available alternative. Before submitting, open **Other synced answers** for that question and select **Use this answer** to replace just that field.
 
-Keep the original ZIP. Repacking it can remove the references used to match unfinished exercises to their synced copies. If Lingfern can’t safely merge a restored draft, it keeps that draft on this device and leaves the synced copy unchanged. Compare both before submitting.
+- The box in step 1 is unchecked by default. The standard ZIP saves your current draft and, when space allows, the hints you opened per question and your choice to use the browser language. Sync again after restoring to retrieve alternatives. Incomplete records or older apps may limit which alternatives appear.
+- With the box checked, the ZIP also saves the alternatives you can see and the hints you’ve opened for each question in unfinished exercises. Both survive repacking. After restoring, you can choose an alternative offline without syncing again. This option leaves uploads unchanged.
+
+Repacking a standard ZIP can remove the references that link drafts to earlier synced versions. If you check the box in step 1, the enhanced ZIP keeps those references when repacked. Keep the original if you later export a standard ZIP. If Lingfern can’t safely merge a restored draft, it keeps that draft on this device and leaves the synced copy unchanged. Compare both before submitting.
 
 If two devices submit the same practice session, Lingfern excludes questions with conflicting answers from statistics. Some conflicts are undetectable if an original answer is missing.
 
-A question can have both a saved answer and a confirmed skip. If the ZIP includes a valid skip summary, Lingfern leaves that question out of statistics until the conflict is resolved. Repacking the ZIP or exporting again with an older version of Lingfern can strip this optional summary from the comment on the `syncEvents.json` entry.
+A question can have both a saved answer and a confirmed skip. If the ZIP includes a valid skip summary, Lingfern leaves that question out of statistics until the conflict is resolved. In a standard ZIP, repacking can remove the optional summary from the comment on the `syncEvents.json` entry. The enhanced ZIP stores any available summary in `recovery.json`, so it survives repacking.
 
 If some records were deleted and you can no longer submit a practice session, select its title in [History](doc:resume) to download the remaining answers.
 

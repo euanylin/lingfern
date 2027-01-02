@@ -3,7 +3,7 @@ import { analyzeFrenchWord, isFrenchWord } from './morphology-fr';
 import * as it from './morphology-it';
 import * as es from './morphology-es';
 import * as pt from './morphology-pt';
-import * as de from './morphology-de';
+import { picker as de } from './morphology-de';
 import * as ru from './morphology-ru';
 import * as pl from './morphology-pl';
 import * as hu from './morphology-hu';

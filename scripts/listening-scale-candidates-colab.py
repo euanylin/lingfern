@@ -1,5 +1,9 @@
 """Scale the existing LibriSpeech candidate branch without accepting audio."""
 import argparse, concurrent.futures, datetime, hashlib, importlib.util, json, math, pathlib, re, subprocess, time
+
+if not __debug__:
+    raise SystemExit("Verification requires Python assertions. Run without optimization.")
+
 ROOT=pathlib.Path('/content/lingfern-listening-scale-20261009');PARTITION='train-clean-100'
 def select_partition(partition):
     global ROOT,PARTITION

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { extraGradable } from '../src/shared/english-spelling.ts';
 
 const root = new URL('../', import.meta.url);
 const dictionary = new URL('public/dictionary/oewn-2025/', root);
@@ -85,7 +86,7 @@ for (const word of headwords) {
     add(word.slice(0, -3) + 'men', word, 'noun');
   }
 }
-for (const base of (morphology.gradable + ' clever gentle old quiet simple smart wise').split(' ')) {
+for (const base of (morphology.gradable + ' ' + extraGradable).split(' ')) {
   if (base === 'good' || base === 'bad') continue;
   const stem = /[^aeiou]y$/.test(base) ? base.slice(0, -1) + 'i'
     : base.endsWith('e') ? base.slice(0, -1) : doubles.has(base) ? base + base.at(-1) : base;

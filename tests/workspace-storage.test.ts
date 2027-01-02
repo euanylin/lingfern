@@ -1,14 +1,66 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { unzipSync, zipSync } from 'fflate';
 import raw from './fixtures/content/a1-reading.json';
+import { signedNumberReading } from './fixtures/workspace-lessons';
 import { organizePractice } from '../src/core/practiceOrganization';
-import { lessonSchema, questions, type Question, type Answer } from '../src/shared/content';
-import { attempts, claimSession, createSession, db, revealHint, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, submitWorkspace } from '../src/data/db';
+import { lessonSchema, questions, savedLessonSchema, type Question, type Answer } from '../src/shared/content';
+import { attempts, claimSession, createSession, db, releaseSession, revealHint, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, submitWorkspace } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { quantityFixture } from './fixtures/quantity-lessons';
 import { questionSlots } from '../src/shared/practiceQuantity';
 import { practiceCardProgress } from '../src/app/PracticeCard';
 const answerFor = (question: Question): Answer => 'gaps' in question ? question.gaps.map(gap => gap.answer) : 'rows' in question ? question.rows.map(row => row.answer) : 'pairs' in question ? question.pairs.map(pair => pair.answer) : 'steps' in question ? question.acceptedOrders[0] : 'spans' in question ? question.accepted[0] : 'criteria' in question ? question.parts ? question.parts.map(() => 'A supported response.') : 'A supported response.' : question.answer;
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
+it('reuses one verified lesson across edits but revalidates changed content and new leases', async () => {
+  const lesson = savedLessonSchema.parse(signedNumberReading()), first = lesson.materials[0];
+  lesson.communityPackageId = 'a'.repeat(64);
+  first.questions = Array.from({ length: 300 }, (_, i) => ({ ...first.questions[0], id: 'item-' + i }));
+  const { id } = await createSession(lesson, 'p');
+  await claimSession(id, 'owner');
+  const parse = vi.spyOn(savedLessonSchema, 'parse');
+  const write = (answer: string) => saveWorkspaceDraft(id, 'owner', 'item-0', answer);
+  try {
+    const view = await selectWorkspaceQuestion(id, 'owner', 'item-0');
+    await write('-');
+    await write('-5');
+    expect(parse).toHaveBeenCalledTimes(1);
+    // Neither the lesson returned to the UI nor an unchanged contentHash is trusted.
+    view.lesson.materials[0].questions.at(-1)!.evidence.end = 0;
+    await sessions.update(id, { lesson: view.lesson });
+    await expect(write('6')).rejects.toThrow();
+    expect((await sessions.get(id))!.workspace!.drafts['item-0']).toBe('-5');
+    await sessions.update(id, { lesson });
+    await write('7');
+    expect(parse).toHaveBeenCalledTimes(3);
+    await releaseSession(id, 'owner');
+    await claimSession(id, 'owner');
+    await write('8');
+    expect(parse).toHaveBeenCalledTimes(4);
+  } finally { parse.mockRestore(); }
+});
+
+it('rejects malformed structured clones and stale workspaces even after successful edits', async () => {
+  const lesson = signedNumberReading(), item = lesson.materials[0].questions[0].id;
+  lesson.title.en = new Date(0).toISOString();
+  const { id } = await createSession(lesson, 'p');
+  await claimSession(id, 'owner');
+  const write = (answer: string) => saveWorkspaceDraft(id, 'owner', item, answer);
+  const date = structuredClone(lesson), cyclic = structuredClone(lesson);
+  Object.assign(date.title, { en: new Date(0) });
+  Object.assign(cyclic.title, { en: cyclic });
+  for (const changed of [{ ...lesson, unknown: undefined }, date, cyclic]) {
+    await sessions.update(id, { lesson });
+    await write('-');
+    await sessions.update(id, { lesson: changed });
+    await expect(write('-5')).rejects.toThrow();
+    expect((await sessions.get(id))!.workspace!.drafts[item]).toBe('-');
+  }
+  await sessions.update(id, { lesson });
+  await write('-5');
+  await sessions.update(id, { workspace: { selected: 'missing', drafts: {}, assistance: {} } });
+  await expect(write('2')).rejects.toThrow('INVALID_WORKSPACE');
+});
+
 it('leaves old snapshots intact and saves independent response parts transactionally', async () => {
   const old = lessonSchema.parse(raw), frozen = await createSession(old, 'p');
   const before = await sessions.get(frozen.id);
@@ -327,6 +379,49 @@ it.each([false, true])('persists hint levels per question and only counts shown 
   const restored = (await inspectBackup(await exportBackup('p'))).records.attempts;
   expect(restored.find(row => row.questionId === target.id)?.assistance.hintLevel).toBe(2);
   expect(restored.find(row => row.questionId === other.id)?.assistance.hintLevel).toBe(0);
+});
+
+it.each(['original', 'repacked', 'recovery'])('restores question hints and language preferences when the ZIP retains them (%s)', async mode => {
+  const repacked = mode === 'repacked';
+  const lesson = lessonSchema.parse(raw);
+  const { id } = await createSession(lesson, 'p');
+  const [first, second] = lesson.materials;
+  await claimSession(id, 'owner');
+  await revealHint(id, 'owner', { questionId: first.questions[0].id, level: 1 });
+  await selectWorkspaceQuestion(id, 'owner', second.questions[1].id);
+  for (const level of [1, 2]) await revealHint(id, 'owner', { questionId: second.questions[1].id, level });
+  await releaseSession(id, 'owner');
+  await db.table('settings').bulkPut([{ key: 'activeProfile', value: 'p' }, { key: 'profile:p:followBrowser', value: '1' }]);
+  const zip = await exportBackup('p', undefined, { recovery: mode === 'recovery' });
+  const files = unzipSync(zip);
+  expect(new TextDecoder().decode(files['sessions.json'])).not.toContain('localHints');
+  const profile = await importBackup(await inspectBackup(mode === 'original' ? zip : zipSync(files)));
+  expect((await db.table('settings').get(`profile:${profile}:followBrowser`))?.value).toBe(repacked ? undefined : '1');
+  const [restored] = await sessions.where('profileId').equals(profile).toArray();
+  expect(restored.localHints).toEqual(repacked ? undefined : (await sessions.get(id))!.localHints);
+  await claimSession(restored.id, 'reader');
+  for (const { question } of questions(lesson)) await saveWorkspaceDraft(restored.id, 'reader', question.id, answerFor(question));
+  const result = await submitWorkspace(restored.id, 'reader');
+  expect(result.attempts.map(row => row.assistance.hintLevel)).toEqual(repacked ? [1, 1, 2, 2] : [1, 0, 0, 2]);
+});
+
+it('keeps passage help opened after a question hint when exporting or copying a draft', async () => {
+  const lesson = lessonSchema.parse(raw);
+  const first = lesson.materials[0];
+  const { id } = await createSession(lesson, 'p');
+  await db.table('settings').put({ key: 'activeProfile', value: 'p' });
+  await claimSession(id, 'owner');
+  await revealHint(id, 'owner', { questionId: first.questions[0].id, level: 1 });
+  await revealHint(id, 'owner');
+  await releaseSession(id, 'owner');
+  const hints = { shared: 2, levels: { [first.questions[0].id]: 1 } };
+  expect((await sessions.get(id))!.localHints?.[first.id]).toEqual(hints);
+  await sessions.update(id, { localHints: { [first.id]: { ...hints, shared: 0 } } });
+  for (const recovery of [false, true]) {
+    const zip = await exportBackup('p', undefined, { recovery });
+    const [copy] = (await inspectBackup(zip)).records.sessions;
+    expect(copy.localHints?.[first.id]).toEqual(hints);
+  }
 });
 
 it('retains material-level help when a restored draft has no question details', async () => {

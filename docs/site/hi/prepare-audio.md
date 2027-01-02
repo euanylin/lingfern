@@ -12,9 +12,11 @@ description: "रिकॉर्डिंग के स्रोत के अ�
 | स्रोत | प्रसंस्करण का क्रम |
 |---|---|
 | LibriSpeech test-clean और NOAA तथा NASA के पाँच कार्यक्रम व उनकी रिकॉर्डिंग | `listening-expansion-colab.py` → `listening-asr-colab.py` → `listening-original-text-colab.py` → `listening-agency-colab.py` → `listening-agency-asr-colab.py` → `listening-candidates-colab.mjs`। सभी चरण एक ही कार्यक्षेत्र में क्रम से चलाएँ। अंतिम चरण के लिए दोनों स्रोतों के नतीजे चाहिए। मिलान की स्क्रिप्ट `/content/spoken-align.py` पर सहेजें और `spoken-listening-clips.mjs` को `listening-candidates-colab.mjs` वाले फ़ोल्डर में रखें। |
-| FLEURS अंग्रेजी | `fleurs-listening-allowlist.json` → `python3 listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`। प्राप्त करने के बाद भी सभी संभावित रिकॉर्डिंग की स्वीकृति लंबित रहती है। |
-| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 listening-diverse-colab.py --stage self-test` → `--stage run`। क्लिप चुनने, निर्यात करने और स्थानीय जाँच के हर चरण में `--partition train-clean-360` दें। |
-| LibriSpeech train-clean-100 | `python3 listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 listening-scale-export.py --stage export --source-parts` |
+| FLEURS अंग्रेजी | `fleurs-listening-allowlist.json` → `python3 -E listening-fleurs-colab.py --stage self-test` → `--stage acquire --workers 4`। प्राप्त करने के बाद भी सभी संभावित रिकॉर्डिंग की स्वीकृति लंबित रहती है। |
+| LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `python3 -E listening-diverse-colab.py --stage self-test` → `--stage run`। क्लिप चुनने, निर्यात करने और स्थानीय जाँच के हर चरण में `--partition train-clean-360` दें। |
+| LibriSpeech train-clean-100 | `python3 -E listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `python3 -E listening-scale-export.py --stage export --source-parts` |
+
+`train-clean-100` और `train-clean-360` के लिए `listening-scale-colab.py`, `listening-original-text-colab.py` और `listening-asr-colab.py` को संबंधित भाग की बाकी स्क्रिप्टों के साथ एक ही फ़ोल्डर में रखें। दोनों भागों में स्वचालित वाक् पहचान (ASR) के लिए CUDA का समर्थन करने वाला GPU चाहिए। `train-clean-360` की मुख्य स्क्रिप्ट के लिए A100 GPU चाहिए।
 
 मूल FLAC फ़ाइलें, प्रतिलिपियाँ, मेटाडेटा, संस्करण का विवरण और अधिकारों के प्रमाण पूरे रखें। मूल रिकॉर्डिंग को पूरा डिकोड करें। निर्धारित आधिकारिक होस्ट, फ़ाइल निकालने, पहचान और स्रोत की पूर्वशर्तों से जुड़ी स्क्रिप्ट की जाँचें चालू रखें।
 
@@ -35,33 +37,33 @@ FLEURS के नए काम के लिए अनुमति सूची,
 इस काम के रनटाइम में केवल निर्धारित सार्वजनिक अनुमति सूची और प्रसंस्करण स्क्रिप्ट अपलोड करें। पहले से कॉन्फ़िगर किए गए Colab CLI से चलाएँ। Drive या विद्यार्थियों के निजी इनपुट का उपयोग न करें।
 
 ```sh
-python3 listening-fleurs-colab.py --stage self-test
-python3 listening-fleurs-colab.py --stage acquire --workers 4
+python3 -E listening-fleurs-colab.py --stage self-test
+python3 -E listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-तीनों विभाजन ज़रूरी हैं। बाइट और हैश पूरी तरह मेल खाने चाहिए। मूल आर्काइव, मेटाडेटा, पूरी डिकोडिंग के नतीजे, फ़ाइलों और रिकॉर्ड के हैश, हटाई गई मदों की सूची, कोड के हैश और काम के लॉग रखें। `python3 listening-fleurs-asr-colab.py --stage run --workers 4` के लिए अलग अनुमति चाहिए। यह मूल फ़ाइलों और मेटाडेटा की पुष्टि के बाद तय मॉडल से जाँच करता है। `--stage self-test` स्थानीय सीमाएँ जाँचता है। मॉडल, विकल्प, निर्भरताएँ, स्रोत से संबंध, वॉर्म-अप के बाद के CPU/GPU नमूने, विफलताएँ और समय भी दर्ज करें।
+तीनों विभाजन ज़रूरी हैं। बाइट और हैश पूरी तरह मेल खाने चाहिए। मूल आर्काइव, मेटाडेटा, पूरी डिकोडिंग के नतीजे, फ़ाइलों और रिकॉर्ड के हैश, हटाई गई मदों की सूची, कोड के हैश और काम के लॉग रखें। `python3 -E listening-fleurs-asr-colab.py --stage run --workers 4` के लिए अलग अनुमति चाहिए। यह मूल फ़ाइलों और मेटाडेटा की पुष्टि के बाद तय मॉडल से जाँच करता है। `--stage self-test` स्थानीय सीमाएँ जाँचता है। मॉडल, विकल्प, निर्भरताएँ, स्रोत से संबंध, वॉर्म-अप के बाद के CPU/GPU नमूने, विफलताएँ और समय भी दर्ज करें।
 
 GPU डायग्नोसिक के लिए, रनटाइम के लिए दिखाई देने वाले CUDA और cuDNN लाइब्रेरी की जांच करें और सटीक मॉडल का वर्म-अप रिकॉर्ड करें। [प्रकाशित GPU आवश्यकताएँ](https://github.com/SYSTRAN/faster-whisper#gpu)
 
 ## स्व-जाँच और क्लाउड पर काम के रिकॉर्ड {#self-check-and-cloud-evidence}
 
-क्लाउड में जहाँ PyAV और पूरे फ़्रेम के परीक्षण की निर्भरताएँ उपलब्ध हों, वहाँ `python3 listening-scale-colab.py --stage self-test` चलाएँ। संग्रह, पाठ और स्रोत, ASR, एन्कोडिंग और डिकोडिंग तथा अर्थ या मीडिया के कारण उपयोग रोकने के चरण अलग रखें। हर चरण के वास्तविक कोड का पथ, SHA और अवधि दर्ज करें। निर्यात से पहले सभी चरणों का कोड स्थिर करें। बीच में रुके काम, अपरिवर्तनीय आउटपुट और हर चरण में बाहर रखी गई मदों का रिकॉर्ड रखें।
+क्लाउड में जहाँ PyAV और पूरे फ़्रेम के परीक्षण की निर्भरताएँ उपलब्ध हों, वहाँ `python3 -E listening-scale-colab.py --stage self-test` चलाएँ। संग्रह, पाठ और स्रोत, ASR, एन्कोडिंग और डिकोडिंग तथा अर्थ या मीडिया के कारण उपयोग रोकने के चरण अलग रखें। हर चरण के वास्तविक कोड का पथ, SHA और अवधि दर्ज करें। निर्यात से पहले सभी चरणों का कोड स्थिर करें। बीच में रुके काम, अपरिवर्तनीय आउटपुट और हर चरण में बाहर रखी गई मदों का रिकॉर्ड रखें।
 
-LibriSpeech के निर्यात से पहले काम की डायरेक्टरी में `processing-code/phase-code-manifest.json` बनाएँ। `train-clean-100` की डायरेक्टरी `/content/lingfern-listening-scale-20261009` और `train-clean-360` की `/content/lingfern-listening-diverse-20261011/librispeech-360` है। हर चरण (`acquire`, `text`, `asr`, `candidates`) का एक JSON ऑब्जेक्ट बनाएँ। `path` में इस्तेमाल की गई स्क्रिप्ट का सापेक्ष पथ लिखें जो `processing-code/` से शुरू होता हो। `sha256` में उसी फ़ाइल का हैश छोटे अक्षरों में लिखें। `train-clean-360` की मुख्य स्क्रिप्ट के लिए A100 GPU चाहिए।
+LibriSpeech के निर्यात से पहले काम की डायरेक्टरी में `processing-code/phase-code-manifest.json` बनाएँ। `train-clean-100` की डायरेक्टरी `/content/lingfern-listening-scale-20261009` और `train-clean-360` की `/content/lingfern-listening-diverse-20261011/librispeech-360` है। हर चरण (`acquire`, `text`, `asr`, `candidates`) का एक JSON ऑब्जेक्ट बनाएँ। `path` में इस्तेमाल की गई स्क्रिप्ट का सापेक्ष पथ लिखें जो `processing-code/` से शुरू होता हो। `sha256` में उसी फ़ाइल का हैश छोटे अक्षरों में लिखें।
 
 ज़रूरत पर सीमित दायरे वाले पृष्ठभूमि और स्थानांतरण उपकरण इस्तेमाल करें। CLI की निजी स्थिति न दिखाएँ। पूरा मूल आर्काइव या हैश वाले मूल हिस्से, प्रसंस्कृत फ़ाइलें, मैनिफ़ेस्ट, अपवर्जन, स्रोत और अधिकारों के पृष्ठ तथा जाँच के प्रमाण साथ में निर्यात करें।
 
-FLEURS के तीनों विभाजनों की जाँच के नतीजे तैयार होने पर Colab में `python3 listening-fleurs-export.py --stage export` चलाएँ।
+FLEURS के तीनों विभाजनों की जाँच के नतीजे तैयार होने पर Colab में `python3 -E listening-fleurs-export.py --stage export` चलाएँ।
 
 ## स्थानीय रूप से मिली फ़ाइलें जाँचें {#local-retrieval-verification}
 
 उदाहरण के पाथ की जगह निजी पाथ इस्तेमाल करें और आउटपुट के लिए नए नाम चुनें। `FLEURS_MANIFEST_SHA256` और `SCALE_MANIFEST_SHA256` में हर निर्यात के लिए Colab में अलग से दर्ज किया गया मैनिफ़ेस्ट हैश सेट करें।
 
-test-clean की जाँच के लिए संयुक्त आर्काइव चाहिए जिसमें NOAA और NASA के कुल पाँच कार्यक्रमों के रिकॉर्ड हों। Python 3.12+ और संबंधित test-clean रजिस्टर का उपयोग करें।
+test-clean की जाँच के लिए संयुक्त आर्काइव और उससे मेल खाने वाला रजिस्टर इस्तेमाल करें। जिन प्रविष्टियों को बाहर नहीं रखा गया है, उनमें से हर एक का एक ही ASR रिकॉर्ड होना चाहिए। NOAA और NASA के पाँचों कार्यक्रमों का भी एक-एक रिकॉर्ड रखें। सुनने के अभ्यास की स्क्रिप्ट एक ही फ़ोल्डर में रखें। Python में `hashlib.file_digest` और `tarfile.data_filter` उपलब्ध होने चाहिए।
 
 ```sh
-python3 scripts/listening-colab-check.py --self-test
-python3 scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
+python3 -E scripts/listening-colab-check.py --self-test
+python3 -E scripts/listening-colab-check.py private/test-clean.zip private/test-clean-manifest.json private/test-clean-checked private/test-clean-verification.json
 ```
 
 NOAA या NASA की सामग्री अलग से निर्यात करने पर संबंधित संस्था की स्क्रिप्ट के आउटपुट से मैनिफ़ेस्ट, आर्काइव की हर फ़ाइल, स्रोत, ऑडियो और अधिकारों का मिलान करें। ऐसे अलग निर्यात पर test-clean की जाँच न चलाएँ। आर्काइव की अखंडता से अकेले स्रोत की पात्रता तय नहीं होती।
@@ -69,8 +71,8 @@ NOAA या NASA की सामग्री अलग से निर्य�
 इन कमांड से FLEURS की पूरी मूल फ़ाइलें और प्रमाण जाँचें।
 
 ```sh
-python3 scripts/listening-fleurs-export.py --stage self-test
-python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
+python3 -E scripts/listening-fleurs-export.py --stage self-test
+python3 -E scripts/listening-fleurs-export.py --stage check --parts private/fleurs-parts --destination private/fleurs-checked --manifest-sha256 "$FLEURS_MANIFEST_SHA256"
 ```
 
 यदि CLI बड़े हिस्से भेजने में विफल हो तो सत्यापित हिस्से रखें। निर्धारित अनुमति सूची से वही छह आधिकारिक फ़ाइलें (आर्काइव और TSV) लें। आकार और SHA का क्लाउड प्रतियों से सटीक मिलान करें और जाँच के लिए `--original-sources private/fleurs-originals` दें। हर बाइट से मेल खाती मूल फ़ाइलें ही बहाल करें। स्थानीय स्तर पर वैकल्पिक कॉर्पस का पूर्वप्रसंस्करण न करें। जाँच सभी प्रमाणों, हर पूरी मूल फ़ाइल और हर मूल रिकॉर्डिंग का सटीक मेटाडेटा और जाँच के रिकॉर्ड से मिलान करती है। अज्ञात मूल स्रोतों और रोक की स्थिति को बनाए रखें। निजी मूल फ़ाइलें और क्लाउड प्रमाण प्रोजेक्ट के स्नैपशॉट में शामिल नहीं होते। इनकी बहाली की अलग व्यवस्था करें।
@@ -78,8 +80,8 @@ python3 scripts/listening-fleurs-export.py --stage check --parts private/fleurs-
 बड़े पैमाने पर निर्यात की जाँच के लिए ये कमांड चलाएँ।
 
 ```sh
-python3 scripts/listening-scale-export.py --stage self-test
-python3 scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
+python3 -E scripts/listening-scale-export.py --stage self-test
+python3 -E scripts/listening-scale-export.py --stage check --parts private/scale-parts --destination private/scale-checked --original-archive private/train-clean-100.tar.gz --manifest-sha256 "$SCALE_MANIFEST_SHA256"
 ```
 
 `--stage check` में अगर मूल आर्काइव नहीं दिया गया है और मैनिफ़ेस्ट में मूल आर्काइव के निर्यात किए गए हिस्से भी दर्ज नहीं हैं, तो `--data-only` से जाँच जारी रख सकते हैं। `--source-parts` से निर्यात किए गए मूल आर्काइव के हिस्सों की जाँच के लिए `--original-archive` और उसका पथ हटा दें। आर्काइव देने पर स्क्रिप्ट इन हिस्सों की जाँच छोड़ देती है। अगर `scale-local-verification.json` में `completeSourceArchivePending` का मान `true` है, तो स्वीकृति से पहले मूल आर्काइव और उसकी फ़ाइलों की जाँच करें।
@@ -92,8 +94,8 @@ train-clean-360 में क्लिप चुनने, निर्यात
 
 गलत हैश वाले अधूरे डाउनलोड और मौजूद मूल फ़ाइलें रखें। ड्राइवर और डिकोडर के हैश का मिलान रन मैनिफ़ेस्ट से करें।
 
-`python3 listening-fleurs-provenance-colab.py --stage inspect` आधिकारिक FLORES आर्काइव और निर्धारित कमिट से अधिकारों के दस्तावेज़ लेता है, tar की हर फ़ाइल जाँचता है और आर्काइव सहेजता है। `--stage map` से पहले मेटाडेटा का शीर्षक जाँचें। यह चरण `rawTranscription` के हूबहू मिलान पर रिकॉर्ड जोड़ता है और बिना मिलान या कई संभावित मिलान वाली पंक्तियाँ बनाए रखता है।
+`python3 -E listening-fleurs-provenance-colab.py --stage inspect` आधिकारिक FLORES आर्काइव और निर्धारित कमिट से अधिकारों के दस्तावेज़ लेता है, tar की हर फ़ाइल जाँचता है और आर्काइव सहेजता है। `--stage map` से पहले मेटाडेटा का शीर्षक जाँचें। यह चरण `rawTranscription` के हूबहू मिलान पर रिकॉर्ड जोड़ता है और बिना मिलान या कई संभावित मिलान वाली पंक्तियाँ बनाए रखता है।
 
 ## मूल पुस्तकों और फ़ाइल ट्रांसफ़र की जाँच {#original-book-and-transfer-checks}
 
-मूल पुस्तक की रुकी हुई तैयारी दोबारा शुरू करने से पहले `python3 scripts/listening-original-text-colab.py --self-test` चलाएँ। जिन स्रोतों का प्रसंस्करण विफल हुआ, उन्हें लंबित रखें। अधूरे डाउनलोड की बहाली के लिए सत्यापित चेकसम और स्थानीय जाँच के लिए अलग से दर्ज मैनिफ़ेस्ट SHA दें।
+मूल पुस्तक की रुकी हुई तैयारी दोबारा शुरू करने से पहले `python3 -E scripts/listening-original-text-colab.py --self-test` चलाएँ। जिन स्रोतों का प्रसंस्करण विफल हुआ, उन्हें लंबित रखें। अधूरे डाउनलोड की बहाली के लिए सत्यापित चेकसम और स्थानीय जाँच के लिए अलग से दर्ज मैनिफ़ेस्ट SHA दें।

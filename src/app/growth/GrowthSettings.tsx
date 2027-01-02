@@ -10,13 +10,13 @@ import type { Locale } from '../../shared/locale';
 import { SettingsHeading } from '../SettingsNavigation';
 import { copy } from '../i18n';
 import { growthCopy } from './copy';
-import Studio from './Studio';
+import Studio, { type ReplaceCheck } from './Studio';
 
-type Props = {profileId:string;locale:Locale;entries:()=>ActivityEntry[];onApply:(keyboard:boolean)=>void};
+type Props = {profileId:string;locale:Locale;entries:()=>ActivityEntry[];onApply:(keyboard:boolean)=>void;canReplace:ReplaceCheck;profileChanged:boolean};
 
 // Keep the visit's initial artwork revision. Resolve cross-tab edits on save while learning
 // data stays live.
-export function GrowthSettings({profileId,locale,entries,onApply}:Props){
+export function GrowthSettings({profileId,locale,entries,onApply,canReplace,profileChanged}:Props){
   const [initial,setInitial]=useState<Garden>();
   const [lookups,setLookups]=useState<number>();
   const [failed,setFailed]=useState(false);
@@ -41,6 +41,6 @@ export function GrowthSettings({profileId,locale,entries,onApply}:Props){
       <button type="button" onClick={()=>{setFailed(false);retry(n=>n+1);}}>{copy[locale].retry}</button>
     </p>
   </section> : <p className="sr-only" role="status">{copy[locale].loadingPage}</p>;
-  return <Studio initial={initial} profileId={profileId} locale={locale} state={state} onApply={onApply} readFailed={failed}/>;
+  return <Studio initial={initial} profileId={profileId} locale={locale} state={state} onApply={onApply} readFailed={failed} canReplace={canReplace} profileChanged={profileChanged}/>;
 }
 

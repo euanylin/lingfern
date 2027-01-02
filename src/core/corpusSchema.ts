@@ -69,7 +69,34 @@ const passageSchema = z.object({ id: z.string().regex(/^[a-f0-9]{64}$/), text: z
 const expansionSources: { id: string; rootId: string; originalUrl: string; sourceHash: string; passages: string[] }[] = topicExpansionSources.records;
 const expansionSourceById = new Map(expansionSources.map(source => [source.id, source]));
 const wikimediaTerms = 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use';
-export function validCorpusSource(source: { id: string; rootId: string; originalUrl: string; downloadUrl: string; licenceUrl: string; sourceHash?: string }) {
+export type CorpusSource = { id: string; rootId: string; originalUrl: string; downloadUrl: string; licenceUrl: string; sourceHash?: string };
+
+export function matchingEdition(source: CorpusSource) {
+  const [family, number] = source.id.split('-');
+  if (family !== 'gutenberg' && family !== 'wikipedia' && family !== 'voa') return true;
+  if (!/^[1-9]\d*$/.test(number) || source.id !== `${family}-${number}`) return false;
+  if (family === 'gutenberg') {
+    // The recorded Poe volume shares its work root with the collection.
+    const poeVolume = number === '2150' && source.rootId === 'gutenberg-book-2148'
+      && source.sourceHash === 'd8feb92a8f12772930fe9bf4b1fef3a933e0c5d6bfef81d12f12800bf608f63a';
+    return (source.rootId === `gutenberg-book-${number}` || poeVolume)
+      && source.originalUrl === `https://www.gutenberg.org/ebooks/${number}`
+      && source.downloadUrl === `https://www.gutenberg.org/cache/epub/${number}/pg${number}.txt`
+      && source.licenceUrl === 'https://www.gutenberg.org/policy/license.html';
+  }
+  if (source.rootId !== `${family}-article-${number}` || source.downloadUrl !== source.originalUrl) return false;
+  if (family === 'wikipedia') return /^https:\/\/en\.wikipedia\.org\/wiki\/[^?#\s]+\?oldid=[1-9]\d*$/.test(source.originalUrl)
+    && source.licenceUrl === wikimediaTerms;
+  return /^https:\/\/learningenglish\.voanews\.com\/a\/(?:[a-z0-9-]+\/)?(\d+)\.html$/.exec(source.originalUrl)?.[1] === number
+    && source.licenceUrl === 'https://learningenglish.voanews.com/p/6861.html';
+}
+
+export function validCorpusSource(source: CorpusSource) {
+  return matchingEdition(source) && validStoredCorpusSource(source);
+}
+
+// Keep installed banks readable. Exclude inconsistent editions per record at selection time.
+export function validStoredCorpusSource(source: CorpusSource) {
   const family = source.id.split('-')[0];
   const bareVoaUrl = /^https:\/\/learningenglish\.voanews\.com\/a\/(\d+)\.html$/;
   const bareVoa = bareVoaUrl.exec(source.originalUrl);
@@ -104,13 +131,13 @@ export function validCorpusSource(source: { id: string; rootId: string; original
     && source.originalUrl === 'https://www.usgs.gov/water-science-school/water-cycle' && source.downloadUrl === source.originalUrl
     && source.licenceUrl === 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits';
   if (family === 'wikiquote' || source.rootId.startsWith('wikiquote-') || source.originalUrl.startsWith('https://en.wikiquote.org/') || source.downloadUrl.startsWith('https://en.wikiquote.org/')) return /^wikiquote-\d+$/.test(source.id) && source.rootId === `wikiquote-page-${source.id.slice(10)}` && /^https:\/\/en\.wikiquote\.org\/w\/index\.php\?oldid=\d+$/.test(source.originalUrl) && source.downloadUrl === source.originalUrl && source.licenceUrl === 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use';
-  if (family !== 'nasa' && family !== 'noaa') return true;
+  if (family !== 'nasa' && family !== 'noaa') return family === 'gutenberg' || family === 'wikipedia' || family === 'voa';
   const host = family === 'nasa' ? 'www1.grc.nasa.gov' : 'oceanservice.noaa.gov';
   const licence = family === 'nasa' ? 'https://www.nasa.gov/nasa-brand-center/images-and-media/' : 'https://oceanservice.noaa.gov/about/faq.html';
   return source.originalUrl.startsWith(`https://${host}/`) && source.downloadUrl === source.originalUrl && source.licenceUrl === licence && source.rootId === `${family}-article-${source.id.slice(family.length + 1)}`;
 }
 
-export const corpusSchema = z.object({
+export const storedCorpusSchema = z.object({
   version: z.literal(1),
   records: z.array(z.object({
     id: z.string().max(120).regex(/^(?:(?:gutenberg|voa|wikipedia|wikivoyage|nasa|noaa|usgs|wikiquote)-\d+|(?:openstax|bccampus)-[a-z0-9-]+|jfk-(?:united-nations-19630920|rice-19620912|american-university-19630610|inaugural-19610120)|eisenhower-farewell-19610117|fleurs-[a-f0-9]{64}|lingfern-dialogue-[a-z0-9-]+|frontiers-10\.3389-frym\.\d{4}\.\d+|plos-10\.1371-journal\.pone\.\d+)$/), rootId: z.string().max(160).regex(/^(?:(?:gutenberg-book|voa-article|wikipedia-article|wikivoyage-article|nasa-article|noaa-article|usgs-article|wikiquote-page)-\d+|(?:openstax|bccampus)-book-[a-z0-9-]+|jfk-speech-(?:19630920-united-nations|19620912-rice|19630610-american-university|19610120-inaugural)|eisenhower-speech-19610117-farewell|fleurs-work-[a-f0-9]{64}|lingfern-dialogue-[a-z0-9-]+|frontiers-article-10\.3389-frym\.\d{4}\.\d+|plos-article-10\.1371-journal\.pone\.\d+)$/), title: z.string().min(1).max(300), authors: z.array(z.string().min(1).max(300)).min(1).max(32),
@@ -120,7 +147,7 @@ export const corpusSchema = z.object({
     reviewStatus: z.literal('draft'), permissionReview: z.string().min(1).max(2000), editorialReview: z.literal('pending'), processing: z.string().min(1).max(2000), passages: z.array(passageSchema).max(20000),
   }).strict()).max(100), failures: z.array(z.object({ id: z.number().int().positive(), error: z.string().min(1) }).strict()),
 }).strict().superRefine((corpus, ctx) => {
-  if (corpus.records.some(source => !validCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'COMMUNITY_SOURCE: mismatched official source provenance' });
+  if (corpus.records.some(source => !validStoredCorpusSource(source))) ctx.addIssue({ code: 'custom', message: 'COMMUNITY_SOURCE: mismatched official source provenance' });
   for (const source of corpus.records) {
     if (source.id.startsWith('jfk-') || source.id.startsWith('eisenhower-')) ctx.addIssue({ code: 'custom', message: 'Only the exact qualified listening window is admitted for this speech' });
     const edition = openReadingEdition(source.id);
@@ -142,6 +169,8 @@ export const corpusSchema = z.object({
   for (const field of ['id', 'rootId'] as const) if (new Set(corpus.records.map(record => record[field])).size !== corpus.records.length)
     ctx.addIssue({ code: 'custom', message: `COMMUNITY_SOURCE: duplicate corpus source ${field}` });
 });
+export const corpusSchema = storedCorpusSchema.refine(({ records }) => records.every(matchingEdition),
+  'COMMUNITY_SOURCE: mismatched official source provenance');
 export type Corpus = z.infer<typeof corpusSchema>;
 
 /** Track exposure and transfer by original work, including Wikiquote copies. */

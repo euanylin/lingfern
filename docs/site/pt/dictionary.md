@@ -14,7 +14,9 @@ Se você pesquisar `children` no dicionário, o histórico registra a forma no p
 
 O dicionário dá prioridade às correspondências exatas. Como `tallest` e `singed` não têm verbetes próprios, a busca mostra `tall` e `singe`, respectivamente.
 
-Se houver dúvida sobre a forma básica, pode aparecer uma sugestão. Selecione-a para consultar a palavra sugerida.
+Nas expressões, a busca por `took place` leva a `take place` e a busca por `ice skated` leva a `ice skate`.
+
+Se houver várias formas de base possíveis, selecione uma sugestão para consultar as definições. Por exemplo, se `routed` se referir a um trajeto, abra `route`. O marcador guarda o sentido na entrada escolhida.
 
 Para consultar palavras offline, [baixe o dicionário no dispositivo](doc:offline-resources).
 

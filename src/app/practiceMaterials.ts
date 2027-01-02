@@ -1,5 +1,6 @@
 import type { Attempt, CommunityPackageRecord, Session } from '../data/db';
 import { startingBounds, selectableReading } from '../core/corpusBounds';
+import { maxInstalledCorpusBanks } from '../core/corpusLimits';
 import { communityCacheName, communityPackageReady } from '../data/communityInstall';
 import { listeningSources, practiceInventory, readingSources, readyPracticePacks } from '../data/practicePacks';
 import { offlineReadingFiles, readingIndex, withReadingDraw } from '../data/readingIndex';
@@ -48,7 +49,7 @@ async function prepareListeningIndex(profileId: string, point: Preferences['list
   if (!import.meta.env.PROD || point === 'A1' || typeof caches === 'undefined') return;
   const { hashes } = await practiceInventory(profileId);
   if (!hashes.length) return async () => new Map<string, Choice>();
-  if (hashes.length > 512) return;
+  if (hashes.length > maxInstalledCorpusBanks) return;
   const { default: known } = await import('virtual:source-only-packs');
   const sources = await listeningSources(profileId, hashes, known);
   if (!sources) return;

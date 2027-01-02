@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import runnerUrl from '../../../scripts/lingfern-agent.py?url';
 import { setupPrompt } from './agentPrompt';
 import { messages } from '../../locales';
 import { agentLabel, apiFeatures, effectiveApiModel, type ApiFeature } from '../../shared/apiSettings';
@@ -10,7 +9,6 @@ import { SettingsPicker } from '../SettingsPicker';
 import { FieldGroup } from './FieldGroup';
 import { AgentState } from './AgentState';
 import type { WritingCopy } from '../writing/copy';
-import { modelLabel, modelName } from './agent';
 import { mcpEndpoint } from './mcpEndpoint';
 import type { useApiSettings } from './useApiSettings';
 
@@ -38,14 +36,13 @@ function AgentPrompt({locale,t,discovery,feature}:{locale:Locale;t:WritingCopy;d
       const endpoint=mcpEndpoint();
       const ticket=discovery.pairing?crypto.randomUUID():undefined;
       const target={site:endpoint.origin,endpoint:endpoint.href,locale};
-      const invite=ticket?{...target,ticket,runner:new URL(runnerUrl,location.origin).href,sha256:__LINGFERN_AGENT_DIGEST__}:target;
+      const invite=ticket?{...target,ticket,runner:new URL('../../../scripts/lingfern-agent.py',import.meta.url).href,sha256:__LINGFERN_AGENT_DIGEST__}:target;
       const text=setupPrompt(invite);
       const pending=discovery.invite(ticket,feature);
-      // WebKit needs the clipboard operation to start within the click.
-      // Do not commit the invitation before the server has accepted it.
-      const clipboard=navigator.clipboard;
+      // Start the write on click, but release the invitation only after verification.
       const verified=pending.then(()=>new Blob([text],{type:'text/plain'}));
       const write=async()=>{
+        const clipboard=navigator.clipboard;
         if (clipboard?.write && typeof ClipboardItem==='function') {
           await clipboard.write([new ClipboardItem({'text/plain':verified})]);
         } else {
@@ -125,8 +122,8 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
         {channels.length === 1 && <bdi className="agent-client">{session.name}</bdi>}
         {failed && <button type="button" className="button" onClick={check}>{t.connect}</button>}
         <SettingsPicker variant="field" floating menuAlign="end" label={t.chooseModel} menuTitle={t.chooseModel}
-          value={selected ?? ''} display={api.active?.item.provider==='mcp'?modelName(api.active.item):t.chooseModel} pending={switching}
-          options={api.available.filter(({item})=>item.provider==='mcp').map(({item,id})=>({value:id,label:modelLabel(item,api.available)}))}
+          value={selected ?? ''} display={api.active?.item.provider==='mcp'?api.active.displayName:t.chooseModel} pending={switching}
+          options={api.available.filter(({item})=>item.provider==='mcp').map(choice=>choice.option)}
           onChange={id=>{
             setError(false);
             void api.persistModel(id).then(onDone).catch(()=>setError(true));

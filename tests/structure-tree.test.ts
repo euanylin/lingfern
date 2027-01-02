@@ -294,9 +294,24 @@ it('combines disjoint field changes, but rejects an incompatible group atomicall
   expect(changed.nodes[1].morph).toMatchObject({pos:'Verb',note:'lexeme'});
   expect(treeDiff(tree,changed)).toEqual(['n2 · pos · V → Verb','n2 · note · ∅ → lexeme']);
   expect(() => applySuggestions(tree,[change({pos:'Verb'}),change({pos:'Noun'})])).toThrow('TREE_CONFLICT');
+  const reset = change({ pos: 'V', note: 'lexeme' });
+  expect(() => applySuggestions(tree, [change({ pos: 'Verb' }), reset])).toThrow('TREE_CONFLICT');
   expect(tree.nodes[1].morph?.pos).toBe('V');
   expect(() => editStructure(tree,[{op:'set',id:'n2',role:'dep'}])).toThrow();
   expect(() => readTreeReply(JSON.stringify({answer:'ok',items:[{...change({pos:'X'}),edits:[{op:'set',id:'n2',analysis:{mode:'syntax'}}]}]}),'fix',tree)).toThrow();
+});
+
+it('distinguishes morphology link targets even when their plain labels coincide', () => {
+  const change = (relation: string, target: string, range?: string): TreeIssue => ({
+    node: 'n2', severity: 'error', reason: 'synthetic',
+    edits: [{ op: 'set', id: 'n2', morph: { links: [{ relation, target, range }] } }],
+  });
+  const tree = editStructure(analyze('[ABC a b c]'), change('copies', 'n3', 'n4').edits);
+  const update = change('copies n3', 'n4');
+  const revised = editStructure(tree, update.edits);
+  expect(treeDiff(tree, revised)).toHaveLength(1);
+  expect(applySuggestions(tree, [update])).toEqual(revised);
+  expect(() => applySuggestions(tree, [change('modifies', 'n3'), update])).toThrow('TREE_CONFLICT');
 });
 
 

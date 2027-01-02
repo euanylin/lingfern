@@ -92,7 +92,7 @@ Jalankan `npm run check:repo` untuk memeriksa tautan dan perintah. Setelah [buil
 
 Pilihan bawaan untuk [Dokumentasi](https://lingfern.com/docs) adalah **Gunakan bahasa peramban**. Saat Anda mengganti bahasa lewat menu, artikel dan bagian yang sama tetap terbuka.
 
-Pilih **Simpan bahasa ini untuk dibaca luring** agar Anda bisa membaca artikel, melihat gambar, dan menelusuri dokumentasi tanpa internet. Unduh bahan latihan secara terpisah di Pustaka.
+Pilih **Simpan bahasa ini untuk dibaca luring** agar Anda bisa membaca artikel, melihat gambar, dan menelusuri dokumentasi tanpa internet. Tunggu hingga muncul **Tersedia luring** sebelum memutuskan koneksi. Jika **Perbarui salinan luring** gagal, salinan sebelumnya tetap bisa dibaca. Unduh bahan latihan secara terpisah di Pustaka.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ Di Hari Ini, pilih topik, bahan, dan jenis soal secara terpisah untuk membaca da
 
 Topik dan jenis soal bisa dipilih lebih dari satu. Jika baru memilih satu bahan, tambahkan bahan dari karya lain atau biarkan Lingfern memilihnya.
 
-Untuk pelajaran yang diimpor, pilih semua materinya, maksimal 32. Biarkan **Jenis soal** pada **Otomatis** atau pilih semua jenis soal dalam pelajaran asli. Jika melebihi batas atau pilihan tidak bisa disimpan, gunakan **Cari tugas** di Hari Ini untuk mencari judul pelajaran. Daftar tugas memungkinkan Anda memulai atau melanjutkan latihan tanpa opsi **Tes**.
+Untuk pelajaran yang diimpor, pilih semua materinya, maksimal 32. Jika pelajaran mencakup soal dengan jawaban singkat, biarkan **Jenis soal** pada **Otomatis**. Jika tidak, Anda juga bisa memilih semua jenis soal dalam pelajaran asli. Jika melebihi batas atau pilihan tidak bisa disimpan, gunakan **Cari tugas** di Hari Ini untuk mencari judul pelajaran. Daftar tugas memungkinkan Anda memulai atau melanjutkan latihan tanpa opsi **Tes**.
 
-Pratinjau dapat menjelaskan alasan pemilihan otomatis. **Kunjungi lagi** menunjukkan kesalahan berturut-turut pada keterampilan yang sama. **Latihan lagi** muncul setelah jawaban salah atau setelah Anda menggunakan petunjuk, membuka kamus, atau memutar ulang rekaman. **Tinjau** menandakan sudah waktunya mengulang materi.
+Pratinjau dapat menjelaskan alasan pemilihan otomatis. **Kunjungi lagi** menunjukkan kesalahan berturut-turut pada keterampilan yang sama. **Latihan lagi** dapat muncul jika Anda menjawab salah, menggunakan petunjuk, membuka kamus, atau meminta pemutaran rekaman yang sama lebih dari sekali. Melanjutkan setelah jeda atau mencoba lagi setelah pemutaran gagal juga dihitung sebagai permintaan baru. **Tinjau** menandakan sudah waktunya mengulang materi.
 
 - **Latihan** · Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia.
 - **Tes** · Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia.
@@ -127,11 +127,13 @@ Soal objektif memiliki skor dan penjelasan sesuai jenis soal. Untuk jawaban terb
 
 Buka [Riwayat](https://lingfern.com/progress) dari Hari Ini untuk meninjau sesi dan jawaban atau melanjutkan sesi. Setelah konfirmasi, sesi atau catatan sinkron mandiri dapat dihapus. Menghapus sesi gabungan juga menghapus kedua bagian terkait. Konfirmasikan waktu selesai jika opsi koreksi waktu muncul.
 
+Menghapus latihan tetap menyisakan catatan materi yang pernah Anda baca atau dengarkan. Setelah sinkronisasi, perangkat lain juga memakai catatan ini untuk mengurangi pengulangan. **Mulai ulang** menghapus catatan materi untuk latihan itu saja.
+
 Di Riwayat, tekan panah di samping judul untuk melihat jawaban yang tersimpan. Judul catatan lengkap membuka soal asli, umpan balik, dan skor. Jika hanya ada ringkasan yang disinkronkan, menekan judulnya bisa langsung memulai latihan ulang.
 
 Untuk mengulang, buka rincian catatan dan pilih **Latihan** jika tersedia. Anda akan melanjutkan draf yang sesuai untuk soal yang sama di luar latihan gabungan. Jika tidak ada, percobaan baru dimulai. Hasil awal tetap tersimpan. Aturan tes tetap berlaku saat Anda mengulang seluruh rangkaian soal dari tes yang sudah dikumpulkan.
 
-Buka juga ringkasan lain untuk latihan yang sama. Ikuti petunjuk untuk mengunduh materi yang belum tersedia sebelum beralih ke mode luring. Jika teks soal asli tidak tersedia, letak bagian yang harus diisi bisa berubah saat latihan dibuat ulang.
+Buka juga ringkasan lain untuk latihan yang sama. Ikuti petunjuk untuk mengunduh materi yang belum tersedia sebelum beralih ke mode luring. Jika hanya ringkasan hasil sinkronisasi yang tersisa, pilihan jawaban atau langkah yang harus diurutkan bisa berbeda saat Anda mengulang latihan. Tanpa teks soal asli, letak bagian yang harus diisi juga bisa berubah.
 
 Di **Pengaturan → [Teman hari ini](https://lingfern.com/settings/growth)**, pilih dan sesuaikan salah satu dari 40 desain atau impor karya sendiri. Jawaban latihan yang sudah dikirim dan pencarian yang tersimpan ikut menentukan pertumbuhan teman. Jawaban yang masih berupa draf tidak dihitung. Cadangan profil dan sinkronisasi GitHub yang diaktifkan menyertakan karya beserta gambarnya. Mengetuk teman hanya memutar animasi tanpa menambah kemajuan. [Panduan dan contoh dalam bahasa Mandarin](growth.md)
 
@@ -201,7 +203,7 @@ Jika didukung browser, gunakan pemasangan aplikasi atau tambahkan ke layar utama
 
 Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfern-YYYY-MM-DD` atau nama sendiri; nama itu juga disimpan di dalamnya untuk profil yang dipulihkan. Mengganti nama berkas ZIP tidak mengubah nama internal. Jika beberapa profil bernama sama, periksa waktu pembuatan atau nomornya sebelum beralih atau menghapus profil.
 
-Simpan ZIP asli. Mengemas ulang berkas dapat menghapus informasi yang digunakan Lingfern untuk mencocokkan draf dengan catatan yang disinkronkan dan mengenali soal yang dilewati.
+ZIP biasa menyimpan draf terkini. Jika ruang mencukupi, ZIP juga menyimpan petunjuk yang dibuka per soal dan pilihan untuk menggunakan bahasa peramban. Simpan berkas asli karena kompresi ulang dapat menghapus kaitan dengan draf yang disinkronkan dan ringkasan soal yang dilewati. Centang **Simpan jawaban lain dan petunjuk per soal (aplikasi lama tidak bisa mengimpor ZIP ini)** saat mengekspor untuk memulihkan latihan yang belum selesai secara offline beserta jawaban lain yang masih terlihat dan petunjuk yang sudah dibuka. ZIP yang lebih lengkap tetap menyimpan data ini setelah dikompresi ulang.
 
 Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil hasil impor menjadi profil aktif yang terpisah. Menghapus profil lokal memerlukan konfirmasi. Profil lain dan salinan di repositori jarak jauh tetap ada. Jika profil terakhir dihapus, profil lokal baru akan dibuat. Jika dokumen tersimpan berubah saat dialog konfirmasi terbuka, termasuk dokumen di tempat sampah, baca kembali peringatan dan konfirmasikan penghapusan lagi.
 

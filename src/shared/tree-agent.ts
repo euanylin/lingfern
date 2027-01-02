@@ -147,20 +147,29 @@ export function readTreeReply(raw:string, task:TreeTask, tree:TreeDiagram, scope
 }
 
 export function applySuggestions(tree: TreeDiagram, items: TreeIssue[], scope?: string, theory?:TreeTheory) {
-  const changes = new Map<string,Set<string>>();
+  const changes = new Map<string, Map<string, string>>();
   for (const item of items) {
     const proposed = editStructure(tree,item.edits,scope);
-    // Independent changes to the same node can coexist. Replacing a node
-    // conflicts with every other edit to it, including an edge change.
-    for (const {id,field} of treeChanges(tree,proposed)) {
-      const fields = changes.get(id) ?? new Set<string>();
+    // Replacing a node conflicts with every edit to it.
+    for (const { id, field, to } of treeChanges(tree, proposed)) {
+      const fields = changes.get(id) ?? new Map<string, string>();
       if (fields.has(field) || fields.has('*') || (field === '*' && fields.size)) throw Error('TREE_CONFLICT');
-      fields.add(field);
-      changes.set(id,fields);
+      fields.set(field, to);
+      changes.set(id, fields);
     }
   }
   if (!changes.size) throw Error('TREE_EMPTY');
-  return validatedChange(tree,editStructure(tree,items.flatMap(item => item.edits),scope),theory);
+  const combined = editStructure(tree, items.flatMap(item => item.edits), scope);
+  if (items.length > 1) {
+    // A later suggestion can silently restore a field to its original value.
+    for (const { id, field, to } of treeChanges(tree, combined)) {
+      const fields = changes.get(id);
+      if (fields?.get(field) !== to) throw Error('TREE_CONFLICT');
+      fields.delete(field);
+    }
+    if ([...changes.values()].some(fields => fields.size)) throw Error('TREE_CONFLICT');
+  }
+  return validatedChange(tree, combined, theory);
 }
 
 const commands = z.array(z.unknown()).min(1).max(80);

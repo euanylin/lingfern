@@ -7,6 +7,7 @@ import { dismissOnScroll } from './dismissOnScroll';
 export { dismissOnScroll };
 
 type Viewport = { left: number; top: number; width: number; height: number };
+const menuMargin = 8;
 
 // Menus, pickers and the keyboard share the visible bounds for either preview position.
 export function editorPickerViewport(trigger: HTMLElement, viewport: Viewport, minSpace = 120) {
@@ -22,6 +23,9 @@ export function editorPickerViewport(trigger: HTMLElement, viewport: Viewport, m
   let { left, top, width, height } = viewport;
   const bottom = Math.min(top + height, nav?.height ? nav.top : Infinity, bar?.height ? bar.top : Infinity);
   top = Math.max(top, header?.bottom ?? top);
+  // An undocked preview can move up to make room for a newly opened picker.
+  const revealBy = stacked && bottom - top >= preview.height + menuMargin + minSpace
+    ? Math.max(0, Math.ceil(preview.bottom + minSpace - bottom)) : 0;
   if (stacked && bottom - preview.bottom >= minSpace) top = Math.max(top, preview.bottom);
   if (bottom - top >= 80) height = bottom - top;
   else top = viewport.top;
@@ -29,15 +33,14 @@ export function editorPickerViewport(trigger: HTMLElement, viewport: Viewport, m
     const start = Math.max(left, tools.left - 8), end = Math.min(left + width, tools.right + 8);
     if (end - start >= 160) { left = start; width = end - start; }
   }
-  return { left, top, width, height };
+  return { left, top, width, height, revealBy };
 }
 
-export function pickerMenuPosition(anchor: { left: number; top: number; right: number; height: number }, popup: { width: number; height: number }, viewport: { left: number; top: number; width: number; height: number }, align: 'left' | 'right' = 'right') {
-  const margin = 8;
-  const left = Math.max(viewport.left + margin, Math.min(align === 'left' ? anchor.left : anchor.right - popup.width, viewport.left + viewport.width - popup.width - margin));
+export function pickerMenuPosition(anchor: { left: number; top: number; right: number; height: number }, popup: { width: number; height: number }, viewport: Viewport, align: 'left' | 'right' = 'right') {
+  const left = Math.max(viewport.left + menuMargin, Math.min(align === 'left' ? anchor.left : anchor.right - popup.width, viewport.left + viewport.width - popup.width - menuMargin));
   const below = anchor.top + anchor.height + 4;
-  const preferredTop = below + popup.height <= viewport.top + viewport.height - margin ? below : anchor.top - popup.height - 4;
-  const top = Math.max(viewport.top + margin, Math.min(preferredTop, viewport.top + viewport.height - popup.height - margin));
+  const preferredTop = below + popup.height <= viewport.top + viewport.height - menuMargin ? below : anchor.top - popup.height - 4;
+  const top = Math.max(viewport.top + menuMargin, Math.min(preferredTop, viewport.top + viewport.height - popup.height - menuMargin));
   return { left, top };
 }
 
@@ -146,8 +149,11 @@ export function SettingsPicker(props: Props) {
       } else if (!popup.closest('dialog')) {
         const header = document.querySelector('#root > header')?.getBoundingClientRect();
         const nav = document.querySelector('#root > .mobile-nav')?.getBoundingClientRect();
-        const top = Math.max(viewport.top, header?.bottom ?? viewport.top);
-        const bottom = Math.min(viewport.top + viewport.height, nav?.height ? nav.top : Infinity);
+        // Revealing an option must not scroll the page and dismiss its menu.
+        const root = getComputedStyle(document.documentElement);
+        const top = Math.max(viewport.top, header?.bottom ?? 0, (parseFloat(root.scrollPaddingTop) || 0) - menuMargin);
+        const bottom = Math.min(viewport.top + viewport.height, nav?.height ? nav.top : Infinity,
+          innerHeight - (parseFloat(root.scrollPaddingBottom) || 0) + menuMargin);
         viewport = { ...viewport, top, height: Math.max(0, bottom - top) };
       }
       const width = Math.max(0, viewport.width - 16), height = Math.max(0, viewport.height - 16);
@@ -212,10 +218,20 @@ export function SettingsPicker(props: Props) {
     // Inline actions can change the menu size without resizing the viewport.
     const observer = managed ? new ResizeObserver(reposition) : undefined;
     observer?.observe(popup);
+    // A top-layer menu stays fixed while its trigger moves with an entering panel.
+    const realign = (event: AnimationEvent) => {
+      if (event.target instanceof Element && event.target.contains(trigger.current)) update();
+    };
+    if (props.floating) {
+      document.addEventListener('animationend', realign);
+      document.addEventListener('animationcancel', realign);
+    }
     window.addEventListener('resize', reposition);
     visual?.addEventListener('resize', reposition);
     const stopRepositioning = () => {
       observer?.disconnect();
+      document.removeEventListener('animationend', realign);
+      document.removeEventListener('animationcancel', realign);
       window.removeEventListener('resize', reposition);
       visual?.removeEventListener('resize', reposition);
     };

@@ -12,12 +12,12 @@ import { Adornment, fitting, trim } from './Wardrobe';
 import { Accessory, Pot, PotOpening } from './Decorations';
 import { NearGround, Setting } from './Setting';
 import { animatedSetting, bindAtmosphere } from './atmosphere';
-import { expression, faceDetail, lineStyle, PlantStyle, withEyelid } from './Style';
+import { expression, faceDetail, layerParts, lineStyle, PlantStyle, withEyelid } from './Style';
 
 export type PreviewFrame=Growth & {sky?:number[]};
 
 type Props = {
-  prepared: Prepared; look: Appearance; state: Growth; label: string; profile?: string;
+  prepared: Prepared; look: Appearance; state: Growth; label: string; tapLabel?: string; profile?: string;
   illustration?: (dt:number, visible:boolean) => Growth;
   paused?: boolean; reducedMotion?:boolean; thumbnail?: boolean; thumbnailBox?: string; interactive?: boolean; advance?:(dt:number)=>PreviewFrame;
 };
@@ -49,7 +49,7 @@ const resume = new Map<string,{id:string;head:Playhead}>();
 function initial(units:number): Playhead {
   return {units,goal:units,speed:0,idle:0,tap:Infinity,grow:Infinity,queued:false};
 }
-function useMotion({profile,prepared,state,look,paused,thumbnail,interactive,advance,illustration,reducedMotion}: Props,plan:ReturnType<typeof contactPlan>) {
+function useMotion({profile,prepared,state,look,paused,thumbnail,interactive,advance,illustration,reducedMotion}: Props,plan:ReturnType<typeof contactPlan>,parts:Part[]) {
   const {work} = prepared;
   const svg=useRef<SVGSVGElement>(null);
   const priorHead = profile ? resume.get(profile) : undefined;
@@ -63,10 +63,16 @@ function useMotion({profile,prepared,state,look,paused,thumbnail,interactive,adv
   const active = !paused && visible && !thumbnail;
   const effectsHidden=look.effects===0;
   const seasonal=work.stages.length>1 && !effectsHidden && (state.time>1 || !!advance || !!illustration);
-  const idle = !thumbnail && look.idle!==false && (seasonal || animatedSetting(look) ||
-    work.parts.some(p=>(!p.effect || !effectsHidden) && p.motion?.some(m=>m.trigger==='idle')));
+  const tracks=useMemo(()=>{
+    const ends={idle:0,tap:0,grow:0};
+    for(const part of parts)for(const {trigger,ms,delay} of part.motion??[]) {
+      ends[trigger]=Math.max(ends[trigger],ms+(delay??0));
+    }
+    return ends;
+  },[parts]);
+  const idle = !thumbnail && look.idle!==false && (seasonal || animatedSetting(look) || tracks.idle>0);
   const continuous=!!(advance || illustration || idle);
-  const button=!!interactive && !!intensity;
+  const button=!!interactive && !!intensity && tracks.tap>0;
   const sync=useRef<(next:Growth)=>void>(()=>{});
   const environment=useRef<ReturnType<typeof bindAtmosphere>>(()=>{});
   const start=useRef(state);
@@ -96,11 +102,9 @@ function useMotion({profile,prepared,state,look,paused,thumbnail,interactive,adv
       if(resume.size>64)resume.clear();
       resume.set(profile,{id:work.id,head:h});
     }
-    const byId=new Map(work.parts.map(p=>[p.id,p]));
+    const byId=new Map(parts.map(p=>[p.id,p]));
     const groups=[...element.querySelectorAll<SVGGElement>('[data-piece]')].map(g=>bindPart(g,byId.get(g.dataset.piece!)!));
-    const motions = work.parts.flatMap(p=>p.motion??[]);
-    const end = (type:'tap'|'grow')=>Math.max(0,...motions.map(m=>m.trigger===type?m.ms+(m.delay??0):0));
-    const tapEnd=end('tap'),growEnd=end('grow');
+    const {tap:tapEnd,grow:growEnd}=tracks;
     let raf=0,last=0;
     let inspected:PreviewFrame|undefined;
     const paint=(force:boolean,growing:boolean,reacting:boolean,dt=0,sample?:PreviewFrame)=>{
@@ -166,21 +170,20 @@ function useMotion({profile,prepared,state,look,paused,thumbnail,interactive,adv
     };
     if(advance)sync.current(advance(0));
     return ()=>{cancelAnimationFrame(raf);play.current=()=>{};sync.current=()=>{};};
-  },[work,profile,thumbnail,intensity,active,look.variant,effectsHidden,button,idle,advance,illustration,continuous]);
+  },[work,parts,tracks,profile,thumbnail,intensity,active,look.variant,button,idle,advance,illustration,continuous]);
   // A timeline update only changes the sampled pose. It must not recreate
   // the animation clock, reset its timestamp or rebind hundreds of paths.
   useLayoutEffect(()=>{
     if(!thumbnail && !advance)sync.current(state);
   },[state,work,profile,thumbnail,intensity,active,look.variant,look.accessory,look.base,look.scene,look.ground,effectsHidden,button,idle,advance,illustration,continuous]);
-  return {svg,play,time:initialFrame.time,season:initialFrame.season+initialFrame.fraction,motion:!intensity?'reduced':active && continuous?'active':'paused'};
+  return {svg,play,button,time:initialFrame.time,season:initialFrame.season+initialFrame.fraction,motion:!intensity?'reduced':active && continuous?'active':'paused'};
 }
 
 // The live renderer binds the paths once. Keep the SVG tree stable across
 // timeline ticks. Only a work, thumbnail or appearance change redraws it.
-const Subject=memo(function Subject({prepared:{work,resources},look,thumbnail,time}:Pick<Props,'prepared'|'look'|'thumbnail'> & {time:number}){
+const Subject=memo(function Subject({prepared:{work,resources},parts,look,thumbnail,time}:Pick<Props,'prepared'|'look'|'thumbnail'> & {parts:Part[];time:number}){
   const clock=still(time);
   const edge=lineStyle(look.variant);
-  const layer=look.variant==='alternate'?'alternate':'standard';
   const color = (paint?:string) => {
     if (!paint?.startsWith('$')) return paint;
     const id=paint.slice(1);
@@ -191,9 +194,7 @@ const Subject=memo(function Subject({prepared:{work,resources},look,thumbnail,ti
     return `color-mix(in srgb, ${pigment} 18%, ${wash})`;
   };
   const groups = new Map<string | undefined,Part[]>();
-  for(const p of work.parts) {
-    if(p.variant && p.variant!==layer)continue;
-    if(p.effect && look.effects===0)continue;
+  for(const p of parts) {
     if(!groups.has(p.parent)) groups.set(p.parent,[]);
     groups.get(p.parent)!.push(p);
   }
@@ -227,11 +228,14 @@ const Subject=memo(function Subject({prepared:{work,resources},look,thumbnail,ti
 const Scenery=memo(Setting);
 
 export const Artwork = memo(function Artwork(props: Props) {
-  const {prepared:{work},state,thumbnail,profile,label,look,interactive}=props;
+  const {prepared:{work},state,thumbnail,profile,look}=props;
   const prefix = useId().replace(/\W/g,'')+'-';
   const layout=useMemo(()=>placement(work,{base:look.base,variant:look.variant}),[work,look.base,look.variant]);
   const plan=useMemo(()=>contactPlan(work,{base:look.base,ground:look.ground},layout),[work,look.base,look.ground,layout]);
-  const {svg,play,time,season,motion}=useMotion(props,plan);
+  const alternate=look.variant==='alternate',effectsHidden=look.effects===0;
+  const parts=useMemo(()=>layerParts(work,alternate,effectsHidden),[work,alternate,effectsHidden]);
+  const {svg,play,button,time,season,motion}=useMotion(props,plan,parts);
+  const label=button && props.tapLabel || props.label;
   const {plant,pot,base,view,design,tilt,floor}=layout;
   const phase=work.stages.length>1 && (!thumbnail || season>0) && look.effects!==0 ? season : undefined;
   // Colour drags keep the animation bindings, and slider/scene changes
@@ -246,16 +250,16 @@ export const Artwork = memo(function Artwork(props: Props) {
     <Contact prefix={prefix} plan={plan} time={time} id={work.id} surface={look.ground}/>
     {pot && <PotOpening base={look.base}/>}
     {design==='sprouts' && <defs>
-      <g id={prefix+'young'} transform={view}><Subject prepared={props.prepared} look={subject} thumbnail time={0}/></g>
+      <g id={prefix+'young'} transform={view}><Subject prepared={props.prepared} parts={parts} look={subject} thumbnail time={0}/></g>
     </defs>}
     {plant && <PlantStyle id={design==='sprouts'?prefix+'young':prefix+'subject'} style={look.variant} base={base} potted={!!pot} time={time}/>}
     <g data-subject="" id={prefix+'subject'} transform={tilt}>
-      <g fill="currentColor" transform={view}><Subject prepared={props.prepared} look={subject} thumbnail={thumbnail} time={time}/></g>
+      <g fill="currentColor" transform={view}><Subject prepared={props.prepared} parts={parts} look={subject} thumbnail={thumbnail} time={time}/></g>
     </g>
     {design==='ribbon' && !pot && <g transform={`translate(120 ${base-14}) scale(.74)`}><Accessory item="bow" x={0} y={0}/></g>}
     {plant && <Pot base={look.base}/>}
     {design==='ribbon' && pot && <g transform="translate(120 149) scale(.91)"><Accessory item="bow" x={0} y={0}/></g>}
     <NearGround item={look.ground} floor={floor} phase={phase} effects={look.effects??defaultLook.effects}/>
   </svg>;
-  return interactive && motion!=='reduced' ? <button type="button" className="growth-touch" aria-label={label} onClick={()=>play.current()}>{drawing}</button>:drawing;
+  return button ? <button type="button" className="growth-touch" aria-label={label} onClick={()=>play.current()}>{drawing}</button>:drawing;
 });

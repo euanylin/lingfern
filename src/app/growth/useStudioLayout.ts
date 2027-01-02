@@ -34,9 +34,11 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
         if(!(field instanceof HTMLElement) || !studio.contains(field) || !field.closest('.growth-section') ||
           field.closest('.setting-menu,[aria-expanded=true]'))return;
         const stacked=preview.offsetWidth>=studio.clientWidth-1;
-        const top=Math.max(viewport?.offsetTop??0,header?.getBoundingClientRect().bottom??0,
-          studio.hasAttribute('data-sticky-tabs')?tabs.getBoundingClientRect().bottom:0,
-          stacked && studio.hasAttribute('data-sticky-preview')?preview.getBoundingClientRect().bottom:0)+8;
+        // Controls can still move up before they dock.
+        const dock=studio.hasAttribute('data-sticky-tabs')?tabs:
+          stacked && studio.hasAttribute('data-sticky-preview')?preview:null;
+        const inset=dock?(parseFloat(getComputedStyle(dock).top)||0)+dock.offsetHeight:0;
+        const top=Math.max(viewport?.offsetTop??0,header?.getBoundingClientRect().bottom??0,inset)+8;
         const bottom=Math.min((viewport?.offsetTop??0)+(viewport?.height??innerHeight),
           nav?.offsetHeight?nav.getBoundingClientRect().top:Infinity,
           bar.offsetHeight && studio.hasAttribute('data-sticky-footer')?bar.getBoundingClientRect().top:Infinity)-8;

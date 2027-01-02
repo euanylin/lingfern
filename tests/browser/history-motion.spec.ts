@@ -1,6 +1,39 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { seedLegacyAnswers } from './workspace';
 
+test('history does not restore answers deleted in another tab during its first read', async ({ page, context }) => {
+  const peer = await context.newPage();
+  const id = await seedLegacyAnswers(peer, 4);
+  await peer.goto('/settings');
+  await expect(peer.locator('.settings-page')).toBeVisible();
+  await page.route('**/api/session', route => route.fulfill({ json: { account: null, syncAvailable: false } }));
+  await page.route(/\/src\/data\/progress\.ts(?:\?t=\d+)?$/, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      export * from '/src/data/progress.ts?original';
+      import { mergeLearningRecords as merge } from '/src/data/progress.ts?original';
+      export async function mergeLearningRecords(...args) {
+        if (args[1].length && !window.releaseHistory) await new Promise(resolve => window.releaseHistory = resolve);
+        return merge(...args);
+      }
+    `,
+  }));
+  await page.goto('/progress');
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseHistory') === 'function');
+  await peer.evaluate(async id => {
+    const { deleteLearningSession } = await import('/src/data/deletion.ts' as string);
+    await deleteLearningSession('local-guest', id);
+  }, id);
+  // The first snapshot still holds four answers. Storage has already removed all of them.
+  await expect.poll(() => page.evaluate(async () => {
+    const { sessions, attempts } = await import('/src/data/db.ts' as string);
+    return [await sessions.count(), await attempts.count()];
+  })).toEqual([0, 0]);
+  await page.evaluate(() => Reflect.get(window, 'releaseHistory')());
+  await expect(page.locator('.progress-empty')).toBeVisible();
+  await expect(page.locator('.history')).toHaveCount(0);
+});
+
 test('history drops expanded answers deleted in another tab', async ({ page, context }) => {
   const id = await seedLegacyAnswers(page, 4);
   await page.goto('/progress');

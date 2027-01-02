@@ -1,17 +1,19 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { unzipSync, zipSync } from 'fflate';
 import { canonicalJson } from '../../src/shared/sync';
 import { sha256Hex } from '../../src/shared/digest';
 import { autoSyncFixture, connectSync, synced, syncNow } from './autoSyncFixture';
 import { showLearningPane } from './learning-pane';
 import lesson from '../fixtures/content/a2-reading.json' with { type: 'json' };
 
-test('recover just the disputed cell without losing another answer or submitting', async ({ page, context }) => {
+for (const restore of [false, true]) test(`recover just the disputed cell without losing another answer or submitting (${restore ? 'repacked ZIP' : 'sync'})`, async ({ page, context }) => {
   test.setTimeout(60000);
   const server = autoSyncFixture();
   await server.attach(context);
   await connectSync(page);
   await synced(page);
-  const id = await page.evaluate(async lesson => (await (await import('/src/data/db.ts' as string)).createSession(lesson)).id, lesson);
+  let id = await page.evaluate(async lesson => (await (await import('/src/data/db.ts' as string)).createSession(lesson)).id, lesson);
   await syncNow(page);
   await synced(page);
   const events = server.uploads.flatMap(batch => batch.events);
@@ -32,6 +34,31 @@ test('recover just the disputed cell without losing another answer or submitting
   await syncNow(page);
   await synced(page);
   await page.setViewportSize({ width: 360, height: 760 });
+  if (restore) {
+    await page.goto('/settings');
+    await page.locator('.backup-download').click();
+    const dialog = page.locator('.backup-export-dialog');
+    const toggle = dialog.getByRole('checkbox');
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    const pending = page.waitForEvent('download');
+    await dialog.locator('[type=submit]').click();
+    const download = await pending;
+    const files = unzipSync(await readFile((await download.path())!));
+    expect(files['recovery.json']).toBeDefined();
+    await page.locator('.backup-file-label input').setInputFiles({
+      name: 'repacked.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)),
+    });
+    await page.locator('.backup-preview button.primary').click();
+    await expect(page.locator('.backup-preview')).toHaveCount(0);
+    const restored = await page.evaluate(async () => {
+      const { settings, sessions } = await import('/src/data/db.ts' as string);
+      const { value } = await settings.get('activeProfile');
+      return (await sessions.where('profileId').equals(value).first()).id;
+    });
+    expect(restored).not.toBe(id);
+    id = restored;
+  }
   await page.goto('/learn/' + id);
   await showLearningPane(page, 'question');
   const fields = page.locator('.workspace-question').first().getByRole('textbox');
@@ -49,8 +76,10 @@ test('recover just the disputed cell without losing another answer or submitting
   await expect(page.locator('.workspace-card [data-alternative]')).toHaveCount(0);
   await page.getByRole('link', { name: '离开任务' }).click();
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
-  await syncNow(page);
-  await synced(page);
+  if (!restore) {
+    await syncNow(page);
+    await synced(page);
+  }
   await page.goto('/learn/' + id);
   await showLearningPane(page, 'question');
   await expect(fields.first()).toHaveValue(other);

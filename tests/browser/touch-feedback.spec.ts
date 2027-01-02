@@ -153,6 +153,19 @@ for (const [locale, theme] of [['zh-Hans', 'light'], ['en', 'dark'], ['ar', 'dar
 
 test.describe('touch feedback', () => {
   test.use({ hasTouch: true });
+  test('short calendar links keep a full touch target in Today and the introduction', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime('2026-01-01T12:00:00');
+    for (const path of ['/today', '/introduction']) {
+      await page.goto(path);
+      const event = page.locator('.daily-quote-event a');
+      await expect(event).toHaveText('新年');
+      const box = (await event.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   test('daily quote text feedback clears on release, cancellation and scrolling without a background', async ({ page, context }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });

@@ -1,5 +1,5 @@
 declare const __LINGFERN_DEV_WORKER__: string;
-declare const __LINGFERN_TEXT_REVIEW_ROOTS__: string[];
+declare const __LINGFERN_TEXT_REVIEW_KEYS__: string[];
 declare const __LINGFERN_CATALOGUE_DIGESTS__: string[];
 declare const __LINGFERN_AGENT_DIGEST__: string;
 declare const __LINGFERN_AGENT_CONNECTOR__: string;
@@ -12,6 +12,10 @@ declare const __LINGFERN_AUDIO_CREDITS__: { lessons: typeof import('../scripts/l
 
 declare module 'virtual:writing-marked' {
   export { Marked, type Links, type Token, type Tokens } from 'marked';
+}
+
+declare module 'virtual:fixture-catalogue' {
+  export const catalogue: import('./shared/content').Lesson[];
 }
 
 declare module 'virtual:daily-quote-pages' {

@@ -92,7 +92,7 @@ Verifique links e comandos com `npm run check:repo`. Após a [compilação local
 
 A opção padrão da [documentação](https://lingfern.com/docs) é **Usar o idioma do navegador**. Ao mudar de idioma pelo menu, você continua na mesma seção do artigo.
 
-Escolha **Salvar este idioma offline** para consultar os artigos e as imagens e pesquisar na documentação sem conexão. Baixe os materiais de prática separadamente na Biblioteca.
+Escolha **Salvar este idioma offline** para consultar artigos e imagens e pesquisar na documentação sem conexão. Aguarde a indicação **Disponível offline** antes de se desconectar. Se a opção **Atualizar cópia offline** falhar, a cópia anterior continuará disponível. Baixe os materiais de prática separadamente na Biblioteca.
 
 <a id="readme-practice"></a>
 
@@ -102,9 +102,9 @@ Em Hoje, escolha separadamente os temas, os materiais e os tipos de pergunta par
 
 Você pode selecionar vários temas e tipos de pergunta. Se escolher apenas um material, adicione outro de uma obra diferente ou deixe o Lingfern escolher os materiais.
 
-Para uma aula importada, selecione todos os materiais da aula, até 32 itens. Deixe **Tipo de pergunta** em **Automático** ou inclua todos os tipos da aula original. Se passar do limite ou não conseguir salvar a seleção, use **Buscar tarefas** em Hoje para pesquisar pelo título. Na lista de tarefas, você pode iniciar ou retomar a prática sem a opção **Teste**.
+Para uma aula importada, selecione todos os materiais da aula, até 32 itens. Se a aula incluir respostas curtas, deixe **Tipo de pergunta** em **Automático**. Nos outros casos, você também pode escolher todos os tipos da aula original. Se passar do limite ou não conseguir salvar a seleção, use **Buscar tarefas** em Hoje para pesquisar pelo título. Na lista de tarefas, você pode iniciar ou retomar a prática sem a opção **Teste**.
 
-A prévia pode explicar a escolha automática. **Revisitar** indica erros consecutivos na mesma habilidade. **Praticar novamente** aparece após um erro ou após usar dicas, consultar o dicionário ou ouvir o áudio novamente. **Revisar** indica que chegou a hora de revisar.
+A prévia pode explicar a escolha automática. **Revisitar** indica erros consecutivos na mesma habilidade. **Praticar novamente** pode aparecer se você errar, usar uma dica, consultar o dicionário ou pedir para reproduzir o mesmo áudio mais de uma vez. Retomar após uma pausa ou tentar novamente após uma falha de reprodução conta como um novo pedido. **Revisar** indica que chegou a hora de revisar.
 
 - **Prática** · Exemplos, três pistas (objetivo, indício, língua), dicionário e autoavaliação quando disponíveis.
 - **Teste** · O mesmo exercício sem ajuda nem IA; feedback após concluir. Permite repetir e avançar/recuar no áudio.
@@ -127,11 +127,13 @@ As questões objetivas recebem uma pontuação e uma explicação. Nas respostas
 
 Abra o [Histórico](https://lingfern.com/progress) em Hoje para rever sessões e respostas ou retomar uma sessão. Após confirmar, pode apagar uma sessão ou um registro sincronizado independente. Ao apagar uma sessão combinada, as duas partes vinculadas são removidas. Confirme a hora de conclusão se houver uma opção de correção.
 
+Ao apagar uma sessão, o registro dos materiais que você leu ou ouviu é mantido. Após a sincronização, os outros dispositivos usam esse registro para evitar repetições. **Recomeçar** também apaga esse registro apenas para a sessão selecionada.
+
 No histórico, use a seta ao lado do título para ver as respostas salvas. O título de um registro completo abre as perguntas originais, os comentários e a pontuação. Tocar no título de um resumo sincronizado pode levar você direto a outra tentativa.
 
 Para repetir, expanda o registro e escolha **Prática** se a opção estiver disponível. Se houver um rascunho das mesmas questões fora do treino combinado, você retoma de onde parou. Caso contrário, começa uma nova tentativa. O resultado original fica salvo. As regras do teste continuam valendo se você repetir um teste enviado com todas as questões originais.
 
-Expanda também os outros resumos do mesmo exercício. Antes de ficar off-line, siga as instruções para baixar o material que falta. Se o enunciado original não estiver disponível, a palavra a preencher pode mudar quando o exercício for gerado de novo.
+Expanda também os outros resumos do mesmo exercício. Antes de ficar off-line, siga as instruções para baixar o material que falta. Se restarem apenas os resumos sincronizados, as opções de resposta ou as etapas a ordenar podem mudar ao refazer o exercício. Sem o enunciado original, a palavra a preencher também pode mudar.
 
 Em **Configurações → [Companheiro do dia](https://lingfern.com/settings/growth)**, personalize um dos 40 modelos ou importe a sua criação. As respostas enviadas nos exercícios e as pesquisas salvas ajudam o companheiro a crescer. Tocar no companheiro ativa uma animação sem aumentar o progresso. [Guia e exemplos em chinês](growth.md)
 
@@ -201,7 +203,7 @@ Se o navegador permitir, instale o Lingfern ou adicione-o ao ecrã inicial para 
 
 Mude de perfil em **Configurações → Backup**. Ao exportar o ZIP, use o nome sugerido `lingfern-YYYY-MM-DD` ou escolha outro. O nome salvo dentro do ZIP será o do perfil restaurado. Renomear o arquivo baixado não altera esse nome interno. Se houver perfis com o mesmo nome, confira a data e a hora de criação ou o número antes de trocar de perfil ou excluir um deles.
 
-Guarde o ZIP original. Ao voltar a comprimi-lo, pode perder informações que o Lingfern usa para associar os rascunhos aos registos sincronizados e identificar as perguntas que saltou.
+O ZIP comum guarda o rascunho atual e, se houver espaço, as dicas abertas por questão e a opção de usar o idioma do navegador. Guarde o original. Ao compactar os arquivos novamente, você pode perder os vínculos com os rascunhos sincronizados e o resumo das questões puladas. Para recuperar offline as alternativas visíveis e as dicas abertas nos exercícios em andamento, marque **Salvar respostas alternativas e dicas por questão (versões antigas não importam este ZIP)** ao exportar. O ZIP ampliado mantém esses dados mesmo após uma nova compactação.
 
 Confira o nome e o número de registos antes de importar. Após a confirmação, o perfil importado é ativado como perfil separado. A eliminação de um perfil local exige confirmação. Os outros perfis e as cópias do repositório remoto são preservados. Se eliminar o último perfil, será criado um novo perfil local. Se algum documento salvo mudar enquanto a janela de confirmação estiver aberta, mesmo na lixeira, leia o aviso atualizado e confirme a exclusão novamente.
 

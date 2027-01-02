@@ -1,10 +1,10 @@
 import { followMotionPreference } from './motion';
 import { keyboardClick } from './cardInteraction';
-import { preventRepeatedEnter } from './ime';
 import { SingleLineField } from './SingleLineField';
 import './MaterialWorkspace.css';
 import { useLayoutEffect, useRef } from 'react';
 import { type Answer, type Question } from '../shared/content';
+import { fitsGapWordLimit } from '../shared/answerMatching';
 import { localeDirection, type Locale } from '../shared/locale';
 import { messages } from '../locales';
 import { copy } from './i18n';
@@ -45,10 +45,26 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
     const next = Array.isArray(answer) ? [...answer] : Array.from({ length }, () => '');
     next[index] = value; onChange(next);
   };
-  if ('gaps' in question) return <fieldset disabled={disabled} className="gap-passage" lang="en" dir="ltr"><legend className="sr-only">{question.prompt}</legend>{question.passage.split(/(\{\{g\d+\}\})/).map((part, index) => {
-    const gapIndex = question.gaps.findIndex(gap => `{{${gap.id}}}` === part);
-    return gapIndex < 0 ? <span key={index}>{part}</span> : <label className="inline-gap" key={part}><span>{start + gapIndex}</span><SingleLineField pastedLineBreak=" " id={`answer-${question.id}-${gapIndex}`} aria-label={`${start + gapIndex}. ${question.prompt}`} maxLength={80} autoCapitalize="off" value={Array.isArray(answer) ? answer[gapIndex] ?? '' : ''} onChange={event => setCell(gapIndex, event.target.value, question.gaps.length)}/></label>;
-  })}</fieldset>;
+  if ('gaps' in question) {
+    const values = Array.isArray(answer) ? answer : [];
+    const overLimit = question.gaps.map((gap, i) => !disabled && !fitsGapWordLimit(values[i] ?? '', gap.maxWords));
+    return <fieldset disabled={disabled} className="gap-passage" lang="en" dir="ltr">
+      <legend className="sr-only">{question.prompt}</legend>
+      {question.passage.split(/(\{\{g\d+\}\})/).map((part, index) => {
+        const i = question.gaps.findIndex(gap => `{{${gap.id}}}` === part);
+        if (i < 0) return <span key={index}>{part}</span>;
+        const number = start + i;
+        return <label className="inline-gap" key={part}><span>{number}</span><SingleLineField
+          pastedLineBreak=" " id={`answer-${question.id}-${i}`} aria-label={`${number}. ${question.prompt}`}
+          aria-invalid={overLimit[i] || undefined} aria-describedby={overLimit[i] ? `gap-limit-${number}` : undefined}
+          maxLength={80} autoCapitalize="off" value={values[i] ?? ''} onChange={event => setCell(i, event.target.value, question.gaps.length)}
+        /></label>;
+      })}
+      {question.gaps.map((gap, i) => overLimit[i] && <p role="status" className="error" key={gap.id} id={`gap-limit-${start + i}`} lang={locale} dir={localeDirection(locale)}>
+        {t.gapWordLimit.replace('{number}', String(start + i)).replace('{limit}', String(gap.maxWords))}
+      </p>)}
+    </fieldset>;
+  }
   if ('criteria' in question) return <fieldset disabled={disabled}>{question.parts ? question.parts.map((prompt, index) => <label className="response-answer" key={index}><span lang="en" dir="ltr">{start + index}. {prompt}</span><textarea autoComplete="off" id={`answer-${question.id}-${index}`} lang="en" dir="ltr" rows={5} maxLength={4000} value={Array.isArray(answer) ? answer[index] ?? '' : ''} onChange={event => setCell(index, event.target.value, question.parts!.length)}/></label>) : <label className="response-answer"><span lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.responseInstruction}</span><textarea autoComplete="off" id={`answer-${question.id}-0`} lang="en" dir="ltr" rows={5} maxLength={4000} value={typeof answer === 'string' ? answer : ''} onChange={event => onChange(event.target.value)}/></label>}</fieldset>;
   if ('pairs' in question) return <fieldset disabled={disabled} className="matching-answers" lang="en" dir="ltr"><legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.matchingInstruction}</legend>{question.pairs.map((pair, index) => <SettingsPicker floating key={pair.label} label={`${start + index}. ${pair.label}`} value={Array.isArray(answer) ? answer[index] ?? '' : ''} options={[{ value: '', label: t.matchingChoose, lang: locale }, ...question.choices.map(value => ({ value, label: value, lang: 'en' }))]} disabled={disabled} onChange={value => setCell(index, value, question.pairs.length)}/>)}</fieldset>;
   if ('rows' in question) return <fieldset disabled={disabled}><legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.tableInstruction}</legend><div className="answer-table">{question.rows.map((row, index) => <label key={row.label}><span lang="en">{start + index}. {row.label}</span><SingleLineField pastedLineBreak=" " id={`answer-${question.id}-${index}`} lang="en" dir="ltr" inputMode={/^\d{4}$/.test(row.answer) ? 'numeric' : 'text'} maxLength={60} value={Array.isArray(answer) ? answer[index] ?? '' : ''} onChange={event => setCell(index, event.target.value, question.rows.length)}/></label>)}</div></fieldset>;
@@ -78,7 +94,7 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
       if (keyboard) sequenceFocus.current = () => choices.current?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(step)}"]`);
       onChange(selected.filter(item => item !== step));
     }
-    return <fieldset disabled={disabled} onKeyDownCapture={preventRepeatedEnter}>
+    return <fieldset disabled={disabled}>
       <legend lang={instructionLocale} dir={localeDirection(instructionLocale)}>{instructions.sequenceInstruction}</legend>
       <ol className="sequence-order" ref={sequence}>{selected.map((step, index) => <li key={step}><span lang="en">{step}</span>
         <div className="sequence-controls">

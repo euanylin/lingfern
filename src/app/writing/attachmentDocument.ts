@@ -1,11 +1,13 @@
 import { unpackZip } from '../../data/zip';
-import { officePackageLimits } from '../../shared/writing';
+import { officePackageLimits, writingAttachmentTextLimit } from '../../shared/writing';
 import { decodeWritingText } from './files';
 import { importDocument } from './formats';
 
 const elements = (node: Document | Element, name: string) => [...node.getElementsByTagNameNS('*', name)];
 const children = (node: Element, name: string) => [...node.children].filter(child => child.namespaceURI === node.namespaceURI && child.localName === name);
-const hidden = (node: Element) => /^(?:true|1|on)$/i.test(node.getAttribute('hidden') ?? '');
+const enabled = (value: string | null | undefined) => /^(?:true|1|on)$/i.test(value?.trim() ?? '');
+const hidden = (node: Element) => enabled(node.getAttribute('hidden'));
+const zeroSize = (node: Element, attribute: string) => Number(node.getAttribute(attribute)?.trim() || NaN) === 0;
 
 function parseXml(bytes: Uint8Array) {
   const source = decodeWritingText(bytes);
@@ -96,7 +98,7 @@ function referencedParts(files: Record<string, Uint8Array>, slides: boolean) {
     return bytes;
   }
   const sections = parts.flatMap((part, index) => {
-    if (!slides && ['hidden', 'veryHidden'].includes(part.getAttribute('state') ?? '')) return [];
+    if (!slides && ['hidden', 'veryHidden'].includes(part.getAttribute('state')?.trim() ?? '')) return [];
     const id = documentRelationshipNamespaces.map(uri => part.getAttributeNS(uri, 'id')).find(Boolean);
     const relation = id ? byId.get(id) : undefined;
     if (!relation) throw new Error('ATTACHMENT_TYPE');
@@ -111,7 +113,7 @@ function referencedParts(files: Record<string, Uint8Array>, slides: boolean) {
 }
 
 function slideParagraphs(slide: Element) {
-  if (/^(?:0|false|off)$/i.test(slide.getAttribute('show') ?? '')) return [];
+  if (/^(?:0|false|off)$/i.test(slide.getAttribute('show')?.trim() ?? '')) return [];
   const scene = children(slide, 'cSld')[0];
   const shapes = scene && children(scene, 'spTree')[0];
   if (!shapes) return [];
@@ -139,8 +141,7 @@ function slideParagraphs(slide: Element) {
   });
 }
 
-// Spreadsheet rich text and DrawingML paragraphs use runs. Read their direct
-// text only, excluding phonetic hints, properties and extension payloads.
+// Direct text runs exclude phonetic hints and extension data.
 function textRuns(node: Element, slide = false) {
   return [...node.children].map(run => {
     if (run.namespaceURI !== node.namespaceURI) return '';
@@ -153,7 +154,7 @@ function textRuns(node: Element, slide = false) {
 function hiddenColumns(sheet: Element) {
   let columns: Uint8Array | undefined;
   for (const group of children(sheet, 'cols')) for (const col of children(group, 'col')) {
-    if (!hidden(col)) continue;
+    if (!hidden(col) && !zeroSize(col, 'width')) continue;
     const first = Number(col.getAttribute('min')), last = Number(col.getAttribute('max'));
     if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first) throw new Error('ATTACHMENT_TYPE');
     // XLSX columns run from A (1) to XFD (16384).
@@ -201,11 +202,13 @@ export async function attachmentDocumentText(file: File, extension: string) {
     const xml = parseXml(bytes).documentElement;
     if (slides && (!presentationNamespaces.includes(xml.namespaceURI ?? '') || xml.localName !== 'sld')) throw new Error('ATTACHMENT_TYPE');
     if (!slides && (xml.localName !== 'worksheet' || (xml.namespaceURI && !spreadsheetNamespaces.includes(xml.namespaceURI)))) throw new Error('ATTACHMENT_TYPE');
+    const heading = '[' + title + ']\n';
     const lines: string[] = [];
     const columns = slides ? undefined : hiddenColumns(xml);
+    const hiddenByDefault = !slides && enabled(children(xml, 'sheetFormatPr')[0]?.getAttribute('zeroHeight'));
     const rows = slides ? slideParagraphs(xml) : children(children(xml, 'sheetData')[0] ?? xml, 'row');
     for (const row of rows) {
-      if (!slides && hidden(row)) continue;
+      if (!slides && (hidden(row) || zeroSize(row, 'ht') || hiddenByDefault && !row.hasAttribute('hidden'))) continue;
       const cells: string[] = [];
       let column = 0;
       for (const cell of slides ? [row] : children(row, 'c')) {
@@ -218,13 +221,14 @@ export async function attachmentDocumentText(file: File, extension: string) {
         const value = slides ? textRuns(cell, true) : cellText(cell, strings);
         if (!value) continue;
         const line = address ? address + ': ' + value : value;
-        length += line.length + 1;
-        if (length > 200_000) throw new Error('ATTACHMENT_SIZE');
+        const separator = lines.length || cells.length ? 1 : heading.length + (sections.length ? 2 : 0);
+        length += line.length + separator;
+        if (length > writingAttachmentTextLimit) throw new Error('ATTACHMENT_SIZE');
         cells.push(line);
       }
       if (cells.length) lines.push(cells.join('\t'));
     }
-    if (lines.length) sections.push('[' + title + ']\n' + lines.join('\n'));
+    if (lines.length) sections.push(heading + lines.join('\n'));
   }
   return sections.join('\n\n');
 }

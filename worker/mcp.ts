@@ -3,12 +3,15 @@ import { z } from 'zod';
 import { version } from '../package.json';
 import { levelSchema } from '../src/shared/content';
 import { listSharesSchema, shareIdSchema } from '../src/shared/sharing';
-import { ApiError, boundedBody, privateJson } from './auth';
+import { ApiError, privateJson } from './auth';
+import { boundedBody } from './body';
 import { listSharedContexts, readSharedContext, sharingLimit, type SharingEnv } from './sharing';
 import { agentResult } from '../src/shared/agentMcp';
 import { nextInput, nextAgentTask, finishAgentTask } from './agents';
 
 const identitySchema = z.object({ accountId: z.number().int().positive(), connectionId: shareIdSchema }).strict();
+const requestLimit = 65_536;
+const agentRequestLimit = 4_100_000;
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const searchMaterialsSchema = z.object({ keywords: z.string().trim().min(1).max(160), level: levelSchema.optional(), skill: z.enum(['reading', 'listening']).optional() }).strict();
 const practiceTemplateSchema = z.object({ goalId: z.string().min(1).max(80), level: levelSchema }).strict();
@@ -17,7 +20,9 @@ export type TeachingSummary = { id: string; title: string; goal: string; goalId:
 async function authorize(env: SharingEnv, auth: AuthInfo | undefined, permission?: 'contexts' | 'materials') {
   if (!auth || !auth.token || !auth.clientId || !auth.scopes.includes('mcp:read') || auth.expiresAt === undefined || auth.expiresAt <= Date.now() / 1000) throw new ApiError('MCP_UNAUTHORIZED', 401);
   if (auth.resource?.href !== `${env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com'}/mcp`) throw new ApiError('MCP_UNAUTHORIZED', 401);
-  const identity = identitySchema.parse(auth.extra);
+  const parsed = identitySchema.safeParse(auth.extra);
+  if (!parsed.success) throw new ApiError('MCP_UNAUTHORIZED', 401);
+  const identity = parsed.data;
   if (!env.AUTH_DB || !env.SHARE_ENCRYPTION_KEY) throw new ApiError('SHARING_NOT_CONFIGURED', 503);
   const connection = await env.AUTH_DB.withSession('first-primary').prepare('SELECT c.contexts_read,c.materials_read FROM mcp_connections c JOIN accounts a ON a.id=c.account_id WHERE c.id=? AND c.account_id=? AND c.client_id=? AND c.revoked=0 AND c.expires_at>? AND a.revoked=0').bind(identity.connectionId, identity.accountId, auth.clientId, Math.floor(Date.now() / 1000)).first<{ contexts_read: number; materials_read: number }>();
   if (!connection) throw new ApiError('MCP_UNAUTHORIZED', 401);
@@ -48,12 +53,12 @@ export async function mcpFetch(request: Request, env: SharingEnv, auth: AuthInfo
     await authorize(env, auth);
     let agentCall=false;
     if(request.method==='POST' && request.body) {
-      const body=await boundedBody(request.body,4_100_000);
+      const body = await boundedBody(request.body, agentRequestLimit);
       try {
         const message=JSON.parse(new TextDecoder().decode(body));
         agentCall=message?.method==='tools/call' && agentToolNames.some(name=>name===message.params?.name);
       } catch { /* SDK reports malformed requests */ }
-      if (!agentCall && body.length>65536) return privateJson({error:'MCP_REQUEST_SIZE'},413);
+      if (!agentCall && body.length > requestLimit) throw new ApiError('MCP_REQUEST_SIZE', 413);
       request=new Request(request.url,{method:'POST',headers:request.headers,body,signal:request.signal});
     }
     const handler = createMcpHandler(({ authInfo }) => {
@@ -85,7 +90,7 @@ export async function mcpFetch(request: Request, env: SharingEnv, auth: AuthInfo
       server.registerTool('search_materials', { description: 'Search public teaching catalogue summaries; drafts are identified, and check banks are excluded.', inputSchema: searchMaterialsSchema, annotations }, input => tool('materials', async () => ({ materials: catalogue.filter(item => (!input.level || item.level === input.level) && (!input.skill || item.skill === input.skill) && input.keywords.toLocaleLowerCase('en').split(/\s+/).every(word => `${item.title} ${item.goal}`.toLocaleLowerCase('en').includes(word))).slice(0, 10) }), true));
       server.registerTool('get_practice_template', { description: 'Obtain a reviewed practice structure, or an explicit unavailable result. Does not generate validated items.', inputSchema: practiceTemplateSchema, annotations }, () => tool('materials', async () => ({ available: false, reason: 'NO_REVIEWED_TEMPLATE' }), true));
       return server;
-    }, { legacy: 'stateless', maxRequestBodySize: agentCall ? 4_100_000 : 65536, maxSubscriptions: 0, keepAliveMs: 0 });
+    }, { legacy: 'stateless', maxRequestBodySize: agentCall ? agentRequestLimit : requestLimit, maxSubscriptions: 0, keepAliveMs: 0 });
     try {
       const response = await handler.fetch(request, { authInfo: auth });
       const headers = new Headers(response.headers);
@@ -93,7 +98,9 @@ export async function mcpFetch(request: Request, env: SharingEnv, auth: AuthInfo
       return new Response(response.body, { status: response.status, headers });
     } finally { await handler.close(); }
   } catch (error) {
-    const response = privateJson({ error: error instanceof ApiError ? error.message : 'MCP_UNAUTHORIZED' }, error instanceof ApiError ? error.status : 401);
+    if (error instanceof Error && error.message === 'BODY_SIZE') return privateJson({ error: 'MCP_REQUEST_SIZE' }, 413);
+    if (!(error instanceof ApiError)) return privateJson({ error: 'MCP_REQUEST_FAILED' }, 503);
+    const response = privateJson({ error: error.code }, error.status);
     if (response.status === 401) response.headers.set('WWW-Authenticate', `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', request.url)}", error="invalid_token"`);
     return response;
   }

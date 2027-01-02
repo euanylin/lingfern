@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createShareSchema, listSharesSchema, shareIdSchema } from '../src/shared/sharing';
-import { ApiError, boundedBody, privateJson, requireSession, type AuthEnv } from './auth';
+import { ApiError, privateJson, requireSession, type AuthEnv } from './auth';
+import { boundedJson } from './body';
 
 export type SharingEnv = AuthEnv & { SHARE_ENCRYPTION_KEY?: string };
 type Share = { id: string; account_id: number; profile_id: string; connection_id: string; title: string; encrypted_context: string; created_at: number; expires_at: number };
@@ -93,7 +94,7 @@ export async function sharingRoute(request: Request, env: SharingEnv): Promise<R
     }
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new ApiError('CONTENT_TYPE', 415);
     let value: z.infer<typeof createShareSchema>;
-    try { value = createShareSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBody(request.body, 65536)))); }
+    try { value = createShareSchema.parse(await boundedJson(request, 65536)); }
     catch (error) { throw new ApiError(error instanceof Error && error.message === 'BODY_SIZE' ? 'SHARE_SIZE' : 'SHARE_INVALID', error instanceof Error && error.message === 'BODY_SIZE' ? 413 : 400); }
     const share = { id: crypto.randomUUID(), account_id: session.id, profile_id: value.profileId, connection_id: value.connectionId };
     const encrypted = await encrypt(value.text, env.SHARE_ENCRYPTION_KEY!, share);
